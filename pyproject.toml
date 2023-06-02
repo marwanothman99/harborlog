@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling>=1.25,<1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "moorwise"
+version = "0.1.0"
+description = "Marina berth and vessel operations CLI"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Marwan Othman", email = "othmanmarwan472@gmail.com" }]
+dependencies = []
+
+[project.scripts]
+moorwise = "moorwise.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<8.4",
+    "coverage>=7.6,<7.7",
+    "ruff>=0.8,<0.9",
+    "mypy>=1.14,<1.15",
+    "pip-audit>=2.7,<2.8",
+]
+
+[tool.uv]
+exclude-newer = "2024-12-31"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/moorwise"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF"]
+ignore = ["S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/moorwise"]
+
+[tool.coverage.run]
+source = ["moorwise"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
