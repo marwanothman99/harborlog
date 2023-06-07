@@ -21,9 +21,7 @@ def require_text(value: str, field: str, *, max_length: int = 200) -> str:
     if not text:
         raise ValidationError("blank_field", f"{field} must not be blank")
     if len(text) > max_length:
-        raise ValidationError(
-            "field_too_long", f"{field} must be at most {max_length} characters"
-        )
+        raise ValidationError("field_too_long", f"{field} must be at most {max_length} characters")
     return text
 
 

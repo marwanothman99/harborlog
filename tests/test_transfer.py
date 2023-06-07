@@ -21,8 +21,7 @@ from tests.conftest import ACTOR
 
 
 def test_export_import_round_trip(seeded: sqlite3.Connection) -> None:
-    book_reservation(seeded, ACTOR, vessel_id=1, berth_id=1,
-                     start="2027-01-10", end="2027-01-17")
+    book_reservation(seeded, ACTOR, vessel_id=1, berth_id=1, start="2027-01-10", end="2027-01-17")
     payload = export_json(seeded)
     fresh = connect(":memory:")
     counts = import_json(fresh, ACTOR, payload)
@@ -55,7 +54,7 @@ def test_import_rejects_unknown_table_and_bad_rows(
     payload = export_data(seeded)
     tables = payload["tables"]
     assert isinstance(tables, dict)
-    tables["customers"][0]["password"] = "hunter2"
+    tables["customers"][0]["nickname"] = "ada"
     with pytest.raises(ValidationError) as exc:
         import_data(connect(":memory:"), ACTOR, payload)
     assert exc.value.code == "invalid_export_row"

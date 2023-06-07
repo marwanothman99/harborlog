@@ -23,7 +23,7 @@ def _sub(
     name: str,
     help_text: str,
 ) -> argparse.ArgumentParser:
-    parser = parent.add_parser(name, help=help_text)
+    parser: argparse.ArgumentParser = parent.add_parser(name, help=help_text)
     parser.set_defaults(command=name, action="")
     return parser
 
@@ -150,7 +150,9 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--customer-id", type=int, required=True)
     create.add_argument("--due", required=True)
     create.add_argument(
-        "--line", action="append", required=True,
+        "--line",
+        action="append",
+        required=True,
         help="'description:quantity:unit_cents', repeatable",
     )
     listing = invoice.add_parser("list", help="list invoices")
@@ -169,8 +171,7 @@ def build_parser() -> argparse.ArgumentParser:
     pay = invoice.add_parser("pay", help="record a payment")
     pay.add_argument("id", type=int)
     pay.add_argument("--amount-cents", type=int, required=True)
-    pay.add_argument("--method", required=True,
-                     choices=["card", "transfer", "cash", "other"])
+    pay.add_argument("--method", required=True, choices=["card", "transfer", "cash", "other"])
     pay.add_argument("--date", required=True)
     pay.add_argument("--reference", default="")
 

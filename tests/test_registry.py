@@ -51,14 +51,26 @@ def test_vessel_needs_active_owner_and_unique_registration(
 ) -> None:
     with pytest.raises(ConflictError):
         create_vessel(
-            seeded, ACTOR, customer_id=1, name="Copy", registration="REG-1",
-            length_cm=500, beam_cm=200, draft_cm=100,
+            seeded,
+            ACTOR,
+            customer_id=1,
+            name="Copy",
+            registration="REG-1",
+            length_cm=500,
+            beam_cm=200,
+            draft_cm=100,
         )
     set_customer_status(seeded, ACTOR, 1, "suspended")
     with pytest.raises(StateError) as exc:
         create_vessel(
-            seeded, ACTOR, customer_id=1, name="New", registration="REG-2",
-            length_cm=500, beam_cm=200, draft_cm=100,
+            seeded,
+            ACTOR,
+            customer_id=1,
+            name="New",
+            registration="REG-2",
+            length_cm=500,
+            beam_cm=200,
+            draft_cm=100,
         )
     assert exc.value.code == "customer_not_active"
 
@@ -67,25 +79,35 @@ def test_vessel_dimensions_must_be_positive(conn: sqlite3.Connection) -> None:
     create_customer(conn, ACTOR, name="Ada", email="ada@example.com")
     with pytest.raises(ValidationError):
         create_vessel(
-            conn, ACTOR, customer_id=1, name="Flat", registration="REG-9",
-            length_cm=0, beam_cm=200, draft_cm=100,
+            conn,
+            ACTOR,
+            customer_id=1,
+            name="Flat",
+            registration="REG-9",
+            length_cm=0,
+            beam_cm=200,
+            draft_cm=100,
         )
 
 
 def test_berth_duplicate_code_and_listing(seeded: sqlite3.Connection) -> None:
     with pytest.raises(ConflictError):
         create_berth(
-            seeded, ACTOR, code="A1", pontoon="B", length_cm=900, beam_cm=400,
-            draft_cm=200, nightly_cents=3000,
+            seeded,
+            ACTOR,
+            code="A1",
+            pontoon="B",
+            length_cm=900,
+            beam_cm=400,
+            draft_cm=200,
+            nightly_cents=3000,
         )
     assert [b["code"] for b in list_berths(seeded, pontoon="A")] == ["A1"]
     assert list_berths(seeded, pontoon="Z") == []
 
 
 def test_audit_trail_records_creates(seeded: sqlite3.Connection) -> None:
-    rows = seeded.execute(
-        "SELECT entity, action, actor FROM audit_log ORDER BY id"
-    ).fetchall()
+    rows = seeded.execute("SELECT entity, action, actor FROM audit_log ORDER BY id").fetchall()
     assert [tuple(r) for r in rows] == [
         ("customer", "create", ACTOR),
         ("vessel", "create", ACTOR),

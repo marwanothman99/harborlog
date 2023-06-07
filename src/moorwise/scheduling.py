@@ -24,8 +24,8 @@ __all__ = [
     "find_conflicts",
     "merge_busy",
     "next_available",
-    "occupied_nights",
     "occupancy_basis_points",
+    "occupied_nights",
     "overlaps",
 ]
 
@@ -33,9 +33,7 @@ __all__ = [
 def _validate_date(value: date, name: str) -> None:
     # datetime is a date subclass but does not compare with plain dates.
     if not isinstance(value, date) or isinstance(value, datetime):
-        raise ValidationError(
-            "invalid_date", f"{name} must be a date, got {type(value).__name__}"
-        )
+        raise ValidationError("invalid_date", f"{name} must be a date, got {type(value).__name__}")
 
 
 def _validate_interval(start: date, end: date, label: str = "interval") -> None:
@@ -51,9 +49,7 @@ def _validate_interval(start: date, end: date, label: str = "interval") -> None:
 def _validate_int(value: int, name: str, code: str, minimum: int) -> None:
     # bool is an int subclass; True is not a measurement or a count here.
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
-        raise ValidationError(
-            code, f"{name} must be an integer >= {minimum}, got {value!r}"
-        )
+        raise ValidationError(code, f"{name} must be an integer >= {minimum}, got {value!r}")
 
 
 def overlaps(a_start: date, a_end: date, b_start: date, b_end: date) -> bool:
@@ -98,9 +94,7 @@ class FitResult:
                 "invalid_fit_result", "fits must be a bool and reasons a tuple of str"
             )
         if any(not isinstance(reason, str) or not reason for reason in self.reasons):
-            raise ValidationError(
-                "invalid_fit_result", "each reason must be a non-empty string"
-            )
+            raise ValidationError("invalid_fit_result", "each reason must be a non-empty string")
         if self.fits == bool(self.reasons):
             raise ValidationError(
                 "invalid_fit_result",
@@ -108,9 +102,7 @@ class FitResult:
             )
 
 
-def berth_fits(
-    vessel: Dimensions, berth: Dimensions, clearance_cm: int = 50
-) -> FitResult:
+def berth_fits(vessel: Dimensions, berth: Dimensions, clearance_cm: int = 50) -> FitResult:
     """Check whether ``vessel`` fits in ``berth`` with ``clearance_cm`` spare.
 
     Length and beam need ``vessel + clearance <= berth``; draft needs no
@@ -130,9 +122,7 @@ def berth_fits(
                 f"= {required_cm}cm exceeds berth {berth_cm}cm"
             )
     if vessel.draft_cm > berth.draft_cm:
-        reasons.append(
-            f"draft: vessel {vessel.draft_cm}cm exceeds berth {berth.draft_cm}cm"
-        )
+        reasons.append(f"draft: vessel {vessel.draft_cm}cm exceeds berth {berth.draft_cm}cm")
     return FitResult(fits=not reasons, reasons=tuple(reasons))
 
 

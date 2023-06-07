@@ -43,9 +43,7 @@ def create_work_order(
     if due_date:
         parse_date(due_date, "due_date")
     if not berth_id and not vessel_id:
-        raise StateError(
-            "work_order_needs_target", "a work order needs a berth, a vessel, or both"
-        )
+        raise StateError("work_order_needs_target", "a work order needs a berth, a vessel, or both")
     with write_transaction(conn):
         if berth_id:
             get_berth(conn, berth_id)
@@ -153,16 +151,12 @@ def _as_priority(value: str) -> Priority:
     return "normal"
 
 
-def occupancy_report(
-    conn: sqlite3.Connection, start: str, end: str
-) -> dict[str, object]:
+def occupancy_report(conn: sqlite3.Connection, start: str, end: str) -> dict[str, object]:
     start_date = parse_date(start, "start")
     end_date = parse_date(end, "end")
     require_interval(start_date, end_date)
     berth_count = int(
-        conn.execute(
-            "SELECT COUNT(*) FROM berths WHERE status != 'closed'"
-        ).fetchone()[0]
+        conn.execute("SELECT COUNT(*) FROM berths WHERE status != 'closed'").fetchone()[0]
     )
     bookings: list[Booking] = []
     for row in conn.execute(
@@ -196,9 +190,7 @@ def occupancy_report(
         )
     nights = (end_date - start_date).days
     basis_points = (
-        occupancy_basis_points(bookings, berth_count, start_date, end_date)
-        if berth_count
-        else 0
+        occupancy_basis_points(bookings, berth_count, start_date, end_date) if berth_count else 0
     )
     return {
         "start": start,
@@ -235,8 +227,11 @@ def _invoice_rows(conn: sqlite3.Connection) -> list[InvoiceRow]:
 
 def arrears_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     buckets = arrears_buckets(_invoice_rows(conn), today)
-    return {"as_of": today.isoformat(), "buckets_cents": buckets,
-            "total_cents": sum(buckets.values())}
+    return {
+        "as_of": today.isoformat(),
+        "buckets_cents": buckets,
+        "total_cents": sum(buckets.values()),
+    }
 
 
 def revenue_report(conn: sqlite3.Connection) -> dict[str, object]:

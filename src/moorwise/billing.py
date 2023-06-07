@@ -30,8 +30,7 @@ UTILITY_RATE_CENTS = {"electricity": 38, "water": 210}
 
 def _invoice_totals(conn: sqlite3.Connection, invoice_id: int) -> tuple[int, int]:
     total = conn.execute(
-        "SELECT COALESCE(SUM(quantity * unit_cents), 0) FROM invoice_lines "
-        "WHERE invoice_id = ?",
+        "SELECT COALESCE(SUM(quantity * unit_cents), 0) FROM invoice_lines " "WHERE invoice_id = ?",
         (invoice_id,),
     ).fetchone()[0]
     paid = conn.execute(
@@ -117,9 +116,7 @@ def issue_invoice(
         if int(str(invoice["total_cents"])) <= 0:
             raise StateError("invoice_total_not_positive", "cannot issue a zero invoice")
         if issued_date > str(invoice["due_date"]):
-            raise StateError(
-                "due_before_issue", "due date must not be before the issued date"
-            )
+            raise StateError("due_before_issue", "due date must not be before the issued date")
         conn.execute(
             "UPDATE invoices SET status = 'issued', issued_date = ? WHERE id = ?",
             (issued_date, invoice_id),
@@ -183,9 +180,7 @@ def record_payment(
         payment_id = int(cur.lastrowid or 0)
         total, paid = _invoice_totals(conn, invoice_id)
         new_status = "paid" if paid >= total else "partial"
-        conn.execute(
-            "UPDATE invoices SET status = ? WHERE id = ?", (new_status, invoice_id)
-        )
+        conn.execute("UPDATE invoices SET status = ? WHERE id = ?", (new_status, invoice_id))
         audit(conn, actor, "payment", "invoice", invoice_id, f"{amount_cents} via {method}")
     result = get_invoice(conn, invoice_id)
     result["payment_id"] = payment_id

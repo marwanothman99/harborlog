@@ -214,9 +214,7 @@ def migrate(conn: sqlite3.Connection) -> list[int]:
         "CREATE TABLE IF NOT EXISTS schema_migrations "
         "(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
     )
-    applied = {
-        int(row[0]) for row in conn.execute("SELECT version FROM schema_migrations")
-    }
+    applied = {int(row[0]) for row in conn.execute("SELECT version FROM schema_migrations")}
     expected = [version for version, _ in MIGRATIONS]
     if expected != list(range(1, len(expected) + 1)):
         raise EnvironmentProblem("migration_gap", "migration versions are not contiguous")

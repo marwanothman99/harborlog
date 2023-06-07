@@ -19,14 +19,18 @@ def test_migrations_contiguous_and_idempotent() -> None:
     conn = connect(":memory:")
     assert [v for v, _ in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))
     assert migrate(conn) == []
-    tables = {
-        r[0]
-        for r in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'"
-        )
-    }
-    assert {"customers", "vessels", "berths", "reservations", "invoices",
-            "payments", "work_orders", "waitlist", "audit_log"} <= tables
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {
+        "customers",
+        "vessels",
+        "berths",
+        "reservations",
+        "invoices",
+        "payments",
+        "work_orders",
+        "waitlist",
+        "audit_log",
+    } <= tables
     assert integrity_ok(conn)
 
 
@@ -46,9 +50,8 @@ def test_missing_directory_is_typed_error(tmp_path: Path) -> None:
 
 def test_write_transaction_rolls_back_on_error() -> None:
     conn = connect(":memory:")
-    with pytest.raises(RuntimeError):
-        with write_transaction(conn):
-            conn.execute(
+    with pytest.raises(RuntimeError), write_transaction(conn):
+        conn.execute(
                 "INSERT INTO customers (name, email, kind, status, created_at) "
                 "VALUES ('A', 'a@example.com', 'individual', 'active', 'now')"
             )
@@ -58,9 +61,8 @@ def test_write_transaction_rolls_back_on_error() -> None:
 
 def test_nested_transaction_joins_outer() -> None:
     conn = connect(":memory:")
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError), write_transaction(conn):
         with write_transaction(conn):
-            with write_transaction(conn):
                 conn.execute(
                     "INSERT INTO customers (name, email, kind, status, created_at) "
                     "VALUES ('A', 'a@example.com', 'individual', 'active', 'now')"

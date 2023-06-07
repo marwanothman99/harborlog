@@ -13,8 +13,8 @@ from moorwise.scheduling import (
     find_conflicts,
     merge_busy,
     next_available,
-    occupied_nights,
     occupancy_basis_points,
+    occupied_nights,
     overlaps,
 )
 
@@ -131,9 +131,7 @@ def test_find_conflicts_sorted_by_start_then_id_and_filters() -> None:
     ]
     conflicts = find_conflicts(bookings, berth_id=7, start=d(1), end=d(10))
     assert [item.booking_id for item in conflicts] == [1, 2, 3]
-    excluded = find_conflicts(
-        bookings, berth_id=7, start=d(1), end=d(10), exclude_booking_id=2
-    )
+    excluded = find_conflicts(bookings, berth_id=7, start=d(1), end=d(10), exclude_booking_id=2)
     assert [item.booking_id for item in excluded] == [1, 3]
 
 
@@ -181,9 +179,8 @@ def test_next_available_jumps_over_a_block() -> None:
 def test_next_available_horizon_boundary_and_none_past_horizon() -> None:
     # Earliest day 1, horizon 10 days: stay must end by day 11.
     fits_exactly = [booking(1, 7, 1, 6)]
-    assert (
-        next_available(fits_exactly, berth_id=7, earliest=d(1), nights=5, horizon_days=10)
-        == d(6)
+    assert next_available(fits_exactly, berth_id=7, earliest=d(1), nights=5, horizon_days=10) == d(
+        6
     )
     blocked_too_long = [booking(1, 7, 1, 7)]
     assert (

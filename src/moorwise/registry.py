@@ -25,14 +25,15 @@ VESSEL_STATUSES = ("active", "sold", "removed")
 BERTH_STATUSES = ("available", "maintenance", "closed")
 
 
-_TABLES = {"customer": "customers", "vessel": "vessels", "berth": "berths"}
+_GET_QUERIES = {
+    "customer": "SELECT * FROM customers WHERE id = ?",
+    "vessel": "SELECT * FROM vessels WHERE id = ?",
+    "berth": "SELECT * FROM berths WHERE id = ?",
+}
 
 
 def _get(conn: sqlite3.Connection, label: str, record_id: int) -> dict[str, object]:
-    # Table names come only from the closed allowlist above, never from input.
-    row = conn.execute(
-        f"SELECT * FROM {_TABLES[label]} WHERE id = ?", (record_id,)
-    ).fetchone()
+    row = conn.execute(_GET_QUERIES[label], (record_id,)).fetchone()
     found = row_dict(row)
     if found is None:
         raise NotFoundError(f"{label}_not_found", f"{label} {record_id} does not exist")
@@ -53,13 +54,9 @@ def create_customer(
     clean_email = require_email(email)
     clean_kind = require_choice(kind, "kind", CUSTOMER_KINDS)
     with write_transaction(conn):
-        clash = conn.execute(
-            "SELECT id FROM customers WHERE email = ?", (clean_email,)
-        ).fetchone()
+        clash = conn.execute("SELECT id FROM customers WHERE email = ?", (clean_email,)).fetchone()
         if clash:
-            raise ConflictError(
-                "duplicate_email", f"a customer already uses email {clean_email}"
-            )
+            raise ConflictError("duplicate_email", f"a customer already uses email {clean_email}")
         cur = conn.execute(
             "INSERT INTO customers (name, email, phone, kind, status, notes, created_at) "
             "VALUES (?, ?, ?, ?, 'active', ?, ?)",
@@ -117,9 +114,7 @@ def set_customer_status(
                     "customer_has_open_invoices",
                     f"customer {customer_id} has {open_invoices} unpaid invoice(s)",
                 )
-        conn.execute(
-            "UPDATE customers SET status = ? WHERE id = ?", (status, customer_id)
-        )
+        conn.execute("UPDATE customers SET status = ? WHERE id = ?", (status, customer_id))
         audit(conn, actor, "status", "customer", customer_id, status)
     return get_customer(conn, customer_id)
 
@@ -222,9 +217,7 @@ def create_berth(
         require_positive(value, field)
     require_non_negative(nightly_cents, "nightly_cents")
     with write_transaction(conn):
-        clash = conn.execute(
-            "SELECT id FROM berths WHERE code = ?", (clean_code,)
-        ).fetchone()
+        clash = conn.execute("SELECT id FROM berths WHERE code = ?", (clean_code,)).fetchone()
         if clash:
             raise ConflictError("duplicate_berth_code", f"berth code {clean_code} exists")
         cur = conn.execute(

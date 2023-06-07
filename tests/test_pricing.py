@@ -169,9 +169,7 @@ def test_quote_stay_refuses_bad_input() -> None:
     assert_code("invalid_amount", quote_stay, -1, JAN1, date(2026, 1, 8))
     assert_code("invalid_amount", quote_stay, True, JAN1, date(2026, 1, 8))
     assert_code("invalid_date", quote_stay, 10000, "2026-01-01", date(2026, 1, 8))
-    assert_code(
-        "invalid_date", quote_stay, 10000, datetime(2026, 1, 1), date(2026, 1, 8)
-    )
+    assert_code("invalid_date", quote_stay, 10000, datetime(2026, 1, 1), date(2026, 1, 8))
 
 
 # --- prorate_monthly -------------------------------------------------------

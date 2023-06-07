@@ -63,9 +63,7 @@ def occupancy_clashes(
         "AND start_date < ? AND ? < end_date ORDER BY start_date, id",
         (berth_id, exclude_reservation, end.isoformat(), start.isoformat()),
     ).fetchall()
-    clashes += [
-        f"reservation {r['id']} ({r['start_date']} to {r['end_date']})" for r in rows
-    ]
+    clashes += [f"reservation {r['id']} ({r['start_date']} to {r['end_date']})" for r in rows]
     rows = conn.execute(
         "SELECT id, start_date, end_date FROM contracts WHERE berth_id = ? "
         "AND status = 'active' AND id != ? "
@@ -109,9 +107,7 @@ def book_reservation(
         if vessel["status"] != "active":
             raise StateError("vessel_not_active", f"vessel {vessel_id} is {vessel['status']}")
         if berth["status"] != "available":
-            raise StateError(
-                "berth_not_available", f"berth {berth['code']} is {berth['status']}"
-            )
+            raise StateError("berth_not_available", f"berth {berth['code']} is {berth['status']}")
         insurance = vessel["insurance_expiry"]
         if insurance and str(insurance) < end_date.isoformat():
             raise StateError(
@@ -128,7 +124,11 @@ def book_reservation(
         )
         reservation_id = int(cur.lastrowid or 0)
         audit(
-            conn, actor, "book", "reservation", reservation_id,
+            conn,
+            actor,
+            "book",
+            "reservation",
+            reservation_id,
             f"berth {berth['code']} {start}..{end} quoted {quote.total_cents} cents",
         )
     return get_reservation(conn, reservation_id)
@@ -145,9 +145,7 @@ def get_reservation(conn: sqlite3.Connection, reservation_id: int) -> dict[str, 
     ).fetchone()
     found = row_dict(row)
     if found is None:
-        raise NotFoundError(
-            "reservation_not_found", f"reservation {reservation_id} does not exist"
-        )
+        raise NotFoundError("reservation_not_found", f"reservation {reservation_id} does not exist")
     return found
 
 
@@ -195,12 +193,9 @@ def transition_reservation(
         if current["status"] not in _TRANSITIONS[target]:
             raise StateError(
                 "invalid_reservation_transition",
-                f"reservation {reservation_id} is {current['status']}; "
-                f"cannot become {target}",
+                f"reservation {reservation_id} is {current['status']}; " f"cannot become {target}",
             )
-        conn.execute(
-            "UPDATE reservations SET status = ? WHERE id = ?", (target, reservation_id)
-        )
+        conn.execute("UPDATE reservations SET status = ? WHERE id = ?", (target, reservation_id))
         audit(conn, actor, target, "reservation", reservation_id)
     return get_reservation(conn, reservation_id)
 
@@ -280,12 +275,9 @@ def transition_contract(
                 parse_date(str(current["end_date"]), "end"),
                 exclude_contract=contract_id,
             )
-        conn.execute(
-            "UPDATE contracts SET status = ? WHERE id = ?", (target, contract_id)
-        )
+        conn.execute("UPDATE contracts SET status = ? WHERE id = ?", (target, contract_id))
         audit(conn, actor, target, "contract", contract_id)
     return get_contract(conn, contract_id)
-
 
 
 def list_contracts(

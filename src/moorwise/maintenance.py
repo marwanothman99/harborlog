@@ -63,9 +63,7 @@ class WorkOrderView:
 
     def __post_init__(self) -> None:
         if self.priority not in PRIORITY_WEIGHT:
-            raise ValidationError(
-                "invalid_priority", f"unknown priority: {self.priority!r}"
-            )
+            raise ValidationError("invalid_priority", f"unknown priority: {self.priority!r}")
         if self.status not in _KNOWN_STATUSES:
             raise ValidationError(
                 "invalid_work_order_status",
@@ -104,9 +102,7 @@ def urgency_score(order: WorkOrderView, today: date) -> int:
     return score
 
 
-def sort_queue(
-    orders: Iterable[WorkOrderView], today: date
-) -> list[WorkOrderView]:
+def sort_queue(orders: Iterable[WorkOrderView], today: date) -> list[WorkOrderView]:
     """Return open orders in the order they should be worked.
 
     ``done``/``cancelled`` orders are excluded.  The rest sort by
@@ -171,8 +167,7 @@ def sla_breaches(
         if isinstance(limit, bool) or limit < 0:
             raise ValidationError(
                 "invalid_sla_days",
-                f"SLA days for priority {order.priority!r} must be >= 0, "
-                f"got {limit!r}",
+                f"SLA days for priority {order.priority!r} must be >= 0, " f"got {limit!r}",
             )
         if (today - order.created).days > limit:
             breaches.append(order)

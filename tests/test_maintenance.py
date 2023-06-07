@@ -62,9 +62,7 @@ def test_work_order_validation(kwargs: dict[str, object], code: str) -> None:
     assert excinfo.value.code == code
 
 
-@pytest.mark.parametrize(
-    "status", ["open", "in_progress", "blocked", "done", "cancelled"]
-)
+@pytest.mark.parametrize("status", ["open", "in_progress", "blocked", "done", "cancelled"])
 def test_work_order_accepts_known_statuses(status: str) -> None:
     assert order(status=status, estimated_cents=0).status == status
 

@@ -36,9 +36,7 @@ def _lines(raw_lines: list[str]) -> list[tuple[str, int, int]]:
     return lines
 
 
-def dispatch(
-    conn: sqlite3.Connection, actor: str, args: argparse.Namespace
-) -> object:
+def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
     command = args.command
     action = args.action
     key = f"{command} {action}".strip()
@@ -46,16 +44,21 @@ def dispatch(
     if key == "init":
         return {"database": args.db, "integrity": "ok" if integrity_ok(conn) else "failed"}
     if key == "doctor":
-        tables = conn.execute(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
-        ).fetchone()[0]
+        tables = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").fetchone()[
+            0
+        ]
         return {"integrity": "ok" if integrity_ok(conn) else "failed", "tables": tables}
 
     if command == "customer":
         if action == "add":
             return registry.create_customer(
-                conn, actor, name=args.name, email=args.email,
-                phone=args.phone, kind=args.kind, notes=args.notes,
+                conn,
+                actor,
+                name=args.name,
+                email=args.email,
+                phone=args.phone,
+                kind=args.kind,
+                notes=args.notes,
             )
         if action == "list":
             return registry.list_customers(
@@ -69,25 +72,35 @@ def dispatch(
     if command == "vessel":
         if action == "add":
             return registry.create_vessel(
-                conn, actor, customer_id=args.customer_id, name=args.name,
-                registration=args.registration, vessel_type=args.type,
-                length_cm=args.length_cm, beam_cm=args.beam_cm,
-                draft_cm=args.draft_cm, insurance_expiry=args.insurance_expiry,
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                name=args.name,
+                registration=args.registration,
+                vessel_type=args.type,
+                length_cm=args.length_cm,
+                beam_cm=args.beam_cm,
+                draft_cm=args.draft_cm,
+                insurance_expiry=args.insurance_expiry,
             )
         if action == "list":
-            return registry.list_vessels(
-                conn, customer_id=args.customer_id, limit=args.limit
-            )
+            return registry.list_vessels(conn, customer_id=args.customer_id, limit=args.limit)
         if action == "show":
             return registry.get_vessel(conn, args.id)
 
     if command == "berth":
         if action == "add":
             return registry.create_berth(
-                conn, actor, code=args.code, pontoon=args.pontoon,
-                length_cm=args.length_cm, beam_cm=args.beam_cm,
-                draft_cm=args.draft_cm, nightly_cents=args.nightly_cents,
-                has_power=args.power, has_water=args.water,
+                conn,
+                actor,
+                code=args.code,
+                pontoon=args.pontoon,
+                length_cm=args.length_cm,
+                beam_cm=args.beam_cm,
+                draft_cm=args.draft_cm,
+                nightly_cents=args.nightly_cents,
+                has_power=args.power,
+                has_water=args.water,
             )
         if action == "list":
             return registry.list_berths(
@@ -101,13 +114,21 @@ def dispatch(
     if command == "reservation":
         if action == "book":
             return bookings.book_reservation(
-                conn, actor, vessel_id=args.vessel_id, berth_id=args.berth_id,
-                start=args.start, end=args.end,
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                berth_id=args.berth_id,
+                start=args.start,
+                end=args.end,
             )
         if action == "list":
             return bookings.list_reservations(
-                conn, berth_id=args.berth_id, status=args.status,
-                from_date=args.from_date, to_date=args.to_date, limit=args.limit,
+                conn,
+                berth_id=args.berth_id,
+                status=args.status,
+                from_date=args.from_date,
+                to_date=args.to_date,
+                limit=args.limit,
             )
         if action == "show":
             return bookings.get_reservation(conn, args.id)
@@ -123,9 +144,15 @@ def dispatch(
     if command == "contract":
         if action == "create":
             return bookings.create_contract(
-                conn, actor, vessel_id=args.vessel_id, berth_id=args.berth_id,
-                start=args.start, end=args.end, monthly_cents=args.monthly_cents,
-                deposit_cents=args.deposit_cents, activate=args.activate,
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                berth_id=args.berth_id,
+                start=args.start,
+                end=args.end,
+                monthly_cents=args.monthly_cents,
+                deposit_cents=args.deposit_cents,
+                activate=args.activate,
             )
         if action == "list":
             return bookings.list_contracts(conn, status=args.status, limit=args.limit)
@@ -138,13 +165,19 @@ def dispatch(
     if command == "invoice":
         if action == "create":
             return billing.create_invoice(
-                conn, actor, customer_id=args.customer_id, due_date=args.due,
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                due_date=args.due,
                 lines=_lines(args.line),
             )
         if action == "list":
             return billing.list_invoices(
-                conn, customer_id=args.customer_id, status=args.status,
-                overdue_as_of=args.overdue_as_of, limit=args.limit,
+                conn,
+                customer_id=args.customer_id,
+                status=args.status,
+                overdue_as_of=args.overdue_as_of,
+                limit=args.limit,
             )
         if action == "show":
             return billing.get_invoice(conn, args.id)
@@ -154,44 +187,69 @@ def dispatch(
             return billing.void_invoice(conn, actor, args.id, args.reason)
         if action == "pay":
             return billing.record_payment(
-                conn, actor, invoice_id=args.id, amount_cents=args.amount_cents,
-                method=args.method, received_date=args.date, reference=args.reference,
+                conn,
+                actor,
+                invoice_id=args.id,
+                amount_cents=args.amount_cents,
+                method=args.method,
+                received_date=args.date,
+                reference=args.reference,
             )
 
     if command == "meter" and action == "record":
         return billing.record_meter_reading(
-            conn, actor, berth_id=args.berth_id, utility=args.utility,
-            reading=args.reading, reading_date=args.date,
+            conn,
+            actor,
+            berth_id=args.berth_id,
+            utility=args.utility,
+            reading=args.reading,
+            reading_date=args.date,
         )
 
     if command == "work":
         if action == "create":
             return operations.create_work_order(
-                conn, actor, title=args.title, berth_id=args.berth_id,
-                vessel_id=args.vessel_id, description=args.description,
-                priority=args.priority, assignee=args.assignee,
-                due_date=args.due, estimated_cents=args.estimated_cents,
+                conn,
+                actor,
+                title=args.title,
+                berth_id=args.berth_id,
+                vessel_id=args.vessel_id,
+                description=args.description,
+                priority=args.priority,
+                assignee=args.assignee,
+                due_date=args.due,
+                estimated_cents=args.estimated_cents,
             )
         if action == "queue":
             return operations.work_queue(conn, date.today())
         if action == "show":
             return operations.get_work_order(conn, args.id)
         targets = {
-            "start": "in_progress", "block": "blocked", "reopen": "open",
-            "done": "done", "cancel": "cancelled",
+            "start": "in_progress",
+            "block": "blocked",
+            "reopen": "open",
+            "done": "done",
+            "cancel": "cancelled",
         }
         if action in targets:
             return operations.transition_work_order(
-                conn, actor, args.id, targets[action],
+                conn,
+                actor,
+                args.id,
+                targets[action],
                 actual_cents=args.actual_cents,
             )
 
     if command == "waitlist":
         if action == "join":
             return waitlist.join_waitlist(
-                conn, actor, vessel_id=args.vessel_id,
-                desired_start=args.start, desired_end=args.end,
-                needs_power=args.power, needs_water=args.water,
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                desired_start=args.start,
+                desired_end=args.end,
+                needs_power=args.power,
+                needs_water=args.water,
             )
         if action == "matches":
             return waitlist.waitlist_matches(conn, args.id)

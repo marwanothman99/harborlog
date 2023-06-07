@@ -57,9 +57,7 @@ def export_json(conn: sqlite3.Connection) -> str:
 
 def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[str, int]:
     if not isinstance(payload, dict) or payload.get("format") != "moorwise-export":
-        raise ValidationError(
-            "invalid_export_format", "input is not a moorwise-export document"
-        )
+        raise ValidationError("invalid_export_format", "input is not a moorwise-export document")
     tables = payload.get("tables")
     if not isinstance(tables, dict):
         raise ValidationError("invalid_export_format", "export has no tables object")
@@ -83,9 +81,7 @@ def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[s
         for table in TABLES:
             rows = tables.get(table, [])
             if not isinstance(rows, list):
-                raise ValidationError(
-                    "invalid_export_format", f"table {table} is not a list"
-                )
+                raise ValidationError("invalid_export_format", f"table {table} is not a list")
             columns = _columns(conn, table)
             for index, row in enumerate(rows):
                 if not isinstance(row, dict):
@@ -120,9 +116,7 @@ def import_json(conn: sqlite3.Connection, actor: str, text: str) -> dict[str, in
 def backup_database(conn: sqlite3.Connection, destination: str | Path) -> dict[str, object]:
     dest = Path(destination)
     if dest.exists():
-        raise EnvironmentProblem(
-            "backup_exists", f"backup destination already exists: {dest}"
-        )
+        raise EnvironmentProblem("backup_exists", f"backup destination already exists: {dest}")
     if not dest.parent.exists():
         raise EnvironmentProblem(
             "backup_directory_missing", f"backup directory does not exist: {dest.parent}"
@@ -157,9 +151,7 @@ def restore_database(source: str | Path, destination: str | Path) -> dict[str, o
     source_conn = connect(src)
     try:
         if not integrity_ok(source_conn):
-            raise EnvironmentProblem(
-                "backup_corrupt", f"backup {src} fails its integrity check"
-            )
+            raise EnvironmentProblem("backup_corrupt", f"backup {src} fails its integrity check")
         target = sqlite3.connect(str(dest))
         try:
             source_conn.backup(target)

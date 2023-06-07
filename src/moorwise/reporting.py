@@ -78,8 +78,7 @@ class InvoiceRow:
         if self.paid_cents > self.total_cents:
             raise ValidationError(
                 "paid_exceeds_total",
-                f"paid_cents={self.paid_cents} exceeds "
-                f"total_cents={self.total_cents}",
+                f"paid_cents={self.paid_cents} exceeds " f"total_cents={self.total_cents}",
             )
 
 
@@ -148,9 +147,7 @@ def revenue_by_month(rows: Iterable[InvoiceRow]) -> list[tuple[str, int]]:
     return sorted(totals.items())
 
 
-def top_customers(
-    rows: Iterable[InvoiceRow], limit: int = 5
-) -> list[tuple[int, str, int]]:
+def top_customers(rows: Iterable[InvoiceRow], limit: int = 5) -> list[tuple[int, str, int]]:
     """Return the ``limit`` customers with the most paid, in cents.
 
     Each entry is ``(customer_id, customer_name, paid_cents)`` summed
@@ -164,9 +161,7 @@ def top_customers(
     ``limit`` is a positive integer.
     """
     if isinstance(limit, bool) or limit <= 0:
-        raise ValidationError(
-            "invalid_limit", f"limit must be a positive integer, got {limit!r}"
-        )
+        raise ValidationError("invalid_limit", f"limit must be a positive integer, got {limit!r}")
     names: dict[int, str] = {}
     paid: dict[int, int] = {}
     for row in rows:

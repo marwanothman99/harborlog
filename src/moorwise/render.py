@@ -26,7 +26,7 @@ def render_text(payload: object) -> str:
         lines = []
         for key in sorted(payload):
             value = payload[key]
-            if isinstance(value, (dict, list)):
+            if isinstance(value, dict | list):
                 lines.append(f"{key}:")
                 lines.append(_indent(render_text(value)))
             else:
@@ -40,7 +40,7 @@ def _render_row(item: object) -> str:
         parts = [
             f"{key}={_scalar(value)}"
             for key, value in sorted(item.items())
-            if not isinstance(value, (dict, list))
+            if not isinstance(value, dict | list)
         ]
         return "  ".join(parts)
     return _scalar(item)
