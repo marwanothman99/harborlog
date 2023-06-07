@@ -286,3 +286,18 @@ def transition_contract(
         audit(conn, actor, target, "contract", contract_id)
     return get_contract(conn, contract_id)
 
+
+
+def list_contracts(
+    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
+) -> list[dict[str, object]]:
+    require_positive(limit, "limit")
+    if status:
+        require_choice(status, "status", CONTRACT_STATUSES)
+    rows = conn.execute(
+        "SELECT c.*, b.code AS berth_code, v.name AS vessel_name FROM contracts c "
+        "JOIN berths b ON b.id = c.berth_id JOIN vessels v ON v.id = c.vessel_id "
+        "WHERE (? = '' OR c.status = ?) ORDER BY c.start_date, c.id LIMIT ?",
+        (status, status, limit),
+    ).fetchall()
+    return [dict(row) for row in rows]

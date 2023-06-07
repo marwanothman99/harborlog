@@ -1,0 +1,113 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from moorwise.cli import main
+
+
+def run(db: Path, *argv: str, capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
+    code = main(["--db", str(db), *argv])
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def test_end_to_end_marina_day(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "marina.db"
+    code, out, _ = run(db, "init", capsys=capsys)
+    assert code == 0 and "integrity: ok" in out
+
+    code, out, _ = run(db, "--json", "customer", "add", "--name", "Ada Lovelace",
+                       "--email", "ada@example.com", capsys=capsys)
+    assert code == 0
+    assert json.loads(out)["id"] == 1
+
+    code, _, _ = run(db, "berth", "add", "--code", "A1", "--pontoon", "A",
+                     "--length-cm", "1200", "--beam-cm", "450", "--draft-cm", "250",
+                     "--nightly-cents", "4500", "--power", "--water", capsys=capsys)
+    assert code == 0
+    code, _, _ = run(db, "vessel", "add", "--customer-id", "1", "--name", "Analytical",
+                     "--registration", "REG-1", "--length-cm", "1000",
+                     "--beam-cm", "350", "--draft-cm", "180", capsys=capsys)
+    assert code == 0
+
+    code, out, _ = run(db, "--json", "reservation", "book", "--vessel-id", "1",
+                       "--berth-id", "1", "--start", "2027-01-10",
+                       "--end", "2027-01-17", capsys=capsys)
+    assert code == 0
+    assert json.loads(out)["quoted_cents"] == 29925
+
+    # Overlapping booking: negative answer, exit 1, typed code on stderr.
+    code, _, err = run(db, "reservation", "book", "--vessel-id", "1",
+                       "--berth-id", "1", "--start", "2027-01-15",
+                       "--end", "2027-01-20", capsys=capsys)
+    assert code == 1
+    assert "berth_occupied" in err
+
+    code, out, _ = run(db, "--json", "report", "occupancy", "--start", "2027-01-01",
+                       "--end", "2027-02-01", capsys=capsys)
+    assert code == 0
+    assert json.loads(out)["occupancy_basis_points"] == 2258  # 7 of 31 nights
+
+    code, out, _ = run(db, "--json", "invoice", "create", "--customer-id", "1",
+                       "--due", "2027-02-01", "--line", "Berthing:1:29925",
+                       capsys=capsys)
+    assert code == 0 and json.loads(out)["total_cents"] == 29925
+    assert run(db, "invoice", "issue", "1", "--date", "2027-01-17", capsys=capsys)[0] == 0
+    code, out, _ = run(db, "--json", "invoice", "pay", "1", "--amount-cents", "29925",
+                       "--method", "card", "--date", "2027-01-20", capsys=capsys)
+    assert code == 0 and json.loads(out)["status"] == "paid"
+
+    code, out, _ = run(db, "--json", "audit", "list", "--limit", "50", capsys=capsys)
+    actions = [row["action"] for row in json.loads(out)]
+    assert "book" in actions and "payment" in actions
+
+
+def test_exit_code_contract(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "marina.db"
+    run(db, "init", capsys=capsys)
+    # Not found -> 1
+    code, _, err = run(db, "customer", "show", "99", capsys=capsys)
+    assert code == 1 and "customer_not_found" in err
+    # Validation -> 2
+    code, _, err = run(db, "customer", "add", "--name", "X", "--email", "nope",
+                       capsys=capsys)
+    assert code == 2 and "invalid_email" in err
+    # JSON errors go to stderr as JSON.
+    code, out, err = run(db, "--json", "customer", "show", "99", capsys=capsys)
+    assert code == 1 and out == ""
+    assert json.loads(err)["error"] == "customer_not_found"
+
+
+def test_readme_quick_start_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Every command in the README quick start, verbatim, against a fresh db."""
+    db = tmp_path / "marina.db"
+    commands = [
+        ["init"],
+        ["customer", "add", "--name", "Ada Lovelace", "--email", "ada@example.com"],
+        ["berth", "add", "--code", "A1", "--pontoon", "A", "--length-cm", "1200",
+         "--beam-cm", "450", "--draft-cm", "250", "--nightly-cents", "4500"],
+        ["vessel", "add", "--customer-id", "1", "--name", "Analytical",
+         "--registration", "REG-1", "--length-cm", "1000", "--beam-cm", "350",
+         "--draft-cm", "180"],
+        ["reservation", "book", "--vessel-id", "1", "--berth-id", "1",
+         "--start", "2027-01-10", "--end", "2027-01-17"],
+        ["report", "occupancy", "--start", "2027-01-01", "--end", "2027-02-01"],
+    ]
+    for argv in commands:
+        code, _, err = run(db, *argv, capsys=capsys)
+        assert code == 0, f"{argv} failed: {err}"
+
+
+def test_export_import_via_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "marina.db"
+    run(db, "init", capsys=capsys)
+    run(db, "customer", "add", "--name", "Ada", "--email", "ada@example.com", capsys=capsys)
+    export_file = tmp_path / "export.json"
+    code, _, _ = run(db, "export", "--out", str(export_file), capsys=capsys)
+    assert code == 0 and export_file.exists()
+    fresh = tmp_path / "fresh.db"
+    run(fresh, "init", capsys=capsys)
+    code, out, _ = run(fresh, "--json", "import", str(export_file), capsys=capsys)
+    assert code == 0
+    assert json.loads(out)["imported"]["customers"] == 1
