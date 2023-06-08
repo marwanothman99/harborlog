@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    # Dependency freeze policy: nothing released after December 2024.
+    # Versions past the caps in pyproject.toml are ignored, not merged.
+    ignore:
+      - dependency-name: "*"
+        versions: [">=2025"]
