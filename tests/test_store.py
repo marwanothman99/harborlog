@@ -52,10 +52,10 @@ def test_write_transaction_rolls_back_on_error() -> None:
     conn = connect(":memory:")
     with pytest.raises(RuntimeError), write_transaction(conn):
         conn.execute(
-                "INSERT INTO customers (name, email, kind, status, created_at) "
-                "VALUES ('A', 'a@example.com', 'individual', 'active', 'now')"
-            )
-            raise RuntimeError("crash mid-write")
+            "INSERT INTO customers (name, email, kind, status, created_at) "
+            "VALUES ('A', 'a@example.com', 'individual', 'active', 'now')"
+        )
+        raise RuntimeError("crash mid-write")
     assert conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
 
 
@@ -63,11 +63,11 @@ def test_nested_transaction_joins_outer() -> None:
     conn = connect(":memory:")
     with pytest.raises(RuntimeError), write_transaction(conn):
         with write_transaction(conn):
-                conn.execute(
-                    "INSERT INTO customers (name, email, kind, status, created_at) "
-                    "VALUES ('A', 'a@example.com', 'individual', 'active', 'now')"
-                )
-            raise RuntimeError("outer fails after inner succeeded")
+            conn.execute(
+                "INSERT INTO customers (name, email, kind, status, created_at) "
+                "VALUES ('A', 'a@example.com', 'individual', 'active', 'now')"
+            )
+        raise RuntimeError("outer fails after inner succeeded")
     assert conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
 
 
