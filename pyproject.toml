@@ -25,7 +25,7 @@ dev = [
 ]
 
 [tool.uv]
-exclude-newer = "2024-12-31"
+exclude-newer = "2024-12-31T23:59:59Z"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/moorwise"]
@@ -56,4 +56,4 @@ branch = true
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 80
+fail_under = 93

@@ -41,5 +41,5 @@ uv run mypy
 ```
 
 Dependency policy: every library, direct and transitive, is capped at its
-last release line of December 2024 or earlier (`exclude-newer = "2024-12-31"`).
+last release line of December 2024 or earlier (`exclude-newer = "2024-12-31T23:59:59Z"`).
 See `SECURITY.md`.
