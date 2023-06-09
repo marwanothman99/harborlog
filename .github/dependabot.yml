@@ -4,8 +4,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Dependency freeze policy: nothing released after December 2024.
-    # Versions past the caps in pyproject.toml are ignored, not merged.
+    # Dependency freeze policy: every library stays on its last
+    # December-2024-or-earlier release line (see SECURITY.md).
     ignore:
-      - dependency-name: "*"
-        versions: [">=2025"]
+      - dependency-name: pytest
+        versions: [">=8.4"]
+      - dependency-name: coverage
+        versions: [">=7.7"]
+      - dependency-name: ruff
+        versions: [">=0.9"]
+      - dependency-name: mypy
+        versions: [">=1.15"]
+      - dependency-name: pip-audit
+        versions: [">=2.8"]
+      - dependency-name: hatchling
+        versions: [">=1.26"]
