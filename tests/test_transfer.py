@@ -1,0 +1,91 @@
+import json
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from moorwise.bookings import book_reservation
+from moorwise.errors import EnvironmentProblem, ValidationError
+from moorwise.registry import list_customers
+from moorwise.store import connect
+from moorwise.transfer import (
+    backup_database,
+    export_data,
+    export_json,
+    import_data,
+    import_json,
+    list_audit,
+    restore_database,
+)
+from tests.conftest import ACTOR
+
+
+def test_export_import_round_trip(seeded: sqlite3.Connection) -> None:
+    book_reservation(seeded, ACTOR, vessel_id=1, berth_id=1, start="2027-01-10", end="2027-01-17")
+    payload = export_json(seeded)
+    fresh = connect(":memory:")
+    counts = import_json(fresh, ACTOR, payload)
+    assert counts["customers"] == 1
+    assert counts["reservations"] == 1
+    assert list_customers(fresh)[0]["email"] == "ada@example.com"
+    # The import itself is audited in the new database.
+    actions = [row["action"] for row in list_audit(fresh)]
+    assert "import" in actions
+
+
+def test_import_refuses_nonempty_target(seeded: sqlite3.Connection) -> None:
+    payload = export_data(seeded)
+    with pytest.raises(ValidationError) as exc:
+        import_data(seeded, ACTOR, payload)
+    assert exc.value.code == "import_target_not_empty"
+
+
+def test_import_rejects_unknown_table_and_bad_rows(
+    seeded: sqlite3.Connection,
+) -> None:
+    payload = export_data(seeded)
+    tables = payload["tables"]
+    assert isinstance(tables, dict)
+    tables["secrets"] = []
+    with pytest.raises(ValidationError) as exc:
+        import_data(connect(":memory:"), ACTOR, payload)
+    assert exc.value.code == "unknown_export_table"
+
+    payload = export_data(seeded)
+    tables = payload["tables"]
+    assert isinstance(tables, dict)
+    tables["customers"][0]["nickname"] = "ada"
+    with pytest.raises(ValidationError) as exc:
+        import_data(connect(":memory:"), ACTOR, payload)
+    assert exc.value.code == "invalid_export_row"
+
+
+def test_import_rolls_back_whole_file_on_bad_row(
+    seeded: sqlite3.Connection,
+) -> None:
+    payload = json.loads(export_json(seeded))
+    payload["tables"]["vessels"][0]["customer_id"] = 999
+    fresh = connect(":memory:")
+    with pytest.raises(sqlite3.IntegrityError):
+        import_data(fresh, ACTOR, payload)
+    assert fresh.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
+
+
+def test_backup_and_restore(tmp_path: Path) -> None:
+    source = tmp_path / "marina.db"
+    conn = connect(source)
+    from moorwise.registry import create_customer
+
+    create_customer(conn, ACTOR, name="Ada", email="ada@example.com")
+    backup = tmp_path / "backup.db"
+    result = backup_database(conn, backup)
+    assert result["integrity"] == "ok"
+    conn.close()
+    with pytest.raises(EnvironmentProblem):
+        backup_database(connect(source), backup)
+    restored = tmp_path / "restored.db"
+    restore_database(backup, restored)
+    check = connect(restored)
+    assert list_customers(check)[0]["name"] == "Ada"
+    with pytest.raises(EnvironmentProblem):
+        restore_database(backup, restored)

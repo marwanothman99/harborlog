@@ -1,0 +1,175 @@
+"""Export, import, backup, and restore.
+
+Import is all-or-nothing: the whole file applies in one transaction, and an
+unknown table or column fails the import instead of being silently dropped.
+Backup uses SQLite's online backup API and verifies integrity before the
+file is handed back.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from pathlib import Path
+
+from moorwise import __version__
+from moorwise.errors import EnvironmentProblem, ValidationError
+from moorwise.store import audit, connect, integrity_ok, utc_now, write_transaction
+
+# Export order respects foreign keys on re-import.
+TABLES = (
+    "customers",
+    "vessels",
+    "berths",
+    "reservations",
+    "contracts",
+    "invoices",
+    "invoice_lines",
+    "payments",
+    "meter_readings",
+    "work_orders",
+    "waitlist",
+    "audit_log",
+)
+
+
+def _columns(conn: sqlite3.Connection, table: str) -> list[str]:
+    return [str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})")]
+
+
+def export_data(conn: sqlite3.Connection) -> dict[str, object]:
+    tables: dict[str, list[dict[str, object]]] = {}
+    for table in TABLES:
+        rows = conn.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()  # noqa: S608
+        tables[table] = [dict(row) for row in rows]
+    return {
+        "format": "moorwise-export",
+        "version": __version__,
+        "exported_at": utc_now(),
+        "tables": tables,
+    }
+
+
+def export_json(conn: sqlite3.Connection) -> str:
+    return json.dumps(export_data(conn), indent=2, sort_keys=True) + "\n"
+
+
+def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[str, int]:
+    if not isinstance(payload, dict) or payload.get("format") != "moorwise-export":
+        raise ValidationError("invalid_export_format", "input is not a moorwise-export document")
+    tables = payload.get("tables")
+    if not isinstance(tables, dict):
+        raise ValidationError("invalid_export_format", "export has no tables object")
+    unknown = sorted(set(tables) - set(TABLES))
+    if unknown:
+        raise ValidationError(
+            "unknown_export_table", f"unknown table(s) in export: {', '.join(unknown)}"
+        )
+    counts: dict[str, int] = {}
+    with write_transaction(conn):
+        existing = sum(
+            int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])  # noqa: S608
+            for table in TABLES
+            if table != "audit_log"
+        )
+        if existing:
+            raise ValidationError(
+                "import_target_not_empty",
+                "import requires an empty database; restore a backup to replace data",
+            )
+        for table in TABLES:
+            rows = tables.get(table, [])
+            if not isinstance(rows, list):
+                raise ValidationError("invalid_export_format", f"table {table} is not a list")
+            columns = _columns(conn, table)
+            for index, row in enumerate(rows):
+                if not isinstance(row, dict):
+                    raise ValidationError(
+                        "invalid_export_row", f"{table} row {index} is not an object"
+                    )
+                extra = sorted(set(row) - set(columns))
+                missing = sorted(set(columns) - set(row))
+                if extra or missing:
+                    raise ValidationError(
+                        "invalid_export_row",
+                        f"{table} row {index}: extra={extra} missing={missing}",
+                    )
+                placeholders = ", ".join("?" for _ in columns)
+                conn.execute(
+                    f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",  # noqa: S608
+                    [row[column] for column in columns],
+                )
+            counts[table] = len(rows)
+        audit(conn, actor, "import", "database", 0, f"{sum(counts.values())} rows")
+    return counts
+
+
+def import_json(conn: sqlite3.Connection, actor: str, text: str) -> dict[str, int]:
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValidationError("invalid_json", f"input is not valid JSON: {exc}") from exc
+    return import_data(conn, actor, payload)
+
+
+def backup_database(conn: sqlite3.Connection, destination: str | Path) -> dict[str, object]:
+    dest = Path(destination)
+    if dest.exists():
+        raise EnvironmentProblem("backup_exists", f"backup destination already exists: {dest}")
+    if not dest.parent.exists():
+        raise EnvironmentProblem(
+            "backup_directory_missing", f"backup directory does not exist: {dest.parent}"
+        )
+    target = sqlite3.connect(str(dest))
+    try:
+        conn.backup(target)
+    finally:
+        target.close()
+    os.chmod(dest, 0o600)
+    check = connect(dest)
+    try:
+        ok = integrity_ok(check)
+    finally:
+        check.close()
+    if not ok:
+        dest.unlink(missing_ok=True)
+        raise EnvironmentProblem("backup_corrupt", "backup failed its integrity check")
+    return {"path": str(dest), "bytes": dest.stat().st_size, "integrity": "ok"}
+
+
+def restore_database(source: str | Path, destination: str | Path) -> dict[str, object]:
+    src = Path(source)
+    dest = Path(destination)
+    if not src.exists():
+        raise EnvironmentProblem("backup_not_found", f"backup does not exist: {src}")
+    if dest.exists():
+        raise EnvironmentProblem(
+            "restore_target_exists",
+            f"restore target already exists: {dest}; move it aside first",
+        )
+    source_conn = connect(src)
+    try:
+        if not integrity_ok(source_conn):
+            raise EnvironmentProblem("backup_corrupt", f"backup {src} fails its integrity check")
+        target = sqlite3.connect(str(dest))
+        try:
+            source_conn.backup(target)
+        finally:
+            target.close()
+    finally:
+        source_conn.close()
+    os.chmod(dest, 0o600)
+    return {"path": str(dest), "bytes": dest.stat().st_size, "integrity": "ok"}
+
+
+def list_audit(
+    conn: sqlite3.Connection, *, entity: str = "", limit: int = 100
+) -> list[dict[str, object]]:
+    if limit <= 0:
+        raise ValidationError("not_positive", "limit must be a positive integer")
+    rows = conn.execute(
+        "SELECT * FROM audit_log WHERE (? = '' OR entity = ?) ORDER BY id DESC LIMIT ?",
+        (entity, entity, limit),
+    ).fetchall()
+    return [dict(row) for row in rows]
