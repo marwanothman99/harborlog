@@ -7,6 +7,7 @@ environment. Argparse itself exits 2 on malformed flags, which matches.
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 from collections.abc import Sequence
@@ -45,6 +46,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="database path (default: $MOORWISE_DB or moorwise.db)",
     )
     parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="log each command and its outcome to stderr",
+    )
     parser.add_argument(
         "--actor",
         default=os.environ.get("MOORWISE_ACTOR", "local-owner"),
@@ -238,13 +244,20 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    logger = logging.getLogger("moorwise.cli")
     try:
         conn = connect(args.db)
         try:
             payload = dispatch(conn, args.actor, args)
+            logger.info("command=%s action=%s outcome=ok", args.command, args.action)
         finally:
             conn.close()
     except MoorwiseError as exc:
+        logger.info("command=%s action=%s outcome=%s", args.command, args.action, exc.code)
         if args.json:
             print(render_json(exc.as_dict()), file=sys.stderr)
         else:
