@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+
+- Formatting gate: the CLI sweep test now passes `ruff format --check`.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
