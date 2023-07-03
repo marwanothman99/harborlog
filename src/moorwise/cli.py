@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import sqlite3
 import sys
 from collections.abc import Sequence
 
@@ -263,6 +264,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             print(f"error [{exc.code}]: {exc.message}", file=sys.stderr)
         return exc.exit_status
+    except sqlite3.Error as exc:
+        # Constraint and integrity failures are unusable input, not crashes:
+        # they leave through the same typed contract as validation errors.
+        logger.info("command=%s action=%s outcome=db_error", args.command, args.action)
+        if args.json:
+            print(
+                render_json({"error": "db_error", "message": str(exc)}),
+                file=sys.stderr,
+            )
+        else:
+            print(f"error [db_error]: {exc}", file=sys.stderr)
+        return 2
     except OSError as exc:
         print(f"error [io_error]: {exc}", file=sys.stderr)
         return 2

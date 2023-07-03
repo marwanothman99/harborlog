@@ -7,6 +7,7 @@ errors; the CLI maps them to the documented exit statuses.
 from __future__ import annotations
 
 import argparse
+import os
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -14,6 +15,8 @@ from pathlib import Path
 from moorwise import billing, bookings, operations, registry, transfer, waitlist
 from moorwise.errors import ValidationError
 from moorwise.store import integrity_ok
+
+MAX_IMPORT_BYTES = 64 * 1024 * 1024
 
 
 def _lines(raw_lines: list[str]) -> list[tuple[str, int, int]]:
@@ -265,11 +268,22 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
     if key == "export":
         text = transfer.export_json(conn)
         if args.out:
-            Path(args.out).write_text(text, encoding="utf-8")
+            out_path = Path(args.out)
+            out_path.write_text(text, encoding="utf-8")
+            # The export holds customer contact details and payment history,
+            # so it gets the same 0600 treatment as the database itself.
+            os.chmod(out_path, 0o600)
             return {"exported_to": args.out, "bytes": len(text.encode())}
         return transfer.export_data(conn)
     if key == "import":
-        text = Path(args.file).read_text(encoding="utf-8")
+        import_path = Path(args.file)
+        if import_path.stat().st_size > MAX_IMPORT_BYTES:
+            raise ValidationError(
+                "import_too_large",
+                f"import file exceeds {MAX_IMPORT_BYTES} bytes; "
+                "restore a backup for data at that scale",
+            )
+        text = import_path.read_text(encoding="utf-8")
         return {"imported": transfer.import_json(conn, actor, text)}
     if key == "backup":
         return transfer.backup_database(conn, args.destination)

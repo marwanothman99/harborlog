@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date
+from datetime import date
 
 from moorwise.errors import ConflictError, NotFoundError, StateError
 from moorwise.store import audit, row_dict, utc_now, write_transaction
@@ -268,8 +269,8 @@ def set_berth_status(
         if status != "available":
             active = conn.execute(
                 "SELECT COUNT(*) FROM reservations WHERE berth_id = ? "
-                "AND status IN ('booked', 'checked_in') AND end_date > date('now')",
-                (berth_id,),
+                "AND status IN ('booked', 'checked_in') AND end_date > ?",
+                (berth_id, date.today().isoformat()),
             ).fetchone()[0]
             if active:
                 raise StateError(

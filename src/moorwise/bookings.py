@@ -120,7 +120,8 @@ def book_reservation(
         cur = conn.execute(
             "INSERT INTO reservations (vessel_id, berth_id, start_date, end_date, "
             "status, quoted_cents, created_at) VALUES (?, ?, ?, ?, 'booked', ?, ?)",
-            (vessel_id, berth_id, start, end, quote.total_cents, utc_now()),
+            (vessel_id, berth_id, start_date.isoformat(), end_date.isoformat(),
+                quote.total_cents, utc_now()),
         )
         reservation_id = int(cur.lastrowid or 0)
         audit(
@@ -228,7 +229,8 @@ def create_contract(
             "INSERT INTO contracts (vessel_id, berth_id, start_date, end_date, "
             "monthly_cents, deposit_cents, status, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (vessel_id, berth_id, start, end, monthly_cents, deposit_cents, status, utc_now()),
+            (vessel_id, berth_id, start_date.isoformat(), end_date.isoformat(),
+                monthly_cents, deposit_cents, status, utc_now()),
         )
         contract_id = int(cur.lastrowid or 0)
         audit(conn, actor, "create", "contract", contract_id, status)
