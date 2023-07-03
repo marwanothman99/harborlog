@@ -242,3 +242,16 @@ def test_export_import_via_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str
     code, out, _ = run(fresh, "--json", "import", str(export_file), capsys=capsys)
     assert code == 0
     assert json.loads(out)["imported"]["customers"] == 1
+
+
+def test_verbose_logging_goes_to_stderr(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    import logging
+
+    db = tmp_path / "marina.db"
+    with caplog.at_level(logging.INFO, logger="moorwise.cli"):
+        code = main(["--db", str(db), "--verbose", "init"])
+    capsys.readouterr()
+    assert code == 0
+    assert any("command=init" in record.message for record in caplog.records)
