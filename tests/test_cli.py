@@ -268,9 +268,16 @@ def test_import_integrity_failure_is_typed_exit_2(
     payload = json.loads(export_file.read_text(encoding="utf-8"))
     payload["tables"]["vessels"] = [
         {
-            "id": 1, "customer_id": 999, "name": "Ghost", "registration": "REG-X",
-            "vessel_type": "sail", "length_cm": 500, "beam_cm": 200,
-            "draft_cm": 100, "insurance_expiry": None, "status": "active",
+            "id": 1,
+            "customer_id": 999,
+            "name": "Ghost",
+            "registration": "REG-X",
+            "vessel_type": "sail",
+            "length_cm": 500,
+            "beam_cm": 200,
+            "draft_cm": 100,
+            "insurance_expiry": None,
+            "status": "active",
             "created_at": "2026-12-22T00:00:00Z",
         }
     ]
