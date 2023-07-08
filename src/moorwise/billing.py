@@ -7,6 +7,7 @@ partial -> paid, recomputed inside the payment transaction.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import date
 
@@ -195,19 +196,47 @@ def list_invoices(
     overdue_as_of: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
+    """Invoices with totals and lines, in two queries regardless of count."""
     require_positive(limit, "limit")
     if status:
         require_choice(status, "status", INVOICE_STATUSES)
     if overdue_as_of:
         parse_date(overdue_as_of, "overdue_as_of")
     rows = conn.execute(
-        "SELECT i.id FROM invoices i WHERE (? = 0 OR i.customer_id = ?) "
+        "SELECT i.*, c.name AS customer_name, "
+        "COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines "
+        "WHERE invoice_id = i.id), 0) AS total_cents, "
+        "COALESCE((SELECT SUM(amount_cents) FROM payments "
+        "WHERE invoice_id = i.id), 0) AS paid_cents "
+        "FROM invoices i JOIN customers c ON c.id = i.customer_id "
+        "WHERE (? = 0 OR i.customer_id = ?) "
         "AND (? = '' OR i.status = ?) "
         "AND (? = '' OR (i.status IN ('issued', 'partial') AND i.due_date < ?)) "
         "ORDER BY i.due_date, i.id LIMIT ?",
         (customer_id, customer_id, status, status, overdue_as_of, overdue_as_of, limit),
     ).fetchall()
-    return [get_invoice(conn, int(row[0])) for row in rows]
+    invoices: list[dict[str, object]] = []
+    for row in rows:
+        invoice = dict(row)
+        total = int(str(invoice["total_cents"]))
+        paid = int(str(invoice["paid_cents"]))
+        invoice["balance_cents"] = 0 if invoice["status"] == "void" else total - paid
+        invoice["lines"] = []
+        invoices.append(invoice)
+    if invoices:
+        ids = [int(str(invoice["id"])) for invoice in invoices]
+        by_id = {int(str(invoice["id"])): invoice for invoice in invoices}
+        for line in conn.execute(
+            "SELECT * FROM invoice_lines WHERE invoice_id IN "
+            "(SELECT value FROM json_each(?)) ORDER BY id",
+            (json.dumps(ids),),
+        ).fetchall():
+            line_dict = dict(line)
+            owner = by_id[int(str(line_dict["invoice_id"]))]
+            owner_lines = owner["lines"]
+            assert isinstance(owner_lines, list)
+            owner_lines.append(line_dict)
+    return invoices
 
 
 def record_meter_reading(
