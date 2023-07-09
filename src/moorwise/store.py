@@ -177,6 +177,15 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX audit_entity ON audit_log (entity, entity_id);
         """,
     ),
+    (
+        5,
+        """
+        ALTER TABLE reservations ADD COLUMN deposit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (deposit_cents >= 0);
+        ALTER TABLE work_orders ADD COLUMN recurrence_days INTEGER
+            CHECK (recurrence_days > 0);
+        """,
+    ),
 )
 
 

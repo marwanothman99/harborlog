@@ -11,9 +11,9 @@ import sqlite3
 from datetime import date
 
 from moorwise.errors import ConflictError, NotFoundError, StateError
-from moorwise.pricing import quote_stay
+from moorwise.pricing import deposit_due, quote_stay
 from moorwise.registry import get_berth, get_vessel
-from moorwise.scheduling import Dimensions, berth_fits
+from moorwise.scheduling import Booking, Dimensions, berth_fits, next_available
 from moorwise.store import audit, row_dict, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
@@ -26,6 +26,7 @@ from moorwise.validate import (
 RESERVATION_STATUSES = ("booked", "checked_in", "completed", "cancelled", "no_show")
 ACTIVE_RESERVATIONS = ("booked", "checked_in")
 CONTRACT_STATUSES = ("draft", "active", "ended", "terminated")
+DEPOSIT_PERCENT = 20
 
 
 def vessel_dimensions(record: dict[str, object]) -> Dimensions:
@@ -117,15 +118,18 @@ def book_reservation(
         _check_fit(vessel, berth)
         _require_free(conn, berth, start_date, end_date)
         quote = quote_stay(int(str(berth["nightly_cents"])), start_date, end_date)
+        deposit = deposit_due(quote.total_cents, DEPOSIT_PERCENT)
         cur = conn.execute(
             "INSERT INTO reservations (vessel_id, berth_id, start_date, end_date, "
-            "status, quoted_cents, created_at) VALUES (?, ?, ?, ?, 'booked', ?, ?)",
+            "status, quoted_cents, deposit_cents, created_at) "
+            "VALUES (?, ?, ?, ?, 'booked', ?, ?, ?)",
             (
                 vessel_id,
                 berth_id,
                 start_date.isoformat(),
                 end_date.isoformat(),
                 quote.total_cents,
+                deposit,
                 utc_now(),
             ),
         )
@@ -309,3 +313,47 @@ def list_contracts(
         (status, status, limit),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+def berth_availability(
+    conn: sqlite3.Connection, berth_id: int, earliest: str, nights: int
+) -> dict[str, object]:
+    """First free window of ``nights`` nights on a berth, from ``earliest``."""
+    berth = get_berth(conn, berth_id)
+    start = parse_date(earliest, "earliest")
+    require_positive(nights, "nights")
+    bookings: list[Booking] = []
+    for row in conn.execute(
+        "SELECT id, start_date, end_date FROM reservations WHERE berth_id = ? "
+        "AND status IN ('booked', 'checked_in')",
+        (berth_id,),
+    ).fetchall():
+        bookings.append(
+            Booking(
+                booking_id=int(row[0]),
+                berth_id=berth_id,
+                start=parse_date(str(row[1]), "start_date"),
+                end=parse_date(str(row[2]), "end_date"),
+            )
+        )
+    for row in conn.execute(
+        "SELECT id, start_date, end_date FROM contracts WHERE berth_id = ? "
+        "AND status = 'active'",
+        (berth_id,),
+    ).fetchall():
+        bookings.append(
+            Booking(
+                booking_id=1_000_000_000 + int(row[0]),
+                berth_id=berth_id,
+                start=parse_date(str(row[1]), "start_date"),
+                end=parse_date(str(row[2]), "end_date"),
+            )
+        )
+    first = next_available(bookings, berth_id, start, nights)
+    return {
+        "berth_id": berth_id,
+        "berth_code": berth["code"],
+        "earliest": earliest,
+        "nights": nights,
+        "first_available": first.isoformat() if first else None,
+    }

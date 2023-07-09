@@ -12,6 +12,7 @@ import sqlite3
 from datetime import date
 
 from moorwise.errors import ConflictError, NotFoundError, StateError
+from moorwise.pricing import apply_tax
 from moorwise.registry import get_berth, get_customer
 from moorwise.store import audit, row_dict, utc_now, write_transaction
 from moorwise.validate import (
@@ -72,6 +73,7 @@ def create_invoice(
     customer_id: int,
     due_date: str,
     lines: list[tuple[str, int, int]],
+    tax_basis_points: int = 0,
 ) -> dict[str, object]:
     """Create a draft invoice. ``lines`` are (description, quantity, unit_cents)."""
     parse_date(due_date, "due_date")
@@ -86,6 +88,11 @@ def create_invoice(
                 require_non_negative(unit_cents, "unit_cents"),
             )
         )
+    if tax_basis_points:
+        subtotal = sum(quantity * unit for _, quantity, unit in clean_lines)
+        tax = apply_tax(subtotal, tax_basis_points)
+        if tax.tax_cents:
+            clean_lines.append(("Tax", 1, tax.tax_cents))
     with write_transaction(conn):
         get_customer(conn, customer_id)
         cur = conn.execute(
@@ -225,17 +232,16 @@ def list_invoices(
         invoices.append(invoice)
     if invoices:
         ids = [int(str(invoice["id"])) for invoice in invoices]
-        by_id = {int(str(invoice["id"])): invoice for invoice in invoices}
+        lines_by_invoice: dict[int, list[dict[str, object]]] = {i: [] for i in ids}
         for line in conn.execute(
             "SELECT * FROM invoice_lines WHERE invoice_id IN "
             "(SELECT value FROM json_each(?)) ORDER BY id",
             (json.dumps(ids),),
         ).fetchall():
             line_dict = dict(line)
-            owner = by_id[int(str(line_dict["invoice_id"]))]
-            owner_lines = owner["lines"]
-            assert isinstance(owner_lines, list)
-            owner_lines.append(line_dict)
+            lines_by_invoice[int(str(line_dict["invoice_id"]))].append(line_dict)
+        for invoice in invoices:
+            invoice["lines"] = lines_by_invoice[int(str(invoice["id"]))]
     return invoices
 
 
@@ -281,13 +287,17 @@ def record_meter_reading(
         )
         reading_id = int(cur.lastrowid or 0)
         audit(conn, actor, "meter", "berth", berth_id, f"{utility}={reading}")
+    consumption = reading - int(previous[0]) if previous else None
     return {
         "id": reading_id,
         "berth_id": berth_id,
         "utility": utility,
         "reading": reading,
         "reading_date": reading_date,
-        "consumption": reading - int(previous[0]) if previous else None,
+        "consumption": consumption,
+        "charge_cents": (
+            utility_charge_cents(utility, consumption) if consumption is not None else None
+        ),
     }
 
 
