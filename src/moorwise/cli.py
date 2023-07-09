@@ -115,6 +115,10 @@ def build_parser() -> argparse.ArgumentParser:
     status = berth.add_parser("status", help="set berth status")
     status.add_argument("id", type=int)
     status.add_argument("status", choices=["available", "maintenance", "closed"])
+    availability = berth.add_parser("availability", help="first free window on a berth")
+    availability.add_argument("id", type=int)
+    availability.add_argument("--earliest", required=True)
+    availability.add_argument("--nights", type=int, required=True)
 
     reservation = _actions(_sub(commands, "reservation", "reservations"))
     book = reservation.add_parser("book", help="book a berth for a vessel")
@@ -151,6 +155,12 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("activate", "end", "terminate"):
         item = contract.add_parser(name, help=f"{name} a contract")
         item.add_argument("id", type=int)
+    bill = contract.add_parser("invoice", help="invoice one contract period")
+    bill.add_argument("id", type=int)
+    bill.add_argument("--period-start", required=True)
+    bill.add_argument("--period-end", required=True)
+    bill.add_argument("--due", required=True)
+    bill.add_argument("--include-deposit", action="store_true")
 
     invoice = _actions(_sub(commands, "invoice", "invoices and payments"))
     create = invoice.add_parser("create", help="create a draft invoice")
@@ -162,6 +172,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="'description:quantity:unit_cents', repeatable",
     )
+    create.add_argument("--tax-basis-points", type=int, default=0)
     listing = invoice.add_parser("list", help="list invoices")
     listing.add_argument("--customer-id", type=int, default=0)
     listing.add_argument("--status", default="")
@@ -177,10 +188,21 @@ def build_parser() -> argparse.ArgumentParser:
     void.add_argument("--reason", required=True)
     pay = invoice.add_parser("pay", help="record a payment")
     pay.add_argument("id", type=int)
-    pay.add_argument("--amount-cents", type=int, required=True)
+    pay.add_argument("--amount-cents", type=int, default=0)
+    pay.add_argument("--amount", default="", help="money amount such as 12.34 or $1,234.56")
     pay.add_argument("--method", required=True, choices=["card", "transfer", "cash", "other"])
     pay.add_argument("--date", required=True)
     pay.add_argument("--reference", default="")
+
+    late = invoice.add_parser("late-fee", help="invoice the late fee on an overdue invoice")
+    late.add_argument("id", type=int)
+    late.add_argument("--monthly-basis-points", type=int, default=150)
+    late.add_argument("--grace-days", type=int, default=5)
+    split = invoice.add_parser("split", help="split a draft invoice across customers")
+    split.add_argument("id", type=int)
+    split.add_argument("--customer-id", type=int, action="append", required=True)
+    split.add_argument("--weight", type=int, action="append", required=True)
+    split.add_argument("--due", required=True)
 
     meter = _actions(_sub(commands, "meter", "utility meters"))
     record = meter.add_parser("record", help="record a meter reading")
@@ -199,7 +221,10 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--assignee", default="")
     create.add_argument("--due", default="")
     create.add_argument("--estimated-cents", type=int, default=0)
+    create.add_argument("--recurrence-days", type=int, default=0)
     work.add_parser("queue", help="open work in urgency order")
+    work.add_parser("sla", help="work orders breaching their SLA")
+    work.add_parser("recurring", help="recurring work now due")
     show = work.add_parser("show", help="show one work order")
     show.add_argument("id", type=int)
     for name in ("start", "block", "reopen", "done", "cancel"):
@@ -223,6 +248,8 @@ def build_parser() -> argparse.ArgumentParser:
     occupancy.add_argument("--end", required=True)
     report.add_parser("arrears", help="unpaid balances by age")
     report.add_parser("revenue", help="paid revenue by month")
+    customers = report.add_parser("customers", help="top customers and collection rate")
+    customers.add_argument("--limit", type=int, default=5)
 
     export = _sub(commands, "export", "export all data as JSON")
     export.add_argument("--out", default="")

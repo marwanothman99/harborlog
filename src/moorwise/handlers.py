@@ -12,8 +12,17 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from moorwise import billing, bookings, operations, registry, transfer, waitlist
+from moorwise import (
+    billing,
+    bookings,
+    contract_billing,
+    operations,
+    registry,
+    transfer,
+    waitlist,
+)
 from moorwise.errors import ValidationError
+from moorwise.pricing import format_money, parse_money
 from moorwise.store import integrity_ok
 
 MAX_IMPORT_BYTES = 64 * 1024 * 1024
@@ -113,6 +122,8 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return registry.get_berth(conn, args.id)
         if action == "status":
             return registry.set_berth_status(conn, actor, args.id, args.status)
+        if action == "availability":
+            return bookings.berth_availability(conn, args.id, args.earliest, args.nights)
 
     if command == "reservation":
         if action == "book":
@@ -164,6 +175,16 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         targets = {"activate": "active", "end": "ended", "terminate": "terminated"}
         if action in targets:
             return bookings.transition_contract(conn, actor, args.id, targets[action])
+        if action == "invoice":
+            return contract_billing.invoice_from_contract(
+                conn,
+                actor,
+                contract_id=args.id,
+                period_start=args.period_start,
+                period_end=args.period_end,
+                due_date=args.due,
+                include_deposit=args.include_deposit,
+            )
 
     if command == "invoice":
         if action == "create":
@@ -189,14 +210,40 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         if action == "void":
             return billing.void_invoice(conn, actor, args.id, args.reason)
         if action == "pay":
-            return billing.record_payment(
+            if bool(args.amount) == bool(args.amount_cents):
+                raise ValidationError(
+                    "invalid_amount",
+                    "give exactly one of --amount-cents and --amount",
+                )
+            amount_cents = parse_money(args.amount) if args.amount else args.amount_cents
+            paid = billing.record_payment(
                 conn,
                 actor,
                 invoice_id=args.id,
-                amount_cents=args.amount_cents,
+                amount_cents=amount_cents,
                 method=args.method,
                 received_date=args.date,
                 reference=args.reference,
+            )
+            paid["paid"] = format_money(int(str(paid["paid_cents"])))
+            return paid
+        if action == "late-fee":
+            return contract_billing.invoice_late_fee(
+                conn,
+                actor,
+                invoice_id=args.id,
+                today=date.today(),
+                monthly_basis_points=args.monthly_basis_points,
+                grace_days=args.grace_days,
+            )
+        if action == "split":
+            return contract_billing.split_draft_invoice(
+                conn,
+                actor,
+                invoice_id=args.id,
+                customer_ids=args.customer_id,
+                weights=args.weight,
+                due_date=args.due,
             )
 
     if command == "meter" and action == "record":
@@ -225,6 +272,10 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             )
         if action == "queue":
             return operations.work_queue(conn, date.today())
+        if action == "sla":
+            return operations.sla_report(conn, date.today())
+        if action == "recurring":
+            return operations.recurring_report(conn, date.today())
         if action == "show":
             return operations.get_work_order(conn, args.id)
         targets = {
@@ -264,6 +315,8 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return operations.arrears_report(conn, date.today())
         if action == "revenue":
             return operations.revenue_report(conn)
+        if action == "customers":
+            return operations.customers_report(conn, limit=args.limit)
 
     if key == "export":
         text = transfer.export_json(conn)
