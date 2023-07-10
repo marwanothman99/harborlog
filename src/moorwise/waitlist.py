@@ -8,7 +8,7 @@ from moorwise.bookings import vessel_dimensions
 from moorwise.errors import NotFoundError
 from moorwise.registry import get_vessel
 from moorwise.scheduling import berth_fits
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.store import as_int, audit, row_dict, utc_now, write_transaction
 from moorwise.validate import parse_date, require_interval, require_positive
 
 WAITLIST_STATUSES = ("waiting", "offered", "placed", "withdrawn")
@@ -60,7 +60,7 @@ def waitlist_matches(conn: sqlite3.Connection, entry_id: int) -> list[dict[str, 
     the per-berth work after that is pure interval arithmetic.
     """
     entry = get_waitlist_entry(conn, entry_id)
-    vessel = get_vessel(conn, int(str(entry["vessel_id"])))
+    vessel = get_vessel(conn, as_int(entry["vessel_id"]))
     start = parse_date(str(entry["desired_start"]), "desired_start")
     end = parse_date(str(entry["desired_end"]), "desired_end")
     candidates = [
@@ -68,7 +68,7 @@ def waitlist_matches(conn: sqlite3.Connection, entry_id: int) -> list[dict[str, 
         for berth in conn.execute(
             "SELECT * FROM berths WHERE status = 'available' "
             "AND (? = 0 OR has_power = 1) AND (? = 0 OR has_water = 1) ORDER BY code",
-            (int(str(entry["needs_power"])), int(str(entry["needs_water"]))),
+            (as_int(entry["needs_power"]), as_int(entry["needs_water"])),
         ).fetchall()
         if berth_fits(vessel_dimensions(vessel), vessel_dimensions(dict(berth))).fits
     ]
@@ -83,4 +83,4 @@ def waitlist_matches(conn: sqlite3.Connection, entry_id: int) -> list[dict[str, 
         (end.isoformat(), start.isoformat(), end.isoformat(), start.isoformat()),
     ).fetchall():
         busy.add(int(row[0]))
-    return [c for c in candidates if int(str(c["id"])) not in busy]
+    return [c for c in candidates if as_int(c["id"]) not in busy]

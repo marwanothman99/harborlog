@@ -277,8 +277,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     logger = logging.getLogger("moorwise.cli")
+    read_only = args.command in {"doctor", "export", "report", "audit"} or args.action in {
+        "list",
+        "show",
+        "queue",
+        "sla",
+        "recurring",
+        "matches",
+        "availability",
+    }
     try:
-        conn = connect(args.db)
+        conn = connect(args.db, read_only=read_only)
         try:
             payload = dispatch(conn, args.actor, args)
             logger.info("command=%s action=%s outcome=ok", args.command, args.action)

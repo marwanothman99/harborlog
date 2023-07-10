@@ -14,7 +14,7 @@ from datetime import date
 from moorwise.errors import ConflictError, NotFoundError, StateError
 from moorwise.pricing import apply_tax
 from moorwise.registry import get_berth, get_customer
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.store import as_int, audit, row_dict, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -121,7 +121,7 @@ def issue_invoice(
                 "invoice_not_draft",
                 f"invoice {invoice_id} is {invoice['status']}; only drafts can be issued",
             )
-        if int(str(invoice["total_cents"])) <= 0:
+        if as_int(invoice["total_cents"]) <= 0:
             raise StateError("invoice_total_not_positive", "cannot issue a zero invoice")
         if issued_date > str(invoice["due_date"]):
             raise StateError("due_before_issue", "due date must not be before the issued date")
@@ -144,7 +144,7 @@ def void_invoice(
                 "invoice_cannot_be_voided",
                 f"invoice {invoice_id} is {invoice['status']}",
             )
-        if int(str(invoice["paid_cents"])) > 0:
+        if as_int(invoice["paid_cents"]) > 0:
             raise StateError(
                 "invoice_has_payments",
                 "an invoice with payments cannot be voided; refund first",
@@ -174,7 +174,7 @@ def record_payment(
                 "invoice_not_payable",
                 f"invoice {invoice_id} is {invoice['status']}; payments need issued/partial",
             )
-        balance = int(str(invoice["balance_cents"]))
+        balance = as_int(invoice["balance_cents"])
         if amount_cents > balance:
             raise ConflictError(
                 "overpayment",
@@ -225,13 +225,13 @@ def list_invoices(
     invoices: list[dict[str, object]] = []
     for row in rows:
         invoice = dict(row)
-        total = int(str(invoice["total_cents"]))
-        paid = int(str(invoice["paid_cents"]))
+        total = as_int(invoice["total_cents"])
+        paid = as_int(invoice["paid_cents"])
         invoice["balance_cents"] = 0 if invoice["status"] == "void" else total - paid
         invoice["lines"] = []
         invoices.append(invoice)
     if invoices:
-        ids = [int(str(invoice["id"])) for invoice in invoices]
+        ids = [as_int(invoice["id"]) for invoice in invoices]
         lines_by_invoice: dict[int, list[dict[str, object]]] = {i: [] for i in ids}
         for line in conn.execute(
             "SELECT * FROM invoice_lines WHERE invoice_id IN "
@@ -239,9 +239,9 @@ def list_invoices(
             (json.dumps(ids),),
         ).fetchall():
             line_dict = dict(line)
-            lines_by_invoice[int(str(line_dict["invoice_id"]))].append(line_dict)
+            lines_by_invoice[as_int(line_dict["invoice_id"])].append(line_dict)
         for invoice in invoices:
-            invoice["lines"] = lines_by_invoice[int(str(invoice["id"]))]
+            invoice["lines"] = lines_by_invoice[as_int(invoice["id"])]
     return invoices
 
 

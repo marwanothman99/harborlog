@@ -14,7 +14,7 @@ from moorwise.errors import ConflictError, NotFoundError, StateError
 from moorwise.pricing import deposit_due, quote_stay
 from moorwise.registry import get_berth, get_vessel
 from moorwise.scheduling import Booking, Dimensions, berth_fits, next_available
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.store import as_int, audit, row_dict, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -31,9 +31,9 @@ DEPOSIT_PERCENT = 20
 
 def vessel_dimensions(record: dict[str, object]) -> Dimensions:
     return Dimensions(
-        length_cm=int(str(record["length_cm"])),
-        beam_cm=int(str(record["beam_cm"])),
-        draft_cm=int(str(record["draft_cm"])),
+        length_cm=as_int(record["length_cm"]),
+        beam_cm=as_int(record["beam_cm"]),
+        draft_cm=as_int(record["draft_cm"]),
     )
 
 
@@ -82,7 +82,7 @@ def _require_free(
     end: date,
     **exclude: int,
 ) -> None:
-    clashes = occupancy_clashes(conn, int(str(berth["id"])), start, end, **exclude)
+    clashes = occupancy_clashes(conn, as_int(berth["id"]), start, end, **exclude)
     if clashes:
         raise ConflictError(
             "berth_occupied",
@@ -117,7 +117,7 @@ def book_reservation(
             )
         _check_fit(vessel, berth)
         _require_free(conn, berth, start_date, end_date)
-        quote = quote_stay(int(str(berth["nightly_cents"])), start_date, end_date)
+        quote = quote_stay(as_int(berth["nightly_cents"]), start_date, end_date)
         deposit = deposit_due(quote.total_cents, DEPOSIT_PERCENT)
         cur = conn.execute(
             "INSERT INTO reservations (vessel_id, berth_id, start_date, end_date, "
@@ -287,7 +287,7 @@ def transition_contract(
                 f"contract {contract_id} is {current['status']}; cannot become {target}",
             )
         if target == "active":
-            berth = get_berth(conn, int(str(current["berth_id"])))
+            berth = get_berth(conn, as_int(current["berth_id"]))
             _require_free(
                 conn,
                 berth,

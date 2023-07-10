@@ -15,7 +15,7 @@ from moorwise.bookings import get_contract
 from moorwise.errors import StateError
 from moorwise.pricing import late_fee, prorate_monthly, split_cents
 from moorwise.registry import get_customer
-from moorwise.store import write_transaction
+from moorwise.store import as_int, write_transaction
 from moorwise.validate import parse_date
 
 
@@ -46,7 +46,7 @@ def invoice_from_contract(
             f"period {period_start}..{period_end} is outside contract "
             f"{contract['start_date']}..{contract['end_date']}",
         )
-    amount = prorate_monthly(int(str(contract["monthly_cents"])), start, end)
+    amount = prorate_monthly(as_int(contract["monthly_cents"]), start, end)
     lines = [
         (
             f"Berth {contract['berth_code']} contract {contract_id} "
@@ -55,12 +55,12 @@ def invoice_from_contract(
             amount,
         )
     ]
-    if include_deposit and int(str(contract["deposit_cents"])):
-        lines.append(("Contract deposit", 1, int(str(contract["deposit_cents"]))))
+    if include_deposit and as_int(contract["deposit_cents"]):
+        lines.append(("Contract deposit", 1, as_int(contract["deposit_cents"])))
     return create_invoice(
         conn,
         actor,
-        customer_id=int(str(contract["customer_id"])),
+        customer_id=as_int(contract["customer_id"]),
         due_date=due_date,
         lines=lines,
     )
@@ -78,7 +78,7 @@ def invoice_late_fee(
     """Draft invoice for the late fee accrued on an overdue invoice."""
     invoice = get_invoice(conn, invoice_id)
     overdue = days_overdue(invoice, today)
-    fee = late_fee(int(str(invoice["balance_cents"])), overdue, monthly_basis_points, grace_days)
+    fee = late_fee(as_int(invoice["balance_cents"]), overdue, monthly_basis_points, grace_days)
     if fee <= 0:
         raise StateError(
             "no_late_fee_due",
@@ -88,7 +88,7 @@ def invoice_late_fee(
     return create_invoice(
         conn,
         actor,
-        customer_id=int(str(invoice["customer_id"])),
+        customer_id=as_int(invoice["customer_id"]),
         due_date=today.isoformat(),
         lines=[(f"Late fee on invoice {invoice_id} ({overdue} days overdue)", 1, fee)],
     )
@@ -113,7 +113,7 @@ def split_draft_invoice(
                 "invoice_not_draft",
                 f"invoice {invoice_id} is {invoice['status']}; only drafts can split",
             )
-        shares = split_cents(int(str(invoice["total_cents"])), weights)
+        shares = split_cents(as_int(invoice["total_cents"]), weights)
         for customer_id in customer_ids:
             get_customer(conn, customer_id)
         void_invoice(conn, actor, invoice_id, f"split across {len(customer_ids)} customers")

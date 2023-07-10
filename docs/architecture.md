@@ -10,6 +10,7 @@ registry.py   customers, vessels, berths
 bookings.py   reservations and contracts (shared occupancy check)
 waitlist.py   waitlist entries and berth matching
 billing.py    invoices, payments, utility meters
+contract_billing.py contract periods, late fees, invoice splits
 operations.py work orders and marina reports
 transfer.py   export/import, backup/restore, audit listing
 pricing.py    exact-cent money maths (pure)
@@ -32,7 +33,11 @@ errors.py     typed errors with stable codes and exit statuses
 - Every mutation writes an audit row in the same transaction.
 - Migrations are append-only and contiguity-checked; each applies atomically.
 - Import applies the whole file in one transaction into an empty database;
-  unknown tables or columns fail the import.
+  unknown tables or columns fail the import. Import files are size-bounded
+  and exports are written mode `0600`.
+- Read-only commands open the database with SQLite `mode=ro`: they never
+  create, migrate, or write. Database errors leave through the same typed
+  exit-code contract as validation errors, never as tracebacks.
 
 ## Data and egress
 

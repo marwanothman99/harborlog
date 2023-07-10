@@ -23,7 +23,7 @@ from moorwise import (
 )
 from moorwise.errors import ValidationError
 from moorwise.pricing import format_money, parse_money
-from moorwise.store import integrity_ok
+from moorwise.store import as_int, integrity_ok
 
 MAX_IMPORT_BYTES = 64 * 1024 * 1024
 
@@ -225,7 +225,7 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 received_date=args.date,
                 reference=args.reference,
             )
-            paid["paid"] = format_money(int(str(paid["paid_cents"])))
+            paid["paid"] = format_money(as_int(paid["paid_cents"]))
             return paid
         if action == "late-fee":
             return contract_billing.invoice_late_fee(

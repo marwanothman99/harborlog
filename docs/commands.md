@@ -15,7 +15,7 @@ wrong state), `2` unusable input or environment.
 
 - `customer add|list|show|status`
 - `vessel add|list|show`
-- `berth add|list|show|status`
+- `berth add|list|show|status|availability`
 
 Dimensions are centimetres. A vessel fits a berth when length and beam plus
 50 cm clearance fit, and draft fits exactly.
@@ -24,24 +24,31 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 
 - `reservation book|list|show|check-in|check-out|cancel|no-show`
   Interval `[start, end)`; the quote applies length-of-stay discounts
-  (5% at 7 nights, 10% at 14, 20% at 30). Insurance must cover the stay.
-- `contract create|list|show|activate|end|terminate`
+  (5% at 7 nights, 10% at 14, 20% at 30) and a 20% deposit is recorded.
+  Insurance must cover the stay.
+- `contract create|list|show|activate|end|terminate|invoice`
   Draft contracts do not block a berth; activation re-checks occupancy.
+  `contract invoice` bills one period, prorated by calendar month, with
+  `--include-deposit` for the first bill.
 - `waitlist join|matches`
 
 ## Billing
 
-- `invoice create|list|show|issue|void|pay`
-  Lines are `--line 'description:quantity:unit_cents'`, repeatable.
-  Overpayment is refused, never clamped.
+- `invoice create|list|show|issue|void|pay|late-fee|split`
+  Lines are `--line 'description:quantity:unit_cents'`, repeatable;
+  `--tax-basis-points` adds a tax line. Pay with `--amount-cents` or a
+  money string such as `--amount 12.34`. Overpayment is refused, never
+  clamped. `late-fee` invoices the fee accrued past the grace days;
+  `split` divides a draft across customers by weight.
 - `meter record` — electricity (38 cents/kWh) and water (210 cents/m3);
   readings that go backwards or repeat a date are refused.
 
 ## Operations
 
-- `work create|queue|show|start|block|reopen|done|cancel`
-  Closing requires `--actual-cents`.
-- `report occupancy|arrears|revenue`
+- `work create|queue|sla|recurring|show|start|block|reopen|done|cancel`
+  Closing requires `--actual-cents`. `--recurrence-days` on create makes
+  completed work reappear under `work recurring` when next due.
+- `report occupancy|arrears|revenue|customers`
 
 ## Data
 

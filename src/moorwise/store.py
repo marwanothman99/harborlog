@@ -193,7 +193,13 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def connect(path: str | Path) -> sqlite3.Connection:
+def connect(path: str | Path, *, read_only: bool = False) -> sqlite3.Connection:
+    """Open the database, migrating unless ``read_only``.
+
+    Read-only opens use SQLite's ``mode=ro`` URI: they never create the
+    file, never migrate, and cannot write, so reporting commands are safe
+    to run against a live marina database.
+    """
     db_path = Path(path)
     if str(path) != ":memory:":
         parent = db_path.parent
@@ -202,14 +208,24 @@ def connect(path: str | Path) -> sqlite3.Connection:
                 "db_directory_missing", f"database directory does not exist: {parent}"
             )
         existed = db_path.exists()
+        if read_only and not existed:
+            raise EnvironmentProblem(
+                "db_not_found",
+                f"database does not exist: {db_path}; run init first",
+            )
     else:
         existed = True
     try:
-        conn = sqlite3.connect(str(path), isolation_level=None)
+        if read_only and str(path) != ":memory:":
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, isolation_level=None)
+        else:
+            conn = sqlite3.connect(str(path), isolation_level=None)
     except sqlite3.Error as exc:
         raise EnvironmentProblem("db_unusable", f"cannot open database: {exc}") from exc
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    if read_only:
+        return conn
     conn.execute("PRAGMA journal_mode = WAL")
     if not existed and str(path) != ":memory:":
         os.chmod(db_path, 0o600)
@@ -285,3 +301,12 @@ def row_dict(row: sqlite3.Row | None) -> dict[str, object] | None:
 def integrity_ok(conn: sqlite3.Connection) -> bool:
     result = conn.execute("PRAGMA integrity_check").fetchone()
     return bool(result and result[0] == "ok")
+
+
+def as_int(value: object) -> int:
+    """Narrow a database value to int, failing loudly on anything else."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise EnvironmentProblem(
+            "corrupt_row", f"expected an integer column, got {type(value).__name__}"
+        )
+    return value
