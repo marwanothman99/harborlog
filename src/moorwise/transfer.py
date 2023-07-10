@@ -15,7 +15,7 @@ from pathlib import Path
 
 from moorwise import __version__
 from moorwise.errors import EnvironmentProblem, ValidationError
-from moorwise.store import audit, connect, integrity_ok, utc_now, write_transaction
+from moorwise.store import audit, connect, integrity_ok, rows_to_dicts, utc_now, write_transaction
 
 # Export order respects foreign keys on re-import.
 TABLES = (
@@ -172,4 +172,4 @@ def list_audit(
         "SELECT * FROM audit_log WHERE (? = '' OR entity = ?) ORDER BY id DESC LIMIT ?",
         (entity, entity, limit),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)

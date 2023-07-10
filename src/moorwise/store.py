@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from moorwise.errors import EnvironmentProblem
+from moorwise.errors import EnvironmentProblem, NotFoundError
 from moorwise.validate import require_actor
 
 # Append-only migrations. Never edit a shipped migration; add the next one.
@@ -310,3 +310,17 @@ def as_int(value: object) -> int:
             "corrupt_row", f"expected an integer column, got {type(value).__name__}"
         )
     return value
+
+
+def fetch_one(
+    conn: sqlite3.Connection, query: str, record_id: int, label: str
+) -> dict[str, object]:
+    """Fetch one row by id or raise the typed not-found error for ``label``."""
+    found = row_dict(conn.execute(query, (record_id,)).fetchone())
+    if found is None:
+        raise NotFoundError(f"{label}_not_found", f"{label} {record_id} does not exist")
+    return found
+
+
+def rows_to_dicts(rows: list[sqlite3.Row]) -> list[dict[str, object]]:
+    return [dict(row) for row in rows]

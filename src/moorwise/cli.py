@@ -30,6 +30,10 @@ def _sub(
     return parser
 
 
+def _id_argument(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("id", type=int)
+
+
 def _actions(
     parser: argparse.ArgumentParser,
 ) -> argparse._SubParsersAction:  # type: ignore[type-arg]
@@ -75,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--status", default="")
     listing.add_argument("--limit", type=int, default=500)
     show = customer.add_parser("show", help="show one customer")
-    show.add_argument("id", type=int)
+    _id_argument(show)
     status = customer.add_parser("status", help="set customer status")
     status.add_argument("id", type=int)
     status.add_argument("status", choices=["active", "suspended", "closed"])
@@ -94,7 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--customer-id", type=int, default=0)
     listing.add_argument("--limit", type=int, default=500)
     show = vessel.add_parser("show", help="show one vessel")
-    show.add_argument("id", type=int)
+    _id_argument(show)
 
     berth = _actions(_sub(commands, "berth", "berths"))
     add = berth.add_parser("add", help="add a berth")
@@ -111,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--status", default="")
     listing.add_argument("--limit", type=int, default=500)
     show = berth.add_parser("show", help="show one berth")
-    show.add_argument("id", type=int)
+    _id_argument(show)
     status = berth.add_parser("status", help="set berth status")
     status.add_argument("id", type=int)
     status.add_argument("status", choices=["available", "maintenance", "closed"])
@@ -133,7 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--to-date", default="")
     listing.add_argument("--limit", type=int, default=500)
     show = reservation.add_parser("show", help="show one reservation")
-    show.add_argument("id", type=int)
+    _id_argument(show)
     for name in ("check-in", "check-out", "cancel", "no-show"):
         item = reservation.add_parser(name, help=f"mark reservation {name}")
         item.add_argument("id", type=int)
@@ -151,7 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--status", default="")
     listing.add_argument("--limit", type=int, default=500)
     show = contract.add_parser("show", help="show one contract")
-    show.add_argument("id", type=int)
+    _id_argument(show)
     for name in ("activate", "end", "terminate"):
         item = contract.add_parser(name, help=f"{name} a contract")
         item.add_argument("id", type=int)
@@ -179,7 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     listing.add_argument("--overdue-as-of", default="")
     listing.add_argument("--limit", type=int, default=500)
     show = invoice.add_parser("show", help="show one invoice")
-    show.add_argument("id", type=int)
+    _id_argument(show)
     issue = invoice.add_parser("issue", help="issue a draft invoice")
     issue.add_argument("id", type=int)
     issue.add_argument("--date", required=True)
@@ -226,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
     work.add_parser("sla", help="work orders breaching their SLA")
     work.add_parser("recurring", help="recurring work now due")
     show = work.add_parser("show", help="show one work order")
-    show.add_argument("id", type=int)
+    _id_argument(show)
     for name in ("start", "block", "reopen", "done", "cancel"):
         item = work.add_parser(name, help=f"mark work order {name}")
         item.add_argument("id", type=int)

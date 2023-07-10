@@ -10,11 +10,11 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise.errors import ConflictError, NotFoundError, StateError
+from moorwise.errors import ConflictError, StateError
 from moorwise.pricing import deposit_due, quote_stay
 from moorwise.registry import get_berth, get_vessel
 from moorwise.scheduling import Booking, Dimensions, berth_fits, next_available
-from moorwise.store import as_int, audit, row_dict, utc_now, write_transaction
+from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -147,17 +147,15 @@ def book_reservation(
 
 def get_reservation(conn: sqlite3.Connection, reservation_id: int) -> dict[str, object]:
     require_positive(reservation_id, "reservation_id")
-    row = conn.execute(
+    return fetch_one(
+        conn,
         "SELECT r.*, b.code AS berth_code, v.name AS vessel_name, "
         "v.customer_id AS customer_id FROM reservations r "
         "JOIN berths b ON b.id = r.berth_id JOIN vessels v ON v.id = r.vessel_id "
         "WHERE r.id = ?",
-        (reservation_id,),
-    ).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("reservation_not_found", f"reservation {reservation_id} does not exist")
-    return found
+        reservation_id,
+        "reservation",
+    )
 
 
 def list_reservations(
@@ -184,7 +182,7 @@ def list_reservations(
         "ORDER BY r.start_date, r.id LIMIT ?",
         (berth_id, berth_id, status, status, from_date, from_date, to_date, to_date, limit),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)
 
 
 _TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -257,17 +255,15 @@ def create_contract(
 
 def get_contract(conn: sqlite3.Connection, contract_id: int) -> dict[str, object]:
     require_positive(contract_id, "contract_id")
-    row = conn.execute(
+    return fetch_one(
+        conn,
         "SELECT c.*, b.code AS berth_code, v.name AS vessel_name, "
         "v.customer_id AS customer_id FROM contracts c "
         "JOIN berths b ON b.id = c.berth_id JOIN vessels v ON v.id = c.vessel_id "
         "WHERE c.id = ?",
-        (contract_id,),
-    ).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("contract_not_found", f"contract {contract_id} does not exist")
-    return found
+        contract_id,
+        "contract",
+    )
 
 
 def transition_contract(
@@ -312,7 +308,7 @@ def list_contracts(
         "WHERE (? = '' OR c.status = ?) ORDER BY c.start_date, c.id LIMIT ?",
         (status, status, limit),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)
 
 
 def berth_availability(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise.errors import NotFoundError, StateError
+from moorwise.errors import StateError
 from moorwise.maintenance import (
     Priority,
     WorkOrderView,
@@ -22,7 +22,7 @@ from moorwise.reporting import (
     top_customers,
 )
 from moorwise.scheduling import Booking, occupancy_basis_points
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.store import audit, fetch_one, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -89,11 +89,7 @@ def create_work_order(
 
 def get_work_order(conn: sqlite3.Connection, order_id: int) -> dict[str, object]:
     require_positive(order_id, "work_order_id")
-    row = conn.execute("SELECT * FROM work_orders WHERE id = ?", (order_id,)).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("work_order_not_found", f"work order {order_id} does not exist")
-    return found
+    return fetch_one(conn, "SELECT * FROM work_orders WHERE id = ?", order_id, "work_order")
 
 
 def transition_work_order(

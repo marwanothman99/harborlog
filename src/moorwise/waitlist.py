@@ -5,10 +5,9 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise.bookings import vessel_dimensions
-from moorwise.errors import NotFoundError
 from moorwise.registry import get_vessel
 from moorwise.scheduling import berth_fits
-from moorwise.store import as_int, audit, row_dict, utc_now, write_transaction
+from moorwise.store import as_int, audit, fetch_one, utc_now, write_transaction
 from moorwise.validate import parse_date, require_interval, require_positive
 
 WAITLIST_STATUSES = ("waiting", "offered", "placed", "withdrawn")
@@ -42,15 +41,13 @@ def join_waitlist(
 
 def get_waitlist_entry(conn: sqlite3.Connection, entry_id: int) -> dict[str, object]:
     require_positive(entry_id, "waitlist_id")
-    row = conn.execute(
+    return fetch_one(
+        conn,
         "SELECT w.*, v.name AS vessel_name FROM waitlist w "
         "JOIN vessels v ON v.id = w.vessel_id WHERE w.id = ?",
-        (entry_id,),
-    ).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("waitlist_not_found", f"waitlist entry {entry_id} does not exist")
-    return found
+        entry_id,
+        "waitlist",
+    )
 
 
 def waitlist_matches(conn: sqlite3.Connection, entry_id: int) -> list[dict[str, object]]:

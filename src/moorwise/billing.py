@@ -11,10 +11,10 @@ import json
 import sqlite3
 from datetime import date
 
-from moorwise.errors import ConflictError, NotFoundError, StateError
+from moorwise.errors import ConflictError, StateError
 from moorwise.pricing import apply_tax
 from moorwise.registry import get_berth, get_customer
-from moorwise.store import as_int, audit, row_dict, utc_now, write_transaction
+from moorwise.store import as_int, audit, fetch_one, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -44,14 +44,13 @@ def _invoice_totals(conn: sqlite3.Connection, invoice_id: int) -> tuple[int, int
 
 def get_invoice(conn: sqlite3.Connection, invoice_id: int) -> dict[str, object]:
     require_positive(invoice_id, "invoice_id")
-    row = conn.execute(
+    found = fetch_one(
+        conn,
         "SELECT i.*, c.name AS customer_name FROM invoices i "
         "JOIN customers c ON c.id = i.customer_id WHERE i.id = ?",
-        (invoice_id,),
-    ).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("invoice_not_found", f"invoice {invoice_id} does not exist")
+        invoice_id,
+        "invoice",
+    )
     total, paid = _invoice_totals(conn, invoice_id)
     found["total_cents"] = total
     found["paid_cents"] = paid

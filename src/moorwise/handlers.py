@@ -53,6 +53,17 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
     action = args.action
     key = f"{command} {action}".strip()
 
+    if action == "show":
+        getters = {
+            "customer": registry.get_customer,
+            "vessel": registry.get_vessel,
+            "berth": registry.get_berth,
+            "reservation": bookings.get_reservation,
+            "contract": bookings.get_contract,
+            "invoice": billing.get_invoice,
+            "work": operations.get_work_order,
+        }
+        return getters[command](conn, args.id)
     if key == "init":
         return {"database": args.db, "integrity": "ok" if integrity_ok(conn) else "failed"}
     if key == "doctor":
@@ -76,8 +87,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return registry.list_customers(
                 conn, search=args.search, status=args.status, limit=args.limit
             )
-        if action == "show":
-            return registry.get_customer(conn, args.id)
         if action == "status":
             return registry.set_customer_status(conn, actor, args.id, args.status)
 
@@ -97,8 +106,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             )
         if action == "list":
             return registry.list_vessels(conn, customer_id=args.customer_id, limit=args.limit)
-        if action == "show":
-            return registry.get_vessel(conn, args.id)
 
     if command == "berth":
         if action == "add":
@@ -118,8 +125,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return registry.list_berths(
                 conn, pontoon=args.pontoon, status=args.status, limit=args.limit
             )
-        if action == "show":
-            return registry.get_berth(conn, args.id)
         if action == "status":
             return registry.set_berth_status(conn, actor, args.id, args.status)
         if action == "availability":
@@ -144,8 +149,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 to_date=args.to_date,
                 limit=args.limit,
             )
-        if action == "show":
-            return bookings.get_reservation(conn, args.id)
         targets = {
             "check-in": "checked_in",
             "check-out": "completed",
@@ -170,8 +173,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             )
         if action == "list":
             return bookings.list_contracts(conn, status=args.status, limit=args.limit)
-        if action == "show":
-            return bookings.get_contract(conn, args.id)
         targets = {"activate": "active", "end": "ended", "terminate": "terminated"}
         if action in targets:
             return bookings.transition_contract(conn, actor, args.id, targets[action])
@@ -203,8 +204,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 overdue_as_of=args.overdue_as_of,
                 limit=args.limit,
             )
-        if action == "show":
-            return billing.get_invoice(conn, args.id)
         if action == "issue":
             return billing.issue_invoice(conn, actor, args.id, args.date)
         if action == "void":
@@ -276,8 +275,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return operations.sla_report(conn, date.today())
         if action == "recurring":
             return operations.recurring_report(conn, date.today())
-        if action == "show":
-            return operations.get_work_order(conn, args.id)
         targets = {
             "start": "in_progress",
             "block": "blocked",

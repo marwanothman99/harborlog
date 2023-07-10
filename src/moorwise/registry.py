@@ -6,7 +6,7 @@ import sqlite3
 from datetime import date
 
 from moorwise.errors import ConflictError, NotFoundError, StateError
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.store import audit, row_dict, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import (
     escape_like,
     parse_date,
@@ -90,7 +90,7 @@ def list_customers(
             limit,
         ),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)
 
 
 def set_customer_status(
@@ -191,7 +191,7 @@ def list_vessels(
         "SELECT * FROM vessels WHERE (? = 0 OR customer_id = ?) ORDER BY name, id LIMIT ?",
         (customer_id, customer_id, limit),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)
 
 
 def create_berth(
@@ -256,7 +256,7 @@ def list_berths(
         "AND (? = '' OR status = ?) ORDER BY code LIMIT ?",
         (pontoon, pontoon, status, status, limit),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)
 
 
 def set_berth_status(
