@@ -5,6 +5,24 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- Contract period invoicing with monthly proration, late-fee invoicing,
+  draft invoice splitting by weight, invoice tax lines, and money-string
+  payments (`--amount 12.34`).
+- Berth availability, customer/collection report, work-order SLA and
+  recurring reports; reservations record a 20% deposit.
+- Read-only database opens for reporting commands.
+
+### Fixed
+
+- Database constraint failures now leave through the typed exit-code
+  contract instead of a traceback; exports are written mode `0600`;
+  imports are size-bounded.
+- Invoice listing and waitlist matching no longer issue per-row queries.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
