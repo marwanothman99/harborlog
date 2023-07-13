@@ -5,12 +5,24 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise.errors import NotFoundError, StateError
-from moorwise.maintenance import Priority, WorkOrderView, sort_queue
+from moorwise.errors import StateError
+from moorwise.maintenance import (
+    Priority,
+    WorkOrderView,
+    next_recurrence,
+    sla_breaches,
+    sort_queue,
+)
 from moorwise.registry import get_berth, get_vessel
-from moorwise.reporting import InvoiceRow, arrears_buckets, revenue_by_month
+from moorwise.reporting import (
+    InvoiceRow,
+    arrears_buckets,
+    collection_rate_basis_points,
+    revenue_by_month,
+    top_customers,
+)
 from moorwise.scheduling import Booking, occupancy_basis_points
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.store import audit, fetch_one, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -36,10 +48,13 @@ def create_work_order(
     assignee: str = "",
     due_date: str = "",
     estimated_cents: int = 0,
+    recurrence_days: int = 0,
 ) -> dict[str, object]:
     clean_title = require_text(title, "title")
     require_choice(priority, "priority", PRIORITIES)
     require_non_negative(estimated_cents, "estimated_cents")
+    if recurrence_days:
+        require_positive(recurrence_days, "recurrence_days")
     if due_date:
         parse_date(due_date, "due_date")
     if not berth_id and not vessel_id:
@@ -51,8 +66,9 @@ def create_work_order(
             get_vessel(conn, vessel_id)
         cur = conn.execute(
             "INSERT INTO work_orders (berth_id, vessel_id, title, description, "
-            "priority, status, assignee, due_date, estimated_cents, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)",
+            "priority, status, assignee, due_date, estimated_cents, "
+            "recurrence_days, created_at) "
+            "VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)",
             (
                 berth_id or None,
                 vessel_id or None,
@@ -62,6 +78,7 @@ def create_work_order(
                 assignee.strip(),
                 due_date or None,
                 estimated_cents,
+                recurrence_days or None,
                 utc_now(),
             ),
         )
@@ -72,11 +89,7 @@ def create_work_order(
 
 def get_work_order(conn: sqlite3.Connection, order_id: int) -> dict[str, object]:
     require_positive(order_id, "work_order_id")
-    row = conn.execute("SELECT * FROM work_orders WHERE id = ?", (order_id,)).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("work_order_not_found", f"work order {order_id} does not exist")
-    return found
+    return fetch_one(conn, "SELECT * FROM work_orders WHERE id = ?", order_id, "work_order")
 
 
 def transition_work_order(
@@ -239,4 +252,65 @@ def revenue_report(conn: sqlite3.Connection) -> dict[str, object]:
     return {
         "months": [{"month": month, "paid_cents": cents} for month, cents in months],
         "total_paid_cents": sum(cents for _, cents in months),
+    }
+
+
+SLA_DAYS = {"urgent": 1, "high": 3, "normal": 7, "low": 14}
+
+
+def _work_order_views(conn: sqlite3.Connection) -> list[WorkOrderView]:
+    rows = conn.execute("SELECT * FROM work_orders").fetchall()
+    return [
+        WorkOrderView(
+            order_id=int(row["id"]),
+            priority=_as_priority(str(row["priority"])),
+            status=str(row["status"]),
+            due=parse_date(str(row["due_date"]), "due_date") if row["due_date"] else None,
+            created=parse_date(str(row["created_at"])[:10], "created_at"),
+            estimated_cents=int(row["estimated_cents"]),
+        )
+        for row in rows
+    ]
+
+
+def sla_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
+    breaches = sla_breaches(_work_order_views(conn), today, SLA_DAYS)
+    return {
+        "as_of": today.isoformat(),
+        "sla_days": SLA_DAYS,
+        "breaches": [
+            {"work_order_id": view.order_id, "priority": view.priority} for view in breaches
+        ],
+    }
+
+
+def recurring_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
+    """Completed recurring work whose next occurrence is due or overdue."""
+    due: list[dict[str, object]] = []
+    for row in conn.execute(
+        "SELECT * FROM work_orders WHERE status = 'done' "
+        "AND recurrence_days IS NOT NULL AND completed_at IS NOT NULL ORDER BY id"
+    ).fetchall():
+        completed = parse_date(str(row["completed_at"])[:10], "completed_at")
+        next_due = next_recurrence(completed, int(row["recurrence_days"]))
+        if next_due <= today:
+            due.append(
+                {
+                    "work_order_id": int(row["id"]),
+                    "title": row["title"],
+                    "last_completed": completed.isoformat(),
+                    "next_due": next_due.isoformat(),
+                }
+            )
+    return {"as_of": today.isoformat(), "due": due}
+
+
+def customers_report(conn: sqlite3.Connection, limit: int = 5) -> dict[str, object]:
+    rows = _invoice_rows(conn)
+    return {
+        "top_customers": [
+            {"customer_id": cid, "name": name, "paid_cents": paid}
+            for cid, name, paid in top_customers(rows, limit)
+        ],
+        "collection_rate_basis_points": collection_rate_basis_points(rows),
     }

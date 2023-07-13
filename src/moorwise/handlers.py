@@ -7,13 +7,25 @@ errors; the CLI maps them to the documented exit statuses.
 from __future__ import annotations
 
 import argparse
+import os
 import sqlite3
 from datetime import date
 from pathlib import Path
 
-from moorwise import billing, bookings, operations, registry, transfer, waitlist
+from moorwise import (
+    billing,
+    bookings,
+    contract_billing,
+    operations,
+    registry,
+    transfer,
+    waitlist,
+)
 from moorwise.errors import ValidationError
-from moorwise.store import integrity_ok
+from moorwise.pricing import format_money, parse_money
+from moorwise.store import as_int, integrity_ok
+
+MAX_IMPORT_BYTES = 64 * 1024 * 1024
 
 
 def _lines(raw_lines: list[str]) -> list[tuple[str, int, int]]:
@@ -41,6 +53,17 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
     action = args.action
     key = f"{command} {action}".strip()
 
+    if action == "show":
+        getters = {
+            "customer": registry.get_customer,
+            "vessel": registry.get_vessel,
+            "berth": registry.get_berth,
+            "reservation": bookings.get_reservation,
+            "contract": bookings.get_contract,
+            "invoice": billing.get_invoice,
+            "work": operations.get_work_order,
+        }
+        return getters[command](conn, args.id)
     if key == "init":
         return {"database": args.db, "integrity": "ok" if integrity_ok(conn) else "failed"}
     if key == "doctor":
@@ -64,8 +87,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return registry.list_customers(
                 conn, search=args.search, status=args.status, limit=args.limit
             )
-        if action == "show":
-            return registry.get_customer(conn, args.id)
         if action == "status":
             return registry.set_customer_status(conn, actor, args.id, args.status)
 
@@ -85,8 +106,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             )
         if action == "list":
             return registry.list_vessels(conn, customer_id=args.customer_id, limit=args.limit)
-        if action == "show":
-            return registry.get_vessel(conn, args.id)
 
     if command == "berth":
         if action == "add":
@@ -106,10 +125,10 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return registry.list_berths(
                 conn, pontoon=args.pontoon, status=args.status, limit=args.limit
             )
-        if action == "show":
-            return registry.get_berth(conn, args.id)
         if action == "status":
             return registry.set_berth_status(conn, actor, args.id, args.status)
+        if action == "availability":
+            return bookings.berth_availability(conn, args.id, args.earliest, args.nights)
 
     if command == "reservation":
         if action == "book":
@@ -130,8 +149,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 to_date=args.to_date,
                 limit=args.limit,
             )
-        if action == "show":
-            return bookings.get_reservation(conn, args.id)
         targets = {
             "check-in": "checked_in",
             "check-out": "completed",
@@ -156,11 +173,19 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             )
         if action == "list":
             return bookings.list_contracts(conn, status=args.status, limit=args.limit)
-        if action == "show":
-            return bookings.get_contract(conn, args.id)
         targets = {"activate": "active", "end": "ended", "terminate": "terminated"}
         if action in targets:
             return bookings.transition_contract(conn, actor, args.id, targets[action])
+        if action == "invoice":
+            return contract_billing.invoice_from_contract(
+                conn,
+                actor,
+                contract_id=args.id,
+                period_start=args.period_start,
+                period_end=args.period_end,
+                due_date=args.due,
+                include_deposit=args.include_deposit,
+            )
 
     if command == "invoice":
         if action == "create":
@@ -179,21 +204,45 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 overdue_as_of=args.overdue_as_of,
                 limit=args.limit,
             )
-        if action == "show":
-            return billing.get_invoice(conn, args.id)
         if action == "issue":
             return billing.issue_invoice(conn, actor, args.id, args.date)
         if action == "void":
             return billing.void_invoice(conn, actor, args.id, args.reason)
         if action == "pay":
-            return billing.record_payment(
+            if bool(args.amount) == bool(args.amount_cents):
+                raise ValidationError(
+                    "invalid_amount",
+                    "give exactly one of --amount-cents and --amount",
+                )
+            amount_cents = parse_money(args.amount) if args.amount else args.amount_cents
+            paid = billing.record_payment(
                 conn,
                 actor,
                 invoice_id=args.id,
-                amount_cents=args.amount_cents,
+                amount_cents=amount_cents,
                 method=args.method,
                 received_date=args.date,
                 reference=args.reference,
+            )
+            paid["paid"] = format_money(as_int(paid["paid_cents"]))
+            return paid
+        if action == "late-fee":
+            return contract_billing.invoice_late_fee(
+                conn,
+                actor,
+                invoice_id=args.id,
+                today=date.today(),
+                monthly_basis_points=args.monthly_basis_points,
+                grace_days=args.grace_days,
+            )
+        if action == "split":
+            return contract_billing.split_draft_invoice(
+                conn,
+                actor,
+                invoice_id=args.id,
+                customer_ids=args.customer_id,
+                weights=args.weight,
+                due_date=args.due,
             )
 
     if command == "meter" and action == "record":
@@ -222,8 +271,10 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             )
         if action == "queue":
             return operations.work_queue(conn, date.today())
-        if action == "show":
-            return operations.get_work_order(conn, args.id)
+        if action == "sla":
+            return operations.sla_report(conn, date.today())
+        if action == "recurring":
+            return operations.recurring_report(conn, date.today())
         targets = {
             "start": "in_progress",
             "block": "blocked",
@@ -261,15 +312,28 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             return operations.arrears_report(conn, date.today())
         if action == "revenue":
             return operations.revenue_report(conn)
+        if action == "customers":
+            return operations.customers_report(conn, limit=args.limit)
 
     if key == "export":
         text = transfer.export_json(conn)
         if args.out:
-            Path(args.out).write_text(text, encoding="utf-8")
+            out_path = Path(args.out)
+            out_path.write_text(text, encoding="utf-8")
+            # The export holds customer contact details and payment history,
+            # so it gets the same 0600 treatment as the database itself.
+            os.chmod(out_path, 0o600)
             return {"exported_to": args.out, "bytes": len(text.encode())}
         return transfer.export_data(conn)
     if key == "import":
-        text = Path(args.file).read_text(encoding="utf-8")
+        import_path = Path(args.file)
+        if import_path.stat().st_size > MAX_IMPORT_BYTES:
+            raise ValidationError(
+                "import_too_large",
+                f"import file exceeds {MAX_IMPORT_BYTES} bytes; "
+                "restore a backup for data at that scale",
+            )
+        text = import_path.read_text(encoding="utf-8")
         return {"imported": transfer.import_json(conn, actor, text)}
     if key == "backup":
         return transfer.backup_database(conn, args.destination)

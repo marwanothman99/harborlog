@@ -25,12 +25,6 @@ def require_text(value: str, field: str, *, max_length: int = 200) -> str:
     return text
 
 
-def optional_text(value: str | None, field: str, *, max_length: int = 500) -> str:
-    if value is None:
-        return ""
-    return require_text(value, field, max_length=max_length) if value.strip() else ""
-
-
 def require_email(value: str) -> str:
     email = require_text(value, "email", max_length=254)
     if not _EMAIL.match(email):

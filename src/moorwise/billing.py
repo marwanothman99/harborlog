@@ -7,12 +7,14 @@ partial -> paid, recomputed inside the payment transaction.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import date
 
-from moorwise.errors import ConflictError, NotFoundError, StateError
+from moorwise.errors import ConflictError, StateError
+from moorwise.pricing import apply_tax
 from moorwise.registry import get_berth, get_customer
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.store import as_int, audit, fetch_one, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -42,14 +44,13 @@ def _invoice_totals(conn: sqlite3.Connection, invoice_id: int) -> tuple[int, int
 
 def get_invoice(conn: sqlite3.Connection, invoice_id: int) -> dict[str, object]:
     require_positive(invoice_id, "invoice_id")
-    row = conn.execute(
+    found = fetch_one(
+        conn,
         "SELECT i.*, c.name AS customer_name FROM invoices i "
         "JOIN customers c ON c.id = i.customer_id WHERE i.id = ?",
-        (invoice_id,),
-    ).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("invoice_not_found", f"invoice {invoice_id} does not exist")
+        invoice_id,
+        "invoice",
+    )
     total, paid = _invoice_totals(conn, invoice_id)
     found["total_cents"] = total
     found["paid_cents"] = paid
@@ -71,6 +72,7 @@ def create_invoice(
     customer_id: int,
     due_date: str,
     lines: list[tuple[str, int, int]],
+    tax_basis_points: int = 0,
 ) -> dict[str, object]:
     """Create a draft invoice. ``lines`` are (description, quantity, unit_cents)."""
     parse_date(due_date, "due_date")
@@ -85,6 +87,11 @@ def create_invoice(
                 require_non_negative(unit_cents, "unit_cents"),
             )
         )
+    if tax_basis_points:
+        subtotal = sum(quantity * unit for _, quantity, unit in clean_lines)
+        tax = apply_tax(subtotal, tax_basis_points)
+        if tax.tax_cents:
+            clean_lines.append(("Tax", 1, tax.tax_cents))
     with write_transaction(conn):
         get_customer(conn, customer_id)
         cur = conn.execute(
@@ -113,7 +120,7 @@ def issue_invoice(
                 "invoice_not_draft",
                 f"invoice {invoice_id} is {invoice['status']}; only drafts can be issued",
             )
-        if int(str(invoice["total_cents"])) <= 0:
+        if as_int(invoice["total_cents"]) <= 0:
             raise StateError("invoice_total_not_positive", "cannot issue a zero invoice")
         if issued_date > str(invoice["due_date"]):
             raise StateError("due_before_issue", "due date must not be before the issued date")
@@ -136,7 +143,7 @@ def void_invoice(
                 "invoice_cannot_be_voided",
                 f"invoice {invoice_id} is {invoice['status']}",
             )
-        if int(str(invoice["paid_cents"])) > 0:
+        if as_int(invoice["paid_cents"]) > 0:
             raise StateError(
                 "invoice_has_payments",
                 "an invoice with payments cannot be voided; refund first",
@@ -166,7 +173,7 @@ def record_payment(
                 "invoice_not_payable",
                 f"invoice {invoice_id} is {invoice['status']}; payments need issued/partial",
             )
-        balance = int(str(invoice["balance_cents"]))
+        balance = as_int(invoice["balance_cents"])
         if amount_cents > balance:
             raise ConflictError(
                 "overpayment",
@@ -195,19 +202,46 @@ def list_invoices(
     overdue_as_of: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
+    """Invoices with totals and lines, in two queries regardless of count."""
     require_positive(limit, "limit")
     if status:
         require_choice(status, "status", INVOICE_STATUSES)
     if overdue_as_of:
         parse_date(overdue_as_of, "overdue_as_of")
     rows = conn.execute(
-        "SELECT i.id FROM invoices i WHERE (? = 0 OR i.customer_id = ?) "
+        "SELECT i.*, c.name AS customer_name, "
+        "COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines "
+        "WHERE invoice_id = i.id), 0) AS total_cents, "
+        "COALESCE((SELECT SUM(amount_cents) FROM payments "
+        "WHERE invoice_id = i.id), 0) AS paid_cents "
+        "FROM invoices i JOIN customers c ON c.id = i.customer_id "
+        "WHERE (? = 0 OR i.customer_id = ?) "
         "AND (? = '' OR i.status = ?) "
         "AND (? = '' OR (i.status IN ('issued', 'partial') AND i.due_date < ?)) "
         "ORDER BY i.due_date, i.id LIMIT ?",
         (customer_id, customer_id, status, status, overdue_as_of, overdue_as_of, limit),
     ).fetchall()
-    return [get_invoice(conn, int(row[0])) for row in rows]
+    invoices: list[dict[str, object]] = []
+    for row in rows:
+        invoice = dict(row)
+        total = as_int(invoice["total_cents"])
+        paid = as_int(invoice["paid_cents"])
+        invoice["balance_cents"] = 0 if invoice["status"] == "void" else total - paid
+        invoice["lines"] = []
+        invoices.append(invoice)
+    if invoices:
+        ids = [as_int(invoice["id"]) for invoice in invoices]
+        lines_by_invoice: dict[int, list[dict[str, object]]] = {i: [] for i in ids}
+        for line in conn.execute(
+            "SELECT * FROM invoice_lines WHERE invoice_id IN "
+            "(SELECT value FROM json_each(?)) ORDER BY id",
+            (json.dumps(ids),),
+        ).fetchall():
+            line_dict = dict(line)
+            lines_by_invoice[as_int(line_dict["invoice_id"])].append(line_dict)
+        for invoice in invoices:
+            invoice["lines"] = lines_by_invoice[as_int(invoice["id"])]
+    return invoices
 
 
 def record_meter_reading(
@@ -252,13 +286,17 @@ def record_meter_reading(
         )
         reading_id = int(cur.lastrowid or 0)
         audit(conn, actor, "meter", "berth", berth_id, f"{utility}={reading}")
+    consumption = reading - int(previous[0]) if previous else None
     return {
         "id": reading_id,
         "berth_id": berth_id,
         "utility": utility,
         "reading": reading,
         "reading_date": reading_date,
-        "consumption": reading - int(previous[0]) if previous else None,
+        "consumption": consumption,
+        "charge_cents": (
+            utility_charge_cents(utility, consumption) if consumption is not None else None
+        ),
     }
 
 

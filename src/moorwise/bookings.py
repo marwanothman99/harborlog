@@ -10,11 +10,11 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise.errors import ConflictError, NotFoundError, StateError
-from moorwise.pricing import quote_stay
+from moorwise.errors import ConflictError, StateError
+from moorwise.pricing import deposit_due, quote_stay
 from moorwise.registry import get_berth, get_vessel
-from moorwise.scheduling import Dimensions, berth_fits
-from moorwise.store import audit, row_dict, utc_now, write_transaction
+from moorwise.scheduling import Booking, Dimensions, berth_fits, next_available
+from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -26,13 +26,14 @@ from moorwise.validate import (
 RESERVATION_STATUSES = ("booked", "checked_in", "completed", "cancelled", "no_show")
 ACTIVE_RESERVATIONS = ("booked", "checked_in")
 CONTRACT_STATUSES = ("draft", "active", "ended", "terminated")
+DEPOSIT_PERCENT = 20
 
 
 def vessel_dimensions(record: dict[str, object]) -> Dimensions:
     return Dimensions(
-        length_cm=int(str(record["length_cm"])),
-        beam_cm=int(str(record["beam_cm"])),
-        draft_cm=int(str(record["draft_cm"])),
+        length_cm=as_int(record["length_cm"]),
+        beam_cm=as_int(record["beam_cm"]),
+        draft_cm=as_int(record["draft_cm"]),
     )
 
 
@@ -81,7 +82,7 @@ def _require_free(
     end: date,
     **exclude: int,
 ) -> None:
-    clashes = occupancy_clashes(conn, int(str(berth["id"])), start, end, **exclude)
+    clashes = occupancy_clashes(conn, as_int(berth["id"]), start, end, **exclude)
     if clashes:
         raise ConflictError(
             "berth_occupied",
@@ -116,11 +117,21 @@ def book_reservation(
             )
         _check_fit(vessel, berth)
         _require_free(conn, berth, start_date, end_date)
-        quote = quote_stay(int(str(berth["nightly_cents"])), start_date, end_date)
+        quote = quote_stay(as_int(berth["nightly_cents"]), start_date, end_date)
+        deposit = deposit_due(quote.total_cents, DEPOSIT_PERCENT)
         cur = conn.execute(
             "INSERT INTO reservations (vessel_id, berth_id, start_date, end_date, "
-            "status, quoted_cents, created_at) VALUES (?, ?, ?, ?, 'booked', ?, ?)",
-            (vessel_id, berth_id, start, end, quote.total_cents, utc_now()),
+            "status, quoted_cents, deposit_cents, created_at) "
+            "VALUES (?, ?, ?, ?, 'booked', ?, ?, ?)",
+            (
+                vessel_id,
+                berth_id,
+                start_date.isoformat(),
+                end_date.isoformat(),
+                quote.total_cents,
+                deposit,
+                utc_now(),
+            ),
         )
         reservation_id = int(cur.lastrowid or 0)
         audit(
@@ -136,17 +147,15 @@ def book_reservation(
 
 def get_reservation(conn: sqlite3.Connection, reservation_id: int) -> dict[str, object]:
     require_positive(reservation_id, "reservation_id")
-    row = conn.execute(
+    return fetch_one(
+        conn,
         "SELECT r.*, b.code AS berth_code, v.name AS vessel_name, "
         "v.customer_id AS customer_id FROM reservations r "
         "JOIN berths b ON b.id = r.berth_id JOIN vessels v ON v.id = r.vessel_id "
         "WHERE r.id = ?",
-        (reservation_id,),
-    ).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("reservation_not_found", f"reservation {reservation_id} does not exist")
-    return found
+        reservation_id,
+        "reservation",
+    )
 
 
 def list_reservations(
@@ -173,7 +182,7 @@ def list_reservations(
         "ORDER BY r.start_date, r.id LIMIT ?",
         (berth_id, berth_id, status, status, from_date, from_date, to_date, to_date, limit),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)
 
 
 _TRANSITIONS: dict[str, tuple[str, ...]] = {
@@ -228,7 +237,16 @@ def create_contract(
             "INSERT INTO contracts (vessel_id, berth_id, start_date, end_date, "
             "monthly_cents, deposit_cents, status, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (vessel_id, berth_id, start, end, monthly_cents, deposit_cents, status, utc_now()),
+            (
+                vessel_id,
+                berth_id,
+                start_date.isoformat(),
+                end_date.isoformat(),
+                monthly_cents,
+                deposit_cents,
+                status,
+                utc_now(),
+            ),
         )
         contract_id = int(cur.lastrowid or 0)
         audit(conn, actor, "create", "contract", contract_id, status)
@@ -237,17 +255,15 @@ def create_contract(
 
 def get_contract(conn: sqlite3.Connection, contract_id: int) -> dict[str, object]:
     require_positive(contract_id, "contract_id")
-    row = conn.execute(
+    return fetch_one(
+        conn,
         "SELECT c.*, b.code AS berth_code, v.name AS vessel_name, "
         "v.customer_id AS customer_id FROM contracts c "
         "JOIN berths b ON b.id = c.berth_id JOIN vessels v ON v.id = c.vessel_id "
         "WHERE c.id = ?",
-        (contract_id,),
-    ).fetchone()
-    found = row_dict(row)
-    if found is None:
-        raise NotFoundError("contract_not_found", f"contract {contract_id} does not exist")
-    return found
+        contract_id,
+        "contract",
+    )
 
 
 def transition_contract(
@@ -267,7 +283,7 @@ def transition_contract(
                 f"contract {contract_id} is {current['status']}; cannot become {target}",
             )
         if target == "active":
-            berth = get_berth(conn, int(str(current["berth_id"])))
+            berth = get_berth(conn, as_int(current["berth_id"]))
             _require_free(
                 conn,
                 berth,
@@ -292,4 +308,48 @@ def list_contracts(
         "WHERE (? = '' OR c.status = ?) ORDER BY c.start_date, c.id LIMIT ?",
         (status, status, limit),
     ).fetchall()
-    return [dict(row) for row in rows]
+    return rows_to_dicts(rows)
+
+
+def berth_availability(
+    conn: sqlite3.Connection, berth_id: int, earliest: str, nights: int
+) -> dict[str, object]:
+    """First free window of ``nights`` nights on a berth, from ``earliest``."""
+    berth = get_berth(conn, berth_id)
+    start = parse_date(earliest, "earliest")
+    require_positive(nights, "nights")
+    bookings: list[Booking] = []
+    for row in conn.execute(
+        "SELECT id, start_date, end_date FROM reservations WHERE berth_id = ? "
+        "AND status IN ('booked', 'checked_in')",
+        (berth_id,),
+    ).fetchall():
+        bookings.append(
+            Booking(
+                booking_id=int(row[0]),
+                berth_id=berth_id,
+                start=parse_date(str(row[1]), "start_date"),
+                end=parse_date(str(row[2]), "end_date"),
+            )
+        )
+    for row in conn.execute(
+        "SELECT id, start_date, end_date FROM contracts WHERE berth_id = ? "
+        "AND status = 'active'",
+        (berth_id,),
+    ).fetchall():
+        bookings.append(
+            Booking(
+                booking_id=1_000_000_000 + int(row[0]),
+                berth_id=berth_id,
+                start=parse_date(str(row[1]), "start_date"),
+                end=parse_date(str(row[2]), "end_date"),
+            )
+        )
+    first = next_available(bookings, berth_id, start, nights)
+    return {
+        "berth_id": berth_id,
+        "berth_code": berth["code"],
+        "earliest": earliest,
+        "nights": nights,
+        "first_available": first.isoformat() if first else None,
+    }

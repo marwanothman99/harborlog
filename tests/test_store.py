@@ -88,3 +88,103 @@ def test_foreign_keys_enforced() -> None:
             "length_cm, beam_cm, draft_cm, status, created_at) VALUES "
             "(999, 'X', 'R1', 'sail', 100, 100, 100, 'active', 'now')"
         )
+
+
+def test_read_only_connect_never_creates_or_writes(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.db"
+    with pytest.raises(EnvironmentProblem) as exc:
+        connect(missing, read_only=True)
+    assert exc.value.code == "db_not_found"
+    assert not missing.exists()
+
+    path = tmp_path / "marina.db"
+    connect(path).close()
+    reader = connect(path, read_only=True)
+    assert integrity_ok(reader)
+    with pytest.raises(sqlite3.OperationalError):
+        reader.execute(
+            "INSERT INTO customers (name, email, kind, status, created_at) "
+            "VALUES ('A', 'a@example.com', 'individual', 'active', 'now')"
+        )
+    reader.close()
+
+
+def test_concurrent_booking_waits_then_conflicts(tmp_path: Path) -> None:
+    """BEGIN IMMEDIATE serialises writers: the second booking re-reads
+    occupancy inside the lock and conflicts instead of double-booking."""
+    import threading
+
+    from moorwise.bookings import book_reservation
+    from moorwise.errors import ConflictError
+    from moorwise.registry import create_berth, create_customer, create_vessel
+    from moorwise.store import write_transaction
+
+    path = tmp_path / "marina.db"
+    setup = connect(path)
+    create_customer(setup, "op", name="Ada", email="ada@example.com")
+    create_vessel(
+        setup,
+        "op",
+        customer_id=1,
+        name="Analytical",
+        registration="REG-1",
+        length_cm=1000,
+        beam_cm=350,
+        draft_cm=180,
+    )
+    create_berth(
+        setup,
+        "op",
+        code="A1",
+        pontoon="A",
+        length_cm=1200,
+        beam_cm=450,
+        draft_cm=250,
+        nightly_cents=4500,
+    )
+    setup.close()
+
+    first_holding = threading.Event()
+    release_first = threading.Event()
+    results: dict[str, object] = {}
+
+    def first() -> None:
+        conn = connect(path)
+        with write_transaction(conn):
+            book_reservation(
+                conn,
+                "op",
+                vessel_id=1,
+                berth_id=1,
+                start="2027-01-10",
+                end="2027-01-17",
+            )
+            first_holding.set()
+            release_first.wait(timeout=10)
+        conn.close()
+
+    def second() -> None:
+        conn = connect(path)
+        try:
+            book_reservation(
+                conn,
+                "op",
+                vessel_id=1,
+                berth_id=1,
+                start="2027-01-12",
+                end="2027-01-15",
+            )
+            results["second"] = "booked"
+        except ConflictError as exc:
+            results["second"] = exc.code
+        conn.close()
+
+    t1 = threading.Thread(target=first)
+    t1.start()
+    assert first_holding.wait(timeout=10)
+    t2 = threading.Thread(target=second)
+    t2.start()
+    release_first.set()
+    t1.join(timeout=10)
+    t2.join(timeout=10)
+    assert results["second"] == "berth_occupied"

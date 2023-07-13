@@ -255,3 +255,58 @@ def test_verbose_logging_goes_to_stderr(
     capsys.readouterr()
     assert code == 0
     assert any("command=init" in record.message for record in caplog.records)
+
+
+def test_import_integrity_failure_is_typed_exit_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "marina.db"
+    run(db, "init", capsys=capsys)
+    run(db, "customer", "add", "--name", "Ada", "--email", "ada@example.com", capsys=capsys)
+    export_file = tmp_path / "export.json"
+    run(db, "export", "--out", str(export_file), capsys=capsys)
+    payload = json.loads(export_file.read_text(encoding="utf-8"))
+    payload["tables"]["vessels"] = [
+        {
+            "id": 1,
+            "customer_id": 999,
+            "name": "Ghost",
+            "registration": "REG-X",
+            "vessel_type": "sail",
+            "length_cm": 500,
+            "beam_cm": 200,
+            "draft_cm": 100,
+            "insurance_expiry": None,
+            "status": "active",
+            "created_at": "2026-12-22T00:00:00Z",
+        }
+    ]
+    bad_file = tmp_path / "bad.json"
+    bad_file.write_text(json.dumps(payload), encoding="utf-8")
+    fresh = tmp_path / "fresh.db"
+    run(fresh, "init", capsys=capsys)
+    code, out, err = run(fresh, "--json", "import", str(bad_file), capsys=capsys)
+    assert code == 2
+    assert out == ""
+    assert json.loads(err)["error"] == "db_error"
+    assert "Traceback" not in err
+
+
+def test_export_file_is_0600_and_import_size_bounded(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import stat
+
+    db = tmp_path / "marina.db"
+    run(db, "init", capsys=capsys)
+    export_file = tmp_path / "export.json"
+    code, _, _ = run(db, "export", "--out", str(export_file), capsys=capsys)
+    assert code == 0
+    assert stat.S_IMODE(export_file.stat().st_mode) == 0o600
+
+    huge = tmp_path / "huge.json"
+    with huge.open("wb") as handle:
+        handle.truncate(64 * 1024 * 1024 + 1)
+    code, _, err = run(db, "import", str(huge), capsys=capsys)
+    assert code == 2
+    assert "import_too_large" in err

@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from moorwise.errors import EnvironmentProblem
+from moorwise.errors import EnvironmentProblem, NotFoundError
 from moorwise.validate import require_actor
 
 # Append-only migrations. Never edit a shipped migration; add the next one.
@@ -177,6 +177,15 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         CREATE INDEX audit_entity ON audit_log (entity, entity_id);
         """,
     ),
+    (
+        5,
+        """
+        ALTER TABLE reservations ADD COLUMN deposit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (deposit_cents >= 0);
+        ALTER TABLE work_orders ADD COLUMN recurrence_days INTEGER
+            CHECK (recurrence_days > 0);
+        """,
+    ),
 )
 
 
@@ -184,7 +193,13 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def connect(path: str | Path) -> sqlite3.Connection:
+def connect(path: str | Path, *, read_only: bool = False) -> sqlite3.Connection:
+    """Open the database, migrating unless ``read_only``.
+
+    Read-only opens use SQLite's ``mode=ro`` URI: they never create the
+    file, never migrate, and cannot write, so reporting commands are safe
+    to run against a live marina database.
+    """
     db_path = Path(path)
     if str(path) != ":memory:":
         parent = db_path.parent
@@ -193,14 +208,24 @@ def connect(path: str | Path) -> sqlite3.Connection:
                 "db_directory_missing", f"database directory does not exist: {parent}"
             )
         existed = db_path.exists()
+        if read_only and not existed:
+            raise EnvironmentProblem(
+                "db_not_found",
+                f"database does not exist: {db_path}; run init first",
+            )
     else:
         existed = True
     try:
-        conn = sqlite3.connect(str(path), isolation_level=None)
+        if read_only and str(path) != ":memory:":
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, isolation_level=None)
+        else:
+            conn = sqlite3.connect(str(path), isolation_level=None)
     except sqlite3.Error as exc:
         raise EnvironmentProblem("db_unusable", f"cannot open database: {exc}") from exc
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    if read_only:
+        return conn
     conn.execute("PRAGMA journal_mode = WAL")
     if not existed and str(path) != ":memory:":
         os.chmod(db_path, 0o600)
@@ -276,3 +301,26 @@ def row_dict(row: sqlite3.Row | None) -> dict[str, object] | None:
 def integrity_ok(conn: sqlite3.Connection) -> bool:
     result = conn.execute("PRAGMA integrity_check").fetchone()
     return bool(result and result[0] == "ok")
+
+
+def as_int(value: object) -> int:
+    """Narrow a database value to int, failing loudly on anything else."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise EnvironmentProblem(
+            "corrupt_row", f"expected an integer column, got {type(value).__name__}"
+        )
+    return value
+
+
+def fetch_one(
+    conn: sqlite3.Connection, query: str, record_id: int, label: str
+) -> dict[str, object]:
+    """Fetch one row by id or raise the typed not-found error for ``label``."""
+    found = row_dict(conn.execute(query, (record_id,)).fetchone())
+    if found is None:
+        raise NotFoundError(f"{label}_not_found", f"{label} {record_id} does not exist")
+    return found
+
+
+def rows_to_dicts(rows: list[sqlite3.Row]) -> list[dict[str, object]]:
+    return [dict(row) for row in rows]

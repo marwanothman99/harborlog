@@ -4,9 +4,10 @@ on:
   push:
     tags: ["v*"]
 
+# Publishing is deliberately not wired up yet, so no id-token permission
+# is granted. Add it back together with the OIDC publish step.
 permissions:
   contents: read
-  id-token: write
 
 jobs:
   release:

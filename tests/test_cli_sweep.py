@@ -49,6 +49,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("berth", "show", "1"), 0),
         (("berth", "status", "1", "maintenance"), 0),
         (("berth", "status", "1", "available"), 0),
+        (("berth", "availability", "1", "--earliest", "2027-01-01", "--nights", "3"), 0),
         (
             (
                 "vessel",
@@ -164,6 +165,38 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("contract", "terminate", "2"), 0),
         (
             (
+                "contract",
+                "create",
+                "--vessel-id",
+                "1",
+                "--berth-id",
+                "1",
+                "--start",
+                "2028-07-01",
+                "--end",
+                "2028-12-31",
+                "--monthly-cents",
+                "60000",
+                "--activate",
+            ),
+            0,
+        ),
+        (
+            (
+                "contract",
+                "invoice",
+                "3",
+                "--period-start",
+                "2028-07-01",
+                "--period-end",
+                "2028-08-01",
+                "--due",
+                "2028-08-10",
+            ),
+            0,
+        ),
+        (
+            (
                 "invoice",
                 "create",
                 "--customer-id",
@@ -208,6 +241,39 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("invoice", "void", "2", "--reason", "raised in error"), 0),
         (
             (
+                "invoice",
+                "create",
+                "--customer-id",
+                "1",
+                "--due",
+                "2027-04-01",
+                "--line",
+                "Shared:1:1000",
+                "--tax-basis-points",
+                "1000",
+            ),
+            0,
+        ),
+        (
+            (
+                "invoice",
+                "split",
+                "4",
+                "--customer-id",
+                "1",
+                "--customer-id",
+                "1",
+                "--weight",
+                "1",
+                "--weight",
+                "1",
+                "--due",
+                "2027-04-15",
+            ),
+            0,
+        ),
+        (
+            (
                 "meter",
                 "record",
                 "--berth-id",
@@ -223,6 +289,8 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         ),
         (("work", "create", "--title", "Replace cleat", "--berth-id", "1"), 0),
         (("work", "queue"), 0),
+        (("work", "sla"), 0),
+        (("work", "recurring"), 0),
         (("work", "show", "1"), 0),
         (("work", "start", "1"), 0),
         (("work", "block", "1"), 0),
@@ -248,6 +316,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("report", "occupancy", "--start", "2027-01-01", "--end", "2027-02-01"), 0),
         (("report", "arrears"), 0),
         (("report", "revenue"), 0),
+        (("report", "customers"), 0),
         (("audit", "list"), 0),
     ]
     for argv, expected in steps:
