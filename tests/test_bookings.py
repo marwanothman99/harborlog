@@ -4,11 +4,10 @@ import pytest
 
 from moorwise.bookings import (
     book_reservation,
-    create_contract,
     list_reservations,
-    transition_contract,
     transition_reservation,
 )
+from moorwise.contracts import create_contract, transition_contract
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import create_berth, create_vessel
 from moorwise.waitlist import join_waitlist, waitlist_matches

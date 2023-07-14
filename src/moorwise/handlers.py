@@ -16,6 +16,7 @@ from moorwise import (
     billing,
     bookings,
     contract_billing,
+    contracts,
     operations,
     registry,
     transfer,
@@ -59,7 +60,7 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
             "vessel": registry.get_vessel,
             "berth": registry.get_berth,
             "reservation": bookings.get_reservation,
-            "contract": bookings.get_contract,
+            "contract": contracts.get_contract,
             "invoice": billing.get_invoice,
             "work": operations.get_work_order,
         }
@@ -160,7 +161,7 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
 
     if command == "contract":
         if action == "create":
-            return bookings.create_contract(
+            return contracts.create_contract(
                 conn,
                 actor,
                 vessel_id=args.vessel_id,
@@ -172,10 +173,10 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 activate=args.activate,
             )
         if action == "list":
-            return bookings.list_contracts(conn, status=args.status, limit=args.limit)
+            return contracts.list_contracts(conn, status=args.status, limit=args.limit)
         targets = {"activate": "active", "end": "ended", "terminate": "terminated"}
         if action in targets:
-            return bookings.transition_contract(conn, actor, args.id, targets[action])
+            return contracts.transition_contract(conn, actor, args.id, targets[action])
         if action == "invoice":
             return contract_billing.invoice_from_contract(
                 conn,
