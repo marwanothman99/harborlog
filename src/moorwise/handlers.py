@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import sqlite3
 
-from moorwise import bookings, contracts, registry
+from moorwise import bookings, contract_billing, contracts, registry
 from moorwise.billing import get_invoice
 from moorwise.errors import ValidationError
 from moorwise.handlers_operations import dispatch_operations
