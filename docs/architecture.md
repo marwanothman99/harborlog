@@ -4,10 +4,12 @@ Moorwise is layered so each rule has one home:
 
 ```
 cli.py        parse flags, map typed errors to exit codes, print
-handlers.py   one branch per leaf command: arguments -> domain call
+handlers.py   registry/booking commands: arguments -> domain call
+handlers_operations.py billing/operations/report/data commands
 render.py     text/JSON formatting only, no derivations
 registry.py   customers, vessels, berths
-bookings.py   reservations and contracts (shared occupancy check)
+bookings.py   reservations (shared occupancy check)
+contracts.py  long-term contracts under the same occupancy rules
 waitlist.py   waitlist entries and berth matching
 billing.py    invoices, payments, utility meters
 contract_billing.py contract periods, late fees, invoice splits
@@ -17,7 +19,8 @@ pricing.py    exact-cent money maths (pure)
 scheduling.py fit, overlap, occupancy maths (pure)
 reporting.py  arrears/revenue aggregation (pure)
 maintenance.py urgency scoring and SLA planning (pure)
-store.py      SQLite connection, migrations, transactions, audit
+store.py      SQLite connection, transactions, audit
+schema.py     append-only migrations
 validate.py   shared input validation
 errors.py     typed errors with stable codes and exit statuses
 ```
