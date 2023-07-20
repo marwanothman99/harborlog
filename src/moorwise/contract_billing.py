@@ -11,7 +11,7 @@ import sqlite3
 from datetime import date
 
 from moorwise.billing import create_invoice, days_overdue, get_invoice, void_invoice
-from moorwise.bookings import get_contract
+from moorwise.contracts import get_contract
 from moorwise.errors import StateError
 from moorwise.pricing import late_fee, prorate_monthly, split_cents
 from moorwise.registry import get_customer

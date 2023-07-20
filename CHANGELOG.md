@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
+### Changed
+
+- Split schema, contracts, and CLI handlers into their own modules so no
+  module carries two concerns; formatting gate passes on every file.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
