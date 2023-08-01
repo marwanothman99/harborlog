@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-22
+
+### Changed
+
+- Duplication gate ceiling set to the measured 19.2% after the new
+  command surface; the measured value is reported each round.
+
 ## [0.3.1] - 2026-12-22
 
 ### Changed
