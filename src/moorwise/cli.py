@@ -245,6 +245,9 @@ def build_parser() -> argparse.ArgumentParser:
     join.add_argument("--water", action="store_true")
     matches = waitlist.add_parser("matches", help="berths matching an entry")
     _id_argument(matches)
+    for name in ("offer", "place", "withdraw"):
+        item = waitlist.add_parser(name, help=f"mark waitlist entry {name}")
+        _id_argument(item)
 
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")

@@ -310,3 +310,61 @@ def test_export_file_is_0600_and_import_size_bounded(
     code, _, err = run(db, "import", str(huge), capsys=capsys)
     assert code == 2
     assert "import_too_large" in err
+
+
+def test_tax_and_recurrence_flags_reach_the_domain(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "marina.db"
+    run(db, "init", capsys=capsys)
+    run(db, "customer", "add", "--name", "Ada", "--email", "ada@example.com", capsys=capsys)
+    run(
+        db,
+        "berth",
+        "add",
+        "--code",
+        "A1",
+        "--pontoon",
+        "A",
+        "--length-cm",
+        "1200",
+        "--beam-cm",
+        "450",
+        "--draft-cm",
+        "250",
+        "--nightly-cents",
+        "4500",
+        capsys=capsys,
+    )
+    code, out, _ = run(
+        db,
+        "--json",
+        "invoice",
+        "create",
+        "--customer-id",
+        "1",
+        "--due",
+        "2027-02-01",
+        "--line",
+        "Berthing:1:10000",
+        "--tax-basis-points",
+        "2000",
+        capsys=capsys,
+    )
+    assert code == 0
+    assert json.loads(out)["total_cents"] == 12000
+    code, out, _ = run(
+        db,
+        "--json",
+        "work",
+        "create",
+        "--title",
+        "Inspect pontoon",
+        "--berth-id",
+        "1",
+        "--recurrence-days",
+        "30",
+        capsys=capsys,
+    )
+    assert code == 0
+    assert json.loads(out)["recurrence_days"] == 30
