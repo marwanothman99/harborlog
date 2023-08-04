@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise.bookings import vessel_dimensions
+from moorwise.errors import StateError
 from moorwise.registry import get_vessel
 from moorwise.scheduling import berth_fits
 from moorwise.store import as_int, audit, fetch_one, utc_now, write_transaction
