@@ -144,3 +144,44 @@ def test_customers_and_sla_reports(seeded: sqlite3.Connection) -> None:
     assert sla["breaches"] == []
     recurring = recurring_report(seeded, date.today())
     assert recurring["due"] == []
+
+
+def test_contract_period_cannot_bill_twice(seeded: sqlite3.Connection) -> None:
+    create_contract(
+        seeded,
+        ACTOR,
+        vessel_id=1,
+        berth_id=1,
+        start="2027-01-01",
+        end="2027-12-31",
+        monthly_cents=31000,
+        activate=True,
+    )
+    invoice_from_contract(
+        seeded,
+        ACTOR,
+        contract_id=1,
+        period_start="2027-01-01",
+        period_end="2027-02-01",
+        due_date="2027-02-10",
+    )
+    with pytest.raises(StateError) as exc:
+        invoice_from_contract(
+            seeded,
+            ACTOR,
+            contract_id=1,
+            period_start="2027-01-15",
+            period_end="2027-02-15",
+            due_date="2027-02-20",
+        )
+    assert exc.value.code == "contract_period_already_billed"
+    # The adjacent period still bills.
+    following = invoice_from_contract(
+        seeded,
+        ACTOR,
+        contract_id=1,
+        period_start="2027-02-01",
+        period_end="2027-03-01",
+        due_date="2027-03-10",
+    )
+    assert following["total_cents"] == 31000

@@ -173,4 +173,19 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
             CHECK (recurrence_days > 0);
         """,
     ),
+    (
+        6,
+        """
+        CREATE TABLE contract_billing_periods (
+            id INTEGER PRIMARY KEY,
+            contract_id INTEGER NOT NULL REFERENCES contracts(id),
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            CHECK (period_end > period_start),
+            UNIQUE (contract_id, period_start, period_end)
+        );
+        """,
+    ),
 )

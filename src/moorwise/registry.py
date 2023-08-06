@@ -271,10 +271,16 @@ def set_berth_status(
                 "AND status IN ('booked', 'checked_in') AND end_date > ?",
                 (berth_id, date.today().isoformat()),
             ).fetchone()[0]
-            if active:
+            contracts = conn.execute(
+                "SELECT COUNT(*) FROM contracts WHERE berth_id = ? "
+                "AND status = 'active' AND end_date > ?",
+                (berth_id, date.today().isoformat()),
+            ).fetchone()[0]
+            if active or contracts:
                 raise StateError(
                     "berth_has_future_bookings",
-                    f"berth {berth_id} has {active} current/future booking(s)",
+                    f"berth {berth_id} has {active} current/future booking(s) "
+                    f"and {contracts} active contract(s)",
                 )
         conn.execute("UPDATE berths SET status = ? WHERE id = ?", (status, berth_id))
         audit(conn, actor, "status", "berth", berth_id, status)

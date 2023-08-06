@@ -133,23 +133,24 @@ def transition_work_order(
     return get_work_order(conn, order_id)
 
 
+def _view(row: sqlite3.Row) -> WorkOrderView:
+    return WorkOrderView(
+        order_id=int(row["id"]),
+        priority=_as_priority(str(row["priority"])),
+        status=str(row["status"]),
+        due=parse_date(str(row["due_date"]), "due_date") if row["due_date"] else None,
+        created=parse_date(str(row["created_at"])[:10], "created_at"),
+        estimated_cents=int(row["estimated_cents"]),
+    )
+
+
 def work_queue(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Open work orders in urgency order (see maintenance.urgency_score)."""
     rows = conn.execute(
         "SELECT * FROM work_orders WHERE status IN ('open', 'in_progress', 'blocked')"
     ).fetchall()
-    views = [
-        WorkOrderView(
-            order_id=int(row["id"]),
-            priority=_as_priority(str(row["priority"])),
-            status=str(row["status"]),
-            due=parse_date(str(row["due_date"]), "due_date") if row["due_date"] else None,
-            created=parse_date(str(row["created_at"])[:10], "created_at"),
-            estimated_cents=int(row["estimated_cents"]),
-        )
-        for row in rows
-    ]
     by_id = {int(row["id"]): dict(row) for row in rows}
+    views = [_view(row) for row in rows]
     return [by_id[view.order_id] for view in sort_queue(views, today)]
 
 
@@ -260,17 +261,7 @@ SLA_DAYS = {"urgent": 1, "high": 3, "normal": 7, "low": 14}
 
 def _work_order_views(conn: sqlite3.Connection) -> list[WorkOrderView]:
     rows = conn.execute("SELECT * FROM work_orders").fetchall()
-    return [
-        WorkOrderView(
-            order_id=int(row["id"]),
-            priority=_as_priority(str(row["priority"])),
-            status=str(row["status"]),
-            due=parse_date(str(row["due_date"]), "due_date") if row["due_date"] else None,
-            created=parse_date(str(row["created_at"])[:10], "created_at"),
-            estimated_cents=int(row["estimated_cents"]),
-        )
-        for row in rows
-    ]
+    return [_view(row) for row in rows]
 
 
 def sla_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:

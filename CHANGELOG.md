@@ -5,6 +5,21 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- Waitlist transitions: `offer`, `place`, and `withdraw`.
+
+### Fixed
+
+- `--tax-basis-points` and `--recurrence-days` now reach the domain layer;
+  both were parsed and silently dropped.
+- A contract period cannot be invoiced twice, including overlaps.
+- Closing a berth is blocked by active contracts as well as reservations.
+- Backup and restore integrity checks open read-only and never migrate the
+  artefact; migration splitting respects semicolons inside literals.
+
 ## [0.3.2] - 2026-12-22
 
 ### Changed

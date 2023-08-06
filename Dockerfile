@@ -16,6 +16,6 @@ RUN uv sync --locked --no-dev \
 USER moorwise
 VOLUME ["/data"]
 HEALTHCHECK --interval=60s --timeout=10s \
-    CMD /app/.venv/bin/moorwise doctor || exit 1
+    CMD /app/.venv/bin/moorwise init >/dev/null && /app/.venv/bin/moorwise doctor || exit 1
 ENTRYPOINT ["/app/.venv/bin/moorwise"]
 CMD ["--help"]

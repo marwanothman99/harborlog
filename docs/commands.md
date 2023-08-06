@@ -30,7 +30,7 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
   Draft contracts do not block a berth; activation re-checks occupancy.
   `contract invoice` bills one period, prorated by calendar month, with
   `--include-deposit` for the first bill.
-- `waitlist join|matches`
+- `waitlist join|matches|offer|place|withdraw`
 
 ## Billing
 
