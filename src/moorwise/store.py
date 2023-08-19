@@ -95,9 +95,20 @@ def migrate(conn: sqlite3.Connection) -> list[int]:
             continue
         conn.execute("BEGIN IMMEDIATE")
         try:
-            for statement in sql.split(";"):
-                if statement.strip():
-                    conn.execute(statement)
+            # complete_statement knows where a statement really ends, so a
+            # semicolon inside a literal or trigger body cannot split it.
+            buffer = ""
+            for chunk in sql.splitlines(keepends=True):
+                buffer += chunk
+                if sqlite3.complete_statement(buffer):
+                    if buffer.strip(" \n;"):
+                        conn.execute(buffer)
+                    buffer = ""
+            if buffer.strip():
+                raise EnvironmentProblem(
+                    "migration_incomplete",
+                    f"migration {version} ends mid-statement",
+                )
             conn.execute(
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                 (version, utc_now()),

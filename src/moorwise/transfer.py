@@ -31,6 +31,7 @@ TABLES = (
     "work_orders",
     "waitlist",
     "audit_log",
+    "contract_billing_periods",
 )
 
 
@@ -127,7 +128,7 @@ def backup_database(conn: sqlite3.Connection, destination: str | Path) -> dict[s
     finally:
         target.close()
     os.chmod(dest, 0o600)
-    check = connect(dest)
+    check = connect(dest, read_only=True)
     try:
         ok = integrity_ok(check)
     finally:
@@ -148,7 +149,7 @@ def restore_database(source: str | Path, destination: str | Path) -> dict[str, o
             "restore_target_exists",
             f"restore target already exists: {dest}; move it aside first",
         )
-    source_conn = connect(src)
+    source_conn = connect(src, read_only=True)
     try:
         if not integrity_ok(source_conn):
             raise EnvironmentProblem("backup_corrupt", f"backup {src} fails its integrity check")

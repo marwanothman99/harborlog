@@ -15,7 +15,7 @@ from moorwise.contracts import get_contract
 from moorwise.errors import StateError
 from moorwise.pricing import late_fee, prorate_monthly, split_cents
 from moorwise.registry import get_customer
-from moorwise.store import as_int, write_transaction
+from moorwise.store import as_int, utc_now, write_transaction
 from moorwise.validate import parse_date
 
 
@@ -46,6 +46,44 @@ def invoice_from_contract(
             f"period {period_start}..{period_end} is outside contract "
             f"{contract['start_date']}..{contract['end_date']}",
         )
+    with write_transaction(conn):
+        already = conn.execute(
+            "SELECT id, period_start, period_end FROM contract_billing_periods "
+            "WHERE contract_id = ? AND period_start < ? AND ? < period_end",
+            (contract_id, period_end, period_start),
+        ).fetchone()
+        if already:
+            raise StateError(
+                "contract_period_already_billed",
+                f"contract {contract_id} period {already[1]}..{already[2]} "
+                "was already invoiced; overlapping periods cannot bill twice",
+            )
+        return _create_contract_invoice(
+            conn,
+            actor,
+            contract,
+            contract_id,
+            start,
+            end,
+            period_start,
+            period_end,
+            due_date,
+            include_deposit,
+        )
+
+
+def _create_contract_invoice(
+    conn: sqlite3.Connection,
+    actor: str,
+    contract: dict[str, object],
+    contract_id: int,
+    start: date,
+    end: date,
+    period_start: str,
+    period_end: str,
+    due_date: str,
+    include_deposit: bool,
+) -> dict[str, object]:
     amount = prorate_monthly(as_int(contract["monthly_cents"]), start, end)
     lines = [
         (
@@ -57,13 +95,20 @@ def invoice_from_contract(
     ]
     if include_deposit and as_int(contract["deposit_cents"]):
         lines.append(("Contract deposit", 1, as_int(contract["deposit_cents"])))
-    return create_invoice(
+    invoice = create_invoice(
         conn,
         actor,
         customer_id=as_int(contract["customer_id"]),
         due_date=due_date,
         lines=lines,
     )
+    conn.execute(
+        "INSERT INTO contract_billing_periods "
+        "(contract_id, period_start, period_end, invoice_id, created_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (contract_id, period_start, period_end, as_int(invoice["id"]), utc_now()),
+    )
+    return invoice
 
 
 def invoice_late_fee(

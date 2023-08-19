@@ -5,10 +5,16 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise.bookings import vessel_dimensions
+from moorwise.errors import StateError
 from moorwise.registry import get_vessel
 from moorwise.scheduling import berth_fits
 from moorwise.store import as_int, audit, fetch_one, utc_now, write_transaction
-from moorwise.validate import parse_date, require_interval, require_positive
+from moorwise.validate import (
+    parse_date,
+    require_choice,
+    require_interval,
+    require_positive,
+)
 
 WAITLIST_STATUSES = ("waiting", "offered", "placed", "withdrawn")
 
@@ -81,3 +87,25 @@ def waitlist_matches(conn: sqlite3.Connection, entry_id: int) -> list[dict[str, 
     ).fetchall():
         busy.add(int(row[0]))
     return [c for c in candidates if as_int(c["id"]) not in busy]
+
+
+def transition_waitlist(
+    conn: sqlite3.Connection, actor: str, entry_id: int, target: str
+) -> dict[str, object]:
+    require_choice(target, "status", WAITLIST_STATUSES)
+    allowed: dict[str, tuple[str, ...]] = {
+        "offered": ("waiting",),
+        "placed": ("waiting", "offered"),
+        "withdrawn": ("waiting", "offered"),
+        "waiting": (),
+    }
+    with write_transaction(conn):
+        entry = get_waitlist_entry(conn, entry_id)
+        if entry["status"] not in allowed[target]:
+            raise StateError(
+                "invalid_waitlist_transition",
+                f"waitlist entry {entry_id} is {entry['status']}; cannot become {target}",
+            )
+        conn.execute("UPDATE waitlist SET status = ? WHERE id = ?", (target, entry_id))
+        audit(conn, actor, target, "waitlist", entry_id)
+    return get_waitlist_entry(conn, entry_id)

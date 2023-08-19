@@ -118,3 +118,22 @@ def test_audit_trail_records_creates(seeded: sqlite3.Connection) -> None:
 def test_berth_status_change(seeded: sqlite3.Connection) -> None:
     updated = set_berth_status(seeded, ACTOR, 1, "maintenance")
     assert updated["status"] == "maintenance"
+
+
+def test_berth_with_active_contract_cannot_close(seeded: sqlite3.Connection) -> None:
+    from moorwise.contracts import create_contract
+
+    create_contract(
+        seeded,
+        ACTOR,
+        vessel_id=1,
+        berth_id=1,
+        start="2027-01-01",
+        end="2028-12-31",
+        monthly_cents=60000,
+        activate=True,
+    )
+    with pytest.raises(StateError) as exc:
+        set_berth_status(seeded, ACTOR, 1, "maintenance")
+    assert exc.value.code == "berth_has_future_bookings"
+    assert "1 active contract" in exc.value.message

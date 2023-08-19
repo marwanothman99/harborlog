@@ -49,6 +49,7 @@ def dispatch_operations(conn: sqlite3.Connection, actor: str, args: argparse.Nam
                 customer_id=args.customer_id,
                 due_date=args.due,
                 lines=_lines(args.line),
+                tax_basis_points=args.tax_basis_points,
             )
         if action == "list":
             return billing.list_invoices(
@@ -122,6 +123,7 @@ def dispatch_operations(conn: sqlite3.Connection, actor: str, args: argparse.Nam
                 assignee=args.assignee,
                 due_date=args.due,
                 estimated_cents=args.estimated_cents,
+                recurrence_days=args.recurrence_days,
             )
         if action == "queue":
             return operations.work_queue(conn, date.today())
@@ -158,6 +160,9 @@ def dispatch_operations(conn: sqlite3.Connection, actor: str, args: argparse.Nam
             )
         if action == "matches":
             return waitlist.waitlist_matches(conn, args.id)
+        targets = {"offer": "offered", "place": "placed", "withdraw": "withdrawn"}
+        if action in targets:
+            return waitlist.transition_waitlist(conn, actor, args.id, targets[action])
 
     if command == "report":
         if action == "occupancy":

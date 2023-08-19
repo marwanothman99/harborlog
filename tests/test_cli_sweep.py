@@ -313,6 +313,8 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
             0,
         ),
         (("waitlist", "matches", "1"), 0),
+        (("waitlist", "offer", "1"), 0),
+        (("waitlist", "place", "1"), 0),
         (("report", "occupancy", "--start", "2027-01-01", "--end", "2027-02-01"), 0),
         (("report", "arrears"), 0),
         (("report", "revenue"), 0),
