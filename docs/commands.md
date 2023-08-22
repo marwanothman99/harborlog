@@ -55,3 +55,18 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `export [--out FILE]`, `import FILE` (empty database only),
   `backup DESTINATION`, `restore SOURCE DESTINATION` (target must not exist),
   `audit list [--entity NAME] [--limit N]`
+
+- `fuel tank-add|tank-list|status|deliver|sell|invoice-sale|report`
+  Deliveries cannot exceed tank capacity; sales cannot exceed the level.
+  A sale to a vessel can be invoiced once.
+- `yard space-add|space-list|space-status|schedule|list|show|lift|launch|cancel|invoice|report`
+  Haul-outs check fit and space overlap; invoicing bills exact days ashore.
+- `crew staff-add|staff-list|staff-status|shift|shift-list|complete|cancel-shift|weekly|payroll`
+  Shifts are at most 16 hours with 8 hours rest between them; payroll pays
+  completed minutes exactly.
+- `csv export-customers|export-berths|import-customers|import-berths`
+  Import is row-by-row under savepoints; rejected rows are reported with
+  line numbers and the command exits 1 when any row was rejected.
+- `report statement|insurance`
+  A customer's invoices, payments, and open/overdue balances; vessels whose
+  insurance expires within the window.

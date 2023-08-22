@@ -13,6 +13,11 @@ contracts.py  long-term contracts under the same occupancy rules
 waitlist.py   waitlist entries and berth matching
 billing.py    invoices, payments, utility meters
 contract_billing.py contract periods, late fees, invoice splits
+fuel.py       fuel dock tanks, deliveries, sales
+yard.py       haul-out spaces and scheduling
+crew.py       staff, shifts, payroll
+csv_io.py     CSV import/export with per-row savepoints
+statements.py customer statements, insurance alerts
 operations.py work orders and marina reports
 transfer.py   export/import, backup/restore, audit listing
 pricing.py    exact-cent money maths (pure)
