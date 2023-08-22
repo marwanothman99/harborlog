@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS haul_outs (
     status TEXT NOT NULL DEFAULT 'scheduled'
         CHECK (status IN ('scheduled', 'in_yard', 'launched', 'cancelled')),
     daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
     created_at TEXT NOT NULL,
     CHECK (launch_on IS NULL OR launch_on > lift_on)
 );
@@ -332,10 +333,16 @@ def invoice_haul_out(
                 f"haul-out {haul_id} is {haul['status']}; only launched "
                 "haul-outs can be invoiced",
             )
+        if haul["invoiced_invoice_id"] is not None:
+            raise StateError(
+                "haul_out_already_invoiced",
+                f"haul-out {haul_id} was already invoiced as "
+                f"invoice {haul['invoiced_invoice_id']}",
+            )
         lift = parse_date(str(haul["lift_on"]), "lift_on")
         launch = parse_date(str(haul["launch_on"]), "launch_on")
         days = (launch - lift).days
-        return create_invoice(
+        invoice = create_invoice(
             conn,
             actor,
             customer_id=as_int(haul["customer_id"]),
@@ -349,6 +356,12 @@ def invoice_haul_out(
                 )
             ],
         )
+        conn.execute(
+            "UPDATE haul_outs SET invoiced_invoice_id = ? WHERE id = ?",
+            (as_int(invoice["id"]), haul_id),
+        )
+        audit(conn, actor, "invoice", "haul_out", haul_id)
+        return invoice
 
 
 def yard_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:

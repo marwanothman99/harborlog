@@ -32,6 +32,13 @@ TABLES = (
     "waitlist",
     "audit_log",
     "contract_billing_periods",
+    "fuel_tanks",
+    "fuel_deliveries",
+    "fuel_sales",
+    "yard_spaces",
+    "haul_outs",
+    "staff",
+    "shifts",
 )
 
 

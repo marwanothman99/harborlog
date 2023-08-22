@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS fuel_sales (
     litres INTEGER NOT NULL CHECK (litres > 0),
     unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
     total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
     sold_on TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
@@ -238,6 +239,12 @@ def invoice_sale(
             sale_id,
             "fuel_sale",
         )
+        if sale["invoiced_invoice_id"] is not None:
+            raise StateError(
+                "sale_already_invoiced",
+                f"fuel sale {sale_id} was already invoiced as "
+                f"invoice {sale['invoiced_invoice_id']}",
+            )
         if sale["vessel_id"] is None:
             raise StateError(
                 "sale_not_invoicable",
@@ -256,6 +263,10 @@ def invoice_sale(
                     as_int(sale["unit_cents"]),
                 )
             ],
+        )
+        conn.execute(
+            "UPDATE fuel_sales SET invoiced_invoice_id = ? WHERE id = ?",
+            (as_int(invoice["id"]), sale_id),
         )
         audit(conn, actor, "invoice", "fuel_sale", sale_id)
     return invoice
