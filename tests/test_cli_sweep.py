@@ -432,7 +432,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("crew", "shift-list"), 0),
         (("crew", "complete", "1"), 0),
         (("crew", "weekly", "--week-start", "2027-01-11"), 0),
-        (("crew", "payroll", "--start", "2027-01-11", "--end", "2027-01-18"), 0),
+        (("crew", "payroll", "--start", "2027-01-11T00:00", "--end", "2027-01-18T00:00"), 0),
         (("csv", "export-customers"), 0),
         (("csv", "export-berths"), 0),
         (("audit", "list"), 0),

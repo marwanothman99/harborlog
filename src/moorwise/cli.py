@@ -327,8 +327,8 @@ def build_parser() -> argparse.ArgumentParser:
     weekly = crew.add_parser("weekly", help="minutes rostered in a week")
     weekly.add_argument("--week-start", required=True)
     payroll = crew.add_parser("payroll", help="pay for completed shifts")
-    payroll.add_argument("--start", required=True)
-    payroll.add_argument("--end", required=True)
+    payroll.add_argument("--start", required=True, help="YYYY-MM-DDTHH:MM")
+    payroll.add_argument("--end", required=True, help="YYYY-MM-DDTHH:MM")
 
     csv_cmd = _actions(_sub(commands, "csv", "CSV import and export"))
     for name in ("export-customers", "export-berths"):
