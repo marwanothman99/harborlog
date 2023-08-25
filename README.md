@@ -28,7 +28,9 @@ free for the next vessel.
   void rules, and electricity/water meter readings with consumption.
 - **Operations** — maintenance work orders with an urgency queue, waitlist
   matching, and occupancy/arrears/revenue reports.
-- **Data** — JSON export/import (all-or-nothing, into an empty database),
+- **Fuel, yard, crew** — fuel tanks/deliveries/sales, haul-out scheduling,
+  staff shifts with rest rules and payroll.
+- **Data** — CSV import/export, JSON export/import (all-or-nothing, into an empty database),
   verified backup and restore, and a full audit trail.
 
 ## Install
