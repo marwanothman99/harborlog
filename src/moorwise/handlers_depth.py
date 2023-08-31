@@ -11,6 +11,8 @@ from pathlib import Path
 from moorwise import crew, csv_io, fuel, yard
 from moorwise.errors import ValidationError
 
+MAX_CSV_BYTES = 64 * 1024 * 1024
+
 
 def _write_csv(text: str, out: str) -> object:
     if not out:
@@ -139,11 +141,19 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return _write_csv(csv_io.export_customers_csv(conn), args.out)
         if action == "export-berths":
             return _write_csv(csv_io.export_berths_csv(conn), args.out)
-        if action == "import-customers":
-            text = Path(args.file).read_text(encoding="utf-8")
-            return csv_io.import_customers_csv(conn, actor, text)
-        if action == "import-berths":
-            text = Path(args.file).read_text(encoding="utf-8")
-            return csv_io.import_berths_csv(conn, actor, text)
+        if action in ("import-customers", "import-berths"):
+            csv_path = Path(args.file)
+            if csv_path.stat().st_size > MAX_CSV_BYTES:
+                raise ValidationError(
+                    "import_too_large",
+                    f"CSV file exceeds {MAX_CSV_BYTES} bytes",
+                )
+            text = csv_path.read_text(encoding="utf-8")
+            importer = (
+                csv_io.import_customers_csv
+                if action == "import-customers"
+                else csv_io.import_berths_csv
+            )
+            return importer(conn, actor, text)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

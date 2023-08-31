@@ -89,3 +89,16 @@ def test_backup_and_restore(tmp_path: Path) -> None:
     assert list_customers(check)[0]["name"] == "Ada"
     with pytest.raises(EnvironmentProblem):
         restore_database(backup, restored)
+
+
+def test_import_refuses_text_in_integer_column(seeded: sqlite3.Connection) -> None:
+    from moorwise.store import connect
+    from moorwise.transfer import export_data, import_data
+
+    payload = export_data(seeded)
+    payload["tables"]["berths"][0]["length_cm"] = "wide"
+    fresh = connect(":memory:")
+    with pytest.raises(ValidationError) as exc:
+        import_data(fresh, ACTOR, payload)
+    assert exc.value.code == "invalid_export_row"
+    assert "length_cm" in exc.value.message

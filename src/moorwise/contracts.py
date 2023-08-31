@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise.bookings import check_fit, require_free
+from moorwise.bookings import check_bookable, check_fit, require_free
 from moorwise.errors import StateError
 from moorwise.registry import get_berth, get_vessel
 from moorwise.store import (
@@ -46,6 +46,7 @@ def create_contract(
     with write_transaction(conn):
         vessel = get_vessel(conn, vessel_id)
         berth = get_berth(conn, berth_id)
+        check_bookable(vessel, berth, end_date)
         check_fit(vessel, berth)
         if activate:
             require_free(conn, berth, start_date, end_date)
@@ -100,7 +101,10 @@ def transition_contract(
                 f"contract {contract_id} is {current['status']}; cannot become {target}",
             )
         if target == "active":
+            vessel = get_vessel(conn, as_int(current["vessel_id"]))
             berth = get_berth(conn, as_int(current["berth_id"]))
+            check_bookable(vessel, berth, parse_date(str(current["end_date"]), "end"))
+            check_fit(vessel, berth)
             require_free(
                 conn,
                 berth,

@@ -46,6 +46,32 @@ def _columns(conn: sqlite3.Connection, table: str) -> list[str]:
     return [str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})")]
 
 
+def _column_types(conn: sqlite3.Connection, table: str) -> dict[str, str]:
+    return {str(row[1]): str(row[2]).upper() for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _check_row_types(table: str, index: int, row: dict[str, object], types: dict[str, str]) -> None:
+    """Refuse values whose JSON type cannot belong in the column.
+
+    SQLite is not STRICT here, so without this a hand-edited export could
+    store text in an INTEGER column and only fail much later.
+    """
+    for column, declared in types.items():
+        value = row[column]
+        if value is None:
+            continue
+        if "INT" in declared and (isinstance(value, bool) or not isinstance(value, int)):
+            raise ValidationError(
+                "invalid_export_row",
+                f"{table} row {index}: {column} must be an integer",
+            )
+        if ("TEXT" in declared or "CHAR" in declared) and not isinstance(value, str):
+            raise ValidationError(
+                "invalid_export_row",
+                f"{table} row {index}: {column} must be text",
+            )
+
+
 def export_data(conn: sqlite3.Connection) -> dict[str, object]:
     tables: dict[str, list[dict[str, object]]] = {}
     for table in TABLES:
@@ -91,6 +117,7 @@ def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[s
             if not isinstance(rows, list):
                 raise ValidationError("invalid_export_format", f"table {table} is not a list")
             columns = _columns(conn, table)
+            types = _column_types(conn, table)
             for index, row in enumerate(rows):
                 if not isinstance(row, dict):
                     raise ValidationError(
@@ -103,6 +130,7 @@ def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[s
                         "invalid_export_row",
                         f"{table} row {index}: extra={extra} missing={missing}",
                     )
+                _check_row_types(table, index, row, types)
                 placeholders = ", ".join("?" for _ in columns)
                 conn.execute(
                     f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",  # noqa: S608

@@ -5,6 +5,17 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-22
+
+### Fixed
+
+- Contracts now pass the same vessel, berth, and insurance gate as
+  reservations, on creation and on activation.
+- JSON import validates value types against column types; CSV import is
+  size-bounded like JSON import.
+- Container entrypoint initialises once at start; the healthcheck is
+  read-only.
+
 ## [0.5.1] - 2026-12-22
 
 ### Changed
