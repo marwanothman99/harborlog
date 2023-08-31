@@ -88,6 +88,20 @@ def require_free(
         )
 
 
+def check_bookable(vessel: dict[str, object], berth: dict[str, object], end_date: date) -> None:
+    """Shared vessel/berth/insurance gate for reservations and contracts."""
+    if vessel["status"] != "active":
+        raise StateError("vessel_not_active", f"vessel {vessel['id']} is {vessel['status']}")
+    if berth["status"] != "available":
+        raise StateError("berth_not_available", f"berth {berth['code']} is {berth['status']}")
+    insurance = vessel["insurance_expiry"]
+    if insurance and str(insurance) < end_date.isoformat():
+        raise StateError(
+            "insurance_expires_during_stay",
+            f"vessel insurance expires {insurance}, before {end_date.isoformat()}",
+        )
+
+
 def book_reservation(
     conn: sqlite3.Connection,
     actor: str,
@@ -103,16 +117,7 @@ def book_reservation(
     with write_transaction(conn):
         vessel = get_vessel(conn, vessel_id)
         berth = get_berth(conn, berth_id)
-        if vessel["status"] != "active":
-            raise StateError("vessel_not_active", f"vessel {vessel_id} is {vessel['status']}")
-        if berth["status"] != "available":
-            raise StateError("berth_not_available", f"berth {berth['code']} is {berth['status']}")
-        insurance = vessel["insurance_expiry"]
-        if insurance and str(insurance) < end_date.isoformat():
-            raise StateError(
-                "insurance_expires_during_stay",
-                f"vessel insurance expires {insurance}, before checkout {end}",
-            )
+        check_bookable(vessel, berth, end_date)
         check_fit(vessel, berth)
         require_free(conn, berth, start_date, end_date)
         quote = quote_stay(as_int(berth["nightly_cents"]), start_date, end_date)

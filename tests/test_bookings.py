@@ -180,3 +180,28 @@ def test_list_reservations_window_filter(seeded: sqlite3.Connection) -> None:
     book_reservation(seeded, ACTOR, vessel_id=1, berth_id=1, start="2027-02-01", end="2027-02-03")
     january = list_reservations(seeded, from_date="2027-01-01", to_date="2027-02-01")
     assert [r["id"] for r in january] == [1]
+
+
+def test_contract_activation_checks_berth_and_insurance(
+    seeded: sqlite3.Connection,
+) -> None:
+    from moorwise.registry import set_berth_status
+
+    contract = create_contract(
+        seeded,
+        ACTOR,
+        vessel_id=1,
+        berth_id=1,
+        start="2027-03-01",
+        end="2027-09-01",
+        monthly_cents=60000,
+    )
+    set_berth_status(seeded, ACTOR, 1, "maintenance")
+    with pytest.raises(StateError) as exc:
+        transition_contract(seeded, ACTOR, int(str(contract["id"])), "active")
+    assert exc.value.code == "berth_not_available"
+    set_berth_status(seeded, ACTOR, 1, "available")
+    seeded.execute("UPDATE vessels SET insurance_expiry = '2027-06-01' WHERE id = 1")
+    with pytest.raises(StateError) as exc:
+        transition_contract(seeded, ACTOR, int(str(contract["id"])), "active")
+    assert exc.value.code == "insurance_expires_during_stay"
