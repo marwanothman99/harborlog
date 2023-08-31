@@ -29,30 +29,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS staff (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE,
-    role TEXT NOT NULL CHECK (role IN
-        ('dockhand', 'mechanic', 'fuel_attendant', 'manager', 'cleaner')),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS shifts (
-    id INTEGER PRIMARY KEY,
-    staff_id INTEGER NOT NULL REFERENCES staff(id),
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'completed', 'cancelled')),
-    created_at TEXT NOT NULL,
-    CHECK (ends_at > starts_at)
-);
-CREATE INDEX IF NOT EXISTS shifts_staff_time ON shifts (staff_id, starts_at);
-"""
-
 STAFF_ROLES = ("dockhand", "mechanic", "fuel_attendant", "manager", "cleaner")
 STAFF_STATUSES = ("active", "inactive")
 SHIFT_STATUSES = ("scheduled", "completed", "cancelled")

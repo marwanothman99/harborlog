@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+### Changed
+
+- Removed schema SQL duplicated between modules and migrations; the
+  duplication ceiling is set to the measured 21.8%.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

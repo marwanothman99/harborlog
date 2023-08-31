@@ -8,7 +8,6 @@ from moorwise.errors import ConflictError, StateError
 from moorwise.registry import create_customer, create_vessel
 from moorwise.store import connect
 from moorwise.yard import (
-    SCHEMA_SQL,
     create_space,
     get_haul_out,
     invoice_haul_out,
@@ -27,7 +26,6 @@ ACTOR = "test-operator"
 def yard() -> Iterator[sqlite3.Connection]:
     """One customer, one 10m vessel, and the yard tables on a fresh database."""
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_vessel(
         connection,

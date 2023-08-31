@@ -5,7 +5,6 @@ import pytest
 
 from moorwise.errors import ConflictError, StateError
 from moorwise.fuel import (
-    SCHEMA_SQL,
     create_tank,
     fuel_status,
     invoice_sale,
@@ -22,7 +21,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_vessel(
         connection,
