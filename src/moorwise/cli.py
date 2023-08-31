@@ -249,6 +249,95 @@ def build_parser() -> argparse.ArgumentParser:
         item = waitlist.add_parser(name, help=f"mark waitlist entry {name}")
         _id_argument(item)
 
+    fuel = _actions(_sub(commands, "fuel", "fuel dock"))
+    tank = fuel.add_parser("tank-add", help="add a fuel tank")
+    tank.add_argument("--code", required=True)
+    tank.add_argument("--fuel-type", required=True, choices=["diesel", "petrol"])
+    tank.add_argument("--capacity-litres", type=int, required=True)
+    tank.add_argument("--reorder-litres", type=int, default=0)
+    tank.add_argument("--initial-litres", type=int, default=0)
+    fuel.add_parser("tank-list", help="list fuel tanks")
+    fuel.add_parser("status", help="tank levels and low-stock flags")
+    deliver = fuel.add_parser("deliver", help="record a fuel delivery")
+    deliver.add_argument("--tank-id", type=int, required=True)
+    deliver.add_argument("--litres", type=int, required=True)
+    deliver.add_argument("--unit-cost-cents", type=int, required=True)
+    deliver.add_argument("--supplier", required=True)
+    deliver.add_argument("--date", required=True)
+    sell = fuel.add_parser("sell", help="record a fuel sale")
+    sell.add_argument("--tank-id", type=int, required=True)
+    sell.add_argument("--vessel-id", type=int, default=0)
+    sell.add_argument("--litres", type=int, required=True)
+    sell.add_argument("--unit-cents", type=int, required=True)
+    sell.add_argument("--date", required=True)
+    invoice_sale = fuel.add_parser("invoice-sale", help="invoice a fuel sale")
+    _id_argument(invoice_sale)
+    invoice_sale.add_argument("--due", required=True)
+    fuel.add_parser("report", help="fuel sales by type and month")
+
+    yard = _actions(_sub(commands, "yard", "haul-out yard"))
+    space = yard.add_parser("space-add", help="add a yard space")
+    space.add_argument("--code", required=True)
+    space.add_argument("--length-cm", type=int, required=True)
+    space.add_argument("--beam-cm", type=int, required=True)
+    yard.add_parser("space-list", help="list yard spaces")
+    space_status = yard.add_parser("space-status", help="set yard space status")
+    _id_argument(space_status)
+    space_status.add_argument("status", choices=["available", "maintenance", "closed"])
+    schedule = yard.add_parser("schedule", help="schedule a haul-out")
+    schedule.add_argument("--vessel-id", type=int, required=True)
+    schedule.add_argument("--space-id", type=int, required=True)
+    schedule.add_argument("--lift", required=True)
+    schedule.add_argument("--launch", default="")
+    schedule.add_argument("--daily-cents", type=int, required=True)
+    yard.add_parser("list", help="list haul-outs")
+    show_haul = yard.add_parser("show", help="show one haul-out")
+    _id_argument(show_haul)
+    for name in ("lift", "launch", "cancel"):
+        item = yard.add_parser(name, help=f"{name} a haul-out")
+        _id_argument(item)
+        item.add_argument("--date", default="")
+    invoice_haul = yard.add_parser("invoice", help="invoice a launched haul-out")
+    _id_argument(invoice_haul)
+    invoice_haul.add_argument("--due", required=True)
+    yard.add_parser("report", help="yard occupancy now")
+
+    crew = _actions(_sub(commands, "crew", "staff and shifts"))
+    staff = crew.add_parser("staff-add", help="add a staff member")
+    staff.add_argument("--name", required=True)
+    staff.add_argument("--email", required=True)
+    staff.add_argument(
+        "--role",
+        required=True,
+        choices=["dockhand", "mechanic", "fuel_attendant", "manager", "cleaner"],
+    )
+    staff.add_argument("--hourly-cents", type=int, required=True)
+    crew.add_parser("staff-list", help="list staff")
+    staff_status = crew.add_parser("staff-status", help="set staff status")
+    _id_argument(staff_status)
+    staff_status.add_argument("status", choices=["active", "inactive"])
+    shift = crew.add_parser("shift", help="schedule a shift")
+    shift.add_argument("--staff-id", type=int, required=True)
+    shift.add_argument("--starts", required=True, help="YYYY-MM-DDTHH:MM")
+    shift.add_argument("--ends", required=True, help="YYYY-MM-DDTHH:MM")
+    crew.add_parser("shift-list", help="list shifts")
+    for name in ("complete", "cancel-shift"):
+        item = crew.add_parser(name, help=f"{name} a shift")
+        _id_argument(item)
+    weekly = crew.add_parser("weekly", help="minutes rostered in a week")
+    weekly.add_argument("--week-start", required=True)
+    payroll = crew.add_parser("payroll", help="pay for completed shifts")
+    payroll.add_argument("--start", required=True, help="YYYY-MM-DDTHH:MM")
+    payroll.add_argument("--end", required=True, help="YYYY-MM-DDTHH:MM")
+
+    csv_cmd = _actions(_sub(commands, "csv", "CSV import and export"))
+    for name in ("export-customers", "export-berths"):
+        item = csv_cmd.add_parser(name, help=f"{name.replace('-', ' ')} as CSV")
+        item.add_argument("--out", default="")
+    for name in ("import-customers", "import-berths"):
+        item = csv_cmd.add_parser(name, help=f"{name.replace('-', ' ')} from CSV")
+        item.add_argument("file")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -257,6 +346,10 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_parser("revenue", help="paid revenue by month")
     customers = report.add_parser("customers", help="top customers and collection rate")
     customers.add_argument("--limit", type=int, default=5)
+    statement = report.add_parser("statement", help="one customer's statement")
+    statement.add_argument("--customer-id", type=int, required=True)
+    insurance = report.add_parser("insurance", help="insurance expiry alerts")
+    insurance.add_argument("--within-days", type=int, default=30)
 
     export = _sub(commands, "export", "export all data as JSON")
     export.add_argument("--out", default="")
@@ -284,15 +377,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     logger = logging.getLogger("moorwise.cli")
-    read_only = args.command in {"doctor", "export", "report", "audit"} or args.action in {
-        "list",
-        "show",
-        "queue",
-        "sla",
-        "recurring",
-        "matches",
-        "availability",
-    }
+    read_only = (
+        args.command in {"doctor", "export", "report", "audit"}
+        or args.action
+        in {
+            "list",
+            "show",
+            "queue",
+            "sla",
+            "recurring",
+            "matches",
+            "availability",
+            "tank-list",
+            "space-list",
+            "staff-list",
+            "shift-list",
+            "weekly",
+            "payroll",
+            "statement",
+            "insurance",
+            "export-customers",
+            "export-berths",
+        }
+        or (args.command in {"fuel", "yard"} and args.action in {"status", "report"})
+    )
     try:
         conn = connect(args.db, read_only=read_only)
         try:
@@ -323,6 +431,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"error [io_error]: {exc}", file=sys.stderr)
         return 2
     print(render_json(payload) if args.json else render_text(payload))
+    # A partial answer (some CSV rows rejected) is exit 1, not success.
+    if isinstance(payload, dict) and payload.get("errors"):
+        return 1
     return 0
 
 

@@ -5,6 +5,17 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- Fuel dock: tanks, deliveries, sales, sale invoicing, low-stock status.
+- Haul-out yard: spaces, scheduling with fit/overlap checks, day-rate
+  invoicing.
+- Crew: staff, shifts with rest rules, weekly hours, exact payroll.
+- CSV import/export with per-row error reporting, customer statements,
+  and insurance expiry alerts.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

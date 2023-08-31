@@ -188,4 +188,93 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
         );
         """,
     ),
+    (
+        7,
+        """
+CREATE TABLE fuel_tanks (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    fuel_type TEXT NOT NULL CHECK (fuel_type IN ('diesel', 'petrol')),
+    capacity_litres INTEGER NOT NULL CHECK (capacity_litres > 0),
+    level_litres INTEGER NOT NULL CHECK (level_litres >= 0),
+    reorder_litres INTEGER NOT NULL CHECK (reorder_litres >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE fuel_deliveries (
+    id INTEGER PRIMARY KEY,
+    tank_id INTEGER NOT NULL REFERENCES fuel_tanks(id),
+    litres INTEGER NOT NULL CHECK (litres > 0),
+    unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0),
+    supplier TEXT NOT NULL,
+    delivered_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE fuel_sales (
+    id INTEGER PRIMARY KEY,
+    tank_id INTEGER NOT NULL REFERENCES fuel_tanks(id),
+    vessel_id INTEGER REFERENCES vessels(id),
+    litres INTEGER NOT NULL CHECK (litres > 0),
+    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
+    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    sold_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+        """,
+    ),
+    (
+        8,
+        """
+CREATE TABLE yard_spaces (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
+    beam_cm INTEGER NOT NULL CHECK (beam_cm > 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE haul_outs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    space_id INTEGER NOT NULL REFERENCES yard_spaces(id),
+    lift_on TEXT NOT NULL,
+    launch_on TEXT,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'in_yard', 'launched', 'cancelled')),
+    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (launch_on IS NULL OR launch_on > lift_on)
+);
+CREATE INDEX haul_outs_space_status
+    ON haul_outs (space_id, status, lift_on);
+        """,
+    ),
+    (
+        9,
+        """
+CREATE TABLE staff (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL CHECK (role IN
+        ('dockhand', 'mechanic', 'fuel_attendant', 'manager', 'cleaner')),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE shifts (
+    id INTEGER PRIMARY KEY,
+    staff_id INTEGER NOT NULL REFERENCES staff(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'completed', 'cancelled')),
+    created_at TEXT NOT NULL,
+    CHECK (ends_at > starts_at)
+);
+CREATE INDEX shifts_staff_time ON shifts (staff_id, starts_at);
+        """,
+    ),
 )

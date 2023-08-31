@@ -12,6 +12,7 @@ import sqlite3
 from moorwise import bookings, contract_billing, contracts, registry
 from moorwise.billing import get_invoice
 from moorwise.errors import ValidationError
+from moorwise.handlers_depth import dispatch_depth
 from moorwise.handlers_operations import dispatch_operations
 from moorwise.operations import get_work_order
 from moorwise.store import integrity_ok
@@ -22,7 +23,7 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
     action = args.action
     key = f"{command} {action}".strip()
 
-    if action == "show":
+    if action == "show" and command != "yard":
         getters = {
             "customer": registry.get_customer,
             "vessel": registry.get_vessel,
@@ -156,6 +157,8 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 include_deposit=args.include_deposit,
             )
 
+    if command in {"fuel", "yard", "crew", "csv"}:
+        return dispatch_depth(conn, actor, args)
     if command in {"invoice", "meter", "work", "waitlist", "report", "audit"} or key in {
         "export",
         "import",
