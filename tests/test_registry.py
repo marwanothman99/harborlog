@@ -129,7 +129,7 @@ def test_berth_with_active_contract_cannot_close(seeded: sqlite3.Connection) -> 
         vessel_id=1,
         berth_id=1,
         start="2027-01-01",
-        end="2028-12-31",
+        end="2027-12-31",
         monthly_cents=60000,
         activate=True,
     )
