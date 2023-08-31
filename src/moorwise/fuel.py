@@ -32,38 +32,6 @@ from moorwise.validate import (
 
 FUEL_TYPES = ("diesel", "petrol")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS fuel_tanks (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    fuel_type TEXT NOT NULL CHECK (fuel_type IN ('diesel', 'petrol')),
-    capacity_litres INTEGER NOT NULL CHECK (capacity_litres > 0),
-    level_litres INTEGER NOT NULL CHECK (level_litres >= 0),
-    reorder_litres INTEGER NOT NULL CHECK (reorder_litres >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS fuel_deliveries (
-    id INTEGER PRIMARY KEY,
-    tank_id INTEGER NOT NULL REFERENCES fuel_tanks(id),
-    litres INTEGER NOT NULL CHECK (litres > 0),
-    unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0),
-    supplier TEXT NOT NULL,
-    delivered_on TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS fuel_sales (
-    id INTEGER PRIMARY KEY,
-    tank_id INTEGER NOT NULL REFERENCES fuel_tanks(id),
-    vessel_id INTEGER REFERENCES vessels(id),
-    litres INTEGER NOT NULL CHECK (litres > 0),
-    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
-    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    sold_on TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-"""
-
 
 def create_tank(
     conn: sqlite3.Connection,

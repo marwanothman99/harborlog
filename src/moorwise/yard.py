@@ -38,33 +38,6 @@ from moorwise.validate import (
 SPACE_STATUSES = ("available", "maintenance", "closed")
 HAUL_OUT_STATUSES = ("scheduled", "in_yard", "launched", "cancelled")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS yard_spaces (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
-    beam_cm INTEGER NOT NULL CHECK (beam_cm > 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS haul_outs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    space_id INTEGER NOT NULL REFERENCES yard_spaces(id),
-    lift_on TEXT NOT NULL,
-    launch_on TEXT,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'in_yard', 'launched', 'cancelled')),
-    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (launch_on IS NULL OR launch_on > lift_on)
-);
-CREATE INDEX IF NOT EXISTS haul_outs_space_status
-    ON haul_outs (space_id, status, lift_on);
-"""
-
 
 def create_space(
     conn: sqlite3.Connection,

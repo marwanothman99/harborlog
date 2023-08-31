@@ -4,7 +4,6 @@ from collections.abc import Iterator
 import pytest
 
 from moorwise.crew import (
-    SCHEMA_SQL,
     create_staff,
     get_shift,
     get_staff,
@@ -26,7 +25,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 
