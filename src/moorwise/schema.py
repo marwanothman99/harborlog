@@ -277,4 +277,11 @@ CREATE TABLE shifts (
 CREATE INDEX shifts_staff_time ON shifts (staff_id, starts_at);
         """,
     ),
+    (
+        10,
+        """
+        ALTER TABLE meter_readings
+            ADD COLUMN invoiced_invoice_id INTEGER REFERENCES invoices(id);
+        """,
+    ),
 )
