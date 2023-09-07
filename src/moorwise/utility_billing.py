@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise.billing import UTILITY_RATE_CENTS, create_invoice, utility_charge_cents
+from moorwise.billing import create_invoice, utility_charge_cents
 from moorwise.errors import StateError
 from moorwise.registry import get_berth, get_customer
 from moorwise.store import as_int, audit, write_transaction
