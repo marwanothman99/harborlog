@@ -24,19 +24,6 @@ from moorwise.store import (
 )
 from moorwise.validate import parse_date, require_interval, require_positive, require_text
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS seasonal_rates (
-    id INTEGER PRIMARY KEY,
-    name TEXT UNIQUE NOT NULL,
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    multiplier_basis_points INTEGER NOT NULL
-        CHECK (multiplier_basis_points BETWEEN 1 AND 50000),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-"""
-
 STANDARD_BASIS_POINTS = 10000
 MIN_MULTIPLIER_BASIS_POINTS = 1
 MAX_MULTIPLIER_BASIS_POINTS = 50000

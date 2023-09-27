@@ -22,26 +22,6 @@ MAX_WINDOW_DAYS = 30
 MAX_ACTIVE_PER_CUSTOMER = 5
 EXPIRING_SOON_DAYS = 7
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS access_passes (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    holder_name TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('guest', 'vehicle')),
-    plate TEXT NOT NULL DEFAULT '',
-    valid_from TEXT NOT NULL,
-    valid_to TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'revoked')),
-    created_at TEXT NOT NULL,
-    CHECK (valid_to >= valid_from)
-);
-CREATE INDEX IF NOT EXISTS access_passes_customer_window
-    ON access_passes (customer_id, status, valid_from, valid_to);
-CREATE INDEX IF NOT EXISTS access_passes_plate_window
-    ON access_passes (plate, status, valid_from, valid_to);
-"""
-
 _SELECT = (
     "SELECT p.*, c.name AS customer_name FROM access_passes p "
     "JOIN customers c ON c.id = p.customer_id"

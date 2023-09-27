@@ -284,4 +284,72 @@ CREATE INDEX shifts_staff_time ON shifts (staff_id, starts_at);
             ADD COLUMN invoiced_invoice_id INTEGER REFERENCES invoices(id);
         """,
     ),
+    (
+        11,
+        """
+CREATE TABLE venues (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE event_bookings (
+    id INTEGER PRIMARY KEY,
+    venue_id INTEGER NOT NULL REFERENCES venues(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    title TEXT NOT NULL,
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (ends_at > starts_at)
+);
+CREATE INDEX event_bookings_venue_time
+    ON event_bookings (venue_id, status, starts_at);
+        """,
+    ),
+    (
+        12,
+        """
+CREATE TABLE access_passes (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    holder_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('guest', 'vehicle')),
+    plate TEXT NOT NULL DEFAULT '',
+    valid_from TEXT NOT NULL,
+    valid_to TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'revoked')),
+    created_at TEXT NOT NULL,
+    CHECK (valid_to >= valid_from)
+);
+CREATE INDEX access_passes_customer_window
+    ON access_passes (customer_id, status, valid_from, valid_to);
+CREATE INDEX access_passes_plate_window
+    ON access_passes (plate, status, valid_from, valid_to);
+        """,
+    ),
+    (
+        13,
+        """
+CREATE TABLE seasonal_rates (
+    id INTEGER PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    multiplier_basis_points INTEGER NOT NULL
+        CHECK (multiplier_basis_points BETWEEN 1 AND 50000),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+        """,
+    ),
 )

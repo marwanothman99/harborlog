@@ -7,7 +7,6 @@ import pytest
 from moorwise.errors import ConflictError, NotFoundError, ValidationError
 from moorwise.store import connect
 from moorwise.tariffs import (
-    SCHEMA_SQL,
     create_rate,
     delete_rate,
     list_rates,
@@ -20,7 +19,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

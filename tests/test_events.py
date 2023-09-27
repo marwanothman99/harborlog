@@ -5,7 +5,6 @@ import pytest
 
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.events import (
-    SCHEMA_SQL,
     book_event,
     create_venue,
     events_report,
@@ -22,7 +21,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def seeded() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     create_venue(connection, ACTOR, code="CLUB", name="Clubhouse", capacity=80, hourly_cents=5000)
     yield connection

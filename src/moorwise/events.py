@@ -24,35 +24,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS venues (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    name TEXT NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS event_bookings (
-    id INTEGER PRIMARY KEY,
-    venue_id INTEGER NOT NULL REFERENCES venues(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    title TEXT NOT NULL,
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL,
-    guests INTEGER NOT NULL CHECK (guests > 0),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'cancelled', 'completed')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (ends_at > starts_at)
-);
-CREATE INDEX IF NOT EXISTS event_bookings_venue_time
-    ON event_bookings (venue_id, status, starts_at);
-"""
-
 VENUE_STATUSES = ("available", "maintenance", "closed")
 EVENT_STATUSES = ("booked", "cancelled", "completed")
 MAX_EVENT = timedelta(hours=12)
