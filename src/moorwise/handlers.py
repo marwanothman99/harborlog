@@ -23,7 +23,7 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
     action = args.action
     key = f"{command} {action}".strip()
 
-    if action == "show" and command != "yard":
+    if action == "show" and command not in {"yard", "event", "pass"}:
         getters = {
             "customer": registry.get_customer,
             "vessel": registry.get_vessel,
@@ -157,7 +157,7 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
                 include_deposit=args.include_deposit,
             )
 
-    if command in {"fuel", "yard", "crew", "csv"}:
+    if command in {"fuel", "yard", "crew", "csv", "event", "pass", "tariff"}:
         return dispatch_depth(conn, actor, args)
     if command in {"invoice", "meter", "work", "waitlist", "report", "audit"} or key in {
         "export",
