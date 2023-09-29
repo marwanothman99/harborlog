@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+### Added
+
+- Venue event bookings with capacity/overlap checks and per-hour invoicing.
+- Guest and vehicle access passes with plate and concurrency limits.
+- Seasonal tariffs; reservation quotes apply them per night.
+- Utility billing runs invoicing unbilled meter consumption per berth.
+
 ## [0.5.2] - 2026-12-22
 
 ### Fixed
