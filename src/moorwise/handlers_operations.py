@@ -8,7 +8,15 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from moorwise import billing, contract_billing, operations, statements, transfer, waitlist
+from moorwise import (
+    billing,
+    contract_billing,
+    operations,
+    statements,
+    transfer,
+    utility_billing,
+    waitlist,
+)
 from moorwise.errors import ValidationError
 from moorwise.pricing import format_money, parse_money
 from moorwise.store import as_int
@@ -100,6 +108,14 @@ def dispatch_operations(conn: sqlite3.Connection, actor: str, args: argparse.Nam
                 due_date=args.due,
             )
 
+    if command == "meter" and action == "bill":
+        return utility_billing.bill_berth_utilities(
+            conn,
+            actor,
+            berth_id=args.berth_id,
+            customer_id=args.customer_id,
+            due_date=args.due,
+        )
     if command == "meter" and action == "record":
         return billing.record_meter_reading(
             conn,

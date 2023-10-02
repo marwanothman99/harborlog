@@ -11,10 +11,11 @@ import sqlite3
 from datetime import date
 
 from moorwise.errors import ConflictError, StateError
-from moorwise.pricing import deposit_due, quote_stay
+from moorwise.pricing import deposit_due
 from moorwise.registry import get_berth, get_vessel
 from moorwise.scheduling import Booking, Dimensions, berth_fits, next_available
 from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
+from moorwise.tariffs import seasonal_quote
 from moorwise.validate import (
     parse_date,
     require_choice,
@@ -120,8 +121,14 @@ def book_reservation(
         check_bookable(vessel, berth, end_date)
         check_fit(vessel, berth)
         require_free(conn, berth, start_date, end_date)
-        quote = quote_stay(as_int(berth["nightly_cents"]), start_date, end_date)
-        deposit = deposit_due(quote.total_cents, DEPOSIT_PERCENT)
+        quote = seasonal_quote(
+            conn,
+            nightly_cents=as_int(berth["nightly_cents"]),
+            start=start_date,
+            end=end_date,
+        )
+        total_cents = as_int(quote["total_cents"])
+        deposit = deposit_due(total_cents, DEPOSIT_PERCENT)
         cur = conn.execute(
             "INSERT INTO reservations (vessel_id, berth_id, start_date, end_date, "
             "status, quoted_cents, deposit_cents, created_at) "
@@ -131,7 +138,7 @@ def book_reservation(
                 berth_id,
                 start_date.isoformat(),
                 end_date.isoformat(),
-                quote.total_cents,
+                total_cents,
                 deposit,
                 utc_now(),
             ),
@@ -143,7 +150,7 @@ def book_reservation(
             "book",
             "reservation",
             reservation_id,
-            f"berth {berth['code']} {start}..{end} quoted {quote.total_cents} cents",
+            f"berth {berth['code']} {start}..{end} quoted {total_cents} cents",
         )
     return get_reservation(conn, reservation_id)
 

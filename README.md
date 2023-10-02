@@ -28,6 +28,8 @@ free for the next vessel.
   void rules, and electricity/water meter readings with consumption.
 - **Operations** — maintenance work orders with an urgency queue, waitlist
   matching, and occupancy/arrears/revenue reports.
+- **Events, passes, tariffs** — venue bookings, guest/vehicle passes,
+  seasonal berth pricing.
 - **Fuel, yard, crew** — fuel tanks/deliveries/sales, haul-out scheduling,
   staff shifts with rest rules and payroll.
 - **Data** — CSV import/export, JSON export/import (all-or-nothing, into an empty database),

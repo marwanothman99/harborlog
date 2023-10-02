@@ -70,3 +70,16 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `report statement|insurance`
   A customer's invoices, payments, and open/overdue balances; vessels whose
   insurance expires within the window.
+
+- `event venue-add|venue-list|venue-status|book|list|show|cancel|complete|invoice|report`
+  Venue bookings check capacity, duration, and overlap; invoicing bills
+  per started hour, once.
+- `pass issue|list|show|revoke|check|report`
+  Guest and vehicle passes: at most 30 days, five active per customer,
+  one active pass per plate.
+- `tariff add|list|delete|quote`
+  Seasonal rate ranges multiply the nightly rate per night; reservation
+  quotes use them automatically.
+- `meter bill --berth-id N --customer-id N --due DATE`
+  Invoices all unbilled meter consumption for a berth; first readings
+  (unknown consumption) are reported as skipped, never guessed.

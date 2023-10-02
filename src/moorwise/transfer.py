@@ -39,6 +39,10 @@ TABLES = (
     "haul_outs",
     "staff",
     "shifts",
+    "venues",
+    "event_bookings",
+    "access_passes",
+    "seasonal_rates",
 )
 
 

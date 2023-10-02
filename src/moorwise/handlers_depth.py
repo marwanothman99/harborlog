@@ -8,8 +8,9 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from moorwise import crew, csv_io, fuel, yard
+from moorwise import crew, csv_io, events, fuel, passes, tariffs, yard
 from moorwise.errors import ValidationError
+from moorwise.validate import parse_date
 
 MAX_CSV_BYTES = 64 * 1024 * 1024
 
@@ -155,5 +156,87 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
                 else csv_io.import_berths_csv
             )
             return importer(conn, actor, text)
+
+    if command == "event":
+        if action == "venue-add":
+            return events.create_venue(
+                conn,
+                actor,
+                code=args.code,
+                name=args.name,
+                capacity=args.capacity,
+                hourly_cents=args.hourly_cents,
+            )
+        if action == "venue-list":
+            return events.list_venues(conn)
+        if action == "venue-status":
+            return events.set_venue_status(conn, actor, args.id, args.status)
+        if action == "book":
+            return events.book_event(
+                conn,
+                actor,
+                venue_id=args.venue_id,
+                customer_id=args.customer_id,
+                title=args.title,
+                starts_at=args.starts,
+                ends_at=args.ends,
+                guests=args.guests,
+            )
+        if action == "list":
+            return events.list_events(conn)
+        if action == "show":
+            return events.get_event(conn, args.id)
+        if action in ("cancel", "complete"):
+            target = "cancelled" if action == "cancel" else "completed"
+            return events.transition_event(conn, actor, args.id, target)
+        if action == "invoice":
+            return events.invoice_event(conn, actor, event_id=args.id, due_date=args.due)
+        if action == "report":
+            return events.events_report(conn)
+
+    if command == "pass":
+        if action == "issue":
+            return passes.issue_pass(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                holder_name=args.holder,
+                kind=args.kind,
+                plate=args.plate,
+                valid_from=args.valid_from,
+                valid_to=args.valid_to,
+            )
+        if action == "list":
+            return passes.list_passes(conn)
+        if action == "show":
+            return passes.get_pass(conn, args.id)
+        if action == "revoke":
+            return passes.revoke_pass(conn, actor, args.id)
+        if action == "check":
+            return passes.check_pass(conn, pass_id=args.id, on_date=args.date)
+        if action == "report":
+            return passes.passes_report(conn, date.today())
+
+    if command == "tariff":
+        if action == "add":
+            return tariffs.create_rate(
+                conn,
+                actor,
+                name=args.name,
+                starts_on=args.starts,
+                ends_on=args.ends,
+                multiplier_basis_points=args.multiplier_basis_points,
+            )
+        if action == "list":
+            return tariffs.list_rates(conn)
+        if action == "delete":
+            return tariffs.delete_rate(conn, actor, args.id)
+        if action == "quote":
+            return tariffs.seasonal_quote(
+                conn,
+                nightly_cents=args.nightly_cents,
+                start=parse_date(args.start, "start"),
+                end=parse_date(args.end, "end"),
+            )
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
