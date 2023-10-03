@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-22
+
+### Changed
+
+- Duplication ceiling set to the measured 23.2% after the new modules;
+  the repeated shape is the get/list/status CRUD pattern.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added
