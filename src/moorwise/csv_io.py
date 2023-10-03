@@ -70,7 +70,9 @@ def _import_rows(
             try:
                 create(row)
                 imported += 1
-            except MoorwiseError as exc:
+            except (MoorwiseError, sqlite3.IntegrityError) as exc:
+                if isinstance(exc, sqlite3.IntegrityError):
+                    exc = ValidationError("invalid_csv_row", str(exc))
                 conn.execute("ROLLBACK TO csv_row")
                 errors.append({"row": index, "error": exc.code, "message": exc.message})
             finally:

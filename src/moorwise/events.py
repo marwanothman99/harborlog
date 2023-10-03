@@ -75,18 +75,22 @@ def list_venues(
 
 
 def set_venue_status(
-    conn: sqlite3.Connection, actor: str, venue_id: int, status: str
+    conn: sqlite3.Connection,
+    actor: str,
+    venue_id: int,
+    status: str,
+    now: datetime | None = None,
 ) -> dict[str, object]:
     require_choice(status, "status", VENUE_STATUSES)
     with write_transaction(conn):
         get_venue(conn, venue_id)
         if status != "available":
-            now = datetime.now().strftime("%Y-%m-%dT%H:%M")
+            moment = (now or datetime.now()).strftime("%Y-%m-%dT%H:%M")
             booked = int(
                 conn.execute(
                     "SELECT COUNT(*) FROM event_bookings WHERE venue_id = ? "
                     "AND status = 'booked' AND ends_at > ?",
-                    (venue_id, now),
+                    (venue_id, moment),
                 ).fetchone()[0]
             )
             if booked:

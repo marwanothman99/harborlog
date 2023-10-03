@@ -456,14 +456,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             "space-list",
             "staff-list",
             "shift-list",
+            "venue-list",
             "weekly",
             "payroll",
             "statement",
             "insurance",
             "export-customers",
             "export-berths",
+            "check",
+            "quote",
         }
-        or (args.command in {"fuel", "yard"} and args.action in {"status", "report"})
+        or (
+            args.command in {"fuel", "yard", "event", "pass", "tariff"}
+            and args.action in {"status", "report", "list"}
+        )
     )
     try:
         conn = connect(args.db, read_only=read_only)
