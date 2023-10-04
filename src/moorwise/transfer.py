@@ -153,6 +153,12 @@ def import_json(conn: sqlite3.Connection, actor: str, text: str) -> dict[str, in
     return import_data(conn, actor, payload)
 
 
+def _create_private(path: Path) -> None:
+    """Create the destination 0600 before any data lands in it."""
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(fd)
+
+
 def backup_database(conn: sqlite3.Connection, destination: str | Path) -> dict[str, object]:
     dest = Path(destination)
     if dest.exists():
@@ -161,6 +167,7 @@ def backup_database(conn: sqlite3.Connection, destination: str | Path) -> dict[s
         raise EnvironmentProblem(
             "backup_directory_missing", f"backup directory does not exist: {dest.parent}"
         )
+    _create_private(dest)
     target = sqlite3.connect(str(dest))
     try:
         conn.backup(target)
@@ -192,6 +199,7 @@ def restore_database(source: str | Path, destination: str | Path) -> dict[str, o
     try:
         if not integrity_ok(source_conn):
             raise EnvironmentProblem("backup_corrupt", f"backup {src} fails its integrity check")
+        _create_private(dest)
         target = sqlite3.connect(str(dest))
         try:
             source_conn.backup(target)

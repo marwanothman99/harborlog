@@ -5,6 +5,17 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-22
+
+### Fixed
+
+- Read-only commands (`pass check`, `tariff quote`, venue/pass lists)
+  open the database read-only as documented.
+- One home for length-of-stay discount tiers; dead constant removed.
+- Backups and restores are created 0600 before data is written.
+- CSV import reports integrity failures as rejected rows.
+- Berth/venue closing guards take an injectable clock.
+
 ## [0.6.1] - 2026-12-22
 
 ### Changed

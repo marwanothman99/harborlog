@@ -24,7 +24,6 @@ from moorwise.validate import (
 )
 
 RESERVATION_STATUSES = ("booked", "checked_in", "completed", "cancelled", "no_show")
-ACTIVE_RESERVATIONS = ("booked", "checked_in")
 DEPOSIT_PERCENT = 20
 
 

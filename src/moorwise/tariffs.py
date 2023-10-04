@@ -14,6 +14,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 
 from moorwise.errors import ConflictError, ValidationError
+from moorwise.pricing import discount_percent
 from moorwise.store import (
     as_int,
     audit,
@@ -144,18 +145,6 @@ def rate_for_night(conn: sqlite3.Connection, night: date) -> int:
     return as_int(row[0])
 
 
-def _discount_percent(nights: int) -> int:
-    # Same length-of-stay tiers as pricing.quote_stay, applied here to the
-    # seasonal gross rather than a flat subtotal.
-    if nights >= 30:
-        return 20
-    if nights >= 14:
-        return 10
-    if nights >= 7:
-        return 5
-    return 0
-
-
 def seasonal_quote(
     conn: sqlite3.Connection,
     *,
@@ -200,7 +189,7 @@ def seasonal_quote(
         entry = breakdown.setdefault(name, [0, 0])
         entry[0] += 1
         entry[1] += cents
-    discount_cents = gross_cents * _discount_percent(nights) // 100
+    discount_cents = gross_cents * discount_percent(nights) // 100
     return {
         "nights": nights,
         "nightly_cents": nightly_cents,

@@ -114,6 +114,17 @@ class StayQuote:
     total_cents: int
 
 
+def discount_percent(nights: int) -> int:
+    """Length-of-stay discount tier: the one home for this business rule."""
+    if nights >= 30:
+        return 20
+    if nights >= 14:
+        return 10
+    if nights >= 7:
+        return 5
+    return 0
+
+
 def quote_stay(nightly_cents: int, start: date, end: date) -> StayQuote:
     """Quote ``[start, end)`` at a nightly rate.
 
@@ -124,15 +135,7 @@ def quote_stay(nightly_cents: int, start: date, end: date) -> StayQuote:
     _require_cents(nightly_cents, "nightly_cents")
     nights = _require_range(start, end)
     subtotal = nightly_cents * nights
-    if nights >= 30:
-        percent = 20
-    elif nights >= 14:
-        percent = 10
-    elif nights >= 7:
-        percent = 5
-    else:
-        percent = 0
-    discount = subtotal * percent // 100
+    discount = subtotal * discount_percent(nights) // 100
     return StayQuote(
         nights=nights,
         nightly_cents=nightly_cents,

@@ -260,7 +260,11 @@ def list_berths(
 
 
 def set_berth_status(
-    conn: sqlite3.Connection, actor: str, berth_id: int, status: str
+    conn: sqlite3.Connection,
+    actor: str,
+    berth_id: int,
+    status: str,
+    today: date | None = None,
 ) -> dict[str, object]:
     require_choice(status, "status", BERTH_STATUSES)
     with write_transaction(conn):
@@ -269,12 +273,12 @@ def set_berth_status(
             active = conn.execute(
                 "SELECT COUNT(*) FROM reservations WHERE berth_id = ? "
                 "AND status IN ('booked', 'checked_in') AND end_date > ?",
-                (berth_id, date.today().isoformat()),
+                (berth_id, (today or date.today()).isoformat()),
             ).fetchone()[0]
             contracts = conn.execute(
                 "SELECT COUNT(*) FROM contracts WHERE berth_id = ? "
                 "AND status = 'active' AND end_date > ?",
-                (berth_id, date.today().isoformat()),
+                (berth_id, (today or date.today()).isoformat()),
             ).fetchone()[0]
             if active or contracts:
                 raise StateError(
