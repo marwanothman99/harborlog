@@ -17,25 +17,6 @@ from moorwise.registry import get_customer, get_vessel
 from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import parse_date, require_choice, require_non_negative, require_positive
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS service_bookings (
-    id INTEGER PRIMARY KEY,
-    kind TEXT NOT NULL CHECK (kind IN
-        ('pump_out', 'laundry', 'battery_charge', 'crane_lift')),
-    vessel_id INTEGER REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    scheduled_at TEXT NOT NULL,
-    units INTEGER NOT NULL CHECK (units > 0),
-    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'done', 'cancelled')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS service_bookings_kind_time
-    ON service_bookings (kind, status, scheduled_at);
-"""
-
 SERVICE_KINDS = ("pump_out", "laundry", "battery_charge", "crane_lift")
 SERVICE_STATUSES = ("booked", "done", "cancelled")
 SERVICE_UNIT_CENTS = {

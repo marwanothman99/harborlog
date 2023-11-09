@@ -24,34 +24,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS moorings (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
-    max_weight_kg INTEGER NOT NULL CHECK (max_weight_kg > 0),
-    nightly_cents INTEGER NOT NULL CHECK (nightly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    last_inspected_on TEXT,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS mooring_stays (
-    id INTEGER PRIMARY KEY,
-    mooring_id INTEGER NOT NULL REFERENCES moorings(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'occupied', 'completed', 'cancelled')),
-    quoted_cents INTEGER NOT NULL CHECK (quoted_cents >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS mooring_stays_mooring_time
-    ON mooring_stays (mooring_id, status, starts_on);
-"""
-
 MOORING_STATUSES = ("available", "maintenance", "closed")
 STAY_STATUSES = ("booked", "occupied", "completed", "cancelled")
 INSPECTION_VALID_DAYS = 365

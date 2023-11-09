@@ -21,22 +21,6 @@ from moorwise.registry import get_customer
 from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import parse_date, require_choice, require_positive, require_text
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS credit_notes (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    invoice_id INTEGER REFERENCES invoices(id),
-    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-    reason TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'applied', 'void')),
-    applied_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS credit_notes_customer_status
-    ON credit_notes (customer_id, status);
-"""
-
 CREDIT_STATUSES = ("open", "applied", "void")
 
 

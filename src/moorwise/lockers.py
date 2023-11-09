@@ -33,34 +33,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS lockers (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('locker', 'dinghy_rack', 'trailer_bay')),
-    size_label TEXT NOT NULL,
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS locker_rentals (
-    id INTEGER PRIMARY KEY,
-    locker_id INTEGER NOT NULL REFERENCES lockers(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'ended', 'cancelled')),
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS locker_rentals_locker_window
-    ON locker_rentals (locker_id, status, starts_on, ends_on);
-"""
-
 LOCKER_KINDS = ("locker", "dinghy_rack", "trailer_bay")
 LOCKER_STATUSES = ("available", "maintenance", "closed")
 RENTAL_STATUSES = ("active", "ended", "cancelled")

@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.moorings import (
-    SCHEMA_SQL,
     book_mooring,
     create_mooring,
     list_moorings,
@@ -24,7 +23,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def seeded() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     create_vessel(
         connection,
