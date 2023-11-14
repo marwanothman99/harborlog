@@ -83,3 +83,13 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `meter bill --berth-id N --customer-id N --due DATE`
   Invoices all unbilled meter consumption for a berth; first readings
   (unknown consumption) are reported as skipped, never guessed.
+
+- `locker add|list|status|rent|rentals|end|cancel|invoice|report`
+  Lockers, dinghy racks, trailer bays; monthly invoicing of whole months.
+- `service book|list|show|done|cancel|invoice|report`
+  Pump-out, laundry, battery charging, crane lifts (daily crane capacity).
+- `mooring add|list|inspect|status|book|stays|occupy|complete|cancel|report`
+  Swing moorings with length/weight limits and yearly inspection rule.
+- `credit issue|list|show|void|apply|allocate|report`
+  Credit notes applied whole to invoices; payments allocated oldest-first
+  with the unallocated remainder reported.

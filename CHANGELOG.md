@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+### Added
+
+- Locker, dinghy rack, and trailer bay rentals with monthly invoicing.
+- Marina services: pump-out, laundry, battery charging, crane lifts.
+- Mooring field with inspection, length, and weight rules.
+- Credit notes and oldest-first payment allocation.
+
 ## [0.6.2] - 2026-12-22
 
 ### Fixed

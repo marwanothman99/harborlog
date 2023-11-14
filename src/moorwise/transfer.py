@@ -43,6 +43,12 @@ TABLES = (
     "event_bookings",
     "access_passes",
     "seasonal_rates",
+    "lockers",
+    "locker_rentals",
+    "service_bookings",
+    "moorings",
+    "mooring_stays",
+    "credit_notes",
 )
 
 

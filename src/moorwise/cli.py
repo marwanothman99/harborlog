@@ -402,6 +402,103 @@ def build_parser() -> argparse.ArgumentParser:
     quote.add_argument("--start", required=True)
     quote.add_argument("--end", required=True)
 
+    locker = _actions(_sub(commands, "locker", "lockers and racks"))
+    add_locker = locker.add_parser("add", help="add a locker or rack")
+    add_locker.add_argument("--code", required=True)
+    add_locker.add_argument(
+        "--kind", required=True, choices=["locker", "dinghy_rack", "trailer_bay"]
+    )
+    add_locker.add_argument("--size", required=True)
+    add_locker.add_argument("--monthly-cents", type=int, required=True)
+    locker.add_parser("list", help="list lockers")
+    locker_status = locker.add_parser("status", help="set locker status")
+    _id_argument(locker_status)
+    locker_status.add_argument("status", choices=["available", "maintenance", "closed"])
+    rent = locker.add_parser("rent", help="rent a locker")
+    rent.add_argument("--locker-id", type=int, required=True)
+    rent.add_argument("--customer-id", type=int, required=True)
+    rent.add_argument("--starts", required=True)
+    rent.add_argument("--ends", required=True)
+    locker.add_parser("rentals", help="list rentals")
+    for name in ("end", "cancel"):
+        item = locker.add_parser(name, help=f"{name} a rental")
+        _id_argument(item)
+    bill_locker = locker.add_parser("invoice", help="invoice rental months")
+    _id_argument(bill_locker)
+    bill_locker.add_argument("--months", type=int, required=True)
+    bill_locker.add_argument("--due", required=True)
+    locker.add_parser("report", help="locker occupancy and recurring revenue")
+
+    service = _actions(_sub(commands, "service", "marina services"))
+    book_service = service.add_parser("book", help="book a service")
+    book_service.add_argument(
+        "--kind",
+        required=True,
+        choices=["pump_out", "laundry", "battery_charge", "crane_lift"],
+    )
+    book_service.add_argument("--customer-id", type=int, required=True)
+    book_service.add_argument("--vessel-id", type=int, default=0)
+    book_service.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
+    book_service.add_argument("--units", type=int, default=1)
+    book_service.add_argument("--unit-cents", type=int, default=0)
+    service.add_parser("list", help="list service bookings")
+    show_service = service.add_parser("show", help="show one service booking")
+    _id_argument(show_service)
+    for name in ("done", "cancel"):
+        item = service.add_parser(name, help=f"mark service {name}")
+        _id_argument(item)
+    invoice_service = service.add_parser("invoice", help="invoice a done service")
+    _id_argument(invoice_service)
+    invoice_service.add_argument("--due", required=True)
+    service.add_parser("report", help="service revenue by kind")
+
+    mooring = _actions(_sub(commands, "mooring", "mooring field"))
+    add_mooring = mooring.add_parser("add", help="add a mooring")
+    add_mooring.add_argument("--code", required=True)
+    add_mooring.add_argument("--max-length-cm", type=int, required=True)
+    add_mooring.add_argument("--max-weight-kg", type=int, required=True)
+    add_mooring.add_argument("--nightly-cents", type=int, required=True)
+    add_mooring.add_argument("--inspected", default="")
+    mooring.add_parser("list", help="list moorings")
+    inspect = mooring.add_parser("inspect", help="record an inspection")
+    _id_argument(inspect)
+    inspect.add_argument("--date", required=True)
+    mooring_status = mooring.add_parser("status", help="set mooring status")
+    _id_argument(mooring_status)
+    mooring_status.add_argument("status", choices=["available", "maintenance", "closed"])
+    book_mooring = mooring.add_parser("book", help="book a mooring stay")
+    book_mooring.add_argument("--mooring-id", type=int, required=True)
+    book_mooring.add_argument("--vessel-id", type=int, required=True)
+    book_mooring.add_argument("--weight-kg", type=int, required=True)
+    book_mooring.add_argument("--starts", required=True)
+    book_mooring.add_argument("--ends", required=True)
+    mooring.add_parser("stays", help="list mooring stays")
+    for name in ("occupy", "complete", "cancel"):
+        item = mooring.add_parser(name, help=f"{name} a stay")
+        _id_argument(item)
+    mooring.add_parser("report", help="mooring occupancy and inspections due")
+
+    credit = _actions(_sub(commands, "credit", "credit notes"))
+    issue = credit.add_parser("issue", help="issue a credit note")
+    issue.add_argument("--customer-id", type=int, required=True)
+    issue.add_argument("--amount-cents", type=int, required=True)
+    issue.add_argument("--reason", required=True)
+    issue.add_argument("--invoice-id", type=int, default=0)
+    credit.add_parser("list", help="list credit notes")
+    show_credit = credit.add_parser("show", help="show one credit note")
+    _id_argument(show_credit)
+    void = credit.add_parser("void", help="void an open credit note")
+    _id_argument(void)
+    apply_credit = credit.add_parser("apply", help="apply a credit to an invoice")
+    _id_argument(apply_credit)
+    apply_credit.add_argument("--invoice-id", type=int, required=True)
+    allocate = credit.add_parser("allocate", help="allocate a payment oldest-first")
+    allocate.add_argument("--customer-id", type=int, required=True)
+    allocate.add_argument("--amount-cents", type=int, required=True)
+    allocate.add_argument("--method", required=True, choices=["card", "transfer", "cash", "other"])
+    allocate.add_argument("--date", required=True)
+    credit.add_parser("report", help="open credit by customer")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -457,6 +554,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "staff-list",
             "shift-list",
             "venue-list",
+            "rentals",
+            "stays",
             "weekly",
             "payroll",
             "statement",
@@ -466,9 +565,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             "check",
             "quote",
         }
+        or (args.command in {"fuel", "yard"} and args.action in {"status", "report"})
         or (
-            args.command in {"fuel", "yard", "event", "pass", "tariff"}
-            and args.action in {"status", "report", "list"}
+            args.command in {"event", "pass", "tariff", "locker", "service", "mooring", "credit"}
+            and args.action in {"report", "list"}
         )
     )
     try:

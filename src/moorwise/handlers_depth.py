@@ -8,7 +8,19 @@ import sqlite3
 from datetime import date
 from pathlib import Path
 
-from moorwise import crew, csv_io, events, fuel, passes, tariffs, yard
+from moorwise import (
+    credits,
+    crew,
+    csv_io,
+    events,
+    fuel,
+    lockers,
+    moorings,
+    passes,
+    services,
+    tariffs,
+    yard,
+)
 from moorwise.errors import ValidationError
 from moorwise.validate import parse_date
 
@@ -238,5 +250,138 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
                 start=parse_date(args.start, "start"),
                 end=parse_date(args.end, "end"),
             )
+
+    if command == "locker":
+        if action == "add":
+            return lockers.create_locker(
+                conn,
+                actor,
+                code=args.code,
+                kind=args.kind,
+                size_label=args.size,
+                monthly_cents=args.monthly_cents,
+            )
+        if action == "list":
+            return lockers.list_lockers(conn)
+        if action == "status":
+            return lockers.set_locker_status(conn, actor, args.id, args.status)
+        if action == "rent":
+            return lockers.rent_locker(
+                conn,
+                actor,
+                locker_id=args.locker_id,
+                customer_id=args.customer_id,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "rentals":
+            return lockers.list_rentals(conn)
+        if action == "end":
+            return lockers.end_rental(conn, actor, args.id)
+        if action == "cancel":
+            return lockers.cancel_rental(conn, actor, args.id)
+        if action == "invoice":
+            return lockers.invoice_rental_months(
+                conn,
+                actor,
+                rental_id=args.id,
+                months=args.months,
+                due_date=args.due,
+            )
+        if action == "report":
+            return lockers.lockers_report(conn, date.today())
+
+    if command == "service":
+        if action == "book":
+            return services.book_service(
+                conn,
+                actor,
+                kind=args.kind,
+                customer_id=args.customer_id,
+                scheduled_at=args.at,
+                vessel_id=args.vessel_id,
+                units=args.units,
+                unit_cents=args.unit_cents,
+            )
+        if action == "list":
+            return services.list_services(conn)
+        if action == "show":
+            return services.get_service(conn, args.id)
+        if action in ("done", "cancel"):
+            target = "done" if action == "done" else "cancelled"
+            return services.transition_service(conn, actor, args.id, target)
+        if action == "invoice":
+            return services.invoice_service(conn, actor, service_id=args.id, due_date=args.due)
+        if action == "report":
+            return services.services_report(conn)
+
+    if command == "mooring":
+        if action == "add":
+            return moorings.create_mooring(
+                conn,
+                actor,
+                code=args.code,
+                max_length_cm=args.max_length_cm,
+                max_weight_kg=args.max_weight_kg,
+                nightly_cents=args.nightly_cents,
+                last_inspected_on=args.inspected,
+            )
+        if action == "list":
+            return moorings.list_moorings(conn)
+        if action == "inspect":
+            return moorings.record_inspection(conn, actor, args.id, args.date)
+        if action == "status":
+            return moorings.set_mooring_status(conn, actor, args.id, args.status)
+        if action == "book":
+            return moorings.book_mooring(
+                conn,
+                actor,
+                mooring_id=args.mooring_id,
+                vessel_id=args.vessel_id,
+                vessel_weight_kg=args.weight_kg,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "stays":
+            return moorings.list_stays(conn)
+        if action in ("occupy", "complete", "cancel"):
+            targets = {
+                "occupy": "occupied",
+                "complete": "completed",
+                "cancel": "cancelled",
+            }
+            return moorings.transition_stay(conn, actor, args.id, targets[action])
+        if action == "report":
+            return moorings.moorings_report(conn, date.today())
+
+    if command == "credit":
+        if action == "issue":
+            return credits.issue_credit(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                amount_cents=args.amount_cents,
+                reason=args.reason,
+                invoice_id=args.invoice_id,
+            )
+        if action == "list":
+            return credits.list_credits(conn)
+        if action == "show":
+            return credits.get_credit(conn, args.id)
+        if action == "void":
+            return credits.void_credit(conn, actor, args.id)
+        if action == "apply":
+            return credits.apply_credit(conn, actor, credit_id=args.id, invoice_id=args.invoice_id)
+        if action == "allocate":
+            return credits.allocate_payment(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                amount_cents=args.amount_cents,
+                method=args.method,
+                received_date=args.date,
+            )
+        if action == "report":
+            return credits.credits_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
