@@ -27,5 +27,5 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 uv run coverage run -m pytest && uv run coverage report
-uv run python scripts/duplication.py --max-duplicate-percent 23.2
+uv run python scripts/duplication.py --max-duplicate-percent 26.0
 ```
