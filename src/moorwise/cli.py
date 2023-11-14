@@ -565,10 +565,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             "check",
             "quote",
         }
+        or (args.command in {"fuel", "yard"} and args.action in {"status", "report"})
         or (
-            args.command
-            in {"fuel", "yard", "event", "pass", "tariff", "locker", "service", "mooring", "credit"}
-            and args.action in {"status", "report", "list"}
+            args.command in {"event", "pass", "tariff", "locker", "service", "mooring", "credit"}
+            and args.action in {"report", "list"}
         )
     )
     try:
