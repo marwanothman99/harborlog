@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.billing import create_invoice, issue_invoice, record_payment
 from moorwise.dunning import (
-    SCHEMA_SQL,
     dunning_candidates,
     dunning_report,
     dunning_stage,
@@ -24,7 +23,6 @@ TODAY = date(2027, 3, 1)
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     yield connection
     connection.close()

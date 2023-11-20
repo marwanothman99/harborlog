@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.regattas import (
-    SCHEMA_SQL,
     create_regatta,
     enter_regatta,
     get_entry,
@@ -31,7 +30,6 @@ BEFORE = date(2027, 6, 1)
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     for customer_id, name, registration in (

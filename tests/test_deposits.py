@@ -5,7 +5,6 @@ import pytest
 
 from moorwise.billing import create_invoice, issue_invoice
 from moorwise.deposits import (
-    SCHEMA_SQL,
     apply_deposit_to_invoice,
     deposits_report,
     forfeit_deposit,
@@ -23,7 +22,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     yield connection

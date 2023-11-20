@@ -36,33 +36,6 @@ _REGATTA_TRANSITIONS = {
     "cancelled": (),
 }
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS regattas (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    race_date TEXT NOT NULL,
-    entry_fee_cents INTEGER NOT NULL CHECK (entry_fee_cents >= 0),
-    max_entries INTEGER NOT NULL CHECK (max_entries > 0),
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'closed', 'finished', 'cancelled')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS regatta_entries (
-    id INTEGER PRIMARY KEY,
-    regatta_id INTEGER NOT NULL REFERENCES regattas(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    sail_number TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'entered'
-        CHECK (status IN ('entered', 'withdrawn', 'finished', 'dnf')),
-    finish_seconds INTEGER CHECK (finish_seconds IS NULL OR finish_seconds > 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    UNIQUE (regatta_id, sail_number)
-);
-CREATE INDEX IF NOT EXISTS regatta_entries_regatta_status
-    ON regatta_entries (regatta_id, status);
-"""
-
 _ENTRY_SELECT = (
     "SELECT e.*, v.name AS vessel_name, v.customer_id AS customer_id, "
     "r.name AS regatta_name, r.race_date AS race_date, "

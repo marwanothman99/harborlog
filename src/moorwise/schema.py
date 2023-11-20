@@ -451,4 +451,102 @@ CREATE INDEX credit_notes_customer_status
     ON credit_notes (customer_id, status);
         """,
     ),
+    (
+        18,
+        """
+CREATE TABLE winter_spaces (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
+    max_beam_cm INTEGER NOT NULL CHECK (max_beam_cm > 0),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    indoor INTEGER NOT NULL DEFAULT 0 CHECK (indoor IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE winter_bookings (
+    id INTEGER PRIMARY KEY,
+    space_id INTEGER NOT NULL REFERENCES winter_spaces(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'stored', 'launched', 'cancelled')),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE INDEX winter_bookings_space_window
+    ON winter_bookings (space_id, status, starts_on, ends_on);
+        """,
+    ),
+    (
+        19,
+        """
+CREATE TABLE regattas (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    race_date TEXT NOT NULL,
+    entry_fee_cents INTEGER NOT NULL CHECK (entry_fee_cents >= 0),
+    max_entries INTEGER NOT NULL CHECK (max_entries > 0),
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'closed', 'finished', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE regatta_entries (
+    id INTEGER PRIMARY KEY,
+    regatta_id INTEGER NOT NULL REFERENCES regattas(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    sail_number TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'entered'
+        CHECK (status IN ('entered', 'withdrawn', 'finished', 'dnf')),
+    finish_seconds INTEGER CHECK (finish_seconds IS NULL OR finish_seconds > 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    UNIQUE (regatta_id, sail_number)
+);
+CREATE INDEX regatta_entries_regatta_status
+    ON regatta_entries (regatta_id, status);
+        """,
+    ),
+    (
+        20,
+        """
+CREATE TABLE deposits (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    source TEXT NOT NULL CHECK (source IN ('contract', 'reservation', 'other')),
+    source_id INTEGER NOT NULL DEFAULT 0 CHECK (source_id >= 0),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    status TEXT NOT NULL DEFAULT 'held'
+        CHECK (status IN ('held', 'partially_returned', 'returned', 'forfeited')),
+    returned_cents INTEGER NOT NULL DEFAULT 0 CHECK (returned_cents >= 0),
+    forfeited_cents INTEGER NOT NULL DEFAULT 0 CHECK (forfeited_cents >= 0),
+    applied_cents INTEGER NOT NULL DEFAULT 0 CHECK (applied_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (returned_cents + forfeited_cents + applied_cents <= amount_cents)
+);
+CREATE INDEX deposits_customer_status
+    ON deposits (customer_id, status);
+        """,
+    ),
+    (
+        21,
+        """
+CREATE TABLE dunning_notices (
+    id INTEGER PRIMARY KEY,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    stage INTEGER NOT NULL CHECK (stage BETWEEN 1 AND 3),
+    sent_on TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+    created_at TEXT NOT NULL,
+    UNIQUE (invoice_id, stage)
+);
+CREATE INDEX dunning_notices_customer
+    ON dunning_notices (customer_id, sent_on);
+        """,
+    ),
 )

@@ -35,35 +35,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS winter_spaces (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
-    max_beam_cm INTEGER NOT NULL CHECK (max_beam_cm > 0),
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    indoor INTEGER NOT NULL DEFAULT 0 CHECK (indoor IN (0, 1)),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS winter_bookings (
-    id INTEGER PRIMARY KEY,
-    space_id INTEGER NOT NULL REFERENCES winter_spaces(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'stored', 'launched', 'cancelled')),
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS winter_bookings_space_window
-    ON winter_bookings (space_id, status, starts_on, ends_on);
-"""
-
 SPACE_STATUSES = ("available", "maintenance", "closed")
 BOOKING_STATUSES = ("booked", "stored", "launched", "cancelled")
 _TRANSITIONS = {

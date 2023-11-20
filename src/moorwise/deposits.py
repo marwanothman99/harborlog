@@ -35,25 +35,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS deposits (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    source TEXT NOT NULL CHECK (source IN ('contract', 'reservation', 'other')),
-    source_id INTEGER NOT NULL DEFAULT 0 CHECK (source_id >= 0),
-    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-    status TEXT NOT NULL DEFAULT 'held'
-        CHECK (status IN ('held', 'partially_returned', 'returned', 'forfeited')),
-    returned_cents INTEGER NOT NULL DEFAULT 0 CHECK (returned_cents >= 0),
-    forfeited_cents INTEGER NOT NULL DEFAULT 0 CHECK (forfeited_cents >= 0),
-    applied_cents INTEGER NOT NULL DEFAULT 0 CHECK (applied_cents >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (returned_cents + forfeited_cents + applied_cents <= amount_cents)
-);
-CREATE INDEX IF NOT EXISTS deposits_customer_status
-    ON deposits (customer_id, status);
-"""
-
 DEPOSIT_SOURCES = ("contract", "reservation", "other")
 DEPOSIT_STATUSES = ("held", "partially_returned", "returned", "forfeited")
 

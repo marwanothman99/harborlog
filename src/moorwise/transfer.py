@@ -49,6 +49,12 @@ TABLES = (
     "moorings",
     "mooring_stays",
     "credit_notes",
+    "winter_spaces",
+    "winter_bookings",
+    "regattas",
+    "regatta_entries",
+    "deposits",
+    "dunning_notices",
 )
 
 

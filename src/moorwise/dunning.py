@@ -18,21 +18,6 @@ from moorwise.errors import ValidationError
 from moorwise.store import audit, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import require_actor, require_positive
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS dunning_notices (
-    id INTEGER PRIMARY KEY,
-    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    stage INTEGER NOT NULL CHECK (stage BETWEEN 1 AND 3),
-    sent_on TEXT NOT NULL,
-    balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
-    created_at TEXT NOT NULL,
-    UNIQUE (invoice_id, stage)
-);
-CREATE INDEX IF NOT EXISTS dunning_notices_customer
-    ON dunning_notices (customer_id, sent_on);
-"""
-
 # Stage -> minimum days overdue. Checked highest first so an invoice
 # first seen at 60+ days goes straight to stage 3.
 STAGE_THRESHOLDS = ((3, 60), (2, 30), (1, 7))
