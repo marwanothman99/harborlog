@@ -499,6 +499,90 @@ def build_parser() -> argparse.ArgumentParser:
     allocate.add_argument("--date", required=True)
     credit.add_parser("report", help="open credit by customer")
 
+    winter = _actions(_sub(commands, "winter", "winter storage"))
+    add_winter = winter.add_parser("space-add", help="add a winter space")
+    add_winter.add_argument("--code", required=True)
+    add_winter.add_argument("--max-length-cm", type=int, required=True)
+    add_winter.add_argument("--max-beam-cm", type=int, required=True)
+    add_winter.add_argument("--monthly-cents", type=int, required=True)
+    add_winter.add_argument("--indoor", action="store_true")
+    winter.add_parser("space-list", help="list winter spaces")
+    winter_status = winter.add_parser("space-status", help="set space status")
+    _id_argument(winter_status)
+    winter_status.add_argument("status", choices=["available", "maintenance", "closed"])
+    book_winter = winter.add_parser("book", help="book winter storage")
+    book_winter.add_argument("--space-id", type=int, required=True)
+    book_winter.add_argument("--vessel-id", type=int, required=True)
+    book_winter.add_argument("--starts", required=True)
+    book_winter.add_argument("--ends", required=True)
+    winter.add_parser("bookings", help="list winter bookings")
+    for name in ("store", "launch", "cancel"):
+        item = winter.add_parser(name, help=f"{name} a winter booking")
+        _id_argument(item)
+    bill_winter = winter.add_parser("invoice", help="invoice booking months")
+    _id_argument(bill_winter)
+    bill_winter.add_argument("--months", type=int, required=True)
+    bill_winter.add_argument("--due", required=True)
+    winter.add_parser("report", help="winter occupancy and revenue")
+
+    regatta = _actions(_sub(commands, "regatta", "regattas"))
+    add_regatta = regatta.add_parser("create", help="create a regatta")
+    add_regatta.add_argument("--name", required=True)
+    add_regatta.add_argument("--date", required=True)
+    add_regatta.add_argument("--entry-fee-cents", type=int, required=True)
+    add_regatta.add_argument("--max-entries", type=int, required=True)
+    regatta.add_parser("list", help="list regattas")
+    for name in ("close", "finish", "cancel"):
+        item = regatta.add_parser(name, help=f"{name} a regatta")
+        _id_argument(item)
+    enter = regatta.add_parser("enter", help="enter a vessel")
+    enter.add_argument("--regatta-id", type=int, required=True)
+    enter.add_argument("--vessel-id", type=int, required=True)
+    enter.add_argument("--sail-number", required=True)
+    entries = regatta.add_parser("entries", help="list entries")
+    entries.add_argument("--regatta-id", type=int, default=0)
+    withdraw = regatta.add_parser("withdraw", help="withdraw an entry")
+    _id_argument(withdraw)
+    result = regatta.add_parser("result", help="record a finish time")
+    _id_argument(result)
+    result.add_argument("--seconds", type=int, required=True)
+    dnf = regatta.add_parser("dnf", help="mark did-not-finish")
+    _id_argument(dnf)
+    bill_entry = regatta.add_parser("invoice", help="invoice an entry fee")
+    _id_argument(bill_entry)
+    bill_entry.add_argument("--due", required=True)
+    results = regatta.add_parser("results", help="regatta results")
+    results.add_argument("--regatta-id", type=int, required=True)
+    regatta.add_parser("report", help="regatta entries and fees")
+
+    deposit = _actions(_sub(commands, "deposit", "security deposits"))
+    hold = deposit.add_parser("hold", help="hold a deposit")
+    hold.add_argument("--customer-id", type=int, required=True)
+    hold.add_argument("--source", required=True, choices=["contract", "reservation", "other"])
+    hold.add_argument("--source-id", type=int, default=0)
+    hold.add_argument("--amount-cents", type=int, required=True)
+    deposit.add_parser("list", help="list deposits")
+    show_deposit = deposit.add_parser("show", help="show one deposit")
+    _id_argument(show_deposit)
+    give_back = deposit.add_parser("return", help="return part of a deposit")
+    _id_argument(give_back)
+    give_back.add_argument("--amount-cents", type=int, required=True)
+    forfeit = deposit.add_parser("forfeit", help="forfeit part of a deposit")
+    _id_argument(forfeit)
+    forfeit.add_argument("--amount-cents", type=int, required=True)
+    forfeit.add_argument("--reason", required=True)
+    apply_deposit = deposit.add_parser("apply", help="apply deposit to invoice")
+    _id_argument(apply_deposit)
+    apply_deposit.add_argument("--invoice-id", type=int, required=True)
+    apply_deposit.add_argument("--amount-cents", type=int, required=True)
+    deposit.add_parser("report", help="held deposits by customer")
+
+    dunning = _actions(_sub(commands, "dunning", "overdue reminders"))
+    dunning.add_parser("candidates", help="invoices due a reminder")
+    dunning.add_parser("run", help="send due reminders")
+    dunning.add_parser("list", help="list sent notices")
+    dunning.add_parser("report", help="notices by stage")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -555,6 +639,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             "shift-list",
             "venue-list",
             "rentals",
+            "bookings",
+            "entries",
+            "results",
+            "candidates",
             "stays",
             "weekly",
             "payroll",
@@ -567,7 +655,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         }
         or (args.command in {"fuel", "yard"} and args.action in {"status", "report"})
         or (
-            args.command in {"event", "pass", "tariff", "locker", "service", "mooring", "credit"}
+            args.command
+            in {
+                "event",
+                "pass",
+                "tariff",
+                "locker",
+                "service",
+                "mooring",
+                "credit",
+                "winter",
+                "regatta",
+                "deposit",
+                "dunning",
+            }
             and args.action in {"report", "list"}
         )
     )

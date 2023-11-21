@@ -12,13 +12,17 @@ from moorwise import (
     credits,
     crew,
     csv_io,
+    deposits,
+    dunning,
     events,
     fuel,
     lockers,
     moorings,
     passes,
+    regattas,
     services,
     tariffs,
+    winter,
     yard,
 )
 from moorwise.errors import ValidationError
@@ -383,5 +387,130 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             )
         if action == "report":
             return credits.credits_report(conn)
+
+    if command == "winter":
+        if action == "space-add":
+            return winter.create_space(
+                conn,
+                actor,
+                code=args.code,
+                max_length_cm=args.max_length_cm,
+                max_beam_cm=args.max_beam_cm,
+                monthly_cents=args.monthly_cents,
+                indoor=args.indoor,
+            )
+        if action == "space-list":
+            return winter.list_spaces(conn)
+        if action == "space-status":
+            return winter.set_space_status(conn, actor, args.id, args.status)
+        if action == "book":
+            return winter.book_winter(
+                conn,
+                actor,
+                space_id=args.space_id,
+                vessel_id=args.vessel_id,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "bookings":
+            return winter.list_bookings(conn)
+        if action in ("store", "launch", "cancel"):
+            targets = {
+                "store": "stored",
+                "launch": "launched",
+                "cancel": "cancelled",
+            }
+            return winter.transition_booking(conn, actor, args.id, targets[action])
+        if action == "invoice":
+            return winter.invoice_booking_months(
+                conn,
+                actor,
+                booking_id=args.id,
+                months=args.months,
+                due_date=args.due,
+            )
+        if action == "report":
+            return winter.winter_report(conn, date.today())
+
+    if command == "regatta":
+        if action == "create":
+            return regattas.create_regatta(
+                conn,
+                actor,
+                name=args.name,
+                race_date=args.date,
+                entry_fee_cents=args.entry_fee_cents,
+                max_entries=args.max_entries,
+            )
+        if action == "list":
+            return regattas.list_regattas(conn)
+        if action in ("close", "finish", "cancel"):
+            targets = {
+                "close": "closed",
+                "finish": "finished",
+                "cancel": "cancelled",
+            }
+            return regattas.transition_regatta(conn, actor, args.id, targets[action])
+        if action == "enter":
+            return regattas.enter_regatta(
+                conn,
+                actor,
+                regatta_id=args.regatta_id,
+                vessel_id=args.vessel_id,
+                sail_number=args.sail_number,
+            )
+        if action == "entries":
+            return regattas.list_entries(conn, regatta_id=args.regatta_id)
+        if action == "withdraw":
+            return regattas.withdraw_entry(conn, actor, args.id)
+        if action == "result":
+            return regattas.record_result(conn, actor, args.id, args.seconds)
+        if action == "dnf":
+            return regattas.mark_dnf(conn, actor, args.id)
+        if action == "invoice":
+            return regattas.invoice_entry_fee(conn, actor, entry_id=args.id, due_date=args.due)
+        if action == "results":
+            return regattas.regatta_results(conn, args.regatta_id)
+        if action == "report":
+            return regattas.regattas_report(conn)
+
+    if command == "deposit":
+        if action == "hold":
+            return deposits.hold_deposit(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                source=args.source,
+                source_id=args.source_id,
+                amount_cents=args.amount_cents,
+            )
+        if action == "list":
+            return deposits.list_deposits(conn)
+        if action == "show":
+            return deposits.get_deposit(conn, args.id)
+        if action == "return":
+            return deposits.return_deposit(conn, actor, args.id, args.amount_cents)
+        if action == "forfeit":
+            return deposits.forfeit_deposit(conn, actor, args.id, args.amount_cents, args.reason)
+        if action == "apply":
+            return deposits.apply_deposit_to_invoice(
+                conn,
+                actor,
+                deposit_id=args.id,
+                invoice_id=args.invoice_id,
+                amount_cents=args.amount_cents,
+            )
+        if action == "report":
+            return deposits.deposits_report(conn)
+
+    if command == "dunning":
+        if action == "candidates":
+            return dunning.dunning_candidates(conn, date.today())
+        if action == "run":
+            return dunning.run_dunning(conn, actor, date.today())
+        if action == "list":
+            return dunning.list_notices(conn)
+        if action == "report":
+            return dunning.dunning_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
