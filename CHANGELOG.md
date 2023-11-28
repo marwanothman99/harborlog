@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
+### Added
+
+- Winter storage spaces and bookings with monthly invoicing.
+- Regattas with entries, results, and entry-fee invoicing.
+- Security deposits ledger with return, forfeit, and invoice application.
+- Staged dunning notices for overdue invoices.
+
 ## [0.7.1] - 2026-12-22
 
 ### Changed
