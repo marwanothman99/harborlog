@@ -93,3 +93,8 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `credit issue|list|show|void|apply|allocate|report`
   Credit notes applied whole to invoices; payments allocated oldest-first
   with the unallocated remainder reported.
+
+- `winter space-add|space-list|space-status|book|bookings|store|launch|cancel|invoice|report`
+- `regatta create|list|close|finish|cancel|enter|entries|withdraw|result|dnf|invoice|results|report`
+- `deposit hold|list|show|return|forfeit|apply|report`
+- `dunning candidates|run|list|report` — staged overdue reminders at 7/30/60 days.
