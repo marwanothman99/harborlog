@@ -55,6 +55,13 @@ TABLES = (
     "regatta_entries",
     "deposits",
     "dunning_notices",
+    "stack_slots",
+    "stack_bookings",
+    "stack_moves",
+    "documents",
+    "credit_limits",
+    "pedestals",
+    "pedestal_assignments",
 )
 
 

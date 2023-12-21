@@ -28,33 +28,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS pedestals (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    berth_id INTEGER REFERENCES berths(id),
-    amps INTEGER NOT NULL CHECK (amps IN (16, 32, 63)),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS pedestal_assignments (
-    id INTEGER PRIMARY KEY,
-    pedestal_id INTEGER NOT NULL REFERENCES pedestals(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'ended', 'cancelled')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS pedestal_assignments_pedestal_window
-    ON pedestal_assignments (pedestal_id, status, starts_on, ends_on);
-"""
-
 PEDESTAL_AMPS = (16, 32, 63)
 PEDESTAL_STATUSES = ("available", "maintenance", "closed")
 ASSIGNMENT_STATUSES = ("active", "ended", "cancelled")

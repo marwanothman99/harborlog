@@ -5,7 +5,6 @@ from datetime import date
 import pytest
 
 from moorwise.drystack import (
-    SCHEMA_SQL,
     book_stack,
     create_slot,
     drystack_report,
@@ -27,7 +26,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_vessel(
         connection,

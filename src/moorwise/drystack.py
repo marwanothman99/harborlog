@@ -38,45 +38,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS stack_slots (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    level INTEGER NOT NULL CHECK (level >= 1),
-    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
-    max_weight_kg INTEGER NOT NULL CHECK (max_weight_kg > 0),
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS stack_bookings (
-    id INTEGER PRIMARY KEY,
-    slot_id INTEGER NOT NULL REFERENCES stack_slots(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    vessel_weight_kg INTEGER NOT NULL CHECK (vessel_weight_kg > 0),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'stored', 'launched', 'cancelled')),
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE TABLE IF NOT EXISTS stack_moves (
-    id INTEGER PRIMARY KEY,
-    booking_id INTEGER NOT NULL REFERENCES stack_bookings(id),
-    moved_at TEXT NOT NULL,
-    direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS stack_bookings_slot_window
-    ON stack_bookings (slot_id, status, starts_on, ends_on);
-CREATE INDEX IF NOT EXISTS stack_moves_booking_time
-    ON stack_moves (booking_id, moved_at);
-"""
-
 SLOT_STATUSES = ("available", "maintenance", "closed")
 BOOKING_STATUSES = ("booked", "stored", "launched", "cancelled")
 MOVE_DIRECTIONS = ("in", "out")

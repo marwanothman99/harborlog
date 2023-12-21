@@ -9,7 +9,6 @@ from datetime import date
 import pytest
 
 from moorwise.documents import (
-    SCHEMA_SQL,
     add_document,
     documents_report,
     expired_documents,
@@ -30,7 +29,6 @@ TODAY = date(2027, 1, 15)
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_vessel(
         connection,

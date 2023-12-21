@@ -23,16 +23,6 @@ from moorwise.registry import get_customer
 from moorwise.store import as_int, audit, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import require_actor, require_non_negative, require_positive, require_text
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS credit_limits (
-    customer_id INTEGER PRIMARY KEY REFERENCES customers(id),
-    limit_cents INTEGER CHECK (limit_cents IS NULL OR limit_cents >= 0),
-    hold INTEGER NOT NULL DEFAULT 0 CHECK (hold IN (0, 1)),
-    hold_reason TEXT NOT NULL DEFAULT '',
-    updated_at TEXT NOT NULL
-);
-"""
-
 # Per-invoice open balance for issued/partial invoices. Aggregating
 # lines and payments in separate subqueries keeps a multi-line,
 # multi-payment invoice from being counted more than once.

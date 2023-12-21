@@ -27,27 +27,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS documents (
-    id INTEGER PRIMARY KEY,
-    owner_kind TEXT NOT NULL CHECK (owner_kind IN ('customer', 'vessel')),
-    owner_id INTEGER NOT NULL CHECK (owner_id > 0),
-    doc_kind TEXT NOT NULL CHECK (doc_kind IN
-        ('insurance', 'registration', 'survey', 'license', 'other')),
-    reference TEXT NOT NULL,
-    issued_on TEXT NOT NULL,
-    expires_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'superseded', 'void')),
-    created_at TEXT NOT NULL,
-    CHECK (expires_on > issued_on)
-);
-CREATE INDEX IF NOT EXISTS documents_owner
-    ON documents (owner_kind, owner_id, doc_kind, status);
-CREATE INDEX IF NOT EXISTS documents_expiry
-    ON documents (status, expires_on);
-"""
-
 OWNER_KINDS = ("customer", "vessel")
 DOC_KINDS = ("insurance", "registration", "survey", "license", "other")
 DOCUMENT_STATUSES = ("active", "superseded", "void")
