@@ -98,7 +98,7 @@ def _check_row_types(table: str, index: int, row: dict[str, object], types: dict
 def export_data(conn: sqlite3.Connection) -> dict[str, object]:
     tables: dict[str, list[dict[str, object]]] = {}
     for table in TABLES:
-        rows = conn.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()  # noqa: S608
+        rows = conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()  # noqa: S608
         tables[table] = [dict(row) for row in rows]
     return {
         "format": "moorwise-export",
@@ -236,7 +236,7 @@ def list_audit(
     if limit <= 0:
         raise ValidationError("not_positive", "limit must be a positive integer")
     rows = conn.execute(
-        "SELECT * FROM audit_log WHERE (? = '' OR entity = ?) ORDER BY id DESC LIMIT ?",
+        "SELECT * FROM audit_log WHERE (? = '' OR entity = ?) ORDER BY rowid DESC LIMIT ?",
         (entity, entity, limit),
     ).fetchall()
     return rows_to_dicts(rows)
