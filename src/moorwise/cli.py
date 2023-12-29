@@ -583,6 +583,102 @@ def build_parser() -> argparse.ArgumentParser:
     dunning.add_parser("list", help="list sent notices")
     dunning.add_parser("report", help="notices by stage")
 
+    stack = _actions(_sub(commands, "stack", "dry-stack storage"))
+    add_slot = stack.add_parser("slot-add", help="add a stack slot")
+    add_slot.add_argument("--code", required=True)
+    add_slot.add_argument("--level", type=int, required=True)
+    add_slot.add_argument("--max-length-cm", type=int, required=True)
+    add_slot.add_argument("--max-weight-kg", type=int, required=True)
+    add_slot.add_argument("--monthly-cents", type=int, required=True)
+    stack.add_parser("slot-list", help="list stack slots")
+    slot_status = stack.add_parser("slot-status", help="set slot status")
+    _id_argument(slot_status)
+    slot_status.add_argument("status", choices=["available", "maintenance", "closed"])
+    book_stack = stack.add_parser("book", help="book a slot")
+    book_stack.add_argument("--slot-id", type=int, required=True)
+    book_stack.add_argument("--vessel-id", type=int, required=True)
+    book_stack.add_argument("--weight-kg", type=int, required=True)
+    book_stack.add_argument("--starts", required=True)
+    book_stack.add_argument("--ends", required=True)
+    stack.add_parser("bookings", help="list stack bookings")
+    for name in ("store", "launch", "cancel"):
+        item = stack.add_parser(name, help=f"{name} a booking")
+        _id_argument(item)
+    bill_stack = stack.add_parser("invoice", help="invoice booking months")
+    _id_argument(bill_stack)
+    bill_stack.add_argument("--months", type=int, required=True)
+    bill_stack.add_argument("--due", required=True)
+    move = stack.add_parser("move", help="record a forklift move")
+    move.add_argument("--booking-id", type=int, required=True)
+    move.add_argument("--at", required=True)
+    move.add_argument("--direction", required=True, choices=["in", "out"])
+    stack.add_parser("moves", help="list moves")
+    stack.add_parser("report", help="stack occupancy by level")
+
+    document = _actions(_sub(commands, "document", "documents"))
+    add_doc = document.add_parser("add", help="add a document")
+    add_doc.add_argument("--owner-kind", required=True, choices=["customer", "vessel"])
+    add_doc.add_argument("--owner-id", type=int, required=True)
+    add_doc.add_argument(
+        "--kind",
+        required=True,
+        choices=["insurance", "registration", "survey", "license", "other"],
+    )
+    add_doc.add_argument("--reference", required=True)
+    add_doc.add_argument("--issued", required=True)
+    add_doc.add_argument("--expires", required=True)
+    document.add_parser("list", help="list documents")
+    show_doc = document.add_parser("show", help="show one document")
+    _id_argument(show_doc)
+    void_doc = document.add_parser("void", help="void a document")
+    _id_argument(void_doc)
+    document.add_parser("expiring", help="documents expiring soon")
+    document.add_parser("expired", help="expired documents")
+    compliance = document.add_parser("compliance", help="vessel compliance")
+    compliance.add_argument("--vessel-id", type=int, required=True)
+    document.add_parser("report", help="documents by kind")
+
+    limit = _actions(_sub(commands, "credit-limit", "credit limits"))
+    set_limit = limit.add_parser("set", help="set a credit limit")
+    set_limit.add_argument("--customer-id", type=int, required=True)
+    set_limit.add_argument("--limit-cents", type=int, required=True)
+    show_limit = limit.add_parser("show", help="show a credit limit")
+    show_limit.add_argument("--customer-id", type=int, required=True)
+    hold_limit = limit.add_parser("hold", help="place a credit hold")
+    hold_limit.add_argument("--customer-id", type=int, required=True)
+    hold_limit.add_argument("--reason", required=True)
+    release = limit.add_parser("release", help="release a credit hold")
+    release.add_argument("--customer-id", type=int, required=True)
+    check = limit.add_parser("check", help="check credit headroom")
+    check.add_argument("--customer-id", type=int, required=True)
+    check.add_argument("--additional-cents", type=int, default=0)
+    limit.add_parser("report", help="exposure by customer")
+
+    pedestal = _actions(_sub(commands, "pedestal", "shore power"))
+    add_pedestal = pedestal.add_parser("add", help="add a pedestal")
+    add_pedestal.add_argument("--code", required=True)
+    add_pedestal.add_argument("--amps", type=int, required=True, choices=[16, 32, 63])
+    add_pedestal.add_argument("--berth-id", type=int, default=0)
+    pedestal.add_parser("list", help="list pedestals")
+    pedestal_status = pedestal.add_parser("status", help="set pedestal status")
+    _id_argument(pedestal_status)
+    pedestal_status.add_argument("status", choices=["available", "maintenance", "closed"])
+    assign = pedestal.add_parser("assign", help="assign a pedestal")
+    assign.add_argument("--pedestal-id", type=int, required=True)
+    assign.add_argument("--vessel-id", type=int, required=True)
+    assign.add_argument("--vessel-amps", type=int, required=True)
+    assign.add_argument("--starts", required=True)
+    assign.add_argument("--ends", required=True)
+    assign.add_argument("--daily-cents", type=int, required=True)
+    pedestal.add_parser("assignments", help="list assignments")
+    for name in ("end", "cancel"):
+        item = pedestal.add_parser(name, help=f"{name} an assignment")
+        _id_argument(item)
+    bill_pedestal = pedestal.add_parser("invoice", help="invoice an assignment")
+    _id_argument(bill_pedestal)
+    bill_pedestal.add_argument("--due", required=True)
+    pedestal.add_parser("report", help="pedestal utilisation")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -643,6 +739,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             "entries",
             "results",
             "candidates",
+            "moves",
+            "expiring",
+            "expired",
+            "compliance",
+            "assignments",
+            "slot-list",
             "stays",
             "weekly",
             "payroll",

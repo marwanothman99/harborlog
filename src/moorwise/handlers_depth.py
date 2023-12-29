@@ -9,16 +9,20 @@ from datetime import date
 from pathlib import Path
 
 from moorwise import (
+    credit_limits,
     credits,
     crew,
     csv_io,
     deposits,
+    documents,
+    drystack,
     dunning,
     events,
     fuel,
     lockers,
     moorings,
     passes,
+    pedestals,
     regattas,
     services,
     tariffs,
@@ -512,5 +516,141 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return dunning.list_notices(conn)
         if action == "report":
             return dunning.dunning_report(conn)
+
+    if command == "stack":
+        if action == "slot-add":
+            return drystack.create_slot(
+                conn,
+                actor,
+                code=args.code,
+                level=args.level,
+                max_length_cm=args.max_length_cm,
+                max_weight_kg=args.max_weight_kg,
+                monthly_cents=args.monthly_cents,
+            )
+        if action == "slot-list":
+            return drystack.list_slots(conn)
+        if action == "slot-status":
+            return drystack.set_slot_status(conn, actor, args.id, args.status)
+        if action == "book":
+            return drystack.book_stack(
+                conn,
+                actor,
+                slot_id=args.slot_id,
+                vessel_id=args.vessel_id,
+                vessel_weight_kg=args.weight_kg,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "bookings":
+            return drystack.list_bookings(conn)
+        if action in ("store", "launch", "cancel"):
+            targets = {"store": "stored", "launch": "launched", "cancel": "cancelled"}
+            return drystack.transition_booking(conn, actor, args.id, targets[action])
+        if action == "invoice":
+            return drystack.invoice_booking_months(
+                conn,
+                actor,
+                booking_id=args.id,
+                months=args.months,
+                due_date=args.due,
+            )
+        if action == "move":
+            return drystack.record_move(
+                conn,
+                actor,
+                booking_id=args.booking_id,
+                moved_at=args.at,
+                direction=args.direction,
+            )
+        if action == "moves":
+            return drystack.list_moves(conn)
+        if action == "report":
+            return drystack.drystack_report(conn, date.today())
+
+    if command == "document":
+        if action == "add":
+            return documents.add_document(
+                conn,
+                actor,
+                owner_kind=args.owner_kind,
+                owner_id=args.owner_id,
+                doc_kind=args.kind,
+                reference=args.reference,
+                issued_on=args.issued,
+                expires_on=args.expires,
+            )
+        if action == "list":
+            return documents.list_documents(conn)
+        if action == "show":
+            return documents.get_document(conn, args.id)
+        if action == "void":
+            return documents.void_document(conn, actor, args.id)
+        if action == "expiring":
+            return documents.expiring_documents(conn, date.today())
+        if action == "expired":
+            return documents.expired_documents(conn, date.today())
+        if action == "compliance":
+            return documents.vessel_compliance(conn, args.vessel_id, date.today())
+        if action == "report":
+            return documents.documents_report(conn, date.today())
+
+    if command == "credit-limit":
+        if action == "set":
+            return credit_limits.set_credit_limit(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                limit_cents=args.limit_cents,
+            )
+        if action == "show":
+            return credit_limits.get_credit_limit(conn, args.customer_id)
+        if action == "hold":
+            return credit_limits.place_hold(
+                conn, actor, customer_id=args.customer_id, reason=args.reason
+            )
+        if action == "release":
+            return credit_limits.release_hold(conn, actor, customer_id=args.customer_id)
+        if action == "check":
+            return credit_limits.check_credit(conn, args.customer_id, args.additional_cents)
+        if action == "report":
+            return credit_limits.credit_report(conn)
+
+    if command == "pedestal":
+        if action == "add":
+            return pedestals.create_pedestal(
+                conn,
+                actor,
+                code=args.code,
+                amps=args.amps,
+                berth_id=args.berth_id,
+            )
+        if action == "list":
+            return pedestals.list_pedestals(conn)
+        if action == "status":
+            return pedestals.set_pedestal_status(conn, actor, args.id, args.status)
+        if action == "assign":
+            return pedestals.assign_pedestal(
+                conn,
+                actor,
+                pedestal_id=args.pedestal_id,
+                vessel_id=args.vessel_id,
+                vessel_amps=args.vessel_amps,
+                starts_on=args.starts,
+                ends_on=args.ends,
+                daily_cents=args.daily_cents,
+            )
+        if action == "assignments":
+            return pedestals.list_assignments(conn)
+        if action == "end":
+            return pedestals.end_assignment(conn, actor, args.id)
+        if action == "cancel":
+            return pedestals.cancel_assignment(conn, actor, args.id)
+        if action == "invoice":
+            return pedestals.invoice_assignment(
+                conn, actor, assignment_id=args.id, due_date=args.due
+            )
+        if action == "report":
+            return pedestals.pedestals_report(conn, date.today())
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

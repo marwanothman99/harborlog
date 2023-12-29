@@ -180,6 +180,10 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         "regatta",
         "deposit",
         "dunning",
+        "stack",
+        "document",
+        "credit-limit",
+        "pedestal",
     }:
         return dispatch_depth(conn, actor, args)
     if command in {"invoice", "meter", "work", "waitlist", "report", "audit"} or key in {
