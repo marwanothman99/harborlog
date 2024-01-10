@@ -98,3 +98,8 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `regatta create|list|close|finish|cancel|enter|entries|withdraw|result|dnf|invoice|results|report`
 - `deposit hold|list|show|return|forfeit|apply|report`
 - `dunning candidates|run|list|report` — staged overdue reminders at 7/30/60 days.
+
+- `stack slot-add|slot-list|slot-status|book|bookings|store|launch|cancel|invoice|move|moves|report`
+- `document add|list|show|void|expiring|expired|compliance|report`
+- `credit-limit set|show|hold|release|check|report`
+- `pedestal add|list|status|assign|assignments|end|cancel|invoice|report`

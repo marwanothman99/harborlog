@@ -30,6 +30,7 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         "service",
         "credit",
         "deposit",
+        "document",
     }:
         getters = {
             "customer": registry.get_customer,
