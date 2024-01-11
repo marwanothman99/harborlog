@@ -549,4 +549,109 @@ CREATE INDEX dunning_notices_customer
     ON dunning_notices (customer_id, sent_on);
         """,
     ),
+    (
+        22,
+        """
+CREATE TABLE stack_slots (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    level INTEGER NOT NULL CHECK (level >= 1),
+    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
+    max_weight_kg INTEGER NOT NULL CHECK (max_weight_kg > 0),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE stack_bookings (
+    id INTEGER PRIMARY KEY,
+    slot_id INTEGER NOT NULL REFERENCES stack_slots(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    vessel_weight_kg INTEGER NOT NULL CHECK (vessel_weight_kg > 0),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'stored', 'launched', 'cancelled')),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE TABLE stack_moves (
+    id INTEGER PRIMARY KEY,
+    booking_id INTEGER NOT NULL REFERENCES stack_bookings(id),
+    moved_at TEXT NOT NULL,
+    direction TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX stack_bookings_slot_window
+    ON stack_bookings (slot_id, status, starts_on, ends_on);
+CREATE INDEX stack_moves_booking_time
+    ON stack_moves (booking_id, moved_at);
+        """,
+    ),
+    (
+        23,
+        """
+CREATE TABLE documents (
+    id INTEGER PRIMARY KEY,
+    owner_kind TEXT NOT NULL CHECK (owner_kind IN ('customer', 'vessel')),
+    owner_id INTEGER NOT NULL CHECK (owner_id > 0),
+    doc_kind TEXT NOT NULL CHECK (doc_kind IN
+        ('insurance', 'registration', 'survey', 'license', 'other')),
+    reference TEXT NOT NULL,
+    issued_on TEXT NOT NULL,
+    expires_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'superseded', 'void')),
+    created_at TEXT NOT NULL,
+    CHECK (expires_on > issued_on)
+);
+CREATE INDEX documents_owner
+    ON documents (owner_kind, owner_id, doc_kind, status);
+CREATE INDEX documents_expiry
+    ON documents (status, expires_on);
+        """,
+    ),
+    (
+        24,
+        """
+CREATE TABLE credit_limits (
+    customer_id INTEGER PRIMARY KEY REFERENCES customers(id),
+    limit_cents INTEGER CHECK (limit_cents IS NULL OR limit_cents >= 0),
+    hold INTEGER NOT NULL DEFAULT 0 CHECK (hold IN (0, 1)),
+    hold_reason TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
+        """,
+    ),
+    (
+        25,
+        """
+CREATE TABLE pedestals (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    berth_id INTEGER REFERENCES berths(id),
+    amps INTEGER NOT NULL CHECK (amps IN (16, 32, 63)),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE pedestal_assignments (
+    id INTEGER PRIMARY KEY,
+    pedestal_id INTEGER NOT NULL REFERENCES pedestals(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'ended', 'cancelled')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE INDEX pedestal_assignments_pedestal_window
+    ON pedestal_assignments (pedestal_id, status, starts_on, ends_on);
+        """,
+    ),
 )

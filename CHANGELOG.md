@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-22
+
+### Added
+
+- Dry-stack storage with forklift moves.
+- Vessel and customer documents with expiry and compliance checks.
+- Customer credit limits, holds, and exposure checks.
+- Shore-power pedestals with assignments.
+
 ## [0.8.1] - 2026-12-22
 
 ### Changed
