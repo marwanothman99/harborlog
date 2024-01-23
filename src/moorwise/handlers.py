@@ -185,7 +185,6 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         "stack",
         "document",
         "credit-limit",
-        "credit-limit",
         "pedestal",
     }:
         return dispatch_depth(conn, actor, args)
