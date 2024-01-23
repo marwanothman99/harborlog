@@ -30,34 +30,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS access_keys (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('fob', 'key', 'card')),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'issued', 'lost', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS key_issues (
-    id INTEGER PRIMARY KEY,
-    key_id INTEGER NOT NULL REFERENCES access_keys(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    issued_on TEXT NOT NULL,
-    due_on TEXT NOT NULL,
-    returned_on TEXT,
-    deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'issued'
-        CHECK (status IN ('issued', 'returned', 'lost')),
-    created_at TEXT NOT NULL,
-    CHECK (due_on >= issued_on)
-);
-CREATE INDEX IF NOT EXISTS key_issues_customer_status
-    ON key_issues (customer_id, status);
-CREATE INDEX IF NOT EXISTS key_issues_key_status
-    ON key_issues (key_id, status);
-"""
-
 KEY_KINDS = ("fob", "key", "card")
 KEY_STATUSES = ("available", "issued", "lost", "retired")
 ISSUE_STATUSES = ("issued", "returned", "lost")

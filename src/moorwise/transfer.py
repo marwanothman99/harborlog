@@ -62,6 +62,15 @@ TABLES = (
     "credit_limits",
     "pedestals",
     "pedestal_assignments",
+    "listings",
+    "offers",
+    "plans",
+    "plan_visits",
+    "waste_containers",
+    "waste_deposits",
+    "waste_collections",
+    "access_keys",
+    "key_issues",
 )
 
 

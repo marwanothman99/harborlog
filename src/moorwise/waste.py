@@ -34,42 +34,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS waste_containers (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    waste_kind TEXT NOT NULL CHECK (waste_kind IN
-        ('oil', 'fuel', 'paint', 'battery', 'sewage', 'general')),
-    capacity_litres INTEGER NOT NULL CHECK (capacity_litres > 0),
-    level_litres INTEGER NOT NULL DEFAULT 0 CHECK (level_litres >= 0),
-    status TEXT NOT NULL DEFAULT 'in_service'
-        CHECK (status IN ('in_service', 'full', 'removed')),
-    created_at TEXT NOT NULL,
-    CHECK (level_litres <= capacity_litres)
-);
-CREATE TABLE IF NOT EXISTS waste_deposits (
-    id INTEGER PRIMARY KEY,
-    container_id INTEGER NOT NULL REFERENCES waste_containers(id),
-    vessel_id INTEGER REFERENCES vessels(id),
-    litres INTEGER NOT NULL CHECK (litres > 0),
-    deposited_on TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS waste_deposits_container_date
-    ON waste_deposits (container_id, deposited_on);
-CREATE TABLE IF NOT EXISTS waste_collections (
-    id INTEGER PRIMARY KEY,
-    container_id INTEGER NOT NULL REFERENCES waste_containers(id),
-    litres INTEGER NOT NULL CHECK (litres > 0),
-    collector TEXT NOT NULL,
-    collected_on TEXT NOT NULL,
-    manifest_ref TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS waste_collections_container_date
-    ON waste_collections (container_id, collected_on);
-"""
-
 WASTE_KINDS = ("oil", "fuel", "paint", "battery", "sewage", "general")
 CONTAINER_STATUSES = ("in_service", "full", "removed")
 FULL_THRESHOLD_BASIS_POINTS = 9000

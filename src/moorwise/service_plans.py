@@ -34,34 +34,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS plans (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    name TEXT NOT NULL,
-    interval_days INTEGER NOT NULL CHECK (interval_days > 0),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    starts_on TEXT NOT NULL,
-    next_due_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'paused', 'cancelled')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS plan_visits (
-    id INTEGER PRIMARY KEY,
-    plan_id INTEGER NOT NULL REFERENCES plans(id),
-    due_on TEXT NOT NULL,
-    completed_on TEXT,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'skipped')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    UNIQUE (plan_id, due_on)
-);
-CREATE INDEX IF NOT EXISTS plan_visits_status_due
-    ON plan_visits (status, due_on);
-"""
-
 PLAN_STATUSES = ("active", "paused", "cancelled")
 VISIT_STATUSES = ("scheduled", "done", "skipped")
 # One generation run creates at most this many visits; a horizon that

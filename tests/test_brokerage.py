@@ -4,7 +4,6 @@ from collections.abc import Iterator
 import pytest
 
 from moorwise.brokerage import (
-    SCHEMA_SQL,
     accept_offer,
     brokerage_report,
     complete_sale,
@@ -32,7 +31,6 @@ VESSEL = 1
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     create_customer(connection, ACTOR, name="Ben", email="ben@example.com")
     create_customer(connection, ACTOR, name="Cleo", email="cleo@example.com")

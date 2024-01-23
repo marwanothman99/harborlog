@@ -22,38 +22,6 @@ from moorwise.registry import get_customer, get_vessel
 from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import parse_date, require_choice, require_non_negative, require_positive
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS listings (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    seller_customer_id INTEGER NOT NULL REFERENCES customers(id),
-    asking_cents INTEGER NOT NULL CHECK (asking_cents > 0),
-    commission_bp INTEGER NOT NULL CHECK (commission_bp BETWEEN 0 AND 2000),
-    status TEXT NOT NULL DEFAULT 'listed'
-        CHECK (status IN ('listed', 'under_offer', 'sold', 'withdrawn')),
-    listed_on TEXT NOT NULL,
-    sale_cents INTEGER CHECK (sale_cents IS NULL OR sale_cents > 0),
-    commission_cents INTEGER CHECK (commission_cents IS NULL OR commission_cents >= 0),
-    commission_invoice_id INTEGER REFERENCES invoices(id),
-    sold_on TEXT,
-    created_at TEXT NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS listings_one_open_per_vessel
-    ON listings (vessel_id) WHERE status IN ('listed', 'under_offer');
-CREATE TABLE IF NOT EXISTS offers (
-    id INTEGER PRIMARY KEY,
-    listing_id INTEGER NOT NULL REFERENCES listings(id),
-    buyer_customer_id INTEGER NOT NULL REFERENCES customers(id),
-    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-    status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'accepted', 'rejected', 'withdrawn')),
-    offered_on TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS offers_listing_status
-    ON offers (listing_id, status);
-"""
-
 LISTING_STATUSES = ("listed", "under_offer", "sold", "withdrawn")
 OFFER_STATUSES = ("pending", "accepted", "rejected", "withdrawn")
 OPEN_LISTING_STATUSES = ("listed", "under_offer")
