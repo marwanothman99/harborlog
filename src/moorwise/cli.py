@@ -679,6 +679,104 @@ def build_parser() -> argparse.ArgumentParser:
     bill_pedestal.add_argument("--due", required=True)
     pedestal.add_parser("report", help="pedestal utilisation")
 
+    brokerage = _actions(_sub(commands, "brokerage", "boat brokerage"))
+    listing = brokerage.add_parser("list-vessel", help="list a vessel for sale")
+    listing.add_argument("--vessel-id", type=int, required=True)
+    listing.add_argument("--asking-cents", type=int, required=True)
+    listing.add_argument("--commission-basis-points", type=int, required=True)
+    brokerage.add_parser("listings", help="list listings")
+    show_listing = brokerage.add_parser("show", help="show one listing")
+    _id_argument(show_listing)
+    withdraw_listing = brokerage.add_parser("withdraw", help="withdraw a listing")
+    _id_argument(withdraw_listing)
+    offer = brokerage.add_parser("offer", help="make an offer")
+    offer.add_argument("--listing-id", type=int, required=True)
+    offer.add_argument("--buyer-id", type=int, required=True)
+    offer.add_argument("--amount-cents", type=int, required=True)
+    brokerage.add_parser("offers", help="list offers")
+    for name in ("accept", "reject", "withdraw-offer"):
+        item = brokerage.add_parser(name, help=f"{name} an offer")
+        _id_argument(item)
+    sale = brokerage.add_parser("sell", help="complete a sale")
+    _id_argument(sale)
+    sale.add_argument("--sale-cents", type=int, required=True)
+    sale.add_argument("--due", required=True)
+    brokerage.add_parser("report", help="brokerage report")
+
+    plan = _actions(_sub(commands, "plan", "service plans"))
+    add_plan = plan.add_parser("create", help="create a service plan")
+    add_plan.add_argument("--vessel-id", type=int, required=True)
+    add_plan.add_argument("--name", required=True)
+    add_plan.add_argument("--interval-days", type=int, required=True)
+    add_plan.add_argument("--price-cents", type=int, required=True)
+    add_plan.add_argument("--starts", required=True)
+    plan.add_parser("list", help="list plans")
+    for name in ("pause", "resume", "cancel"):
+        item = plan.add_parser(name, help=f"{name} a plan")
+        _id_argument(item)
+    generate = plan.add_parser("generate", help="generate due visits")
+    generate.add_argument("--horizon", required=True)
+    plan.add_parser("visits", help="list visits")
+    plan.add_parser("due", help="visits due now")
+    complete = plan.add_parser("complete", help="complete a visit")
+    _id_argument(complete)
+    complete.add_argument("--date", required=True)
+    skip = plan.add_parser("skip", help="skip a visit")
+    _id_argument(skip)
+    bill_visit = plan.add_parser("invoice", help="invoice a visit")
+    _id_argument(bill_visit)
+    bill_visit.add_argument("--due", required=True)
+    plan.add_parser("report", help="service plan report")
+
+    waste = _actions(_sub(commands, "waste", "waste log"))
+    add_container = waste.add_parser("container-add", help="add a container")
+    add_container.add_argument("--code", required=True)
+    add_container.add_argument(
+        "--kind",
+        required=True,
+        choices=["oil", "fuel", "paint", "battery", "sewage", "general"],
+    )
+    add_container.add_argument("--capacity-litres", type=int, required=True)
+    waste.add_parser("containers", help="list containers")
+    waste.add_parser("status", help="container levels")
+    deposit_waste = waste.add_parser("deposit", help="record a deposit")
+    deposit_waste.add_argument("--container-id", type=int, required=True)
+    deposit_waste.add_argument("--litres", type=int, required=True)
+    deposit_waste.add_argument("--date", required=True)
+    deposit_waste.add_argument("--vessel-id", type=int, default=0)
+    waste.add_parser("deposits", help="list deposits")
+    collect = waste.add_parser("collect", help="record a collection")
+    collect.add_argument("--container-id", type=int, required=True)
+    collect.add_argument("--litres", type=int, required=True)
+    collect.add_argument("--collector", required=True)
+    collect.add_argument("--date", required=True)
+    collect.add_argument("--manifest", required=True)
+    waste.add_parser("collections", help="list collections")
+    remove = waste.add_parser("remove", help="remove an empty container")
+    _id_argument(remove)
+    waste.add_parser("report", help="waste report")
+
+    key = _actions(_sub(commands, "key", "keys and fobs"))
+    add_key = key.add_parser("add", help="add a key")
+    add_key.add_argument("--code", required=True)
+    add_key.add_argument("--kind", required=True, choices=["fob", "key", "card"])
+    key.add_parser("list", help="list keys")
+    issue = key.add_parser("issue", help="issue a key")
+    issue.add_argument("--key-id", type=int, required=True)
+    issue.add_argument("--customer-id", type=int, required=True)
+    issue.add_argument("--issued", required=True)
+    issue.add_argument("--due", required=True)
+    issue.add_argument("--deposit-cents", type=int, default=0)
+    key.add_parser("issues", help="list key issues")
+    give_back = key.add_parser("return", help="return a key")
+    _id_argument(give_back)
+    lost = key.add_parser("lost", help="mark a key lost")
+    _id_argument(lost)
+    retire = key.add_parser("retire", help="retire a key")
+    _id_argument(retire)
+    key.add_parser("overdue", help="overdue key issues")
+    key.add_parser("report", help="keys report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -745,6 +843,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             "compliance",
             "assignments",
             "slot-list",
+            "listings",
+            "offers",
+            "visits",
+            "due",
+            "containers",
+            "deposits",
+            "collections",
+            "issues",
+            "overdue",
             "stays",
             "weekly",
             "payroll",
@@ -755,7 +862,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "check",
             "quote",
         }
-        or (args.command in {"fuel", "yard"} and args.action in {"status", "report"})
+        or (args.command in {"fuel", "yard", "waste"} and args.action in {"status", "report"})
         or (
             args.command
             in {
