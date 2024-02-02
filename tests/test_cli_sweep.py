@@ -970,7 +970,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
                 "--customer-id",
                 "1",
                 "--issued",
-                "2027-01-01",
+                "2026-01-01",
                 "--due",
                 "2027-12-31",
                 "--deposit-cents",
