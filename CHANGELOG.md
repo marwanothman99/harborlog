@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-22
+
+### Added
+
+- Boat brokerage with listings, offers, and commission invoicing.
+- Maintenance service plans with generated visits.
+- Environmental waste log with containers and collections.
+- Key and fob management with deposits and overdue tracking.
+
 ## [0.9.1] - 2026-12-22
 
 ### Changed

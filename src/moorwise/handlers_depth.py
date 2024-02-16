@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from moorwise import (
+    brokerage,
     credit_limits,
     credits,
     crew,
@@ -19,13 +20,16 @@ from moorwise import (
     dunning,
     events,
     fuel,
+    keys,
     lockers,
     moorings,
     passes,
     pedestals,
     regattas,
+    service_plans,
     services,
     tariffs,
+    waste,
     winter,
     yard,
 )
@@ -652,5 +656,150 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             )
         if action == "report":
             return pedestals.pedestals_report(conn, date.today())
+
+    if command == "brokerage":
+        if action == "list-vessel":
+            return brokerage.create_listing(
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                asking_cents=args.asking_cents,
+                commission_bp=args.commission_basis_points,
+            )
+        if action == "listings":
+            return brokerage.list_listings(conn)
+        if action == "show":
+            return brokerage.get_listing(conn, args.id)
+        if action == "withdraw":
+            return brokerage.withdraw_listing(conn, actor, args.id)
+        if action == "offer":
+            return brokerage.make_offer(
+                conn,
+                actor,
+                listing_id=args.listing_id,
+                buyer_customer_id=args.buyer_id,
+                amount_cents=args.amount_cents,
+            )
+        if action == "offers":
+            return brokerage.list_offers(conn)
+        if action == "accept":
+            return brokerage.accept_offer(conn, actor, args.id)
+        if action == "reject":
+            return brokerage.reject_offer(conn, actor, args.id)
+        if action == "withdraw-offer":
+            return brokerage.withdraw_offer(conn, actor, args.id)
+        if action == "sell":
+            return brokerage.complete_sale(
+                conn,
+                actor,
+                listing_id=args.id,
+                sale_cents=args.sale_cents,
+                due_date=args.due,
+            )
+        if action == "report":
+            return brokerage.brokerage_report(conn)
+
+    if command == "plan":
+        if action == "create":
+            return service_plans.create_plan(
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                name=args.name,
+                interval_days=args.interval_days,
+                price_cents=args.price_cents,
+                starts_on=args.starts,
+            )
+        if action == "list":
+            return service_plans.list_plans(conn)
+        if action == "pause":
+            return service_plans.pause_plan(conn, actor, args.id)
+        if action == "resume":
+            return service_plans.resume_plan(conn, actor, args.id)
+        if action == "cancel":
+            return service_plans.cancel_plan(conn, actor, args.id)
+        if action == "generate":
+            return service_plans.generate_visits(conn, actor, args.horizon)
+        if action == "visits":
+            return service_plans.list_visits(conn)
+        if action == "due":
+            return service_plans.due_visits(conn, date.today())
+        if action == "complete":
+            return service_plans.complete_visit(conn, actor, args.id, args.date)
+        if action == "skip":
+            return service_plans.skip_visit(conn, actor, args.id)
+        if action == "invoice":
+            return service_plans.invoice_visit(conn, actor, visit_id=args.id, due_date=args.due)
+        if action == "report":
+            return service_plans.service_plans_report(conn, date.today())
+
+    if command == "waste":
+        if action == "container-add":
+            return waste.create_container(
+                conn,
+                actor,
+                code=args.code,
+                waste_kind=args.kind,
+                capacity_litres=args.capacity_litres,
+            )
+        if action == "containers":
+            return waste.list_containers(conn)
+        if action == "status":
+            return waste.waste_status(conn)
+        if action == "deposit":
+            return waste.record_deposit(
+                conn,
+                actor,
+                container_id=args.container_id,
+                litres=args.litres,
+                deposited_on=args.date,
+                vessel_id=args.vessel_id,
+            )
+        if action == "deposits":
+            return waste.list_deposits(conn)
+        if action == "collect":
+            return waste.record_collection(
+                conn,
+                actor,
+                container_id=args.container_id,
+                litres=args.litres,
+                collector=args.collector,
+                collected_on=args.date,
+                manifest_ref=args.manifest,
+            )
+        if action == "collections":
+            return waste.list_collections(conn)
+        if action == "remove":
+            return waste.remove_container(conn, actor, args.id)
+        if action == "report":
+            return waste.waste_report(conn)
+
+    if command == "key":
+        if action == "add":
+            return keys.create_key(conn, actor, code=args.code, kind=args.kind)
+        if action == "list":
+            return keys.list_keys(conn)
+        if action == "issue":
+            return keys.issue_key(
+                conn,
+                actor,
+                key_id=args.key_id,
+                customer_id=args.customer_id,
+                issued_on=args.issued,
+                due_on=args.due,
+                deposit_cents=args.deposit_cents,
+            )
+        if action == "issues":
+            return keys.list_issues(conn)
+        if action == "return":
+            return keys.return_key(conn, actor, args.id)
+        if action == "lost":
+            return keys.mark_lost(conn, actor, args.id)
+        if action == "retire":
+            return keys.retire_key(conn, actor, args.id)
+        if action == "overdue":
+            return keys.overdue_issues(conn, date.today())
+        if action == "report":
+            return keys.keys_report(conn, date.today())
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

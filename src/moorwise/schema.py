@@ -654,4 +654,136 @@ CREATE INDEX pedestal_assignments_pedestal_window
     ON pedestal_assignments (pedestal_id, status, starts_on, ends_on);
         """,
     ),
+    (
+        26,
+        """
+CREATE TABLE listings (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    seller_customer_id INTEGER NOT NULL REFERENCES customers(id),
+    asking_cents INTEGER NOT NULL CHECK (asking_cents > 0),
+    commission_bp INTEGER NOT NULL CHECK (commission_bp BETWEEN 0 AND 2000),
+    status TEXT NOT NULL DEFAULT 'listed'
+        CHECK (status IN ('listed', 'under_offer', 'sold', 'withdrawn')),
+    listed_on TEXT NOT NULL,
+    sale_cents INTEGER CHECK (sale_cents IS NULL OR sale_cents > 0),
+    commission_cents INTEGER CHECK (commission_cents IS NULL OR commission_cents >= 0),
+    commission_invoice_id INTEGER REFERENCES invoices(id),
+    sold_on TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX listings_one_open_per_vessel
+    ON listings (vessel_id) WHERE status IN ('listed', 'under_offer');
+CREATE TABLE offers (
+    id INTEGER PRIMARY KEY,
+    listing_id INTEGER NOT NULL REFERENCES listings(id),
+    buyer_customer_id INTEGER NOT NULL REFERENCES customers(id),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'accepted', 'rejected', 'withdrawn')),
+    offered_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX offers_listing_status
+    ON offers (listing_id, status);
+        """,
+    ),
+    (
+        27,
+        """
+CREATE TABLE plans (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    name TEXT NOT NULL,
+    interval_days INTEGER NOT NULL CHECK (interval_days > 0),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    starts_on TEXT NOT NULL,
+    next_due_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'paused', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE plan_visits (
+    id INTEGER PRIMARY KEY,
+    plan_id INTEGER NOT NULL REFERENCES plans(id),
+    due_on TEXT NOT NULL,
+    completed_on TEXT,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'skipped')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    UNIQUE (plan_id, due_on)
+);
+CREATE INDEX plan_visits_status_due
+    ON plan_visits (status, due_on);
+        """,
+    ),
+    (
+        28,
+        """
+CREATE TABLE waste_containers (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    waste_kind TEXT NOT NULL CHECK (waste_kind IN
+        ('oil', 'fuel', 'paint', 'battery', 'sewage', 'general')),
+    capacity_litres INTEGER NOT NULL CHECK (capacity_litres > 0),
+    level_litres INTEGER NOT NULL DEFAULT 0 CHECK (level_litres >= 0),
+    status TEXT NOT NULL DEFAULT 'in_service'
+        CHECK (status IN ('in_service', 'full', 'removed')),
+    created_at TEXT NOT NULL,
+    CHECK (level_litres <= capacity_litres)
+);
+CREATE TABLE waste_deposits (
+    id INTEGER PRIMARY KEY,
+    container_id INTEGER NOT NULL REFERENCES waste_containers(id),
+    vessel_id INTEGER REFERENCES vessels(id),
+    litres INTEGER NOT NULL CHECK (litres > 0),
+    deposited_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX waste_deposits_container_date
+    ON waste_deposits (container_id, deposited_on);
+CREATE TABLE waste_collections (
+    id INTEGER PRIMARY KEY,
+    container_id INTEGER NOT NULL REFERENCES waste_containers(id),
+    litres INTEGER NOT NULL CHECK (litres > 0),
+    collector TEXT NOT NULL,
+    collected_on TEXT NOT NULL,
+    manifest_ref TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX waste_collections_container_date
+    ON waste_collections (container_id, collected_on);
+        """,
+    ),
+    (
+        29,
+        """
+CREATE TABLE access_keys (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('fob', 'key', 'card')),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'issued', 'lost', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE key_issues (
+    id INTEGER PRIMARY KEY,
+    key_id INTEGER NOT NULL REFERENCES access_keys(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    issued_on TEXT NOT NULL,
+    due_on TEXT NOT NULL,
+    returned_on TEXT,
+    deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'issued'
+        CHECK (status IN ('issued', 'returned', 'lost')),
+    created_at TEXT NOT NULL,
+    CHECK (due_on >= issued_on)
+);
+CREATE INDEX key_issues_customer_status
+    ON key_issues (customer_id, status);
+CREATE INDEX key_issues_key_status
+    ON key_issues (key_id, status);
+        """,
+    ),
 )
