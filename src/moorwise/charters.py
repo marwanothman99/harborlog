@@ -26,37 +26,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS charter_boats (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL UNIQUE REFERENCES vessels(id),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    max_guests INTEGER NOT NULL CHECK (max_guests > 0),
-    captain_required INTEGER NOT NULL DEFAULT 0
-        CHECK (captain_required IN (0, 1)),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS charter_bookings (
-    id INTEGER PRIMARY KEY,
-    boat_id INTEGER NOT NULL REFERENCES charter_boats(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL,
-    guests INTEGER NOT NULL CHECK (guests > 0),
-    captain_name TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'completed', 'cancelled')),
-    quoted_cents INTEGER NOT NULL CHECK (quoted_cents >= 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (ends_at > starts_at)
-);
-CREATE INDEX IF NOT EXISTS charter_bookings_boat_time
-    ON charter_bookings (boat_id, status, starts_at);
-"""
-
 BOAT_STATUSES = ("available", "maintenance", "retired")
 BOOKING_STATUSES = ("booked", "completed", "cancelled")
 MAX_CHARTER = timedelta(hours=12)

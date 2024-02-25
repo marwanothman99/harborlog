@@ -786,4 +786,135 @@ CREATE INDEX key_issues_key_status
     ON key_issues (key_id, status);
         """,
     ),
+    (
+        30,
+        """
+CREATE TABLE charter_boats (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL UNIQUE REFERENCES vessels(id),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    max_guests INTEGER NOT NULL CHECK (max_guests > 0),
+    captain_required INTEGER NOT NULL DEFAULT 0
+        CHECK (captain_required IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE charter_bookings (
+    id INTEGER PRIMARY KEY,
+    boat_id INTEGER NOT NULL REFERENCES charter_boats(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    captain_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'completed', 'cancelled')),
+    quoted_cents INTEGER NOT NULL CHECK (quoted_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (ends_at > starts_at)
+);
+CREATE INDEX charter_bookings_boat_time
+    ON charter_bookings (boat_id, status, starts_at);
+        """,
+    ),
+    (
+        31,
+        """
+CREATE TABLE sublets (
+    id INTEGER PRIMARY KEY,
+    contract_id INTEGER NOT NULL REFERENCES contracts(id),
+    subtenant_customer_id INTEGER NOT NULL REFERENCES customers(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    marina_fee_bp INTEGER NOT NULL DEFAULT 1000
+        CHECK (marina_fee_bp BETWEEN 0 AND 5000),
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN
+            ('pending', 'approved', 'active', 'ended', 'rejected', 'cancelled')),
+    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
+    invoiced_fee_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (invoiced_fee_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE INDEX sublets_contract_window
+    ON sublets (contract_id, status, starts_on, ends_on);
+        """,
+    ),
+    (
+        32,
+        """
+CREATE TABLE storm_events (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    forecast_landfall TEXT NOT NULL,
+    category INTEGER NOT NULL CHECK (category BETWEEN 0 AND 5),
+    status TEXT NOT NULL DEFAULT 'watch'
+        CHECK (status IN ('watch', 'warning', 'passed', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE storm_actions (
+    id INTEGER PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES storm_events(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    action TEXT NOT NULL CHECK (action IN
+        ('haul_out', 'secure_lines', 'remove_canvas', 'relocate')),
+    priority INTEGER NOT NULL CHECK (priority BETWEEN 1 AND 5),
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'done', 'skipped')),
+    completed_at TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (event_id, vessel_id, action)
+);
+CREATE INDEX storm_actions_event_status
+    ON storm_actions (event_id, status, priority);
+        """,
+    ),
+    (
+        33,
+        """
+CREATE TABLE membership_tiers (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    annual_cents INTEGER NOT NULL CHECK (annual_cents >= 0),
+    discount_bp INTEGER NOT NULL DEFAULT 0
+        CHECK (discount_bp BETWEEN 0 AND 5000),
+    guest_passes_per_year INTEGER NOT NULL DEFAULT 0
+        CHECK (guest_passes_per_year >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE memberships (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    tier_id INTEGER NOT NULL REFERENCES membership_tiers(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'expired', 'cancelled')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    guest_passes_used INTEGER NOT NULL DEFAULT 0
+        CHECK (guest_passes_used >= 0),
+    renewals INTEGER NOT NULL DEFAULT 0 CHECK (renewals >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE TABLE membership_invoices (
+    id INTEGER PRIMARY KEY,
+    membership_id INTEGER NOT NULL REFERENCES memberships(id),
+    invoice_id INTEGER REFERENCES invoices(id),
+    kind TEXT NOT NULL CHECK (kind IN ('join', 'renewal')),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX memberships_customer_status
+    ON memberships (customer_id, status, starts_on, ends_on);
+CREATE INDEX membership_invoices_membership
+    ON membership_invoices (membership_id);
+        """,
+    ),
 )

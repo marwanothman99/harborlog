@@ -8,7 +8,6 @@ from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import create_berth, create_customer, create_vessel
 from moorwise.store import connect
 from moorwise.sublets import (
-    SCHEMA_SQL,
     activate_sublet,
     approve_sublet,
     cancel_sublet,
@@ -31,7 +30,6 @@ def conn() -> Iterator[sqlite3.Connection]:
     Ben's vessel 2 fits; vessel 3 is too long for the berth.
     """
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Ben Bova", email="ben@example.com")
     create_vessel(

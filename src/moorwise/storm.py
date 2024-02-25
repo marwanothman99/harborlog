@@ -29,33 +29,6 @@ from moorwise.store import (
 )
 from moorwise.validate import parse_date, require_choice, require_positive, require_text
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS storm_events (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    forecast_landfall TEXT NOT NULL,
-    category INTEGER NOT NULL CHECK (category BETWEEN 0 AND 5),
-    status TEXT NOT NULL DEFAULT 'watch'
-        CHECK (status IN ('watch', 'warning', 'passed', 'cancelled')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS storm_actions (
-    id INTEGER PRIMARY KEY,
-    event_id INTEGER NOT NULL REFERENCES storm_events(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    action TEXT NOT NULL CHECK (action IN
-        ('haul_out', 'secure_lines', 'remove_canvas', 'relocate')),
-    priority INTEGER NOT NULL CHECK (priority BETWEEN 1 AND 5),
-    status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'done', 'skipped')),
-    completed_at TEXT,
-    created_at TEXT NOT NULL,
-    UNIQUE (event_id, vessel_id, action)
-);
-CREATE INDEX IF NOT EXISTS storm_actions_event_status
-    ON storm_actions (event_id, status, priority);
-"""
-
 EVENT_STATUSES = ("watch", "warning", "passed", "cancelled")
 ACTIONS = ("haul_out", "secure_lines", "remove_canvas", "relocate")
 ACTION_STATUSES = ("pending", "done", "skipped")

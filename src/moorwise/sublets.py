@@ -41,30 +41,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS sublets (
-    id INTEGER PRIMARY KEY,
-    contract_id INTEGER NOT NULL REFERENCES contracts(id),
-    subtenant_customer_id INTEGER NOT NULL REFERENCES customers(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    marina_fee_bp INTEGER NOT NULL DEFAULT 1000
-        CHECK (marina_fee_bp BETWEEN 0 AND 5000),
-    status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN
-            ('pending', 'approved', 'active', 'ended', 'rejected', 'cancelled')),
-    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
-    invoiced_fee_cents INTEGER NOT NULL DEFAULT 0
-        CHECK (invoiced_fee_cents >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS sublets_contract_window
-    ON sublets (contract_id, status, starts_on, ends_on);
-"""
-
 SUBLET_STATUSES = ("pending", "approved", "active", "ended", "rejected", "cancelled")
 MAX_MARINA_FEE_BASIS_POINTS = 5000
 DEFAULT_MARINA_FEE_BASIS_POINTS = 1000

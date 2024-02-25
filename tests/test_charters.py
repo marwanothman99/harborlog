@@ -5,7 +5,6 @@ from datetime import datetime
 import pytest
 
 from moorwise.charters import (
-    SCHEMA_SQL,
     book_charter,
     charters_report,
     create_boat,
@@ -24,7 +23,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def seeded() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     create_vessel(
         connection,

@@ -32,47 +32,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS membership_tiers (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    name TEXT NOT NULL,
-    annual_cents INTEGER NOT NULL CHECK (annual_cents >= 0),
-    discount_bp INTEGER NOT NULL DEFAULT 0
-        CHECK (discount_bp BETWEEN 0 AND 5000),
-    guest_passes_per_year INTEGER NOT NULL DEFAULT 0
-        CHECK (guest_passes_per_year >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS memberships (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    tier_id INTEGER NOT NULL REFERENCES membership_tiers(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'expired', 'cancelled')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    guest_passes_used INTEGER NOT NULL DEFAULT 0
-        CHECK (guest_passes_used >= 0),
-    renewals INTEGER NOT NULL DEFAULT 0 CHECK (renewals >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE TABLE IF NOT EXISTS membership_invoices (
-    id INTEGER PRIMARY KEY,
-    membership_id INTEGER NOT NULL REFERENCES memberships(id),
-    invoice_id INTEGER REFERENCES invoices(id),
-    kind TEXT NOT NULL CHECK (kind IN ('join', 'renewal')),
-    amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS memberships_customer_status
-    ON memberships (customer_id, status, starts_on, ends_on);
-CREATE INDEX IF NOT EXISTS membership_invoices_membership
-    ON membership_invoices (membership_id);
-"""
-
 MEMBERSHIP_STATUSES = ("active", "expired", "cancelled")
 TERM_DAYS = 365
 MAX_DISCOUNT_BP = 5000

@@ -7,7 +7,6 @@ from moorwise.errors import ConflictError, NotFoundError, StateError, Validation
 from moorwise.registry import create_customer, create_vessel
 from moorwise.store import connect
 from moorwise.storm import (
-    SCHEMA_SQL,
     add_action,
     complete_action,
     create_event,
@@ -28,7 +27,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     for index in (1, 2, 3):
         create_vessel(
