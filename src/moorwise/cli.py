@@ -777,6 +777,94 @@ def build_parser() -> argparse.ArgumentParser:
     key.add_parser("overdue", help="overdue key issues")
     key.add_parser("report", help="keys report")
 
+    charter = _actions(_sub(commands, "charter", "charter fleet"))
+    add_boat = charter.add_parser("boat-add", help="add a charter boat")
+    add_boat.add_argument("--vessel-id", type=int, required=True)
+    add_boat.add_argument("--hourly-cents", type=int, required=True)
+    add_boat.add_argument("--max-guests", type=int, required=True)
+    add_boat.add_argument("--captain-required", action="store_true")
+    charter.add_parser("boats", help="list charter boats")
+    boat_status = charter.add_parser("boat-status", help="set boat status")
+    _id_argument(boat_status)
+    boat_status.add_argument("status", choices=["available", "maintenance", "retired"])
+    book_charter = charter.add_parser("book", help="book a charter")
+    book_charter.add_argument("--boat-id", type=int, required=True)
+    book_charter.add_argument("--customer-id", type=int, required=True)
+    book_charter.add_argument("--starts", required=True)
+    book_charter.add_argument("--ends", required=True)
+    book_charter.add_argument("--guests", type=int, required=True)
+    book_charter.add_argument("--captain", default="")
+    charter.add_parser("bookings", help="list charter bookings")
+    for name in ("complete", "cancel"):
+        item = charter.add_parser(name, help=f"{name} a charter")
+        _id_argument(item)
+    bill_charter = charter.add_parser("invoice", help="invoice a charter")
+    _id_argument(bill_charter)
+    bill_charter.add_argument("--due", required=True)
+    charter.add_parser("report", help="charter report")
+
+    sublet = _actions(_sub(commands, "sublet", "slip subletting"))
+    request = sublet.add_parser("request", help="request a sublet")
+    request.add_argument("--contract-id", type=int, required=True)
+    request.add_argument("--subtenant-id", type=int, required=True)
+    request.add_argument("--vessel-id", type=int, required=True)
+    request.add_argument("--starts", required=True)
+    request.add_argument("--ends", required=True)
+    request.add_argument("--monthly-cents", type=int, required=True)
+    request.add_argument("--marina-fee-basis-points", type=int, default=1000)
+    sublet.add_parser("list", help="list sublets")
+    show_sublet = sublet.add_parser("show", help="show one sublet")
+    _id_argument(show_sublet)
+    for name in ("approve", "reject", "activate", "end", "cancel"):
+        item = sublet.add_parser(name, help=f"{name} a sublet")
+        _id_argument(item)
+    bill_sublet = sublet.add_parser("invoice", help="invoice sublet months")
+    _id_argument(bill_sublet)
+    bill_sublet.add_argument("--months", type=int, required=True)
+    bill_sublet.add_argument("--due", required=True)
+    sublet.add_parser("report", help="sublet report")
+
+    storm = _actions(_sub(commands, "storm", "storm preparation"))
+    add_storm = storm.add_parser("event", help="create a storm event")
+    add_storm.add_argument("--name", required=True)
+    add_storm.add_argument("--landfall", required=True)
+    add_storm.add_argument("--category", type=int, required=True)
+    storm.add_parser("events", help="list storm events")
+    for name in ("warning", "passed", "cancel"):
+        item = storm.add_parser(name, help=f"mark event {name}")
+        _id_argument(item)
+    generate = storm.add_parser("generate", help="generate vessel actions")
+    generate.add_argument("--event-id", type=int, required=True)
+    storm.add_parser("actions", help="list storm actions")
+    for name in ("done", "skip"):
+        item = storm.add_parser(name, help=f"mark action {name}")
+        _id_argument(item)
+    readiness = storm.add_parser("readiness", help="storm readiness")
+    readiness.add_argument("--event-id", type=int, required=True)
+    storm.add_parser("report", help="storm report")
+
+    membership = _actions(_sub(commands, "membership", "club memberships"))
+    add_tier = membership.add_parser("tier-add", help="add a tier")
+    add_tier.add_argument("--code", required=True)
+    add_tier.add_argument("--name", required=True)
+    add_tier.add_argument("--annual-cents", type=int, required=True)
+    add_tier.add_argument("--discount-basis-points", type=int, default=0)
+    add_tier.add_argument("--guest-passes", type=int, default=0)
+    membership.add_parser("tiers", help="list tiers")
+    join = membership.add_parser("join", help="join a membership")
+    join.add_argument("--customer-id", type=int, required=True)
+    join.add_argument("--tier-id", type=int, required=True)
+    join.add_argument("--starts", required=True)
+    membership.add_parser("list", help="list memberships")
+    for name in ("renew", "cancel", "guest-pass"):
+        item = membership.add_parser(name, help=f"{name} a membership")
+        _id_argument(item)
+    membership.add_parser("expire", help="expire ended memberships")
+    discount = membership.add_parser("discount", help="member discount")
+    discount.add_argument("--customer-id", type=int, required=True)
+    discount.add_argument("--amount-cents", type=int, required=True)
+    membership.add_parser("report", help="membership report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -852,6 +940,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             "collections",
             "issues",
             "overdue",
+            "boats",
+            "events",
+            "actions",
+            "readiness",
+            "tiers",
+            "discount",
             "stays",
             "weekly",
             "payroll",
