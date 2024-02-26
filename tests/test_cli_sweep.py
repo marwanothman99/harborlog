@@ -1024,7 +1024,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
                 "--contract-id",
                 "3",
                 "--subtenant-id",
-                "2",
+                "1",
                 "--vessel-id",
                 "2",
                 "--starts",
