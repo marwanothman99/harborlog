@@ -1019,6 +1019,25 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("charter", "report"), 0),
         (
             (
+                "vessel",
+                "add",
+                "--customer-id",
+                "1",
+                "--name",
+                "Second",
+                "--registration",
+                "REG-2",
+                "--length-cm",
+                "900",
+                "--beam-cm",
+                "300",
+                "--draft-cm",
+                "150",
+            ),
+            0,
+        ),
+        (
+            (
                 "sublet",
                 "request",
                 "--contract-id",
