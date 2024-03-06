@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+### Added
+
+- Charter fleet bookings with captain rules.
+- Slip subletting with marina fee.
+- Storm preparation actions and readiness.
+- Club memberships with tiers, guest passes, and discounts.
+
 ## [0.10.1] - 2026-12-22
 
 ### Changed
