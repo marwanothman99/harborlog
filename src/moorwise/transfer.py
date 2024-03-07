@@ -71,6 +71,14 @@ TABLES = (
     "waste_collections",
     "access_keys",
     "key_issues",
+    "charter_boats",
+    "charter_bookings",
+    "sublets",
+    "storm_events",
+    "storm_actions",
+    "membership_tiers",
+    "memberships",
+    "membership_invoices",
 )
 
 

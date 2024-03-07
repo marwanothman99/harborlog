@@ -10,6 +10,7 @@ from pathlib import Path
 
 from moorwise import (
     brokerage,
+    charters,
     credit_limits,
     credits,
     crew,
@@ -22,12 +23,15 @@ from moorwise import (
     fuel,
     keys,
     lockers,
+    memberships,
     moorings,
     passes,
     pedestals,
     regattas,
     service_plans,
     services,
+    storm,
+    sublets,
     tariffs,
     waste,
     winter,
@@ -801,5 +805,147 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return keys.overdue_issues(conn, date.today())
         if action == "report":
             return keys.keys_report(conn, date.today())
+
+    if command == "charter":
+        if action == "boat-add":
+            return charters.create_boat(
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                hourly_cents=args.hourly_cents,
+                max_guests=args.max_guests,
+                captain_required=args.captain_required,
+            )
+        if action == "boats":
+            return charters.list_boats(conn)
+        if action == "boat-status":
+            return charters.set_boat_status(conn, actor, args.id, args.status)
+        if action == "book":
+            return charters.book_charter(
+                conn,
+                actor,
+                boat_id=args.boat_id,
+                customer_id=args.customer_id,
+                starts_at=args.starts,
+                ends_at=args.ends,
+                guests=args.guests,
+                captain_name=args.captain,
+            )
+        if action == "bookings":
+            return charters.list_bookings(conn)
+        if action in ("complete", "cancel"):
+            target = "completed" if action == "complete" else "cancelled"
+            return charters.transition_booking(conn, actor, args.id, target)
+        if action == "invoice":
+            return charters.invoice_booking(conn, actor, booking_id=args.id, due_date=args.due)
+        if action == "report":
+            return charters.charters_report(conn)
+
+    if command == "sublet":
+        if action == "request":
+            return sublets.request_sublet(
+                conn,
+                actor,
+                contract_id=args.contract_id,
+                subtenant_customer_id=args.subtenant_id,
+                vessel_id=args.vessel_id,
+                starts_on=args.starts,
+                ends_on=args.ends,
+                monthly_cents=args.monthly_cents,
+                marina_fee_basis_points=args.marina_fee_basis_points,
+            )
+        if action == "list":
+            return sublets.list_sublets(conn)
+        if action == "show":
+            return sublets.get_sublet(conn, args.id)
+        if action == "approve":
+            return sublets.approve_sublet(conn, actor, args.id)
+        if action == "reject":
+            return sublets.reject_sublet(conn, actor, args.id)
+        if action == "activate":
+            return sublets.activate_sublet(conn, actor, args.id)
+        if action == "end":
+            return sublets.end_sublet(conn, actor, args.id)
+        if action == "cancel":
+            return sublets.cancel_sublet(conn, actor, args.id)
+        if action == "invoice":
+            return sublets.invoice_sublet_months(
+                conn,
+                actor,
+                sublet_id=args.id,
+                months=args.months,
+                due_date=args.due,
+            )
+        if action == "report":
+            return sublets.sublets_report(conn)
+
+    if command == "storm":
+        if action == "event":
+            return storm.create_event(
+                conn,
+                actor,
+                name=args.name,
+                forecast_landfall=args.landfall,
+                category=args.category,
+            )
+        if action == "events":
+            return storm.list_events(conn)
+        if action in ("warning", "passed", "cancel"):
+            target = "cancelled" if action == "cancel" else action
+            return storm.transition_event(conn, actor, args.id, target)
+        if action == "generate":
+            return storm.generate_actions(conn, actor, args.event_id)
+        if action == "actions":
+            return storm.list_actions(conn)
+        if action == "done":
+            return storm.complete_action(conn, actor, args.id)
+        if action == "skip":
+            return storm.skip_action(conn, actor, args.id)
+        if action == "readiness":
+            return storm.storm_readiness(conn, args.event_id)
+        if action == "report":
+            return storm.storm_report(conn)
+
+    if command == "membership":
+        if action == "tier-add":
+            return memberships.create_tier(
+                conn,
+                actor,
+                code=args.code,
+                name=args.name,
+                annual_cents=args.annual_cents,
+                discount_bp=args.discount_basis_points,
+                guest_passes_per_year=args.guest_passes,
+            )
+        if action == "tiers":
+            return memberships.list_tiers(conn)
+        if action == "join":
+            return memberships.join_membership(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                tier_id=args.tier_id,
+                starts_on=args.starts,
+            )
+        if action == "list":
+            return memberships.list_memberships(conn)
+        if action == "renew":
+            return memberships.renew_membership(conn, actor, args.id)
+        if action == "cancel":
+            return memberships.cancel_membership(conn, actor, args.id)
+        if action == "guest-pass":
+            return memberships.use_guest_pass(conn, actor, args.id)
+        if action == "expire":
+            return memberships.expire_memberships(conn, actor, date.today())
+        if action == "discount":
+            return {
+                "customer_id": args.customer_id,
+                "amount_cents": args.amount_cents,
+                "discount_cents": memberships.member_discount(
+                    conn, args.customer_id, args.amount_cents, date.today()
+                ),
+            }
+        if action == "report":
+            return memberships.memberships_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
