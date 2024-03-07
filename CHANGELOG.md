@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-22
+
+### Changed
+
+- Duplication ceiling set to the measured 31.4%.
+
 ## [0.11.0] - 2026-12-22
 
 ### Added
