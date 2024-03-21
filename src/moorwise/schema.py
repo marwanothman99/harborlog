@@ -917,4 +917,117 @@ CREATE INDEX membership_invoices_membership
     ON membership_invoices (membership_id);
         """,
     ),
+    (
+        34,
+        """
+CREATE TABLE bank_lines (
+    id INTEGER PRIMARY KEY,
+    statement_date TEXT NOT NULL,
+    description TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents != 0),
+    reference TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'unmatched'
+        CHECK (status IN ('unmatched', 'matched', 'ignored')),
+    payment_id INTEGER REFERENCES payments(id),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'matched') = (payment_id IS NOT NULL))
+);
+CREATE INDEX bank_lines_status_date
+    ON bank_lines (status, statement_date, id);
+CREATE UNIQUE INDEX bank_lines_payment_unique
+    ON bank_lines (payment_id) WHERE payment_id IS NOT NULL;
+        """,
+    ),
+    (
+        35,
+        """
+CREATE TABLE incidents (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN
+        ('theft', 'damage', 'safety', 'pollution', 'trespass', 'other')),
+    severity TEXT NOT NULL CHECK (severity IN
+        ('low', 'medium', 'high', 'critical')),
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    berth_id INTEGER REFERENCES berths(id),
+    vessel_id INTEGER REFERENCES vessels(id),
+    reported_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'investigating', 'resolved', 'closed')),
+    resolution TEXT,
+    resolved_at TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE incident_notes (
+    id INTEGER PRIMARY KEY,
+    incident_id INTEGER NOT NULL REFERENCES incidents(id),
+    note TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX incidents_status_severity
+    ON incidents (status, severity, reported_at);
+CREATE INDEX incident_notes_incident
+    ON incident_notes (incident_id, id);
+        """,
+    ),
+    (
+        36,
+        """
+CREATE TABLE tender_spots (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE tender_assignments (
+    id INTEGER PRIMARY KEY,
+    spot_id INTEGER NOT NULL REFERENCES tender_spots(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    tender_name TEXT NOT NULL,
+    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'ended', 'cancelled')),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE INDEX tender_assignments_spot_window
+    ON tender_assignments (spot_id, status, starts_on, ends_on);
+CREATE INDEX tender_assignments_customer_window
+    ON tender_assignments (customer_id, status, starts_on, ends_on);
+        """,
+    ),
+    (
+        37,
+        """
+CREATE TABLE visitors (
+    id INTEGER PRIMARY KEY,
+    vessel_name TEXT NOT NULL,
+    registration TEXT NOT NULL,
+    owner_name TEXT NOT NULL,
+    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
+    beam_cm INTEGER NOT NULL CHECK (beam_cm > 0),
+    draft_cm INTEGER NOT NULL CHECK (draft_cm > 0),
+    arrived_on TEXT NOT NULL,
+    departed_on TEXT,
+    berth_id INTEGER REFERENCES berths(id),
+    nightly_cents INTEGER NOT NULL CHECK (nightly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'expected'
+        CHECK (status IN ('expected', 'arrived', 'departed', 'cancelled')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (departed_on IS NULL OR departed_on > arrived_on)
+);
+CREATE INDEX visitors_status_arrival
+    ON visitors (status, arrived_on);
+CREATE INDEX visitors_berth_status
+    ON visitors (berth_id, status);
+        """,
+    ),
 )

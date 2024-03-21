@@ -32,31 +32,6 @@ from moorwise.validate import (
 
 VISITOR_STATUSES = ("expected", "arrived", "departed", "cancelled")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS visitors (
-    id INTEGER PRIMARY KEY,
-    vessel_name TEXT NOT NULL,
-    registration TEXT NOT NULL,
-    owner_name TEXT NOT NULL,
-    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
-    beam_cm INTEGER NOT NULL CHECK (beam_cm > 0),
-    draft_cm INTEGER NOT NULL CHECK (draft_cm > 0),
-    arrived_on TEXT NOT NULL,
-    departed_on TEXT,
-    berth_id INTEGER REFERENCES berths(id),
-    nightly_cents INTEGER NOT NULL CHECK (nightly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'expected'
-        CHECK (status IN ('expected', 'arrived', 'departed', 'cancelled')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (departed_on IS NULL OR departed_on > arrived_on)
-);
-CREATE INDEX IF NOT EXISTS visitors_status_arrival
-    ON visitors (status, arrived_on);
-CREATE INDEX IF NOT EXISTS visitors_berth_status
-    ON visitors (berth_id, status);
-"""
-
 
 def _nights(visitor: dict[str, object]) -> int | None:
     departed = visitor["departed_on"]

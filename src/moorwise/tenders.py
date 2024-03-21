@@ -40,37 +40,6 @@ SPOT_STATUSES = ("available", "maintenance", "closed")
 ASSIGNMENT_STATUSES = ("active", "ended", "cancelled")
 MAX_ACTIVE_TENDERS_PER_CUSTOMER = 2
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS tender_spots (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS tender_assignments (
-    id INTEGER PRIMARY KEY,
-    spot_id INTEGER NOT NULL REFERENCES tender_spots(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    tender_name TEXT NOT NULL,
-    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'ended', 'cancelled')),
-    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
-    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS tender_assignments_spot_window
-    ON tender_assignments (spot_id, status, starts_on, ends_on);
-CREATE INDEX IF NOT EXISTS tender_assignments_customer_window
-    ON tender_assignments (customer_id, status, starts_on, ends_on);
-"""
-
 
 def create_spot(
     conn: sqlite3.Connection,

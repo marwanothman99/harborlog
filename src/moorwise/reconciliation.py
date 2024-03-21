@@ -41,25 +41,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS bank_lines (
-    id INTEGER PRIMARY KEY,
-    statement_date TEXT NOT NULL,
-    description TEXT NOT NULL,
-    amount_cents INTEGER NOT NULL CHECK (amount_cents != 0),
-    reference TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'unmatched'
-        CHECK (status IN ('unmatched', 'matched', 'ignored')),
-    payment_id INTEGER REFERENCES payments(id),
-    created_at TEXT NOT NULL,
-    CHECK ((status = 'matched') = (payment_id IS NOT NULL))
-);
-CREATE INDEX IF NOT EXISTS bank_lines_status_date
-    ON bank_lines (status, statement_date, id);
-CREATE UNIQUE INDEX IF NOT EXISTS bank_lines_payment_unique
-    ON bank_lines (payment_id) WHERE payment_id IS NOT NULL;
-"""
-
 BANK_LINE_STATUSES = ("unmatched", "matched", "ignored")
 MATCH_WINDOW_DAYS = 3
 

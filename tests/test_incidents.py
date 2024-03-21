@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.errors import NotFoundError, StateError, ValidationError
 from moorwise.incidents import (
-    SCHEMA_SQL,
     add_note,
     get_incident,
     incidents_report,
@@ -26,7 +25,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     create_vessel(
         connection,

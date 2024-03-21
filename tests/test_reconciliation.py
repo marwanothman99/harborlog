@@ -6,7 +6,6 @@ import pytest
 from moorwise.billing import create_invoice, issue_invoice, record_payment
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.reconciliation import (
-    SCHEMA_SQL,
     auto_match,
     get_bank_line,
     ignore_line,
@@ -24,7 +23,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     yield connection
     connection.close()

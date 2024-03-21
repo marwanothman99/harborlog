@@ -9,7 +9,6 @@ from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import create_berth, create_customer, create_vessel
 from moorwise.store import connect
 from moorwise.visitors import (
-    SCHEMA_SQL,
     arrive,
     assign_berth,
     cancel_visitor,
@@ -26,7 +25,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def seeded() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     create_vessel(
         connection,

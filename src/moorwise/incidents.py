@@ -23,36 +23,6 @@ from moorwise.registry import get_berth, get_vessel
 from moorwise.store import audit, fetch_one, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import require_choice, require_positive, require_text
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS incidents (
-    id INTEGER PRIMARY KEY,
-    kind TEXT NOT NULL CHECK (kind IN
-        ('theft', 'damage', 'safety', 'pollution', 'trespass', 'other')),
-    severity TEXT NOT NULL CHECK (severity IN
-        ('low', 'medium', 'high', 'critical')),
-    title TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    berth_id INTEGER REFERENCES berths(id),
-    vessel_id INTEGER REFERENCES vessels(id),
-    reported_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'investigating', 'resolved', 'closed')),
-    resolution TEXT,
-    resolved_at TEXT,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS incident_notes (
-    id INTEGER PRIMARY KEY,
-    incident_id INTEGER NOT NULL REFERENCES incidents(id),
-    note TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS incidents_status_severity
-    ON incidents (status, severity, reported_at);
-CREATE INDEX IF NOT EXISTS incident_notes_incident
-    ON incident_notes (incident_id, id);
-"""
-
 INCIDENT_KINDS = ("theft", "damage", "safety", "pollution", "trespass", "other")
 SEVERITIES = ("low", "medium", "high", "critical")
 INCIDENT_STATUSES = ("open", "investigating", "resolved", "closed")

@@ -79,6 +79,12 @@ TABLES = (
     "membership_tiers",
     "memberships",
     "membership_invoices",
+    "bank_lines",
+    "incidents",
+    "incident_notes",
+    "tender_spots",
+    "tender_assignments",
+    "visitors",
 )
 
 
