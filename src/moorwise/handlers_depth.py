@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from moorwise import (
@@ -21,18 +21,22 @@ from moorwise import (
     dunning,
     events,
     fuel,
+    incidents,
     keys,
     lockers,
     memberships,
     moorings,
     passes,
     pedestals,
+    reconciliation,
     regattas,
     service_plans,
     services,
     storm,
     sublets,
     tariffs,
+    tenders,
+    visitors,
     waste,
     winter,
     yard,
@@ -947,5 +951,147 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             }
         if action == "report":
             return memberships.memberships_report(conn)
+
+    if command == "bank":
+        if action == "add-line":
+            return reconciliation.import_bank_lines(
+                conn,
+                actor,
+                [
+                    {
+                        "statement_date": args.date,
+                        "description": args.description,
+                        "amount_cents": args.amount_cents,
+                        "reference": args.reference,
+                    }
+                ],
+            )
+        if action == "lines":
+            return reconciliation.list_bank_lines(conn)
+        if action == "auto-match":
+            return reconciliation.auto_match(conn, actor)
+        if action == "match":
+            return reconciliation.manual_match(conn, actor, args.id, args.payment_id)
+        if action == "ignore":
+            return reconciliation.ignore_line(conn, actor, args.id)
+        if action == "report":
+            return reconciliation.reconciliation_report(conn)
+
+    if command == "incident":
+        if action == "report-new":
+            return incidents.report_incident(
+                conn,
+                actor,
+                kind=args.kind,
+                severity=args.severity,
+                title=args.title,
+                berth_id=args.berth_id,
+                vessel_id=args.vessel_id,
+            )
+        if action == "list":
+            return incidents.list_incidents(conn)
+        if action == "show":
+            return incidents.get_incident(conn, args.id)
+        if action == "note":
+            return incidents.add_note(conn, actor, args.id, args.text)
+        if action == "investigate":
+            return incidents.transition_incident(conn, actor, args.id, "investigating")
+        if action == "resolve":
+            return incidents.transition_incident(
+                conn,
+                actor,
+                args.id,
+                "resolved",
+                resolution=args.resolution,
+            )
+        if action == "close":
+            return incidents.transition_incident(conn, actor, args.id, "closed")
+        if action == "open":
+            return incidents.open_incidents_by_severity(conn)
+        if action == "overdue":
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            return incidents.overdue_critical(conn, now)
+        if action == "report":
+            return incidents.incidents_report(conn)
+
+    if command == "tender":
+        if action == "spot-add":
+            return tenders.create_spot(
+                conn,
+                actor,
+                code=args.code,
+                max_length_cm=args.max_length_cm,
+                monthly_cents=args.monthly_cents,
+            )
+        if action == "spots":
+            return tenders.list_spots(conn)
+        if action == "spot-status":
+            return tenders.set_spot_status(conn, actor, args.id, args.status)
+        if action == "assign":
+            return tenders.assign_tender(
+                conn,
+                actor,
+                spot_id=args.spot_id,
+                customer_id=args.customer_id,
+                tender_name=args.name,
+                length_cm=args.length_cm,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "assignments":
+            return tenders.list_assignments(conn)
+        if action == "end":
+            return tenders.end_assignment(conn, actor, args.id)
+        if action == "cancel":
+            return tenders.cancel_assignment(conn, actor, args.id)
+        if action == "invoice":
+            return tenders.invoice_assignment_months(
+                conn,
+                actor,
+                assignment_id=args.id,
+                months=args.months,
+                due_date=args.due,
+            )
+        if action == "report":
+            return tenders.tenders_report(conn, date.today())
+
+    if command == "visitor":
+        if action == "register":
+            return visitors.register_visitor(
+                conn,
+                actor,
+                vessel_name=args.vessel_name,
+                registration=args.registration,
+                owner_name=args.owner_name,
+                length_cm=args.length_cm,
+                beam_cm=args.beam_cm,
+                draft_cm=args.draft_cm,
+                arrived_on=args.arrived,
+                nightly_cents=args.nightly_cents,
+            )
+        if action == "list":
+            return visitors.list_visitors(conn)
+        if action == "show":
+            return visitors.get_visitor(conn, args.id)
+        if action == "assign":
+            return visitors.assign_berth(
+                conn, actor, args.id, args.berth_id, departs_on=args.departs
+            )
+        if action == "arrive":
+            return visitors.arrive(conn, actor, args.id)
+        if action == "depart":
+            return visitors.depart(conn, actor, args.id, args.date)
+        if action == "cancel":
+            return visitors.cancel_visitor(conn, actor, args.id)
+        if action == "invoice":
+            return visitors.invoice_visitor(
+                conn,
+                actor,
+                args.id,
+                customer_id=args.customer_id,
+                due_date=args.due,
+            )
+        if action == "report":
+            return visitors.visitors_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
