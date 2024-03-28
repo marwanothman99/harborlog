@@ -865,6 +865,108 @@ def build_parser() -> argparse.ArgumentParser:
     discount.add_argument("--amount-cents", type=int, required=True)
     membership.add_parser("report", help="membership report")
 
+    bank = _actions(_sub(commands, "bank", "bank reconciliation"))
+    add_line = bank.add_parser("add-line", help="add a statement line")
+    add_line.add_argument("--date", required=True)
+    add_line.add_argument("--description", required=True)
+    add_line.add_argument("--amount-cents", type=int, required=True)
+    add_line.add_argument("--reference", default="")
+    bank.add_parser("lines", help="list statement lines")
+    bank.add_parser("auto-match", help="match lines to payments")
+    match = bank.add_parser("match", help="match one line manually")
+    _id_argument(match)
+    match.add_argument("--payment-id", type=int, required=True)
+    ignore = bank.add_parser("ignore", help="ignore a line")
+    _id_argument(ignore)
+    bank.add_parser("report", help="reconciliation report")
+
+    incident = _actions(_sub(commands, "incident", "security incidents"))
+    report_incident = incident.add_parser("report-new", help="report an incident")
+    report_incident.add_argument(
+        "--kind",
+        required=True,
+        choices=["theft", "damage", "safety", "pollution", "trespass", "other"],
+    )
+    report_incident.add_argument(
+        "--severity",
+        required=True,
+        choices=["low", "medium", "high", "critical"],
+    )
+    report_incident.add_argument("--title", required=True)
+    report_incident.add_argument("--berth-id", type=int, default=0)
+    report_incident.add_argument("--vessel-id", type=int, default=0)
+    incident.add_parser("list", help="list incidents")
+    show_incident = incident.add_parser("show", help="show one incident")
+    _id_argument(show_incident)
+    note = incident.add_parser("note", help="add a note")
+    _id_argument(note)
+    note.add_argument("--text", required=True)
+    for name in ("investigate", "close"):
+        item = incident.add_parser(name, help=f"{name} an incident")
+        _id_argument(item)
+    resolve = incident.add_parser("resolve", help="resolve an incident")
+    _id_argument(resolve)
+    resolve.add_argument("--resolution", required=True)
+    incident.add_parser("open", help="open incidents by severity")
+    incident.add_parser("overdue", help="overdue critical incidents")
+    incident.add_parser("report", help="incident report")
+
+    tender = _actions(_sub(commands, "tender", "tender dock"))
+    add_spot = tender.add_parser("spot-add", help="add a tender spot")
+    add_spot.add_argument("--code", required=True)
+    add_spot.add_argument("--max-length-cm", type=int, required=True)
+    add_spot.add_argument("--monthly-cents", type=int, required=True)
+    tender.add_parser("spots", help="list tender spots")
+    spot_status = tender.add_parser("spot-status", help="set spot status")
+    _id_argument(spot_status)
+    spot_status.add_argument("status", choices=["available", "maintenance", "closed"])
+    assign_tender = tender.add_parser("assign", help="assign a tender")
+    assign_tender.add_argument("--spot-id", type=int, required=True)
+    assign_tender.add_argument("--customer-id", type=int, required=True)
+    assign_tender.add_argument("--name", required=True)
+    assign_tender.add_argument("--length-cm", type=int, required=True)
+    assign_tender.add_argument("--starts", required=True)
+    assign_tender.add_argument("--ends", required=True)
+    tender.add_parser("assignments", help="list assignments")
+    for name in ("end", "cancel"):
+        item = tender.add_parser(name, help=f"{name} an assignment")
+        _id_argument(item)
+    bill_tender = tender.add_parser("invoice", help="invoice assignment months")
+    _id_argument(bill_tender)
+    bill_tender.add_argument("--months", type=int, required=True)
+    bill_tender.add_argument("--due", required=True)
+    tender.add_parser("report", help="tender report")
+
+    visitor = _actions(_sub(commands, "visitor", "visiting vessels"))
+    register = visitor.add_parser("register", help="register a visitor")
+    register.add_argument("--vessel-name", required=True)
+    register.add_argument("--registration", required=True)
+    register.add_argument("--owner-name", required=True)
+    register.add_argument("--length-cm", type=int, required=True)
+    register.add_argument("--beam-cm", type=int, required=True)
+    register.add_argument("--draft-cm", type=int, required=True)
+    register.add_argument("--arrived", required=True)
+    register.add_argument("--nightly-cents", type=int, required=True)
+    visitor.add_parser("list", help="list visitors")
+    show_visitor = visitor.add_parser("show", help="show one visitor")
+    _id_argument(show_visitor)
+    assign_berth = visitor.add_parser("assign", help="assign a berth")
+    _id_argument(assign_berth)
+    assign_berth.add_argument("--berth-id", type=int, required=True)
+    assign_berth.add_argument("--departs", required=True)
+    arrive = visitor.add_parser("arrive", help="mark arrived")
+    _id_argument(arrive)
+    depart = visitor.add_parser("depart", help="mark departed")
+    _id_argument(depart)
+    depart.add_argument("--date", required=True)
+    cancel_visitor = visitor.add_parser("cancel", help="cancel a visitor")
+    _id_argument(cancel_visitor)
+    bill_visitor = visitor.add_parser("invoice", help="invoice a visitor")
+    _id_argument(bill_visitor)
+    bill_visitor.add_argument("--customer-id", type=int, required=True)
+    bill_visitor.add_argument("--due", required=True)
+    visitor.add_parser("report", help="visitor report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -946,6 +1048,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             "readiness",
             "tiers",
             "discount",
+            "lines",
+            "open",
+            "spots",
             "stays",
             "weekly",
             "payroll",

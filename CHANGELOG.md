@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-22
+
+### Added
+
+- Bank statement reconciliation with auto-matching.
+- Security incident log with notes and severity tracking.
+- Tender dock assignments.
+- Visiting vessel guest berthing.
+
 ## [0.11.1] - 2026-12-22
 
 ### Changed
