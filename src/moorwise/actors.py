@@ -164,6 +164,11 @@ def reactivate_actor(conn: sqlite3.Connection, actor: str, name: str) -> dict[st
 
 
 def strict_mode(conn: sqlite3.Connection) -> bool:
+    exists = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' " "AND name = 'actor_settings'"
+    ).fetchone()
+    if exists is None:
+        return False
     row = conn.execute("SELECT value FROM actor_settings WHERE key = ?", (_STRICT_KEY,)).fetchone()
     if row is None:
         return False
