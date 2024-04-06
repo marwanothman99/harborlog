@@ -37,21 +37,6 @@ from moorwise.errors import (
 from moorwise.store import as_int, audit, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import require_actor, require_choice, require_positive, require_text
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS actors (
-    name TEXT PRIMARY KEY,
-    role TEXT NOT NULL CHECK (role IN ('admin', 'operator', 'viewer')),
-    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS actor_settings (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS actors_role_active
-    ON actors (role, active);
-"""
-
 ROLES = ("admin", "operator", "viewer")
 ACTIONS = ("read", "write", "admin")
 

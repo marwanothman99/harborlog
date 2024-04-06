@@ -4,7 +4,6 @@ from collections.abc import Iterator
 import pytest
 
 from moorwise.actors import (
-    SCHEMA_SQL,
     actors_report,
     authorize,
     deactivate_actor,
@@ -24,7 +23,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

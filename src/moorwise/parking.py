@@ -39,36 +39,6 @@ from moorwise.validate import (
     require_positive,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS parking_zones (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'closed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS parking_permits (
-    id INTEGER PRIMARY KEY,
-    zone_id INTEGER NOT NULL REFERENCES parking_zones(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    plate TEXT NOT NULL,
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'ended', 'cancelled')),
-    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS parking_permits_zone_window
-    ON parking_permits (zone_id, status, starts_on, ends_on);
-CREATE INDEX IF NOT EXISTS parking_permits_plate_window
-    ON parking_permits (plate, status, starts_on, ends_on);
-"""
-
 ZONE_STATUSES = ("open", "closed")
 PERMIT_STATUSES = ("active", "ended", "cancelled")
 MAX_PLATE_LENGTH = 16

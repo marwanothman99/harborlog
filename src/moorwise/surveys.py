@@ -29,35 +29,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS surveys (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    surveyor TEXT NOT NULL,
-    surveyed_on TEXT NOT NULL,
-    overall_rating INTEGER NOT NULL CHECK (overall_rating BETWEEN 1 AND 5),
-    status TEXT NOT NULL DEFAULT 'draft'
-        CHECK (status IN ('draft', 'final')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS survey_findings (
-    id INTEGER PRIMARY KEY,
-    survey_id INTEGER NOT NULL REFERENCES surveys(id),
-    area TEXT NOT NULL CHECK (area IN
-        ('hull', 'rigging', 'engine', 'electrical', 'safety', 'interior')),
-    severity TEXT NOT NULL CHECK (severity IN
-        ('ok', 'minor', 'major', 'critical')),
-    note TEXT NOT NULL,
-    estimated_cents INTEGER NOT NULL DEFAULT 0
-        CHECK (estimated_cents >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS surveys_vessel_status
-    ON surveys (vessel_id, status, surveyed_on);
-CREATE INDEX IF NOT EXISTS survey_findings_survey
-    ON survey_findings (survey_id, severity);
-"""
-
 AREAS = ("hull", "rigging", "engine", "electrical", "safety", "interior")
 SEVERITIES = ("ok", "minor", "major", "critical")
 SURVEY_STATUSES = ("draft", "final")
