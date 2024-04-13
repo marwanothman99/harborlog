@@ -33,3 +33,12 @@ the freeze applies to the development toolchain.
 This is a deliberate policy choice with a real cost: security fixes released
 after December 2024 are not taken. `pip-audit` runs in CI so known
 advisories against the frozen set are visible rather than silent.
+
+
+## Strict actor mode
+
+Registering actors with roles (`admin`, `operator`, `viewer`) and enabling
+`actor strict on` makes the CLI authorize every command: viewers are
+read-only, operators may write, and only admins manage actors. This is
+authorization over a claimed name, not authentication; pair it with operating
+system account controls on the database file.

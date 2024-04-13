@@ -13,7 +13,7 @@ import sqlite3
 import sys
 from collections.abc import Sequence
 
-from moorwise import __version__
+from moorwise import __version__, actors
 from moorwise.errors import MoorwiseError
 from moorwise.handlers import dispatch
 from moorwise.render import render_json, render_text
@@ -967,6 +967,83 @@ def build_parser() -> argparse.ArgumentParser:
     bill_visitor.add_argument("--due", required=True)
     visitor.add_parser("report", help="visitor report")
 
+    actor = _actions(_sub(commands, "actor", "actor registry and roles"))
+    register_actor = actor.add_parser("register", help="register an actor")
+    register_actor.add_argument("--name", required=True)
+    register_actor.add_argument("--role", required=True, choices=["admin", "operator", "viewer"])
+    actor.add_parser("list", help="list actors")
+    show_actor = actor.add_parser("show", help="show one actor")
+    show_actor.add_argument("--name", required=True)
+    role = actor.add_parser("role", help="set an actor role")
+    role.add_argument("--name", required=True)
+    role.add_argument("role", choices=["admin", "operator", "viewer"])
+    for name in ("deactivate", "reactivate"):
+        item = actor.add_parser(name, help=f"{name} an actor")
+        item.add_argument("--name", required=True)
+    strict = actor.add_parser("strict", help="toggle strict mode")
+    strict.add_argument("state", choices=["on", "off"])
+    actor.add_parser("report", help="actor report")
+
+    survey = _actions(_sub(commands, "survey", "condition surveys"))
+    add_survey = survey.add_parser("add", help="create a survey")
+    add_survey.add_argument("--vessel-id", type=int, required=True)
+    add_survey.add_argument("--surveyor", required=True)
+    add_survey.add_argument("--date", required=True)
+    add_survey.add_argument("--rating", type=int, required=True)
+    survey.add_parser("list", help="list surveys")
+    show_survey = survey.add_parser("show", help="show one survey")
+    _id_argument(show_survey)
+    finding = survey.add_parser("finding", help="add a finding")
+    _id_argument(finding)
+    finding.add_argument(
+        "--area",
+        required=True,
+        choices=["hull", "rigging", "engine", "electrical", "safety", "interior"],
+    )
+    finding.add_argument(
+        "--severity",
+        required=True,
+        choices=["ok", "minor", "major", "critical"],
+    )
+    finding.add_argument("--note", required=True)
+    finding.add_argument("--estimated-cents", type=int, default=0)
+    finalize = survey.add_parser("finalize", help="finalize a survey")
+    _id_argument(finalize)
+    summary = survey.add_parser("summary", help="survey summary")
+    _id_argument(summary)
+    latest = survey.add_parser("latest", help="latest final survey")
+    latest.add_argument("--vessel-id", type=int, required=True)
+    survey.add_parser("report", help="survey report")
+
+    parking = _actions(_sub(commands, "parking", "parking permits"))
+    add_zone = parking.add_parser("zone-add", help="add a parking zone")
+    add_zone.add_argument("--code", required=True)
+    add_zone.add_argument("--capacity", type=int, required=True)
+    add_zone.add_argument("--daily-cents", type=int, required=True)
+    parking.add_parser("zones", help="list parking zones")
+    zone_status = parking.add_parser("zone-status", help="set zone status")
+    _id_argument(zone_status)
+    zone_status.add_argument("status", choices=["open", "closed"])
+    issue = parking.add_parser("issue", help="issue a permit")
+    issue.add_argument("--zone-id", type=int, required=True)
+    issue.add_argument("--customer-id", type=int, required=True)
+    issue.add_argument("--plate", required=True)
+    issue.add_argument("--starts", required=True)
+    issue.add_argument("--ends", required=True)
+    parking.add_parser("permits", help="list permits")
+    show_permit = parking.add_parser("show", help="show one permit")
+    _id_argument(show_permit)
+    for name in ("end", "cancel"):
+        item = parking.add_parser(name, help=f"{name} a permit")
+        _id_argument(item)
+    bill_permit = parking.add_parser("invoice", help="invoice a permit")
+    _id_argument(bill_permit)
+    bill_permit.add_argument("--due", required=True)
+    occupancy = parking.add_parser("occupancy", help="zone occupancy")
+    occupancy.add_argument("--zone-id", type=int, required=True)
+    occupancy.add_argument("--date", required=True)
+    parking.add_parser("report", help="parking report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -1051,6 +1128,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             "lines",
             "open",
             "spots",
+            "zones",
+            "permits",
+            "occupancy",
+            "summary",
+            "latest",
             "stays",
             "weekly",
             "payroll",
@@ -1083,6 +1165,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         conn = connect(args.db, read_only=read_only)
         try:
+            access = "read" if read_only else "write"
+            if args.command == "actor" and args.action in {
+                "register",
+                "role",
+                "deactivate",
+                "reactivate",
+                "strict",
+            }:
+                access = "admin"
+            actors.authorize(conn, args.actor, access)
             payload = dispatch(conn, args.actor, args)
             logger.info("command=%s action=%s outcome=ok", args.command, args.action)
         finally:

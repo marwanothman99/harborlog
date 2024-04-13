@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 from moorwise import (
+    actors,
     brokerage,
     charters,
     credit_limits,
@@ -26,6 +27,7 @@ from moorwise import (
     lockers,
     memberships,
     moorings,
+    parking,
     passes,
     pedestals,
     reconciliation,
@@ -34,6 +36,7 @@ from moorwise import (
     services,
     storm,
     sublets,
+    surveys,
     tariffs,
     tenders,
     visitors,
@@ -1093,5 +1096,95 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             )
         if action == "report":
             return visitors.visitors_report(conn)
+
+    if command == "actor":
+        if action == "register":
+            return actors.register_actor(conn, actor, name=args.name, role=args.role)
+        if action == "list":
+            return actors.list_actors(conn)
+        if action == "show":
+            return actors.get_actor(conn, args.name)
+        if action == "role":
+            return actors.set_actor_role(conn, actor, args.name, args.role)
+        if action == "deactivate":
+            return actors.deactivate_actor(conn, actor, args.name)
+        if action == "reactivate":
+            return actors.reactivate_actor(conn, actor, args.name)
+        if action == "strict":
+            return actors.set_strict_mode(conn, actor, args.state == "on")
+        if action == "report":
+            return actors.actors_report(conn)
+
+    if command == "survey":
+        if action == "add":
+            return surveys.create_survey(
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                surveyor=args.surveyor,
+                surveyed_on=args.date,
+                overall_rating=args.rating,
+            )
+        if action == "list":
+            return surveys.list_surveys(conn)
+        if action == "show":
+            return surveys.get_survey(conn, args.id)
+        if action == "finding":
+            return surveys.add_finding(
+                conn,
+                actor,
+                args.id,
+                area=args.area,
+                severity=args.severity,
+                note=args.note,
+                estimated_cents=args.estimated_cents,
+            )
+        if action == "finalize":
+            return surveys.finalize_survey(conn, actor, args.id)
+        if action == "summary":
+            return surveys.survey_summary(conn, args.id)
+        if action == "latest":
+            result = surveys.latest_survey(conn, args.vessel_id)
+            return result if result is not None else {"latest": None}
+        if action == "report":
+            return surveys.surveys_report(conn)
+
+    if command == "parking":
+        if action == "zone-add":
+            return parking.create_zone(
+                conn,
+                actor,
+                code=args.code,
+                capacity=args.capacity,
+                daily_cents=args.daily_cents,
+            )
+        if action == "zones":
+            return parking.list_zones(conn)
+        if action == "zone-status":
+            return parking.set_zone_status(conn, actor, args.id, args.status)
+        if action == "issue":
+            return parking.issue_permit(
+                conn,
+                actor,
+                zone_id=args.zone_id,
+                customer_id=args.customer_id,
+                plate=args.plate,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "permits":
+            return parking.list_permits(conn)
+        if action == "show":
+            return parking.get_permit(conn, args.id)
+        if action == "end":
+            return parking.end_permit(conn, actor, args.id)
+        if action == "cancel":
+            return parking.cancel_permit(conn, actor, args.id)
+        if action == "invoice":
+            return parking.invoice_permit(conn, actor, permit_id=args.id, due_date=args.due)
+        if action == "occupancy":
+            return parking.zone_occupancy(conn, args.zone_id, date.fromisoformat(args.date))
+        if action == "report":
+            return parking.parking_report(conn, date.today())
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

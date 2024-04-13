@@ -85,6 +85,12 @@ TABLES = (
     "tender_spots",
     "tender_assignments",
     "visitors",
+    "actors",
+    "actor_settings",
+    "surveys",
+    "survey_findings",
+    "parking_zones",
+    "parking_permits",
 )
 
 
