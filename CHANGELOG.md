@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-22
+
+### Added
+
+- Actor registry with roles and strict authorization mode.
+- Vessel condition surveys with findings.
+- Parking zones and permits.
+- Seeded property and CLI fuzz tests.
+
 ## [0.12.1] - 2026-12-22
 
 ### Changed
