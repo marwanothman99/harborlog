@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-22
+
+### Changed
+
+- Coverage floor raised to 96%; duplication ceiling set to 32.4%.
+
 ## [0.13.0] - 2026-12-22
 
 ### Added
