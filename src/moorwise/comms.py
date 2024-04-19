@@ -31,36 +31,6 @@ COMM_STATUSES = ("open", "done")
 
 DEFAULT_CHANNEL = "email"
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS comms (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    channel TEXT NOT NULL CHECK (channel IN
-        ('email', 'sms', 'phone', 'in_person', 'letter')),
-    direction TEXT NOT NULL CHECK (direction IN ('inbound', 'outbound')),
-    subject TEXT NOT NULL,
-    body TEXT NOT NULL DEFAULT '',
-    occurred_at TEXT NOT NULL,
-    follow_up_on TEXT,
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'done')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS comm_preferences (
-    customer_id INTEGER PRIMARY KEY REFERENCES customers(id),
-    preferred_channel TEXT NOT NULL DEFAULT 'email'
-        CHECK (preferred_channel IN
-            ('email', 'sms', 'phone', 'in_person', 'letter')),
-    marketing_opt_in INTEGER NOT NULL DEFAULT 0
-        CHECK (marketing_opt_in IN (0, 1)),
-    updated_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS comms_customer_occurred
-    ON comms (customer_id, occurred_at);
-CREATE INDEX IF NOT EXISTS comms_status_follow_up
-    ON comms (status, follow_up_on);
-"""
-
 _SELECT = (
     "SELECT c.*, cu.name AS customer_name FROM comms c "
     "JOIN customers cu ON cu.id = c.customer_id "

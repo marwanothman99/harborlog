@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.inspections import (
-    SCHEMA_SQL,
     complete_inspection,
     due_inspections,
     get_inspection,
@@ -26,7 +25,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

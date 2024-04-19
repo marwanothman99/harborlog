@@ -30,33 +30,6 @@ from moorwise.store import (
 from moorwise.tariffs import seasonal_quote
 from moorwise.validate import parse_date, require_choice, require_interval, require_positive
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS quotes (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER REFERENCES customers(id),
-    berth_id INTEGER NOT NULL REFERENCES berths(id),
-    vessel_length_cm INTEGER NOT NULL CHECK (vessel_length_cm > 0),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    nightly_cents INTEGER NOT NULL CHECK (nightly_cents >= 0),
-    discount_bp INTEGER NOT NULL DEFAULT 0
-        CHECK (discount_bp BETWEEN 0 AND 10000),
-    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'accepted', 'expired', 'converted')),
-    expires_on TEXT NOT NULL,
-    reservation_id INTEGER REFERENCES reservations(id),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on),
-    CHECK ((status = 'converted') = (reservation_id IS NOT NULL))
-);
-CREATE INDEX IF NOT EXISTS quotes_status_expiry
-    ON quotes (status, expires_on);
-CREATE INDEX IF NOT EXISTS quotes_berth_window
-    ON quotes (berth_id, starts_on, ends_on);
-"""
-
 QUOTE_STATUSES = ("open", "accepted", "expired", "converted")
 DEFAULT_VALID_DAYS = 14
 MAX_VALID_DAYS = 365

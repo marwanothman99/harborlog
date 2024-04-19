@@ -7,7 +7,6 @@ import pytest
 from moorwise.bookings import book_reservation, get_reservation
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.quotes import (
-    SCHEMA_SQL,
     accept_quote,
     convert_quote,
     create_quote,
@@ -27,7 +26,6 @@ TODAY = date(2027, 5, 1)
 @pytest.fixture()
 def seeded() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada", email="ada@example.com")
     create_customer(connection, ACTOR, name="Bob", email="bob@example.com")
     create_vessel(

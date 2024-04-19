@@ -30,39 +30,6 @@ from moorwise.validate import (
     require_text,
 )
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS claims (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    policy_number TEXT NOT NULL,
-    incident_on TEXT NOT NULL,
-    description TEXT NOT NULL,
-    claimed_cents INTEGER NOT NULL CHECK (claimed_cents > 0),
-    approved_cents INTEGER CHECK (approved_cents IS NULL OR approved_cents >= 0),
-    deductible_cents INTEGER NOT NULL DEFAULT 0 CHECK (deductible_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'filed'
-        CHECK (status IN
-            ('filed', 'under_review', 'approved', 'denied', 'paid', 'closed')),
-    denial_reason TEXT,
-    filed_on TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    CHECK (approved_cents IS NULL OR approved_cents <= claimed_cents),
-    CHECK (status != 'denied' OR denial_reason IS NOT NULL)
-);
-CREATE TABLE IF NOT EXISTS claim_payments (
-    id INTEGER PRIMARY KEY,
-    claim_id INTEGER NOT NULL REFERENCES claims(id),
-    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-    paid_on TEXT NOT NULL,
-    reference TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS claims_vessel_status
-    ON claims (vessel_id, status, filed_on);
-CREATE INDEX IF NOT EXISTS claim_payments_claim
-    ON claim_payments (claim_id, paid_on);
-"""
-
 CLAIM_STATUSES = ("filed", "under_review", "approved", "denied", "paid", "closed")
 
 _CLAIM_SELECT = (

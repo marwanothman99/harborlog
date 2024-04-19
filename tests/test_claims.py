@@ -4,7 +4,6 @@ from collections.abc import Iterator
 import pytest
 
 from moorwise.claims import (
-    SCHEMA_SQL,
     approve_claim,
     claims_report,
     close_claim,
@@ -25,7 +24,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_vessel(
         connection,

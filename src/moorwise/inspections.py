@@ -23,38 +23,6 @@ from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
 from moorwise.validate import parse_date, require_choice, require_positive, require_text
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS inspections (
-    id INTEGER PRIMARY KEY,
-    area TEXT NOT NULL CHECK (area IN
-        ('dock', 'fuel', 'yard', 'electrical', 'fire', 'water')),
-    inspector TEXT NOT NULL,
-    inspected_on TEXT NOT NULL,
-    next_due_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'passed', 'failed')),
-    created_at TEXT NOT NULL,
-    CHECK (next_due_on > inspected_on)
-);
-CREATE TABLE IF NOT EXISTS inspection_items (
-    id INTEGER PRIMARY KEY,
-    inspection_id INTEGER NOT NULL REFERENCES inspections(id),
-    item TEXT NOT NULL,
-    result TEXT NOT NULL CHECK (result IN ('pass', 'fail', 'na')),
-    corrective_action TEXT NOT NULL DEFAULT '',
-    due_on TEXT,
-    resolved INTEGER NOT NULL DEFAULT 0 CHECK (resolved IN (0, 1)),
-    created_at TEXT NOT NULL,
-    CHECK ((result = 'fail') = (due_on IS NOT NULL))
-);
-CREATE INDEX IF NOT EXISTS inspections_area_status
-    ON inspections (area, status, inspected_on);
-CREATE INDEX IF NOT EXISTS inspection_items_inspection
-    ON inspection_items (inspection_id, result, resolved);
-CREATE INDEX IF NOT EXISTS inspection_items_due
-    ON inspection_items (result, resolved, due_on);
-"""
-
 AREAS = ("dock", "fuel", "yard", "electrical", "fire", "water")
 STATUSES = ("scheduled", "passed", "failed")
 RESULTS = ("pass", "fail", "na")
