@@ -12,6 +12,8 @@ from moorwise import (
     actors,
     brokerage,
     charters,
+    claims,
+    comms,
     credit_limits,
     credits,
     crew,
@@ -23,6 +25,7 @@ from moorwise import (
     events,
     fuel,
     incidents,
+    inspections,
     keys,
     lockers,
     memberships,
@@ -30,6 +33,7 @@ from moorwise import (
     parking,
     passes,
     pedestals,
+    quotes,
     reconciliation,
     regattas,
     service_plans,
@@ -1186,5 +1190,132 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return parking.zone_occupancy(conn, args.zone_id, date.fromisoformat(args.date))
         if action == "report":
             return parking.parking_report(conn, date.today())
+
+    if command == "claim":
+        if action == "file":
+            return claims.file_claim(
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                policy_number=args.policy,
+                incident_on=args.incident_on,
+                description=args.description,
+                claimed_cents=args.claimed_cents,
+                deductible_cents=args.deductible_cents,
+            )
+        if action == "list":
+            return claims.list_claims(conn)
+        if action == "show":
+            return claims.get_claim(conn, args.id)
+        if action == "review":
+            return claims.start_review(conn, actor, args.id)
+        if action == "approve":
+            return claims.approve_claim(conn, actor, args.id, args.approved_cents)
+        if action == "deny":
+            return claims.deny_claim(conn, actor, args.id, args.reason)
+        if action == "pay":
+            return claims.record_claim_payment(
+                conn,
+                actor,
+                claim_id=args.id,
+                amount_cents=args.amount_cents,
+            )
+        if action == "payments":
+            return claims.list_claim_payments(conn, 1)
+        if action == "close":
+            return claims.close_claim(conn, actor, args.id)
+        if action == "report":
+            return claims.claims_report(conn)
+
+    if command == "comm":
+        if action == "log":
+            return comms.log_comm(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                channel=args.channel,
+                direction=args.direction,
+                subject=args.subject,
+                follow_up_on=args.follow_up,
+            )
+        if action == "list":
+            return comms.list_comms(conn)
+        if action == "show":
+            return comms.get_comm(conn, args.id)
+        if action == "done":
+            return comms.mark_done(conn, actor, args.id)
+        if action == "due":
+            return comms.due_follow_ups(conn, date.today())
+        if action == "preference":
+            return comms.get_preference(conn, args.customer_id)
+        if action == "set-preference":
+            return comms.set_preference(
+                conn,
+                actor,
+                args.customer_id,
+                preferred_channel=args.channel,
+                marketing_opt_in=args.marketing_opt_in,
+            )
+        if action == "report":
+            return comms.comms_report(conn)
+
+    if command == "quote":
+        if action == "create":
+            return quotes.create_quote(
+                conn,
+                actor,
+                berth_id=args.berth_id,
+                vessel_length_cm=args.vessel_length_cm,
+                starts_on=args.starts,
+                ends_on=args.ends,
+                customer_id=args.customer_id or None,
+            )
+        if action == "list":
+            return quotes.list_quotes(conn)
+        if action == "show":
+            return quotes.get_quote(conn, args.id)
+        if action == "accept":
+            return quotes.accept_quote(conn, actor, args.id)
+        if action == "expire":
+            return quotes.expire_quotes(conn, actor)
+        if action == "convert":
+            return quotes.convert_quote(conn, actor, args.id, vessel_id=args.vessel_id)
+        if action == "report":
+            return quotes.quotes_report(conn)
+
+    if command == "inspection":
+        if action == "schedule":
+            return inspections.schedule_inspection(
+                conn,
+                actor,
+                area=args.area,
+                inspector=args.inspector,
+                inspected_on=args.date,
+                interval_days=args.interval_days,
+            )
+        if action == "list":
+            return inspections.list_inspections(conn)
+        if action == "show":
+            return inspections.get_inspection(conn, args.id)
+        if action == "item":
+            return inspections.record_item(
+                conn,
+                actor,
+                args.id,
+                item=args.name,
+                result=args.result,
+                corrective_action=args.corrective_action,
+                due_on=args.due,
+            )
+        if action == "complete":
+            return inspections.complete_inspection(conn, actor, args.id)
+        if action == "resolve-item":
+            return inspections.resolve_item(conn, actor, args.id)
+        if action == "overdue":
+            return inspections.overdue_corrective_actions(conn, date.today())
+        if action == "due":
+            return inspections.due_inspections(conn, date.today())
+        if action == "report":
+            return inspections.inspections_report(conn, date.today())
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

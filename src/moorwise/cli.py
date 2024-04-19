@@ -1044,6 +1044,107 @@ def build_parser() -> argparse.ArgumentParser:
     occupancy.add_argument("--date", required=True)
     parking.add_parser("report", help="parking report")
 
+    claim = _actions(_sub(commands, "claim", "insurance claims"))
+    file_claim = claim.add_parser("file", help="file a claim")
+    file_claim.add_argument("--vessel-id", type=int, required=True)
+    file_claim.add_argument("--policy", required=True)
+    file_claim.add_argument("--incident-on", required=True)
+    file_claim.add_argument("--description", required=True)
+    file_claim.add_argument("--claimed-cents", type=int, required=True)
+    file_claim.add_argument("--deductible-cents", type=int, default=0)
+    claim.add_parser("list", help="list claims")
+    show_claim = claim.add_parser("show", help="show one claim")
+    _id_argument(show_claim)
+    review = claim.add_parser("review", help="start review")
+    _id_argument(review)
+    approve = claim.add_parser("approve", help="approve a claim")
+    _id_argument(approve)
+    approve.add_argument("--approved-cents", type=int, required=True)
+    deny = claim.add_parser("deny", help="deny a claim")
+    _id_argument(deny)
+    deny.add_argument("--reason", required=True)
+    pay_claim = claim.add_parser("pay", help="pay a claim")
+    _id_argument(pay_claim)
+    pay_claim.add_argument("--amount-cents", type=int, required=True)
+    claim.add_parser("payments", help="list claim payments")
+    close_claim = claim.add_parser("close", help="close a claim")
+    _id_argument(close_claim)
+    claim.add_parser("report", help="claim report")
+
+    comm = _actions(_sub(commands, "comm", "communications log"))
+    log_comm = comm.add_parser("log", help="log a communication")
+    log_comm.add_argument("--customer-id", type=int, required=True)
+    log_comm.add_argument(
+        "--channel",
+        required=True,
+        choices=["email", "sms", "phone", "in_person", "letter"],
+    )
+    log_comm.add_argument("--direction", required=True, choices=["inbound", "outbound"])
+    log_comm.add_argument("--subject", required=True)
+    log_comm.add_argument("--follow-up", default="")
+    comm.add_parser("list", help="list communications")
+    show_comm = comm.add_parser("show", help="show one communication")
+    _id_argument(show_comm)
+    done = comm.add_parser("done", help="mark done")
+    _id_argument(done)
+    comm.add_parser("due", help="due follow-ups")
+    preference = comm.add_parser("preference", help="show preference")
+    preference.add_argument("--customer-id", type=int, required=True)
+    set_preference = comm.add_parser("set-preference", help="set preference")
+    set_preference.add_argument("--customer-id", type=int, required=True)
+    set_preference.add_argument(
+        "--channel",
+        required=True,
+        choices=["email", "sms", "phone", "in_person", "letter"],
+    )
+    set_preference.add_argument("--marketing-opt-in", action="store_true")
+    comm.add_parser("report", help="communications report")
+
+    quote = _actions(_sub(commands, "quote", "berth quotes"))
+    create_quote = quote.add_parser("create", help="create a quote")
+    create_quote.add_argument("--berth-id", type=int, required=True)
+    create_quote.add_argument("--customer-id", type=int, default=0)
+    create_quote.add_argument("--vessel-length-cm", type=int, required=True)
+    create_quote.add_argument("--starts", required=True)
+    create_quote.add_argument("--ends", required=True)
+    quote.add_parser("list", help="list quotes")
+    show_quote = quote.add_parser("show", help="show one quote")
+    _id_argument(show_quote)
+    accept = quote.add_parser("accept", help="accept a quote")
+    _id_argument(accept)
+    quote.add_parser("expire", help="expire open quotes")
+    convert = quote.add_parser("convert", help="convert to reservation")
+    _id_argument(convert)
+    convert.add_argument("--vessel-id", type=int, required=True)
+    quote.add_parser("report", help="quote report")
+
+    inspection = _actions(_sub(commands, "inspection", "safety inspections"))
+    schedule = inspection.add_parser("schedule", help="schedule an inspection")
+    schedule.add_argument(
+        "--area",
+        required=True,
+        choices=["dock", "fuel", "yard", "electrical", "fire", "water"],
+    )
+    schedule.add_argument("--inspector", required=True)
+    schedule.add_argument("--date", required=True)
+    schedule.add_argument("--interval-days", type=int, required=True)
+    inspection.add_parser("list", help="list inspections")
+    show_inspection = inspection.add_parser("show", help="show one inspection")
+    _id_argument(show_inspection)
+    item = inspection.add_parser("item", help="record an item")
+    _id_argument(item)
+    item.add_argument("--name", required=True)
+    item.add_argument("--result", required=True, choices=["pass", "fail", "na"])
+    item.add_argument("--corrective-action", default="")
+    item.add_argument("--due", default="")
+    complete = inspection.add_parser("complete", help="complete an inspection")
+    _id_argument(complete)
+    resolve_item = inspection.add_parser("resolve-item", help="resolve an item")
+    _id_argument(resolve_item)
+    inspection.add_parser("overdue", help="overdue corrective actions")
+    inspection.add_parser("due", help="due inspections")
+    inspection.add_parser("report", help="inspection report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -1133,6 +1234,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "occupancy",
             "summary",
             "latest",
+            "payments",
+            "preference",
             "stays",
             "weekly",
             "payroll",
