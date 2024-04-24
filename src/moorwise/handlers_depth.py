@@ -1221,7 +1221,7 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
                 amount_cents=args.amount_cents,
             )
         if action == "payments":
-            return claims.list_claim_payments(conn, 1)
+            return claims.list_claim_payments(conn, args.id)
         if action == "close":
             return claims.close_claim(conn, actor, args.id)
         if action == "report":
