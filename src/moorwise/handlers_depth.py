@@ -1202,6 +1202,7 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
                 description=args.description,
                 claimed_cents=args.claimed_cents,
                 deductible_cents=args.deductible_cents,
+                filed_on=args.filed_on,
             )
         if action == "list":
             return claims.list_claims(conn)

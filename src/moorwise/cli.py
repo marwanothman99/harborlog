@@ -1052,6 +1052,7 @@ def build_parser() -> argparse.ArgumentParser:
     file_claim.add_argument("--description", required=True)
     file_claim.add_argument("--claimed-cents", type=int, required=True)
     file_claim.add_argument("--deductible-cents", type=int, default=0)
+    file_claim.add_argument("--filed-on", default="")
     claim.add_parser("list", help="list claims")
     show_claim = claim.add_parser("show", help="show one claim")
     _id_argument(show_claim)

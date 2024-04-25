@@ -1291,6 +1291,8 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
                 "500000",
                 "--deductible-cents",
                 "25000",
+                "--filed-on",
+                "2027-03-05",
             ),
             0,
         ),
