@@ -11,12 +11,12 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from moorwise.errors import EnvironmentProblem, NotFoundError
+from moorwise.errors import ConflictError, EnvironmentProblem, NotFoundError, StateError
 from moorwise.schema import MIGRATIONS
 
 __all__ = [
@@ -24,15 +24,28 @@ __all__ = [
     "as_int",
     "audit",
     "connect",
+    "fetch_all",
+    "fetch_by_id",
+    "fetch_count",
+    "fetch_first",
     "fetch_one",
+    "grouped_counts",
+    "insert_row",
     "integrity_ok",
+    "mark_invoiced",
     "migrate",
+    "require_list_options",
+    "require_no_clash",
+    "require_not_invoiced",
+    "require_state",
+    "require_unique",
     "row_dict",
     "rows_to_dicts",
+    "set_status",
     "utc_now",
     "write_transaction",
 ]
-from moorwise.validate import require_actor
+from moorwise.validate import require_actor, require_choice, require_positive
 
 
 def utc_now() -> str:
@@ -181,3 +194,174 @@ def fetch_one(
 
 def rows_to_dicts(rows: list[sqlite3.Row]) -> list[dict[str, object]]:
     return [dict(row) for row in rows]
+
+
+def fetch_all(
+    conn: sqlite3.Connection, query: str, params: tuple[object, ...] = ()
+) -> list[dict[str, object]]:
+    """Run a query and return every row as a dict."""
+    return rows_to_dicts(conn.execute(query, params).fetchall())
+
+
+def fetch_first(
+    conn: sqlite3.Connection, query: str, params: tuple[object, ...] = ()
+) -> sqlite3.Row | None:
+    """First row of a query, or None: the clash/overlap probe shape."""
+    row: sqlite3.Row | None = conn.execute(query, params).fetchone()
+    return row
+
+
+def fetch_count(conn: sqlite3.Connection, query: str, params: tuple[object, ...] = ()) -> int:
+    """Single aggregate value (a COUNT/SUM query) as an int."""
+    row = conn.execute(query, params).fetchone()
+    return as_int(row[0]) if row is not None else 0
+
+
+def fetch_by_id(
+    conn: sqlite3.Connection, query: str, record_id: int, field: str, label: str
+) -> dict[str, object]:
+    """Validate an id argument, then fetch-or-raise for ``label``."""
+    return fetch_one(conn, query, require_positive(record_id, field), label)
+
+
+def require_list_options(limit: int, *filters: tuple[str, str, tuple[str, ...]]) -> None:
+    """Validate a list limit and any non-empty choice filters."""
+    require_positive(limit, "limit")
+    for value, field, choices in filters:
+        if value:
+            require_choice(value, field, choices)
+
+
+def grouped_counts(
+    conn: sqlite3.Connection,
+    query: str,
+    keys: Iterable[str],
+    params: tuple[object, ...] = (),
+) -> dict[str, int]:
+    """Zero-filled counts from a ``SELECT key, COUNT(*) ... GROUP BY`` query."""
+    counts = {key: 0 for key in keys}
+    for row in conn.execute(query, params).fetchall():
+        counts[str(row[0])] = int(row[1])
+    return counts
+
+
+# Tables/columns the generic writers below may touch. The names are
+# interpolated into SQL, so they are restricted to this closed set
+# rather than trusted from callers.
+_UNIQUE_TABLES = {
+    "fuel_tanks",
+    "lockers",
+    "moorings",
+    "seasonal_rates",
+    "venues",
+    "yard_spaces",
+}
+_STATUS_TABLES = {
+    "access_passes",
+    "event_bookings",
+    "locker_rentals",
+    "lockers",
+    "mooring_stays",
+    "moorings",
+    "service_bookings",
+    "venues",
+    "yard_spaces",
+}
+_INVOICED_TABLES = {
+    "event_bookings",
+    "fuel_sales",
+    "haul_outs",
+    "service_bookings",
+}
+
+
+def _entity_name(table: str) -> str:
+    """Audit entity for a table: its singular form (venues -> venue)."""
+    if table.endswith("sses"):
+        return table[:-2]
+    return table.removesuffix("s")
+
+
+def require_unique(
+    conn: sqlite3.Connection, table: str, column: str, value: object, code: str
+) -> None:
+    """Refuse with ``code`` when ``table.column`` already holds ``value``."""
+    if table not in _UNIQUE_TABLES or column not in {"code", "name"}:
+        raise EnvironmentProblem("unknown_table", f"no unique check for {table}.{column}")
+    query = f"SELECT id FROM {table} WHERE {column} = ?"  # noqa: S608
+    if fetch_first(conn, query, (value,)) is not None:
+        raise ConflictError(code, f"{column} {value} already exists in {table}")
+
+
+def insert_row(conn: sqlite3.Connection, query: str, params: tuple[object, ...]) -> int:
+    """Insert one row and return its id."""
+    cur = conn.execute(query, params)
+    return int(cur.lastrowid or 0)
+
+
+def set_status(
+    conn: sqlite3.Connection,
+    actor: str,
+    table: str,
+    record_id: int,
+    status: str,
+    *,
+    action: str = "status",
+    detail: str | None = None,
+) -> None:
+    """Move one row to ``status`` and audit it, in the caller's transaction."""
+    if table not in _STATUS_TABLES:
+        raise EnvironmentProblem("unknown_table", f"no status writer for {table}")
+    query = f"UPDATE {table} SET status = ? WHERE id = ?"  # noqa: S608
+    conn.execute(query, (status, record_id))
+    audit(conn, actor, action, _entity_name(table), record_id, status if detail is None else detail)
+
+
+def mark_invoiced(
+    conn: sqlite3.Connection, actor: str, table: str, record_id: int, invoice_id: int
+) -> None:
+    """Link a row to its invoice and audit it, in the caller's transaction."""
+    if table not in _INVOICED_TABLES:
+        raise EnvironmentProblem("unknown_table", f"no invoice marker for {table}")
+    query = f"UPDATE {table} SET invoiced_invoice_id = ? WHERE id = ?"  # noqa: S608
+    conn.execute(query, (invoice_id, record_id))
+    audit(conn, actor, "invoice", _entity_name(table), record_id)
+
+
+def require_state(
+    record: dict[str, object],
+    allowed: str | tuple[str, ...],
+    code: str,
+    label: str,
+    record_id: object,
+    target: str = "",
+) -> None:
+    """Refuse unless ``record`` is in an allowed status, with ``code``."""
+    status = record["status"]
+    if status not in ((allowed,) if isinstance(allowed, str) else allowed):
+        suffix = f"; cannot become {target}" if target else ""
+        raise StateError(code, f"{label} {record_id} is {status}{suffix}")
+
+
+def require_not_invoiced(record: dict[str, object], code: str, label: str, record_id: int) -> None:
+    """Refuse invoicing a record that already links to an invoice."""
+    invoice_id = record["invoiced_invoice_id"]
+    if invoice_id is not None:
+        raise StateError(code, f"{label} {record_id} was already invoiced as invoice {invoice_id}")
+
+
+def require_no_clash(
+    conn: sqlite3.Connection,
+    query: str,
+    params: tuple[object, ...],
+    code: str,
+    message: str,
+) -> None:
+    """Refuse with ``code`` when an overlap probe finds a row.
+
+    ``message`` may contain ``{clash}``, filled with the probe row's
+    first column (usually the clashing record's id).
+    """
+    clash = fetch_first(conn, query, params)
+    if clash is not None:
+        raise ConflictError(code, message.format(clash=clash[0]))
