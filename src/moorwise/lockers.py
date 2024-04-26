@@ -12,26 +12,10 @@ import calendar
 import sqlite3
 from datetime import date
 
+from moorwise import store, validate
 from moorwise.billing import create_invoice
-from moorwise.errors import ConflictError, StateError
+from moorwise.errors import StateError
 from moorwise.registry import get_customer
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_code,
-    require_interval,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 LOCKER_KINDS = ("locker", "dinghy_rack", "trailer_bay")
 LOCKER_STATUSES = ("available", "maintenance", "closed")
@@ -64,30 +48,25 @@ def create_locker(
     size_label: str,
     monthly_cents: int,
 ) -> dict[str, object]:
-    clean_code = require_code(code, "code")
-    clean_kind = require_choice(kind, "kind", LOCKER_KINDS)
-    clean_size = require_text(size_label, "size_label", max_length=64)
-    require_non_negative(monthly_cents, "monthly_cents")
-    with write_transaction(conn):
-        clash = conn.execute("SELECT id FROM lockers WHERE code = ?", (clean_code,)).fetchone()
-        if clash:
-            raise ConflictError("duplicate_locker_code", f"a locker already uses code {clean_code}")
-        cur = conn.execute(
+    clean_code = validate.require_code(code, "code")
+    clean_kind = validate.require_choice(kind, "kind", LOCKER_KINDS)
+    clean_size = validate.require_text(size_label, "size_label", max_length=64)
+    validate.require_non_negative(monthly_cents, "monthly_cents")
+    with store.write_transaction(conn):
+        store.require_unique(conn, "lockers", "code", clean_code, "duplicate_locker_code")
+        locker_id = store.insert_row(
+            conn,
             "INSERT INTO lockers (code, kind, size_label, monthly_cents, status, "
             "created_at) VALUES (?, ?, ?, ?, 'available', ?)",
-            (clean_code, clean_kind, clean_size, monthly_cents, utc_now()),
+            (clean_code, clean_kind, clean_size, monthly_cents, store.utc_now()),
         )
-        locker_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "create", "locker", locker_id, clean_code)
+        store.audit(conn, actor, "create", "locker", locker_id, clean_code)
     return get_locker(conn, locker_id)
 
 
 def get_locker(conn: sqlite3.Connection, locker_id: int) -> dict[str, object]:
-    return fetch_one(
-        conn,
-        "SELECT * FROM lockers WHERE id = ?",
-        require_positive(locker_id, "locker_id"),
-        "locker",
+    return store.fetch_by_id(
+        conn, "SELECT * FROM lockers WHERE id = ?", locker_id, "locker_id", "locker"
     )
 
 
@@ -98,17 +77,15 @@ def list_lockers(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if kind:
-        require_choice(kind, "kind", LOCKER_KINDS)
-    if status:
-        require_choice(status, "status", LOCKER_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(
+        limit, (kind, "kind", LOCKER_KINDS), (status, "status", LOCKER_STATUSES)
+    )
+    return store.fetch_all(
+        conn,
         "SELECT * FROM lockers WHERE (? = '' OR kind = ?) "
         "AND (? = '' OR status = ?) ORDER BY code LIMIT ?",
         (kind, kind, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def set_locker_status(
@@ -118,24 +95,22 @@ def set_locker_status(
     status: str,
     today: date | None = None,
 ) -> dict[str, object]:
-    require_choice(status, "status", LOCKER_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(status, "status", LOCKER_STATUSES)
+    with store.write_transaction(conn):
         get_locker(conn, locker_id)
         if status != "available":
-            active = int(
-                conn.execute(
-                    "SELECT COUNT(*) FROM locker_rentals WHERE locker_id = ? "
-                    "AND status = 'active' AND ends_on > ?",
-                    (locker_id, (today or date.today()).isoformat()),
-                ).fetchone()[0]
+            active = store.fetch_count(
+                conn,
+                "SELECT COUNT(*) FROM locker_rentals WHERE locker_id = ? "
+                "AND status = 'active' AND ends_on > ?",
+                (locker_id, (today or date.today()).isoformat()),
             )
             if active:
                 raise StateError(
                     "locker_has_active_rentals",
                     f"locker {locker_id} has {active} current/future rental(s)",
                 )
-        conn.execute("UPDATE lockers SET status = ? WHERE id = ?", (status, locker_id))
-        audit(conn, actor, "status", "locker", locker_id, status)
+        store.set_status(conn, actor, "lockers", locker_id, status)
     return get_locker(conn, locker_id)
 
 
@@ -148,33 +123,24 @@ def rent_locker(
     starts_on: str,
     ends_on: str,
 ) -> dict[str, object]:
-    start = parse_date(starts_on, "starts_on")
-    end = parse_date(ends_on, "ends_on")
-    require_interval(start, end, start_field="starts_on")
-    with write_transaction(conn):
+    start = validate.parse_date(starts_on, "starts_on")
+    end = validate.parse_date(ends_on, "ends_on")
+    validate.require_interval(start, end, start_field="starts_on")
+    with store.write_transaction(conn):
         locker = get_locker(conn, locker_id)
         customer = get_customer(conn, customer_id)
-        if customer["status"] != "active":
-            raise StateError(
-                "customer_not_active",
-                f"customer {customer_id} is {customer['status']}",
-            )
-        if locker["status"] != "available":
-            raise StateError(
-                "locker_not_available",
-                f"locker {locker['code']} is {locker['status']}",
-            )
-        clash = conn.execute(
+        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_state(locker, "available", "locker_not_available", "locker", locker["code"])
+        store.require_no_clash(
+            conn,
             "SELECT id FROM locker_rentals WHERE locker_id = ? "
             "AND status = 'active' AND starts_on < ? AND ? < ends_on",
             (locker_id, end.isoformat(), start.isoformat()),
-        ).fetchone()
-        if clash:
-            raise ConflictError(
-                "locker_occupied",
-                f"locker {locker['code']} is already rented in that window",
-            )
-        cur = conn.execute(
+            "locker_occupied",
+            f"locker {locker['code']} is already rented in that window",
+        )
+        rental_id = store.insert_row(
+            conn,
             "INSERT INTO locker_rentals (locker_id, customer_id, starts_on, "
             "ends_on, status, monthly_cents, invoiced_months, created_at) "
             "VALUES (?, ?, ?, ?, 'active', ?, 0, ?)",
@@ -183,12 +149,11 @@ def rent_locker(
                 customer_id,
                 start.isoformat(),
                 end.isoformat(),
-                as_int(locker["monthly_cents"]),
-                utc_now(),
+                store.as_int(locker["monthly_cents"]),
+                store.utc_now(),
             ),
         )
-        rental_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "rent",
@@ -200,13 +165,14 @@ def rent_locker(
 
 
 def get_rental(conn: sqlite3.Connection, rental_id: int) -> dict[str, object]:
-    return fetch_one(
+    return store.fetch_by_id(
         conn,
         "SELECT r.*, l.code AS locker_code, l.kind AS locker_kind, "
         "c.name AS customer_name FROM locker_rentals r "
         "JOIN lockers l ON l.id = r.locker_id "
         "JOIN customers c ON c.id = r.customer_id WHERE r.id = ?",
-        require_positive(rental_id, "rental_id"),
+        rental_id,
+        "rental_id",
         "locker_rental",
     )
 
@@ -219,10 +185,9 @@ def list_rentals(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", RENTAL_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", RENTAL_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT r.*, l.code AS locker_code, l.kind AS locker_kind, "
         "c.name AS customer_name FROM locker_rentals r "
         "JOIN lockers l ON l.id = r.locker_id "
@@ -230,23 +195,18 @@ def list_rentals(
         "WHERE (? = 0 OR r.locker_id = ?) AND (? = 0 OR r.customer_id = ?) "
         "AND (? = '' OR r.status = ?) ORDER BY r.starts_on, r.id LIMIT ?",
         (locker_id, locker_id, customer_id, customer_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def _transition_rental(
     conn: sqlite3.Connection, actor: str, rental_id: int, target: str
 ) -> dict[str, object]:
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         current = get_rental(conn, rental_id)
-        if current["status"] != "active":
-            raise StateError(
-                "invalid_rental_transition",
-                f"rental {rental_id} is {current['status']}; "
-                f"only active rentals can become {target}",
-            )
-        conn.execute("UPDATE locker_rentals SET status = ? WHERE id = ?", (target, rental_id))
-        audit(conn, actor, target, "locker_rental", rental_id)
+        store.require_state(
+            current, "active", "invalid_rental_transition", "rental", rental_id, target
+        )
+        store.set_status(conn, actor, "locker_rentals", rental_id, target, action=target, detail="")
     return get_rental(conn, rental_id)
 
 
@@ -267,15 +227,14 @@ def invoice_rental_months(
     due_date: str,
 ) -> dict[str, object]:
     """Invoice the next ``months`` whole months not yet billed on a rental."""
-    require_positive(months, "months")
-    parse_date(due_date, "due_date")
-    with write_transaction(conn):
+    validate.require_positive(months, "months")
+    validate.parse_date(due_date, "due_date")
+    with store.write_transaction(conn):
         rental = get_rental(conn, rental_id)
-        if rental["status"] == "cancelled":
-            raise StateError("rental_cancelled", f"rental {rental_id} is cancelled")
-        start = parse_date(str(rental["starts_on"]), "starts_on")
-        end = parse_date(str(rental["ends_on"]), "ends_on")
-        already = as_int(rental["invoiced_months"])
+        store.require_state(rental, ("active", "ended"), "rental_cancelled", "rental", rental_id)
+        start = validate.parse_date(str(rental["starts_on"]), "starts_on")
+        end = validate.parse_date(str(rental["ends_on"]), "ends_on")
+        already = store.as_int(rental["invoiced_months"])
         available = whole_months(start, end)
         if already + months > available:
             raise StateError(
@@ -288,14 +247,14 @@ def invoice_rental_months(
         invoice = create_invoice(
             conn,
             actor,
-            customer_id=as_int(rental["customer_id"]),
+            customer_id=store.as_int(rental["customer_id"]),
             due_date=due_date,
             lines=[
                 (
                     f"{rental['locker_kind']} {rental['locker_code']} rental "
                     f"{period_start.isoformat()}..{period_end.isoformat()}",
                     months,
-                    as_int(rental["monthly_cents"]),
+                    store.as_int(rental["monthly_cents"]),
                 )
             ],
         )
@@ -303,7 +262,7 @@ def invoice_rental_months(
             "UPDATE locker_rentals SET invoiced_months = ? WHERE id = ?",
             (already + months, rental_id),
         )
-        audit(conn, actor, "invoice", "locker_rental", rental_id, f"{months} month(s)")
+        store.audit(conn, actor, "invoice", "locker_rental", rental_id, f"{months} month(s)")
     return invoice
 
 
