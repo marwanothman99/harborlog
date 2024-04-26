@@ -23,17 +23,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from moorwise import store, validate
 from moorwise.billing import get_invoice, record_payment
 from moorwise.errors import ConflictError, ValidationError
 from moorwise.registry import get_customer
-from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 DEPOSIT_SOURCES = ("contract", "reservation", "other")
 DEPOSIT_STATUSES = ("held", "partially_returned", "returned", "forfeited")
@@ -41,11 +34,11 @@ DEPOSIT_STATUSES = ("held", "partially_returned", "returned", "forfeited")
 
 def _remaining(deposit: dict[str, object]) -> int:
     settled = (
-        as_int(deposit["returned_cents"])
-        + as_int(deposit["forfeited_cents"])
-        + as_int(deposit["applied_cents"])
+        store.as_int(deposit["returned_cents"])
+        + store.as_int(deposit["forfeited_cents"])
+        + store.as_int(deposit["applied_cents"])
     )
-    return as_int(deposit["amount_cents"]) - settled
+    return store.as_int(deposit["amount_cents"]) - settled
 
 
 def _status_for(amount: int, returned: int, forfeited: int, applied: int) -> str:
@@ -78,7 +71,7 @@ def _settle(
     detail: str,
 ) -> None:
     """Add one disposition inside the caller's transaction and re-derive status."""
-    deposit_id = as_int(deposit["id"])
+    deposit_id = store.as_int(deposit["id"])
     amount = returned + forfeited + applied
     remaining = _remaining(deposit)
     if amount > remaining:
@@ -86,16 +79,18 @@ def _settle(
             "deposit_insufficient",
             f"deposit {deposit_id} has {remaining} cents remaining; " f"cannot settle {amount}",
         )
-    new_returned = as_int(deposit["returned_cents"]) + returned
-    new_forfeited = as_int(deposit["forfeited_cents"]) + forfeited
-    new_applied = as_int(deposit["applied_cents"]) + applied
-    status = _status_for(as_int(deposit["amount_cents"]), new_returned, new_forfeited, new_applied)
+    new_returned = store.as_int(deposit["returned_cents"]) + returned
+    new_forfeited = store.as_int(deposit["forfeited_cents"]) + forfeited
+    new_applied = store.as_int(deposit["applied_cents"]) + applied
+    status = _status_for(
+        store.as_int(deposit["amount_cents"]), new_returned, new_forfeited, new_applied
+    )
     conn.execute(
         "UPDATE deposits SET returned_cents = ?, forfeited_cents = ?, "
         "applied_cents = ?, status = ? WHERE id = ?",
         (new_returned, new_forfeited, new_applied, status, deposit_id),
     )
-    audit(conn, actor, action, "deposit", deposit_id, detail)
+    store.audit(conn, actor, action, "deposit", deposit_id, detail)
 
 
 def hold_deposit(
@@ -108,20 +103,20 @@ def hold_deposit(
     source_id: int = 0,
 ) -> dict[str, object]:
     """Hold a new deposit. ``source_id`` names the contract/reservation row."""
-    clean_source = require_choice(source, "source", DEPOSIT_SOURCES)
-    require_positive(amount_cents, "amount_cents")
-    require_non_negative(source_id, "source_id")
+    clean_source = validate.require_choice(source, "source", DEPOSIT_SOURCES)
+    validate.require_positive(amount_cents, "amount_cents")
+    validate.require_non_negative(source_id, "source_id")
     if clean_source != "other" and source_id == 0:
         raise ValidationError("source_id_required", f"a {clean_source} deposit needs its source_id")
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         get_customer(conn, customer_id)
-        cur = conn.execute(
+        deposit_id = store.insert_row(
+            conn,
             "INSERT INTO deposits (customer_id, source, source_id, amount_cents, "
             "status, created_at) VALUES (?, ?, ?, ?, 'held', ?)",
-            (customer_id, clean_source, source_id, amount_cents, utc_now()),
+            (customer_id, clean_source, source_id, amount_cents, store.utc_now()),
         )
-        deposit_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "hold",
@@ -133,12 +128,12 @@ def hold_deposit(
 
 
 def get_deposit(conn: sqlite3.Connection, deposit_id: int) -> dict[str, object]:
-    require_positive(deposit_id, "deposit_id")
-    found = fetch_one(
+    found = store.fetch_by_id(
         conn,
         "SELECT d.*, cu.name AS customer_name FROM deposits d "
         "JOIN customers cu ON cu.id = d.customer_id WHERE d.id = ?",
         deposit_id,
+        "deposit_id",
         "deposit",
     )
     return _with_remaining(found)
@@ -151,25 +146,24 @@ def list_deposits(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", DEPOSIT_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", DEPOSIT_STATUSES))
+    rows = store.fetch_all(
+        conn,
         "SELECT d.*, cu.name AS customer_name FROM deposits d "
         "JOIN customers cu ON cu.id = d.customer_id "
         "WHERE (? = 0 OR d.customer_id = ?) AND (? = '' OR d.status = ?) "
         "ORDER BY d.id LIMIT ?",
         (customer_id, customer_id, status, status, limit),
-    ).fetchall()
-    return [_with_remaining(row) for row in rows_to_dicts(rows)]
+    )
+    return [_with_remaining(row) for row in rows]
 
 
 def return_deposit(
     conn: sqlite3.Connection, actor: str, deposit_id: int, amount_cents: int
 ) -> dict[str, object]:
     """Return part or all of the remaining balance to the customer."""
-    require_positive(amount_cents, "amount_cents")
-    with write_transaction(conn):
+    validate.require_positive(amount_cents, "amount_cents")
+    with store.write_transaction(conn):
         deposit = get_deposit(conn, deposit_id)
         _settle(
             conn,
@@ -190,9 +184,9 @@ def forfeit_deposit(
     reason: str,
 ) -> dict[str, object]:
     """Forfeit part or all of the remaining balance; a reason is required."""
-    require_positive(amount_cents, "amount_cents")
-    clean_reason = require_text(reason, "reason")
-    with write_transaction(conn):
+    validate.require_positive(amount_cents, "amount_cents")
+    clean_reason = validate.require_text(reason, "reason")
+    with store.write_transaction(conn):
         deposit = get_deposit(conn, deposit_id)
         _settle(
             conn,
@@ -220,10 +214,10 @@ def apply_deposit_to_invoice(
     reference, so invoice status recomputes exactly as for cash. The
     amount counts as applied, not returned.
     """
-    require_positive(amount_cents, "amount_cents")
+    validate.require_positive(amount_cents, "amount_cents")
     when = received_date or date.today().isoformat()
-    parse_date(when, "received_date")
-    with write_transaction(conn):
+    validate.parse_date(when, "received_date")
+    with store.write_transaction(conn):
         deposit = get_deposit(conn, deposit_id)
         if amount_cents > _remaining(deposit):
             raise ConflictError(
@@ -232,7 +226,7 @@ def apply_deposit_to_invoice(
                 f"remaining; cannot apply {amount_cents}",
             )
         invoice = get_invoice(conn, invoice_id)
-        if as_int(invoice["customer_id"]) != as_int(deposit["customer_id"]):
+        if store.as_int(invoice["customer_id"]) != store.as_int(deposit["customer_id"]):
             raise ValidationError(
                 "invoice_customer_mismatch",
                 f"invoice {invoice_id} belongs to customer "
@@ -260,15 +254,15 @@ def apply_deposit_to_invoice(
 
 def deposits_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Money still held per customer, largest first, plus settled totals."""
-    rows = conn.execute(
+    customers = store.fetch_all(
+        conn,
         "SELECT d.customer_id, cu.name AS customer_name, COUNT(*) AS deposits, "
         "SUM(d.amount_cents - d.returned_cents - d.forfeited_cents "
         "- d.applied_cents) AS held_cents FROM deposits d "
         "JOIN customers cu ON cu.id = d.customer_id "
         "WHERE d.amount_cents > d.returned_cents + d.forfeited_cents + d.applied_cents "
-        "GROUP BY d.customer_id ORDER BY held_cents DESC, d.customer_id"
-    ).fetchall()
-    customers = rows_to_dicts(rows)
+        "GROUP BY d.customer_id ORDER BY held_cents DESC, d.customer_id",
+    )
     totals = conn.execute(
         "SELECT COALESCE(SUM(returned_cents), 0) AS returned_cents, "
         "COALESCE(SUM(forfeited_cents), 0) AS forfeited_cents, "
@@ -276,7 +270,7 @@ def deposits_report(conn: sqlite3.Connection) -> dict[str, object]:
     ).fetchone()
     return {
         "customers": customers,
-        "total_held_cents": sum(as_int(row["held_cents"]) for row in customers),
+        "total_held_cents": sum(store.as_int(row["held_cents"]) for row in customers),
         "total_returned_cents": int(totals["returned_cents"]),
         "total_forfeited_cents": int(totals["forfeited_cents"]),
         "total_applied_cents": int(totals["applied_cents"]),

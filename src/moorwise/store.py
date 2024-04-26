@@ -252,8 +252,11 @@ _UNIQUE_TABLES = {
     "fuel_tanks",
     "lockers",
     "moorings",
+    "pedestals",
     "seasonal_rates",
+    "stack_slots",
     "venues",
+    "winter_spaces",
     "yard_spaces",
 }
 _STATUS_TABLES = {
@@ -263,14 +266,26 @@ _STATUS_TABLES = {
     "lockers",
     "mooring_stays",
     "moorings",
+    "credit_notes",
+    "documents",
+    "pedestal_assignments",
+    "pedestals",
+    "regatta_entries",
+    "regattas",
     "service_bookings",
+    "stack_bookings",
+    "stack_slots",
     "venues",
+    "winter_bookings",
+    "winter_spaces",
     "yard_spaces",
 }
 _INVOICED_TABLES = {
     "event_bookings",
     "fuel_sales",
     "haul_outs",
+    "pedestal_assignments",
+    "regatta_entries",
     "service_bookings",
 }
 
@@ -279,6 +294,8 @@ def _entity_name(table: str) -> str:
     """Audit entity for a table: its singular form (venues -> venue)."""
     if table.endswith("sses"):
         return table[:-2]
+    if table.endswith("ies"):
+        return table[:-3] + "y"
     return table.removesuffix("s")
 
 
