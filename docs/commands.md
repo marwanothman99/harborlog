@@ -122,3 +122,8 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `actor register|list|show|role|deactivate|reactivate|strict|report`
 - `survey add|list|show|finding|finalize|summary|latest|report`
 - `parking zone-add|zones|zone-status|issue|permits|show|end|cancel|invoice|occupancy|report`
+
+- `claim file|list|show|review|approve|deny|pay|payments|close|report`
+- `comm log|list|show|done|due|preference|set-preference|report`
+- `quote create|list|show|accept|expire|convert|report`
+- `inspection schedule|list|show|item|complete|resolve-item|overdue|due|report`

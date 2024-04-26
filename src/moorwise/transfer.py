@@ -91,6 +91,13 @@ TABLES = (
     "survey_findings",
     "parking_zones",
     "parking_permits",
+    "claims",
+    "claim_payments",
+    "comms",
+    "comm_preferences",
+    "quotes",
+    "inspections",
+    "inspection_items",
 )
 
 

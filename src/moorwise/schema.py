@@ -1110,4 +1110,134 @@ CREATE INDEX parking_permits_plate_window
     ON parking_permits (plate, status, starts_on, ends_on);
         """,
     ),
+    (
+        41,
+        """
+CREATE TABLE claims (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    policy_number TEXT NOT NULL,
+    incident_on TEXT NOT NULL,
+    description TEXT NOT NULL,
+    claimed_cents INTEGER NOT NULL CHECK (claimed_cents > 0),
+    approved_cents INTEGER CHECK (approved_cents IS NULL OR approved_cents >= 0),
+    deductible_cents INTEGER NOT NULL DEFAULT 0 CHECK (deductible_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'filed'
+        CHECK (status IN
+            ('filed', 'under_review', 'approved', 'denied', 'paid', 'closed')),
+    denial_reason TEXT,
+    filed_on TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    CHECK (approved_cents IS NULL OR approved_cents <= claimed_cents),
+    CHECK (status != 'denied' OR denial_reason IS NOT NULL)
+);
+CREATE TABLE claim_payments (
+    id INTEGER PRIMARY KEY,
+    claim_id INTEGER NOT NULL REFERENCES claims(id),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    paid_on TEXT NOT NULL,
+    reference TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX claims_vessel_status
+    ON claims (vessel_id, status, filed_on);
+CREATE INDEX claim_payments_claim
+    ON claim_payments (claim_id, paid_on);
+        """,
+    ),
+    (
+        42,
+        """
+CREATE TABLE comms (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    channel TEXT NOT NULL CHECK (channel IN
+        ('email', 'sms', 'phone', 'in_person', 'letter')),
+    direction TEXT NOT NULL CHECK (direction IN ('inbound', 'outbound')),
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    occurred_at TEXT NOT NULL,
+    follow_up_on TEXT,
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'done')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE comm_preferences (
+    customer_id INTEGER PRIMARY KEY REFERENCES customers(id),
+    preferred_channel TEXT NOT NULL DEFAULT 'email'
+        CHECK (preferred_channel IN
+            ('email', 'sms', 'phone', 'in_person', 'letter')),
+    marketing_opt_in INTEGER NOT NULL DEFAULT 0
+        CHECK (marketing_opt_in IN (0, 1)),
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX comms_customer_occurred
+    ON comms (customer_id, occurred_at);
+CREATE INDEX comms_status_follow_up
+    ON comms (status, follow_up_on);
+        """,
+    ),
+    (
+        43,
+        """
+CREATE TABLE quotes (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER REFERENCES customers(id),
+    berth_id INTEGER NOT NULL REFERENCES berths(id),
+    vessel_length_cm INTEGER NOT NULL CHECK (vessel_length_cm > 0),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    nightly_cents INTEGER NOT NULL CHECK (nightly_cents >= 0),
+    discount_bp INTEGER NOT NULL DEFAULT 0
+        CHECK (discount_bp BETWEEN 0 AND 10000),
+    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'accepted', 'expired', 'converted')),
+    expires_on TEXT NOT NULL,
+    reservation_id INTEGER REFERENCES reservations(id),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on),
+    CHECK ((status = 'converted') = (reservation_id IS NOT NULL))
+);
+CREATE INDEX quotes_status_expiry
+    ON quotes (status, expires_on);
+CREATE INDEX quotes_berth_window
+    ON quotes (berth_id, starts_on, ends_on);
+        """,
+    ),
+    (
+        44,
+        """
+CREATE TABLE inspections (
+    id INTEGER PRIMARY KEY,
+    area TEXT NOT NULL CHECK (area IN
+        ('dock', 'fuel', 'yard', 'electrical', 'fire', 'water')),
+    inspector TEXT NOT NULL,
+    inspected_on TEXT NOT NULL,
+    next_due_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'passed', 'failed')),
+    created_at TEXT NOT NULL,
+    CHECK (next_due_on > inspected_on)
+);
+CREATE TABLE inspection_items (
+    id INTEGER PRIMARY KEY,
+    inspection_id INTEGER NOT NULL REFERENCES inspections(id),
+    item TEXT NOT NULL,
+    result TEXT NOT NULL CHECK (result IN ('pass', 'fail', 'na')),
+    corrective_action TEXT NOT NULL DEFAULT '',
+    due_on TEXT,
+    resolved INTEGER NOT NULL DEFAULT 0 CHECK (resolved IN (0, 1)),
+    created_at TEXT NOT NULL,
+    CHECK ((result = 'fail') = (due_on IS NOT NULL))
+);
+CREATE INDEX inspections_area_status
+    ON inspections (area, status, inspected_on);
+CREATE INDEX inspection_items_inspection
+    ON inspection_items (inspection_id, result, resolved);
+CREATE INDEX inspection_items_due
+    ON inspection_items (result, resolved, due_on);
+        """,
+    ),
 )
