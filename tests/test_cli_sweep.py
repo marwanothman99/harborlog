@@ -1300,7 +1300,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("claim", "show", "1"), 0),
         (("claim", "review", "1"), 0),
         (("claim", "approve", "1", "--approved-cents", "400000"), 0),
-        (("claim", "pay", "1", "--amount-cents", "375000"), 0),
+        (("claim", "pay", "1", "--amount-cents", "375000", "--paid-on", "2027-04-01"), 0),
         (("claim", "payments", "1"), 0),
         (("claim", "report"), 0),
         (("claim", "close", "1"), 0),

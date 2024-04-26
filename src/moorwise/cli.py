@@ -1067,6 +1067,7 @@ def build_parser() -> argparse.ArgumentParser:
     pay_claim = claim.add_parser("pay", help="pay a claim")
     _id_argument(pay_claim)
     pay_claim.add_argument("--amount-cents", type=int, required=True)
+    pay_claim.add_argument("--paid-on", default="")
     payments = claim.add_parser("payments", help="list claim payments")
     _id_argument(payments)
     close_claim = claim.add_parser("close", help="close a claim")
