@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-22
+
+### Added
+
+- Insurance claims with deductible-aware payments.
+- Customer communications log and preferences.
+- Berth quotes with conversion to reservations.
+- Safety inspections with corrective actions.
+
 ## [0.13.1] - 2026-12-22
 
 ### Changed
