@@ -258,6 +258,9 @@ _UNIQUE_TABLES = {
     "venues",
     "winter_spaces",
     "yard_spaces",
+    "access_keys",
+    "membership_tiers",
+    "waste_containers",
 }
 _STATUS_TABLES = {
     "access_passes",
@@ -279,6 +282,19 @@ _STATUS_TABLES = {
     "winter_bookings",
     "winter_spaces",
     "yard_spaces",
+    "access_keys",
+    "bank_lines",
+    "charter_boats",
+    "charter_bookings",
+    "incidents",
+    "key_issues",
+    "listings",
+    "memberships",
+    "offers",
+    "plan_visits",
+    "storm_events",
+    "sublets",
+    "waste_containers",
 }
 _INVOICED_TABLES = {
     "event_bookings",
@@ -287,6 +303,7 @@ _INVOICED_TABLES = {
     "pedestal_assignments",
     "regatta_entries",
     "service_bookings",
+    "charter_bookings",
 }
 
 
