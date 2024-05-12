@@ -24,22 +24,8 @@ import sqlite3
 from collections import deque
 from datetime import date, timedelta
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import (
-    parse_date,
-    require_actor,
-    require_choice,
-    require_positive,
-    require_text,
-)
+from moorwise import store, validate
+from moorwise.errors import ConflictError, StateError, ValidationError
 
 BANK_LINE_STATUSES = ("unmatched", "matched", "ignored")
 MATCH_WINDOW_DAYS = 3
@@ -70,11 +56,11 @@ def _clean_line(raw: dict[str, object], position: int) -> tuple[str, str, int, s
         raise ValidationError(
             "invalid_date", f"bank line {position} statement_date must be an ISO date string"
         )
-    parsed_date = parse_date(statement_date, f"bank line {position} statement_date")
+    parsed_date = validate.parse_date(statement_date, f"bank line {position} statement_date")
     description = raw["description"]
     if not isinstance(description, str):
         raise ValidationError("blank_field", f"bank line {position} description must be text")
-    clean_description = require_text(
+    clean_description = validate.require_text(
         description, f"bank line {position} description", max_length=500
     )
     amount = raw["amount_cents"]
@@ -107,22 +93,22 @@ def import_bank_lines(
     Every line is validated before the first insert, so one bad line
     rejects the whole statement.
     """
-    clean_actor = require_actor(actor)
+    clean_actor = validate.require_actor(actor)
     if not lines:
         raise ValidationError("no_bank_lines", "no bank lines to import")
     cleaned = [_clean_line(raw, position) for position, raw in enumerate(lines, start=1)]
     imported_ids: list[int] = []
-    with write_transaction(conn):
-        created_at = utc_now()
+    with store.write_transaction(conn):
+        created_at = store.utc_now()
         for statement_date, description, amount, reference in cleaned:
-            cur = conn.execute(
+            line_id = store.insert_row(
+                conn,
                 "INSERT INTO bank_lines (statement_date, description, amount_cents, "
                 "reference, status, payment_id, created_at) "
                 "VALUES (?, ?, ?, ?, 'unmatched', NULL, ?)",
                 (statement_date, description, amount, reference, created_at),
             )
-            line_id = int(cur.lastrowid or 0)
-            audit(
+            store.audit(
                 conn,
                 clean_actor,
                 "import",
@@ -135,22 +121,21 @@ def import_bank_lines(
 
 
 def get_bank_line(conn: sqlite3.Connection, line_id: int) -> dict[str, object]:
-    require_positive(line_id, "line_id")
-    return fetch_one(conn, _SELECT_LINE + " WHERE bl.id = ?", line_id, "bank_line")
+    return store.fetch_by_id(
+        conn, _SELECT_LINE + " WHERE bl.id = ?", line_id, "line_id", "bank_line"
+    )
 
 
 def list_bank_lines(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
     """Statement lines oldest first, optionally filtered by status."""
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", BANK_LINE_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", BANK_LINE_STATUSES))
+    return store.fetch_all(
+        conn,
         _SELECT_LINE + " WHERE (? = '' OR bl.status = ?) ORDER BY bl.statement_date, bl.id LIMIT ?",
         (status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def auto_match(conn: sqlite3.Connection, actor: str) -> list[dict[str, object]]:
@@ -162,29 +147,31 @@ def auto_match(conn: sqlite3.Connection, actor: str) -> list[dict[str, object]]:
     so the pairing is deterministic and one-to-one. Debit lines never
     match: payments record money in, not out.
     """
-    clean_actor = require_actor(actor)
+    clean_actor = validate.require_actor(actor)
     window = timedelta(days=MATCH_WINDOW_DAYS)
     matched: list[dict[str, object]] = []
-    with write_transaction(conn):
-        lines = conn.execute(
+    with store.write_transaction(conn):
+        lines = store.fetch_all(
+            conn,
             "SELECT id, statement_date, amount_cents FROM bank_lines "
             "WHERE status = 'unmatched' AND amount_cents > 0 "
-            "ORDER BY statement_date, id"
-        ).fetchall()
-        payments = conn.execute(
+            "ORDER BY statement_date, id",
+        )
+        payments = store.fetch_all(
+            conn,
             "SELECT p.id, p.invoice_id, p.amount_cents, p.received_date "
             "FROM payments p WHERE NOT EXISTS "
             "(SELECT 1 FROM bank_lines bl WHERE bl.payment_id = p.id) "
-            "ORDER BY p.received_date, p.id"
-        ).fetchall()
+            "ORDER BY p.received_date, p.id",
+        )
         # Payments grouped by amount, oldest first. Lines are also oldest
         # first, so a payment received before a line's window opens can
         # never match that line or any later one and is dropped for good.
-        by_amount: dict[int, deque[sqlite3.Row]] = {}
+        by_amount: dict[int, deque[dict[str, object]]] = {}
         for payment in payments:
-            by_amount.setdefault(as_int(payment["amount_cents"]), deque()).append(payment)
+            by_amount.setdefault(store.as_int(payment["amount_cents"]), deque()).append(payment)
         for line in lines:
-            amount = as_int(line["amount_cents"])
+            amount = store.as_int(line["amount_cents"])
             queue = by_amount.get(amount)
             if not queue:
                 continue
@@ -200,13 +187,13 @@ def auto_match(conn: sqlite3.Connection, actor: str) -> list[dict[str, object]]:
             if received_date > statement_date + window:
                 continue
             queue.popleft()
-            line_id = as_int(line["id"])
-            payment_id = as_int(payment["id"])
+            line_id = store.as_int(line["id"])
+            payment_id = store.as_int(payment["id"])
             conn.execute(
                 "UPDATE bank_lines SET status = 'matched', payment_id = ? WHERE id = ?",
                 (payment_id, line_id),
             )
-            audit(
+            store.audit(
                 conn,
                 clean_actor,
                 "match",
@@ -235,10 +222,10 @@ def manual_match(
     The amounts must agree exactly. A payment already claimed by another
     line, a line already matched, and an ignored line are all refused.
     """
-    clean_actor = require_actor(actor)
-    require_positive(line_id, "line_id")
-    require_positive(payment_id, "payment_id")
-    with write_transaction(conn):
+    clean_actor = validate.require_actor(actor)
+    validate.require_positive(line_id, "line_id")
+    validate.require_positive(payment_id, "payment_id")
+    with store.write_transaction(conn):
         line = get_bank_line(conn, line_id)
         if line["status"] == "matched":
             raise StateError(
@@ -249,21 +236,18 @@ def manual_match(
             raise StateError(
                 "bank_line_ignored", f"bank line {line_id} is ignored and cannot match"
             )
-        payment_row = conn.execute(
-            "SELECT id, amount_cents FROM payments WHERE id = ?", (payment_id,)
-        ).fetchone()
-        if payment_row is None:
-            raise NotFoundError("payment_not_found", f"payment {payment_id} does not exist")
-        claimed = conn.execute(
-            "SELECT id FROM bank_lines WHERE payment_id = ?", (payment_id,)
-        ).fetchone()
-        if claimed is not None:
-            raise ConflictError(
-                "payment_already_matched",
-                f"payment {payment_id} is already matched to bank line {claimed['id']}",
-            )
-        line_amount = as_int(line["amount_cents"])
-        payment_amount = as_int(payment_row["amount_cents"])
+        payment = store.fetch_one(
+            conn, "SELECT id, amount_cents FROM payments WHERE id = ?", payment_id, "payment"
+        )
+        store.require_no_clash(
+            conn,
+            "SELECT id FROM bank_lines WHERE payment_id = ?",
+            (payment_id,),
+            "payment_already_matched",
+            f"payment {payment_id} is already matched to bank line {{clash}}",
+        )
+        line_amount = store.as_int(line["amount_cents"])
+        payment_amount = store.as_int(payment["amount_cents"])
         if line_amount != payment_amount:
             raise ConflictError(
                 "amount_mismatch",
@@ -274,7 +258,7 @@ def manual_match(
             "UPDATE bank_lines SET status = 'matched', payment_id = ? WHERE id = ?",
             (payment_id, line_id),
         )
-        audit(
+        store.audit(
             conn,
             clean_actor,
             "match",
@@ -287,9 +271,9 @@ def manual_match(
 
 def ignore_line(conn: sqlite3.Connection, actor: str, line_id: int) -> dict[str, object]:
     """Mark an unmatched line ignored (fees, own-account transfers)."""
-    clean_actor = require_actor(actor)
-    require_positive(line_id, "line_id")
-    with write_transaction(conn):
+    clean_actor = validate.require_actor(actor)
+    validate.require_positive(line_id, "line_id")
+    with store.write_transaction(conn):
         line = get_bank_line(conn, line_id)
         if line["status"] == "matched":
             raise StateError(
@@ -298,8 +282,15 @@ def ignore_line(conn: sqlite3.Connection, actor: str, line_id: int) -> dict[str,
             )
         if line["status"] == "ignored":
             raise StateError("bank_line_ignored", f"bank line {line_id} is already ignored")
-        conn.execute("UPDATE bank_lines SET status = 'ignored' WHERE id = ?", (line_id,))
-        audit(conn, clean_actor, "ignore", "bank_line", line_id, str(line["amount_cents"]))
+        store.set_status(
+            conn,
+            clean_actor,
+            "bank_lines",
+            line_id,
+            "ignored",
+            action="ignore",
+            detail=str(line["amount_cents"]),
+        )
     return get_bank_line(conn, line_id)
 
 
@@ -309,37 +300,45 @@ def reconciliation_report(conn: sqlite3.Connection) -> dict[str, object]:
     Unmatched credit and debit totals are reported separately as well as
     netted: a net of zero can hide a missing receipt behind a bank fee.
     """
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         "SELECT status, COUNT(*) AS lines, "
         "COALESCE(SUM(amount_cents), 0) AS total_cents, "
         "COALESCE(SUM(CASE WHEN amount_cents > 0 THEN amount_cents END), 0) "
         "AS credit_cents, "
         "COALESCE(SUM(CASE WHEN amount_cents < 0 THEN amount_cents END), 0) "
         "AS debit_cents "
-        "FROM bank_lines GROUP BY status"
-    ).fetchall()
+        "FROM bank_lines GROUP BY status",
+    )
     by_status = {str(row["status"]): row for row in rows}
     statuses = [
         {
             "status": status,
-            "lines": int(by_status[status]["lines"]) if status in by_status else 0,
-            "total_cents": (int(by_status[status]["total_cents"]) if status in by_status else 0),
-            "credit_cents": (int(by_status[status]["credit_cents"]) if status in by_status else 0),
-            "debit_cents": (int(by_status[status]["debit_cents"]) if status in by_status else 0),
+            "lines": store.as_int(by_status[status]["lines"]) if status in by_status else 0,
+            "total_cents": (
+                store.as_int(by_status[status]["total_cents"]) if status in by_status else 0
+            ),
+            "credit_cents": (
+                store.as_int(by_status[status]["credit_cents"]) if status in by_status else 0
+            ),
+            "debit_cents": (
+                store.as_int(by_status[status]["debit_cents"]) if status in by_status else 0
+            ),
         }
         for status in BANK_LINE_STATUSES
     ]
     unmatched = statuses[0]
     matched = statuses[1]
     ignored = statuses[2]
-    payments_row = conn.execute(
+    payments_row = store.fetch_all(
+        conn,
         "SELECT COUNT(*) AS payments, COALESCE(SUM(p.amount_cents), 0) AS total_cents "
         "FROM payments p WHERE NOT EXISTS "
-        "(SELECT 1 FROM bank_lines bl WHERE bl.payment_id = p.id)"
-    ).fetchone()
+        "(SELECT 1 FROM bank_lines bl WHERE bl.payment_id = p.id)",
+    )[0]
     return {
         "statuses": statuses,
-        "total_lines": sum(as_int(entry["lines"]) for entry in statuses),
+        "total_lines": sum(store.as_int(entry["lines"]) for entry in statuses),
         "unmatched_count": unmatched["lines"],
         "unmatched_total_cents": unmatched["total_cents"],
         "unmatched_credit_cents": unmatched["credit_cents"],
@@ -348,6 +347,6 @@ def reconciliation_report(conn: sqlite3.Connection) -> dict[str, object]:
         "matched_total_cents": matched["total_cents"],
         "ignored_count": ignored["lines"],
         "ignored_total_cents": ignored["total_cents"],
-        "unmatched_payments_count": int(payments_row["payments"]),
-        "unmatched_payments_total_cents": int(payments_row["total_cents"]),
+        "unmatched_payments_count": store.as_int(payments_row["payments"]),
+        "unmatched_payments_total_cents": store.as_int(payments_row["total_cents"]),
     }
