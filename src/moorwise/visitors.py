@@ -14,21 +14,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from moorwise import store, validate
 from moorwise.billing import create_invoice
 from moorwise.bookings import occupancy_clashes
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import get_berth
 from moorwise.scheduling import Dimensions, berth_fits
-from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_code,
-    require_interval,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 VISITOR_STATUSES = ("expected", "arrived", "departed", "cancelled")
 
@@ -44,7 +35,9 @@ def _nights(visitor: dict[str, object]) -> int | None:
 def _with_totals(visitor: dict[str, object]) -> dict[str, object]:
     nights = _nights(visitor)
     visitor["nights"] = nights
-    visitor["amount_cents"] = None if nights is None else nights * as_int(visitor["nightly_cents"])
+    visitor["amount_cents"] = (
+        None if nights is None else nights * store.as_int(visitor["nightly_cents"])
+    )
     return visitor
 
 
@@ -62,18 +55,18 @@ def register_visitor(
     nightly_cents: int,
 ) -> dict[str, object]:
     """Register an expected guest vessel; ``arrived_on`` is the planned arrival."""
-    clean_name = require_text(vessel_name, "vessel_name")
-    clean_reg = require_code(registration, "registration")
-    clean_owner = require_text(owner_name, "owner_name")
+    clean_name = validate.require_text(vessel_name, "vessel_name")
+    clean_reg = validate.require_code(registration, "registration")
+    clean_owner = validate.require_text(owner_name, "owner_name")
     for field, value in (
         ("length_cm", length_cm),
         ("beam_cm", beam_cm),
         ("draft_cm", draft_cm),
     ):
-        require_positive(value, field)
-    require_non_negative(nightly_cents, "nightly_cents")
-    arrival = parse_date(arrived_on, "arrived_on")
-    with write_transaction(conn):
+        validate.require_positive(value, field)
+    validate.require_non_negative(nightly_cents, "nightly_cents")
+    arrival = validate.parse_date(arrived_on, "arrived_on")
+    with store.write_transaction(conn):
         clash = conn.execute(
             "SELECT id, status FROM visitors WHERE registration = ? "
             "AND status IN ('expected', 'arrived') LIMIT 1",
@@ -85,7 +78,8 @@ def register_visitor(
                 f"registration {clean_reg} is already {clash['status']} "
                 f"as visitor {clash['id']}",
             )
-        cur = conn.execute(
+        visitor_id = store.insert_row(
+            conn,
             "INSERT INTO visitors (vessel_name, registration, owner_name, "
             "length_cm, beam_cm, draft_cm, arrived_on, departed_on, berth_id, "
             "nightly_cents, status, invoiced_invoice_id, created_at) "
@@ -99,11 +93,10 @@ def register_visitor(
                 draft_cm,
                 arrival.isoformat(),
                 nightly_cents,
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        visitor_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "register",
@@ -115,12 +108,12 @@ def register_visitor(
 
 
 def get_visitor(conn: sqlite3.Connection, visitor_id: int) -> dict[str, object]:
-    require_positive(visitor_id, "visitor_id")
-    found = fetch_one(
+    found = store.fetch_by_id(
         conn,
         "SELECT v.*, b.code AS berth_code FROM visitors v "
         "LEFT JOIN berths b ON b.id = v.berth_id WHERE v.id = ?",
         visitor_id,
+        "visitor_id",
         "visitor",
     )
     return _with_totals(found)
@@ -129,16 +122,15 @@ def get_visitor(conn: sqlite3.Connection, visitor_id: int) -> dict[str, object]:
 def list_visitors(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", VISITOR_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", VISITOR_STATUSES))
+    rows = store.fetch_all(
+        conn,
         "SELECT v.*, b.code AS berth_code FROM visitors v "
         "LEFT JOIN berths b ON b.id = v.berth_id "
         "WHERE (? = '' OR v.status = ?) ORDER BY v.arrived_on, v.id LIMIT ?",
         (status, status, limit),
-    ).fetchall()
-    return [_with_totals(row) for row in rows_to_dicts(rows)]
+    )
+    return [_with_totals(row) for row in rows]
 
 
 def assign_berth(
@@ -155,30 +147,26 @@ def assign_berth(
     departure is recorded by :func:`depart`. Reassignment while expected or
     arrived is allowed and re-checks fit and occupancy from scratch.
     """
-    departure = parse_date(departs_on, "departs_on")
-    with write_transaction(conn):
+    departure = validate.parse_date(departs_on, "departs_on")
+    with store.write_transaction(conn):
         visitor = get_visitor(conn, visitor_id)
-        if visitor["status"] not in ("expected", "arrived"):
-            raise StateError(
-                "visitor_not_assignable",
-                f"visitor {visitor_id} is {visitor['status']}; "
-                "only expected or arrived visitors can be assigned a berth",
-            )
+        store.require_state(
+            visitor, ("expected", "arrived"), "visitor_not_assignable", "visitor", visitor_id
+        )
         arrival = date.fromisoformat(str(visitor["arrived_on"]))
-        require_interval(arrival, departure, start_field="arrived_on")
+        validate.require_interval(arrival, departure, start_field="arrived_on")
         berth = get_berth(conn, berth_id)
-        if berth["status"] != "available":
-            raise StateError("berth_not_available", f"berth {berth['code']} is {berth['status']}")
+        store.require_state(berth, "available", "berth_not_available", "berth", berth["code"])
         result = berth_fits(
             Dimensions(
-                length_cm=as_int(visitor["length_cm"]),
-                beam_cm=as_int(visitor["beam_cm"]),
-                draft_cm=as_int(visitor["draft_cm"]),
+                length_cm=store.as_int(visitor["length_cm"]),
+                beam_cm=store.as_int(visitor["beam_cm"]),
+                draft_cm=store.as_int(visitor["draft_cm"]),
             ),
             Dimensions(
-                length_cm=as_int(berth["length_cm"]),
-                beam_cm=as_int(berth["beam_cm"]),
-                draft_cm=as_int(berth["draft_cm"]),
+                length_cm=store.as_int(berth["length_cm"]),
+                beam_cm=store.as_int(berth["beam_cm"]),
+                draft_cm=store.as_int(berth["draft_cm"]),
             ),
         )
         if not result.fits:
@@ -190,13 +178,14 @@ def assign_berth(
         clashes = occupancy_clashes(conn, berth_id, arrival, departure)
         # Other guests hold their berth from arrival until they depart, so
         # any expected/arrived guest arriving before this one leaves clashes.
-        guests = conn.execute(
+        guests = store.fetch_all(
+            conn,
             "SELECT id, vessel_name, arrived_on FROM visitors "
             "WHERE berth_id = ? AND id != ? "
             "AND status IN ('expected', 'arrived') AND arrived_on < ? "
             "ORDER BY arrived_on, id",
             (berth_id, visitor_id, departure.isoformat()),
-        ).fetchall()
+        )
         clashes += [
             f"visitor {g['id']} {g['vessel_name']} (from {g['arrived_on']})" for g in guests
         ]
@@ -206,7 +195,7 @@ def assign_berth(
                 f"berth {berth['code']} is already promised: " + "; ".join(clashes),
             )
         conn.execute("UPDATE visitors SET berth_id = ? WHERE id = ?", (berth_id, visitor_id))
-        audit(
+        store.audit(
             conn,
             actor,
             "assign",
@@ -221,20 +210,18 @@ def arrive(
     conn: sqlite3.Connection, actor: str, visitor_id: int, arrived_on: str = ""
 ) -> dict[str, object]:
     """Check an expected visitor in, optionally correcting the arrival date."""
-    actual = parse_date(arrived_on, "arrived_on") if arrived_on else None
-    with write_transaction(conn):
+    actual = validate.parse_date(arrived_on, "arrived_on") if arrived_on else None
+    with store.write_transaction(conn):
         visitor = get_visitor(conn, visitor_id)
-        if visitor["status"] != "expected":
-            raise StateError(
-                "invalid_visitor_transition",
-                f"visitor {visitor_id} is {visitor['status']}; cannot arrive",
-            )
+        store.require_state(
+            visitor, "expected", "invalid_visitor_transition", "visitor", visitor_id, "arrived"
+        )
         when = actual or date.fromisoformat(str(visitor["arrived_on"]))
         conn.execute(
             "UPDATE visitors SET status = 'arrived', arrived_on = ? WHERE id = ?",
             (when.isoformat(), visitor_id),
         )
-        audit(conn, actor, "arrive", "visitor", visitor_id, when.isoformat())
+        store.audit(conn, actor, "arrive", "visitor", visitor_id, when.isoformat())
     return get_visitor(conn, visitor_id)
 
 
@@ -242,23 +229,21 @@ def depart(
     conn: sqlite3.Connection, actor: str, visitor_id: int, departed_on: str
 ) -> dict[str, object]:
     """Check an arrived visitor out; nights and amount due are computed."""
-    departure = parse_date(departed_on, "departed_on")
-    with write_transaction(conn):
+    departure = validate.parse_date(departed_on, "departed_on")
+    with store.write_transaction(conn):
         visitor = get_visitor(conn, visitor_id)
-        if visitor["status"] != "arrived":
-            raise StateError(
-                "invalid_visitor_transition",
-                f"visitor {visitor_id} is {visitor['status']}; cannot depart",
-            )
+        store.require_state(
+            visitor, "arrived", "invalid_visitor_transition", "visitor", visitor_id, "departed"
+        )
         arrival = date.fromisoformat(str(visitor["arrived_on"]))
-        require_interval(arrival, departure, start_field="arrived_on")
+        validate.require_interval(arrival, departure, start_field="arrived_on")
         conn.execute(
             "UPDATE visitors SET status = 'departed', departed_on = ? WHERE id = ?",
             (departure.isoformat(), visitor_id),
         )
         nights = (departure - arrival).days
-        amount = nights * as_int(visitor["nightly_cents"])
-        audit(
+        amount = nights * store.as_int(visitor["nightly_cents"])
+        store.audit(
             conn,
             actor,
             "depart",
@@ -270,15 +255,14 @@ def depart(
 
 
 def cancel_visitor(conn: sqlite3.Connection, actor: str, visitor_id: int) -> dict[str, object]:
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         visitor = get_visitor(conn, visitor_id)
-        if visitor["status"] != "expected":
-            raise StateError(
-                "invalid_visitor_transition",
-                f"visitor {visitor_id} is {visitor['status']}; cannot cancel",
-            )
-        conn.execute("UPDATE visitors SET status = 'cancelled' WHERE id = ?", (visitor_id,))
-        audit(conn, actor, "cancel", "visitor", visitor_id)
+        store.require_state(
+            visitor, "expected", "invalid_visitor_transition", "visitor", visitor_id, "cancelled"
+        )
+        store.set_status(
+            conn, actor, "visitors", visitor_id, "cancelled", action="cancel", detail=""
+        )
     return get_visitor(conn, visitor_id)
 
 
@@ -291,25 +275,15 @@ def invoice_visitor(
     due_date: str,
 ) -> dict[str, object]:
     """Invoice a departed visitor once: nights x nightly rate, as a draft."""
-    parse_date(due_date, "due_date")
-    with write_transaction(conn):
+    validate.parse_date(due_date, "due_date")
+    with store.write_transaction(conn):
         visitor = get_visitor(conn, visitor_id)
-        if visitor["status"] != "departed":
-            raise StateError(
-                "visitor_not_departed",
-                f"visitor {visitor_id} is {visitor['status']}; "
-                "only departed visitors can be invoiced",
-            )
-        if visitor["invoiced_invoice_id"] is not None:
-            raise StateError(
-                "visitor_already_invoiced",
-                f"visitor {visitor_id} was already invoiced on "
-                f"invoice {visitor['invoiced_invoice_id']}",
-            )
+        store.require_state(visitor, "departed", "visitor_not_departed", "visitor", visitor_id)
+        store.require_not_invoiced(visitor, "visitor_already_invoiced", "visitor", visitor_id)
         nights = _nights(visitor)
         if nights is None:  # departed status guarantees departed_on; stay loud
             raise StateError("visitor_not_departed", f"visitor {visitor_id} has no departure date")
-        if as_int(visitor["nightly_cents"]) == 0:
+        if store.as_int(visitor["nightly_cents"]) == 0:
             raise StateError(
                 "no_visitor_charge",
                 f"visitor {visitor_id} stayed at a zero nightly rate; "
@@ -326,16 +300,16 @@ def invoice_visitor(
                     f"({visitor['registration']}) "
                     f"{visitor['arrived_on']} to {visitor['departed_on']}",
                     nights,
-                    as_int(visitor["nightly_cents"]),
+                    store.as_int(visitor["nightly_cents"]),
                 )
             ],
         )
-        invoice_id = as_int(invoice["id"])
+        invoice_id = store.as_int(invoice["id"])
         conn.execute(
             "UPDATE visitors SET invoiced_invoice_id = ? WHERE id = ?",
             (invoice_id, visitor_id),
         )
-        audit(
+        store.audit(
             conn,
             actor,
             "invoice",
@@ -348,27 +322,24 @@ def invoice_visitor(
 
 def visitors_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Arrivals by month, invoiced guest revenue, and who is in port now."""
-    arrivals = conn.execute(
+    arrivals = store.fetch_all(
+        conn,
         "SELECT substr(arrived_on, 1, 7) AS month, COUNT(*) AS arrivals "
         "FROM visitors WHERE status IN ('arrived', 'departed') "
-        "GROUP BY month ORDER BY month"
-    ).fetchall()
-    revenue = int(
-        conn.execute(
-            "SELECT COALESCE(SUM(l.quantity * l.unit_cents), 0) "
-            "FROM visitors v JOIN invoice_lines l "
-            "ON l.invoice_id = v.invoiced_invoice_id"
-        ).fetchone()[0]
+        "GROUP BY month ORDER BY month",
     )
-    counts = {
-        str(row["status"]): int(row["n"])
-        for row in conn.execute(
-            "SELECT status, COUNT(*) AS n FROM visitors GROUP BY status"
-        ).fetchall()
-    }
+    revenue = store.fetch_count(
+        conn,
+        "SELECT COALESCE(SUM(l.quantity * l.unit_cents), 0) "
+        "FROM visitors v JOIN invoice_lines l "
+        "ON l.invoice_id = v.invoiced_invoice_id",
+    )
+    counts = store.grouped_counts(
+        conn, "SELECT status, COUNT(*) FROM visitors GROUP BY status", VISITOR_STATUSES
+    )
     return {
         "arrivals_by_month": [
-            {"month": row["month"], "arrivals": int(row["arrivals"])} for row in arrivals
+            {"month": row["month"], "arrivals": store.as_int(row["arrivals"])} for row in arrivals
         ],
         "invoiced_revenue_cents": revenue,
         "in_port": counts.get("arrived", 0),

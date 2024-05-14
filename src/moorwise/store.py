@@ -261,6 +261,9 @@ _UNIQUE_TABLES = {
     "access_keys",
     "membership_tiers",
     "waste_containers",
+    "tender_spots",
+    "parking_zones",
+    "staff",
 }
 _STATUS_TABLES = {
     "access_passes",
@@ -295,6 +298,18 @@ _STATUS_TABLES = {
     "storm_events",
     "sublets",
     "waste_containers",
+    "tender_spots",
+    "tender_assignments",
+    "visitors",
+    "parking_zones",
+    "parking_permits",
+    "claims",
+    "comms",
+    "quotes",
+    "surveys",
+    "inspections",
+    "staff",
+    "shifts",
 }
 _INVOICED_TABLES = {
     "event_bookings",
@@ -304,6 +319,7 @@ _INVOICED_TABLES = {
     "regatta_entries",
     "service_bookings",
     "charter_bookings",
+    "parking_permits",
 }
 
 
@@ -320,7 +336,7 @@ def require_unique(
     conn: sqlite3.Connection, table: str, column: str, value: object, code: str
 ) -> None:
     """Refuse with ``code`` when ``table.column`` already holds ``value``."""
-    if table not in _UNIQUE_TABLES or column not in {"code", "name"}:
+    if table not in _UNIQUE_TABLES or column not in {"code", "name", "email"}:
         raise EnvironmentProblem("unknown_table", f"no unique check for {table}.{column}")
     query = f"SELECT id FROM {table} WHERE {column} = ?"  # noqa: S608
     if fetch_first(conn, query, (value,)) is not None:

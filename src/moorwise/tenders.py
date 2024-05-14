@@ -14,27 +14,11 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from moorwise import store, validate
 from moorwise.billing import create_invoice
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.lockers import add_months, whole_months
 from moorwise.registry import get_customer
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_code,
-    require_interval,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 SPOT_STATUSES = ("available", "maintenance", "closed")
 ASSIGNMENT_STATUSES = ("active", "ended", "cancelled")
@@ -49,31 +33,24 @@ def create_spot(
     max_length_cm: int,
     monthly_cents: int,
 ) -> dict[str, object]:
-    clean_code = require_code(code, "code")
-    require_positive(max_length_cm, "max_length_cm")
-    require_non_negative(monthly_cents, "monthly_cents")
-    with write_transaction(conn):
-        clash = conn.execute("SELECT id FROM tender_spots WHERE code = ?", (clean_code,)).fetchone()
-        if clash:
-            raise ConflictError(
-                "duplicate_tender_spot_code", f"a tender spot already uses code {clean_code}"
-            )
-        cur = conn.execute(
+    clean_code = validate.require_code(code, "code")
+    validate.require_positive(max_length_cm, "max_length_cm")
+    validate.require_non_negative(monthly_cents, "monthly_cents")
+    with store.write_transaction(conn):
+        store.require_unique(conn, "tender_spots", "code", clean_code, "duplicate_tender_spot_code")
+        spot_id = store.insert_row(
+            conn,
             "INSERT INTO tender_spots (code, max_length_cm, monthly_cents, status, "
             "created_at) VALUES (?, ?, ?, 'available', ?)",
-            (clean_code, max_length_cm, monthly_cents, utc_now()),
+            (clean_code, max_length_cm, monthly_cents, store.utc_now()),
         )
-        spot_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "create", "tender_spot", spot_id, clean_code)
+        store.audit(conn, actor, "create", "tender_spot", spot_id, clean_code)
     return get_spot(conn, spot_id)
 
 
 def get_spot(conn: sqlite3.Connection, spot_id: int) -> dict[str, object]:
-    return fetch_one(
-        conn,
-        "SELECT * FROM tender_spots WHERE id = ?",
-        require_positive(spot_id, "spot_id"),
-        "tender_spot",
+    return store.fetch_by_id(
+        conn, "SELECT * FROM tender_spots WHERE id = ?", spot_id, "spot_id", "tender_spot"
     )
 
 
@@ -83,14 +60,12 @@ def list_spots(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", SPOT_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", SPOT_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT * FROM tender_spots WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?",
         (status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def set_spot_status(
@@ -100,24 +75,22 @@ def set_spot_status(
     status: str,
     today: date | None = None,
 ) -> dict[str, object]:
-    require_choice(status, "status", SPOT_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(status, "status", SPOT_STATUSES)
+    with store.write_transaction(conn):
         get_spot(conn, spot_id)
         if status != "available":
-            active = int(
-                conn.execute(
-                    "SELECT COUNT(*) FROM tender_assignments WHERE spot_id = ? "
-                    "AND status = 'active' AND ends_on > ?",
-                    (spot_id, (today or date.today()).isoformat()),
-                ).fetchone()[0]
+            active = store.fetch_count(
+                conn,
+                "SELECT COUNT(*) FROM tender_assignments WHERE spot_id = ? "
+                "AND status = 'active' AND ends_on > ?",
+                (spot_id, (today or date.today()).isoformat()),
             )
             if active:
                 raise StateError(
                     "tender_spot_has_active_assignments",
                     f"tender spot {spot_id} has {active} current/future assignment(s)",
                 )
-        conn.execute("UPDATE tender_spots SET status = ? WHERE id = ?", (status, spot_id))
-        audit(conn, actor, "status", "tender_spot", spot_id, status)
+        store.set_status(conn, actor, "tender_spots", spot_id, status)
     return get_spot(conn, spot_id)
 
 
@@ -132,46 +105,37 @@ def assign_tender(
     starts_on: str,
     ends_on: str,
 ) -> dict[str, object]:
-    clean_name = require_text(tender_name, "tender_name", max_length=120)
-    require_positive(length_cm, "length_cm")
-    start = parse_date(starts_on, "starts_on")
-    end = parse_date(ends_on, "ends_on")
-    require_interval(start, end, start_field="starts_on")
-    with write_transaction(conn):
+    clean_name = validate.require_text(tender_name, "tender_name", max_length=120)
+    validate.require_positive(length_cm, "length_cm")
+    start = validate.parse_date(starts_on, "starts_on")
+    end = validate.parse_date(ends_on, "ends_on")
+    validate.require_interval(start, end, start_field="starts_on")
+    with store.write_transaction(conn):
         spot = get_spot(conn, spot_id)
         customer = get_customer(conn, customer_id)
-        if customer["status"] != "active":
-            raise StateError(
-                "customer_not_active",
-                f"customer {customer_id} is {customer['status']}",
-            )
-        if spot["status"] != "available":
-            raise StateError(
-                "tender_spot_not_available",
-                f"tender spot {spot['code']} is {spot['status']}",
-            )
-        if length_cm > as_int(spot["max_length_cm"]):
+        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_state(
+            spot, "available", "tender_spot_not_available", "tender spot", spot["code"]
+        )
+        if length_cm > store.as_int(spot["max_length_cm"]):
             raise ValidationError(
                 "tender_too_long",
                 f"tender is {length_cm}cm; spot {spot['code']} "
                 f"takes at most {spot['max_length_cm']}cm",
             )
-        clash = conn.execute(
+        store.require_no_clash(
+            conn,
             "SELECT id FROM tender_assignments WHERE spot_id = ? "
             "AND status = 'active' AND starts_on < ? AND ? < ends_on",
             (spot_id, end.isoformat(), start.isoformat()),
-        ).fetchone()
-        if clash:
-            raise ConflictError(
-                "tender_spot_occupied",
-                f"tender spot {spot['code']} is already assigned in that window",
-            )
-        held = int(
-            conn.execute(
-                "SELECT COUNT(*) FROM tender_assignments WHERE customer_id = ? "
-                "AND status = 'active' AND starts_on < ? AND ? < ends_on",
-                (customer_id, end.isoformat(), start.isoformat()),
-            ).fetchone()[0]
+            "tender_spot_occupied",
+            f"tender spot {spot['code']} is already assigned in that window",
+        )
+        held = store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM tender_assignments WHERE customer_id = ? "
+            "AND status = 'active' AND starts_on < ? AND ? < ends_on",
+            (customer_id, end.isoformat(), start.isoformat()),
         )
         if held >= MAX_ACTIVE_TENDERS_PER_CUSTOMER:
             raise ConflictError(
@@ -179,7 +143,8 @@ def assign_tender(
                 f"customer {customer_id} already holds {held} tenders in that window; "
                 f"the limit is {MAX_ACTIVE_TENDERS_PER_CUSTOMER}",
             )
-        cur = conn.execute(
+        assignment_id = store.insert_row(
+            conn,
             "INSERT INTO tender_assignments (spot_id, customer_id, tender_name, "
             "length_cm, starts_on, ends_on, status, monthly_cents, "
             "invoiced_months, created_at) "
@@ -191,12 +156,11 @@ def assign_tender(
                 length_cm,
                 start.isoformat(),
                 end.isoformat(),
-                as_int(spot["monthly_cents"]),
-                utc_now(),
+                store.as_int(spot["monthly_cents"]),
+                store.utc_now(),
             ),
         )
-        assignment_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "assign",
@@ -208,13 +172,14 @@ def assign_tender(
 
 
 def get_assignment(conn: sqlite3.Connection, assignment_id: int) -> dict[str, object]:
-    return fetch_one(
+    return store.fetch_by_id(
         conn,
         "SELECT a.*, s.code AS spot_code, c.name AS customer_name "
         "FROM tender_assignments a "
         "JOIN tender_spots s ON s.id = a.spot_id "
         "JOIN customers c ON c.id = a.customer_id WHERE a.id = ?",
-        require_positive(assignment_id, "assignment_id"),
+        assignment_id,
+        "assignment_id",
         "tender_assignment",
     )
 
@@ -227,10 +192,9 @@ def list_assignments(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", ASSIGNMENT_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", ASSIGNMENT_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT a.*, s.code AS spot_code, c.name AS customer_name "
         "FROM tender_assignments a "
         "JOIN tender_spots s ON s.id = a.spot_id "
@@ -238,25 +202,25 @@ def list_assignments(
         "WHERE (? = 0 OR a.spot_id = ?) AND (? = 0 OR a.customer_id = ?) "
         "AND (? = '' OR a.status = ?) ORDER BY a.starts_on, a.id LIMIT ?",
         (spot_id, spot_id, customer_id, customer_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def _transition_assignment(
     conn: sqlite3.Connection, actor: str, assignment_id: int, target: str
 ) -> dict[str, object]:
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         current = get_assignment(conn, assignment_id)
-        if current["status"] != "active":
-            raise StateError(
-                "invalid_assignment_transition",
-                f"assignment {assignment_id} is {current['status']}; "
-                f"only active assignments can become {target}",
-            )
-        conn.execute(
-            "UPDATE tender_assignments SET status = ? WHERE id = ?", (target, assignment_id)
+        store.require_state(
+            current,
+            "active",
+            "invalid_assignment_transition",
+            "assignment",
+            assignment_id,
+            target,
         )
-        audit(conn, actor, target, "tender_assignment", assignment_id)
+        store.set_status(
+            conn, actor, "tender_assignments", assignment_id, target, action=target, detail=""
+        )
     return get_assignment(conn, assignment_id)
 
 
@@ -279,15 +243,15 @@ def invoice_assignment_months(
     due_date: str,
 ) -> dict[str, object]:
     """Invoice the next ``months`` whole months not yet billed on an assignment."""
-    require_positive(months, "months")
-    parse_date(due_date, "due_date")
-    with write_transaction(conn):
+    validate.require_positive(months, "months")
+    validate.parse_date(due_date, "due_date")
+    with store.write_transaction(conn):
         assignment = get_assignment(conn, assignment_id)
         if assignment["status"] == "cancelled":
             raise StateError("assignment_cancelled", f"assignment {assignment_id} is cancelled")
-        start = parse_date(str(assignment["starts_on"]), "starts_on")
-        end = parse_date(str(assignment["ends_on"]), "ends_on")
-        already = as_int(assignment["invoiced_months"])
+        start = validate.parse_date(str(assignment["starts_on"]), "starts_on")
+        end = validate.parse_date(str(assignment["ends_on"]), "ends_on")
+        already = store.as_int(assignment["invoiced_months"])
         available = whole_months(start, end)
         if already + months > available:
             raise StateError(
@@ -300,7 +264,7 @@ def invoice_assignment_months(
         invoice = create_invoice(
             conn,
             actor,
-            customer_id=as_int(assignment["customer_id"]),
+            customer_id=store.as_int(assignment["customer_id"]),
             due_date=due_date,
             lines=[
                 (
@@ -308,7 +272,7 @@ def invoice_assignment_months(
                     f"({assignment['tender_name']}) "
                     f"{period_start.isoformat()}..{period_end.isoformat()}",
                     months,
-                    as_int(assignment["monthly_cents"]),
+                    store.as_int(assignment["monthly_cents"]),
                 )
             ],
         )
@@ -316,7 +280,9 @@ def invoice_assignment_months(
             "UPDATE tender_assignments SET invoiced_months = ? WHERE id = ?",
             (already + months, assignment_id),
         )
-        audit(conn, actor, "invoice", "tender_assignment", assignment_id, f"{months} month(s)")
+        store.audit(
+            conn, actor, "invoice", "tender_assignment", assignment_id, f"{months} month(s)"
+        )
     return invoice
 
 
