@@ -15,20 +15,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
+from moorwise import store, validate
 from moorwise.bookings import DEPOSIT_PERCENT, check_bookable, check_fit, require_free
 from moorwise.errors import StateError, ValidationError
 from moorwise.pricing import deposit_due, discount_percent
 from moorwise.registry import get_berth, get_customer, get_vessel
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
 from moorwise.tariffs import seasonal_quote
-from moorwise.validate import parse_date, require_choice, require_interval, require_positive
 
 QUOTE_STATUSES = ("open", "accepted", "expired", "converted")
 DEFAULT_VALID_DAYS = 14
@@ -46,8 +38,7 @@ _SELECT = (
 
 
 def _get(conn: sqlite3.Connection, quote_id: int) -> dict[str, object]:
-    require_positive(quote_id, "quote_id")
-    return fetch_one(conn, _SELECT + "WHERE q.id = ?", quote_id, "quote")
+    return store.fetch_by_id(conn, _SELECT + "WHERE q.id = ?", quote_id, "quote_id", "quote")
 
 
 def create_quote(
@@ -69,35 +60,35 @@ def create_quote(
     standard nightly rate applies, so the plain-rate case needs no
     special path.
     """
-    require_positive(vessel_length_cm, "vessel_length_cm")
+    validate.require_positive(vessel_length_cm, "vessel_length_cm")
     if isinstance(valid_days, bool) or not 1 <= valid_days <= MAX_VALID_DAYS:
         raise ValidationError(
             "invalid_valid_days",
             f"valid_days must be between 1 and {MAX_VALID_DAYS}, got {valid_days!r}",
         )
-    start = parse_date(starts_on, "starts_on")
-    end = parse_date(ends_on, "ends_on")
-    require_interval(start, end, start_field="starts_on")
+    start = validate.parse_date(starts_on, "starts_on")
+    end = validate.parse_date(ends_on, "ends_on")
+    validate.require_interval(start, end, start_field="starts_on")
     issued = today if today is not None else date.today()
     expires = issued + timedelta(days=valid_days)
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         berth = get_berth(conn, berth_id)
         if customer_id is not None:
             get_customer(conn, customer_id)
-        if berth["status"] != "available":
-            raise StateError("berth_not_available", f"berth {berth['code']} is {berth['status']}")
-        if vessel_length_cm + LENGTH_CLEARANCE_CM > as_int(berth["length_cm"]):
+        store.require_state(berth, "available", "berth_not_available", "berth", berth["code"])
+        if vessel_length_cm + LENGTH_CLEARANCE_CM > store.as_int(berth["length_cm"]):
             raise ValidationError(
                 "vessel_does_not_fit",
                 f"vessel length {vessel_length_cm}cm plus {LENGTH_CLEARANCE_CM}cm "
                 f"clearance exceeds berth {berth['code']} length {berth['length_cm']}cm",
             )
-        nightly = as_int(berth["nightly_cents"])
+        nightly = store.as_int(berth["nightly_cents"])
         priced = seasonal_quote(conn, nightly_cents=nightly, start=start, end=end)
-        total = as_int(priced["total_cents"])
+        total = store.as_int(priced["total_cents"])
         discount_bp = discount_percent((end - start).days) * 100
         deposit = deposit_due(total, DEPOSIT_PERCENT)
-        cur = conn.execute(
+        quote_id = store.insert_row(
+            conn,
             "INSERT INTO quotes (customer_id, berth_id, vessel_length_cm, "
             "starts_on, ends_on, nightly_cents, discount_bp, total_cents, "
             "deposit_cents, status, expires_on, created_at) "
@@ -113,11 +104,10 @@ def create_quote(
                 total,
                 deposit,
                 expires.isoformat(),
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        quote_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "create",
@@ -141,27 +131,17 @@ def list_quotes(
     customer_id: int = 0,
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    clauses: list[str] = []
-    params: list[object] = []
-    if status:
-        require_choice(status, "status", QUOTE_STATUSES)
-        clauses.append("q.status = ?")
-        params.append(status)
+    store.require_list_options(limit, (status, "status", QUOTE_STATUSES))
     if berth_id:
-        require_positive(berth_id, "berth_id")
-        clauses.append("q.berth_id = ?")
-        params.append(berth_id)
+        validate.require_positive(berth_id, "berth_id")
     if customer_id:
-        require_positive(customer_id, "customer_id")
-        clauses.append("q.customer_id = ?")
-        params.append(customer_id)
-    where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
-    rows = conn.execute(
-        _SELECT + where + "ORDER BY q.starts_on, q.id LIMIT ?",
-        (*params, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+        validate.require_positive(customer_id, "customer_id")
+    return store.fetch_all(
+        conn,
+        _SELECT + "WHERE (? = '' OR q.status = ?) AND (? = 0 OR q.berth_id = ?) "
+        "AND (? = 0 OR q.customer_id = ?) ORDER BY q.starts_on, q.id LIMIT ?",
+        (status, status, berth_id, berth_id, customer_id, customer_id, limit),
+    )
 
 
 def accept_quote(
@@ -172,22 +152,19 @@ def accept_quote(
     today: date | None = None,
 ) -> dict[str, object]:
     """Accept an open quote on or before its expiry date."""
-    require_positive(quote_id, "quote_id")
+    validate.require_positive(quote_id, "quote_id")
     day = today if today is not None else date.today()
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         quote = _get(conn, quote_id)
-        if quote["status"] != "open":
-            raise StateError(
-                "invalid_quote_transition",
-                f"quote {quote_id} is {quote['status']}, only open quotes can be accepted",
-            )
+        store.require_state(
+            quote, "open", "invalid_quote_transition", "quote", quote_id, "accepted"
+        )
         if day.isoformat() > str(quote["expires_on"]):
             raise StateError(
                 "quote_expired",
                 f"quote {quote_id} expired on {quote['expires_on']}",
             )
-        conn.execute("UPDATE quotes SET status = 'accepted' WHERE id = ?", (quote_id,))
-        audit(conn, actor, "accept", "quote", quote_id)
+        store.set_status(conn, actor, "quotes", quote_id, "accepted", action="accept", detail="")
     return _get(conn, quote_id)
 
 
@@ -204,16 +181,16 @@ def expire_quotes(
     """
     day = today if today is not None else date.today()
     expired: list[dict[str, object]] = []
-    with write_transaction(conn):
-        rows = conn.execute(
+    with store.write_transaction(conn):
+        rows = store.fetch_all(
+            conn,
             "SELECT id FROM quotes WHERE status = 'open' AND expires_on < ? "
             "ORDER BY expires_on, id",
             (day.isoformat(),),
-        ).fetchall()
+        )
         for row in rows:
-            quote_id = as_int(row[0])
-            conn.execute("UPDATE quotes SET status = 'expired' WHERE id = ?", (quote_id,))
-            audit(conn, actor, "expire", "quote", quote_id)
+            quote_id = store.as_int(row["id"])
+            store.set_status(conn, actor, "quotes", quote_id, "expired", action="expire", detail="")
             expired.append(_get(conn, quote_id))
     return expired
 
@@ -231,48 +208,44 @@ def convert_quote(
     active, insurance, fit, berth free); only the price is taken from
     the quote instead of being recomputed.
     """
-    require_positive(quote_id, "quote_id")
-    with write_transaction(conn):
+    validate.require_positive(quote_id, "quote_id")
+    with store.write_transaction(conn):
         quote = _get(conn, quote_id)
-        if quote["status"] != "accepted":
-            raise StateError(
-                "quote_not_accepted",
-                f"quote {quote_id} is {quote['status']}, only accepted quotes convert",
-            )
+        store.require_state(quote, "accepted", "quote_not_accepted", "quote", quote_id)
         vessel = get_vessel(conn, vessel_id)
-        if quote["customer_id"] is not None and as_int(vessel["customer_id"]) != as_int(
+        if quote["customer_id"] is not None and store.as_int(vessel["customer_id"]) != store.as_int(
             quote["customer_id"]
         ):
             raise ValidationError(
                 "quote_customer_mismatch",
                 f"vessel {vessel_id} does not belong to quote customer " f"{quote['customer_id']}",
             )
-        berth = get_berth(conn, as_int(quote["berth_id"]))
-        start = parse_date(str(quote["starts_on"]), "starts_on")
-        end = parse_date(str(quote["ends_on"]), "ends_on")
+        berth = get_berth(conn, store.as_int(quote["berth_id"]))
+        start = validate.parse_date(str(quote["starts_on"]), "starts_on")
+        end = validate.parse_date(str(quote["ends_on"]), "ends_on")
         check_bookable(vessel, berth, end)
         check_fit(vessel, berth)
         require_free(conn, berth, start, end)
-        cur = conn.execute(
+        reservation_id = store.insert_row(
+            conn,
             "INSERT INTO reservations (vessel_id, berth_id, start_date, end_date, "
             "status, quoted_cents, deposit_cents, created_at) "
             "VALUES (?, ?, ?, ?, 'booked', ?, ?, ?)",
             (
                 vessel_id,
-                as_int(quote["berth_id"]),
+                store.as_int(quote["berth_id"]),
                 start.isoformat(),
                 end.isoformat(),
-                as_int(quote["total_cents"]),
-                as_int(quote["deposit_cents"]),
-                utc_now(),
+                store.as_int(quote["total_cents"]),
+                store.as_int(quote["deposit_cents"]),
+                store.utc_now(),
             ),
         )
-        reservation_id = int(cur.lastrowid or 0)
         conn.execute(
             "UPDATE quotes SET status = 'converted', reservation_id = ? WHERE id = ?",
             (reservation_id, quote_id),
         )
-        audit(
+        store.audit(
             conn,
             actor,
             "convert",
@@ -292,24 +265,28 @@ def quotes_report(conn: sqlite3.Connection) -> dict[str, object]:
     """
     by_status = {status: 0 for status in QUOTE_STATUSES}
     totals = {status: 0 for status in QUOTE_STATUSES}
-    for row in conn.execute(
-        "SELECT status, COUNT(*), COALESCE(SUM(total_cents), 0) " "FROM quotes GROUP BY status"
+    for row in store.fetch_all(
+        conn,
+        "SELECT status, COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS cents "
+        "FROM quotes GROUP BY status",
     ):
-        by_status[str(row[0])] = as_int(row[1])
-        totals[str(row[0])] = as_int(row[2])
+        by_status[str(row["status"])] = store.as_int(row["n"])
+        totals[str(row["status"])] = store.as_int(row["cents"])
     total_quotes = sum(by_status.values())
     converted = by_status["converted"]
     by_month = [
         {
-            "month": str(row[0]),
-            "quotes": as_int(row[1]),
-            "total_cents": as_int(row[2]),
-            "converted": as_int(row[3]),
+            "month": str(row["month"]),
+            "quotes": store.as_int(row["quotes"]),
+            "total_cents": store.as_int(row["total_cents"]),
+            "converted": store.as_int(row["converted"]),
         }
-        for row in conn.execute(
-            "SELECT substr(starts_on, 1, 7), COUNT(*), SUM(total_cents), "
-            "SUM(status = 'converted') FROM quotes "
-            "GROUP BY substr(starts_on, 1, 7) ORDER BY 1"
+        for row in store.fetch_all(
+            conn,
+            "SELECT substr(starts_on, 1, 7) AS month, COUNT(*) AS quotes, "
+            "SUM(total_cents) AS total_cents, "
+            "SUM(status = 'converted') AS converted FROM quotes "
+            "GROUP BY substr(starts_on, 1, 7) ORDER BY 1",
         )
     ]
     return {

@@ -19,9 +19,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
+from moorwise import store, validate
 from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import parse_date, require_choice, require_positive, require_text
 
 AREAS = ("dock", "fuel", "yard", "electrical", "fire", "water")
 STATUSES = ("scheduled", "passed", "failed")
@@ -31,20 +30,21 @@ RESULTS = ("pass", "fail", "na")
 def _require_int(value: int, field: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         raise ValidationError("not_an_integer", f"{field} must be an integer")
-    return require_positive(value, field)
+    return validate.require_positive(value, field)
 
 
-def _item_dict(row: sqlite3.Row) -> dict[str, object]:
+def _item_dict(row: dict[str, object]) -> dict[str, object]:
     item = dict(row)
     item["resolved"] = bool(item["resolved"])
     return item
 
 
 def _items(conn: sqlite3.Connection, inspection_id: int) -> list[dict[str, object]]:
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         "SELECT * FROM inspection_items WHERE inspection_id = ? ORDER BY id",
         (inspection_id,),
-    ).fetchall()
+    )
     return [_item_dict(row) for row in rows]
 
 
@@ -58,19 +58,25 @@ def schedule_inspection(
     interval_days: int,
 ) -> dict[str, object]:
     """Schedule an inspection; the next due date is inspected + interval."""
-    clean_area = require_choice(area, "area", AREAS)
-    clean_inspector = require_text(inspector, "inspector")
-    clean_date = parse_date(inspected_on, "inspected_on")
+    clean_area = validate.require_choice(area, "area", AREAS)
+    clean_inspector = validate.require_text(inspector, "inspector")
+    clean_date = validate.parse_date(inspected_on, "inspected_on")
     clean_interval = _require_int(interval_days, "interval_days")
     next_due = clean_date + timedelta(days=clean_interval)
-    with write_transaction(conn):
-        cur = conn.execute(
+    with store.write_transaction(conn):
+        inspection_id = store.insert_row(
+            conn,
             "INSERT INTO inspections (area, inspector, inspected_on, "
             "next_due_on, created_at) VALUES (?, ?, ?, ?, ?)",
-            (clean_area, clean_inspector, clean_date.isoformat(), next_due.isoformat(), utc_now()),
+            (
+                clean_area,
+                clean_inspector,
+                clean_date.isoformat(),
+                next_due.isoformat(),
+                store.utc_now(),
+            ),
         )
-        inspection_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "schedule",
@@ -83,10 +89,11 @@ def schedule_inspection(
 
 def get_inspection(conn: sqlite3.Connection, inspection_id: int) -> dict[str, object]:
     """One inspection with its items and result counts."""
-    inspection = fetch_one(
+    inspection = store.fetch_by_id(
         conn,
         "SELECT * FROM inspections WHERE id = ?",
-        require_positive(inspection_id, "inspection_id"),
+        inspection_id,
+        "inspection_id",
         "inspection",
     )
     items = _items(conn, inspection_id)
@@ -109,20 +116,13 @@ def list_inspections(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     """Inspections, earliest scheduled first."""
-    require_positive(limit, "limit")
-    clauses: list[str] = []
-    params: list[object] = []
-    if area:
-        clauses.append("area = ?")
-        params.append(require_choice(area, "area", AREAS))
-    if status:
-        clauses.append("status = ?")
-        params.append(require_choice(status, "status", STATUSES))
-    where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
-    # Clauses are fixed strings chosen here; every value is a bound parameter.
-    query = "SELECT * FROM inspections " + where + "ORDER BY inspected_on, id LIMIT ?"  # noqa: S608
-    rows = conn.execute(query, (*params, limit)).fetchall()
-    return rows_to_dicts(rows)
+    store.require_list_options(limit, (area, "area", AREAS), (status, "status", STATUSES))
+    return store.fetch_all(
+        conn,
+        "SELECT * FROM inspections WHERE (? = '' OR area = ?) "
+        "AND (? = '' OR status = ?) ORDER BY inspected_on, id LIMIT ?",
+        (area, area, status, status, limit),
+    )
 
 
 def record_item(
@@ -141,15 +141,17 @@ def record_item(
     the inspection date; a pass or ``na`` must not carry either, so a
     corrective action can never hide on an item nobody will chase.
     """
-    clean_item = require_text(item, "item")
-    clean_result = require_choice(result, "result", RESULTS)
+    clean_item = validate.require_text(item, "item")
+    clean_result = validate.require_choice(result, "result", RESULTS)
     if clean_result == "fail":
-        clean_action = require_text(corrective_action, "corrective_action", max_length=2000)
+        clean_action = validate.require_text(
+            corrective_action, "corrective_action", max_length=2000
+        )
         if not due_on:
             raise ValidationError(
                 "corrective_due_required", "a failed item requires a corrective due date"
             )
-        clean_due = parse_date(due_on, "due_on")
+        clean_due = validate.parse_date(due_on, "due_on")
     else:
         if corrective_action.strip() or due_on:
             raise ValidationError(
@@ -158,31 +160,31 @@ def record_item(
             )
         clean_action = ""
         clean_due = None
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         inspection = get_inspection(conn, inspection_id)
-        if inspection["status"] != "scheduled":
-            raise StateError(
-                "inspection_not_scheduled",
-                f"inspection {inspection_id} is {inspection['status']} and takes no items",
-            )
-        if clean_due is not None and clean_due < parse_date(
+        store.require_state(
+            inspection, "scheduled", "inspection_not_scheduled", "inspection", inspection_id
+        )
+        if clean_due is not None and clean_due < validate.parse_date(
             str(inspection["inspected_on"]), "inspected_on"
         ):
             raise ValidationError(
                 "corrective_due_before_inspection",
                 "corrective due date must not precede the inspection date",
             )
-        duplicate = conn.execute(
-            "SELECT COUNT(*) AS n FROM inspection_items "
+        duplicate = store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM inspection_items "
             "WHERE inspection_id = ? AND LOWER(item) = LOWER(?)",
             (inspection_id, clean_item),
-        ).fetchone()
-        if as_int(duplicate["n"]):
+        )
+        if duplicate:
             raise ConflictError(
                 "duplicate_inspection_item",
                 f"inspection {inspection_id} already has an item {clean_item!r}",
             )
-        cur = conn.execute(
+        item_id = store.insert_row(
+            conn,
             "INSERT INTO inspection_items (inspection_id, item, result, "
             "corrective_action, due_on, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             (
@@ -191,20 +193,25 @@ def record_item(
                 clean_result,
                 clean_action,
                 clean_due.isoformat() if clean_due else None,
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        item_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "item", "inspection", inspection_id, f"item {item_id} {clean_result}")
-        row = conn.execute("SELECT * FROM inspection_items WHERE id = ?", (item_id,)).fetchone()
-    return _item_dict(row)
+        store.audit(
+            conn, actor, "item", "inspection", inspection_id, f"item {item_id} {clean_result}"
+        )
+        return _item_dict(
+            store.fetch_one(
+                conn, "SELECT * FROM inspection_items WHERE id = ?", item_id, "inspection_item"
+            )
+        )
 
 
 def list_items(conn: sqlite3.Connection, inspection_id: int) -> list[dict[str, object]]:
-    fetch_one(
+    store.fetch_by_id(
         conn,
         "SELECT id FROM inspections WHERE id = ?",
-        require_positive(inspection_id, "inspection_id"),
+        inspection_id,
+        "inspection_id",
         "inspection",
     )
     return _items(conn, inspection_id)
@@ -214,35 +221,34 @@ def complete_inspection(
     conn: sqlite3.Connection, actor: str, inspection_id: int
 ) -> dict[str, object]:
     """Freeze the verdict: failed if any item failed, otherwise passed."""
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         inspection = get_inspection(conn, inspection_id)
         if inspection["status"] != "scheduled":
             raise StateError(
                 "inspection_already_completed",
                 f"inspection {inspection_id} is already {inspection['status']}",
             )
-        counts = {
-            str(row["result"]): as_int(row["n"])
-            for row in conn.execute(
-                "SELECT result, COUNT(*) AS n FROM inspection_items "
-                "WHERE inspection_id = ? GROUP BY result",
-                (inspection_id,),
-            )
-        }
+        counts = store.grouped_counts(
+            conn,
+            "SELECT result, COUNT(*) FROM inspection_items "
+            "WHERE inspection_id = ? GROUP BY result",
+            RESULTS,
+            (inspection_id,),
+        )
         if not inspection["item_count"]:
             raise StateError(
                 "inspection_has_no_items",
                 f"inspection {inspection_id} has no items and cannot be completed",
             )
         verdict = "failed" if counts.get("fail") else "passed"
-        conn.execute("UPDATE inspections SET status = ? WHERE id = ?", (verdict, inspection_id))
-        audit(
+        store.set_status(
             conn,
             actor,
-            "complete",
-            "inspection",
+            "inspections",
             inspection_id,
-            f"{verdict}: {counts.get('pass', 0)} pass, "
+            verdict,
+            action="complete",
+            detail=f"{verdict}: {counts.get('pass', 0)} pass, "
             f"{counts.get('fail', 0)} fail, {counts.get('na', 0)} na",
         )
     return get_inspection(conn, inspection_id)
@@ -250,11 +256,12 @@ def complete_inspection(
 
 def resolve_item(conn: sqlite3.Connection, actor: str, item_id: int) -> dict[str, object]:
     """Mark a failed item's corrective action done."""
-    with write_transaction(conn):
-        item = fetch_one(
+    with store.write_transaction(conn):
+        item = store.fetch_by_id(
             conn,
             "SELECT * FROM inspection_items WHERE id = ?",
-            require_positive(item_id, "item_id"),
+            item_id,
+            "item_id",
             "inspection_item",
         )
         if item["result"] != "fail":
@@ -265,9 +272,12 @@ def resolve_item(conn: sqlite3.Connection, actor: str, item_id: int) -> dict[str
         if item["resolved"]:
             raise StateError("item_already_resolved", f"item {item_id} is already resolved")
         conn.execute("UPDATE inspection_items SET resolved = 1 WHERE id = ?", (item_id,))
-        audit(conn, actor, "resolve", "inspection_item", item_id, str(item["item"]))
-        row = conn.execute("SELECT * FROM inspection_items WHERE id = ?", (item_id,)).fetchone()
-    return _item_dict(row)
+        store.audit(conn, actor, "resolve", "inspection_item", item_id, str(item["item"]))
+        return _item_dict(
+            store.fetch_one(
+                conn, "SELECT * FROM inspection_items WHERE id = ?", item_id, "inspection_item"
+            )
+        )
 
 
 def overdue_corrective_actions(
@@ -275,17 +285,18 @@ def overdue_corrective_actions(
 ) -> list[dict[str, object]]:
     """Unresolved failures whose due date is strictly before today."""
     reference = today or date.today()
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         "SELECT i.*, s.area, s.inspector, s.inspected_on "
         "FROM inspection_items i JOIN inspections s ON s.id = i.inspection_id "
         "WHERE i.result = 'fail' AND i.resolved = 0 AND i.due_on < ? "
         "ORDER BY i.due_on, i.id",
         (reference.isoformat(),),
-    ).fetchall()
+    )
     overdue: list[dict[str, object]] = []
     for row in rows:
         item = _item_dict(row)
-        item["days_overdue"] = (reference - parse_date(str(item["due_on"]), "due_on")).days
+        item["days_overdue"] = (reference - validate.parse_date(str(item["due_on"]), "due_on")).days
         overdue.append(item)
     return overdue
 
@@ -306,15 +317,17 @@ def due_inspections(
         raise ValidationError("invalid_horizon", "horizon_days must be a non-negative integer")
     reference = today or date.today()
     horizon = reference + timedelta(days=horizon_days)
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         "SELECT * FROM inspections WHERE status = 'scheduled' AND inspected_on <= ? "
         "ORDER BY inspected_on, id",
         (horizon.isoformat(),),
-    ).fetchall()
+    )
     due: list[dict[str, object]] = []
-    for row in rows:
-        inspection = dict(row)
-        days = (parse_date(str(inspection["inspected_on"]), "inspected_on") - reference).days
+    for inspection in rows:
+        days = (
+            validate.parse_date(str(inspection["inspected_on"]), "inspected_on") - reference
+        ).days
         inspection["days_until_due"] = days
         inspection["is_overdue"] = days < 0
         due.append(inspection)
@@ -336,21 +349,22 @@ def inspections_report(
     a fabricated number, not a measurement.
     """
     reference = today or date.today()
-    by_status = {status: 0 for status in STATUSES}
-    for row in conn.execute("SELECT status, COUNT(*) AS n FROM inspections GROUP BY status"):
-        by_status[str(row["status"])] = as_int(row["n"])
+    by_status = store.grouped_counts(
+        conn, "SELECT status, COUNT(*) FROM inspections GROUP BY status", STATUSES
+    )
     by_area: dict[str, dict[str, int]] = {
         area: {"total": 0, "scheduled": 0, "passed": 0, "failed": 0} for area in AREAS
     }
-    for row in conn.execute(
-        "SELECT area, status, COUNT(*) AS n FROM inspections GROUP BY area, status"
+    for row in store.fetch_all(
+        conn, "SELECT area, status, COUNT(*) AS n FROM inspections GROUP BY area, status"
     ):
         entry = by_area[str(row["area"])]
-        entry["total"] += as_int(row["n"])
-        entry[str(row["status"])] = as_int(row["n"])
+        entry["total"] += store.as_int(row["n"])
+        entry[str(row["status"])] = store.as_int(row["n"])
     completed = by_status["passed"] + by_status["failed"]
     compliance = by_status["passed"] * 10000 // completed if completed else None
-    item_row = conn.execute(
+    item_row = store.fetch_all(
+        conn,
         "SELECT "
         "SUM(CASE WHEN i.result = 'pass' THEN 1 ELSE 0 END) AS passes, "
         "SUM(CASE WHEN i.result = 'fail' THEN 1 ELSE 0 END) AS fails, "
@@ -358,10 +372,10 @@ def inspections_report(
         "SUM(CASE WHEN i.result = 'fail' AND i.resolved = 0 THEN 1 ELSE 0 END) "
         "AS unresolved "
         "FROM inspection_items i JOIN inspections s ON s.id = i.inspection_id "
-        "WHERE s.status IN ('passed', 'failed')"
-    ).fetchone()
-    passes = as_int(item_row["passes"] or 0)
-    fails = as_int(item_row["fails"] or 0)
+        "WHERE s.status IN ('passed', 'failed')",
+    )[0]
+    passes = store.as_int(item_row["passes"] or 0)
+    fails = store.as_int(item_row["fails"] or 0)
     item_compliance = passes * 10000 // (passes + fails) if passes + fails else None
     due = due_inspections(conn, reference, horizon_days=horizon_days)
     overdue = overdue_corrective_actions(conn, reference)
@@ -374,8 +388,8 @@ def inspections_report(
         "item_compliance_basis_points": item_compliance,
         "items_pass": passes,
         "items_fail": fails,
-        "items_na": as_int(item_row["nas"] or 0),
-        "unresolved_failures": as_int(item_row["unresolved"] or 0),
+        "items_na": store.as_int(item_row["nas"] or 0),
+        "unresolved_failures": store.as_int(item_row["unresolved"] or 0),
         "due_inspections": due,
         "due_count": len(due),
         "overdue_inspections": sum(1 for entry in due if entry["is_overdue"]),
