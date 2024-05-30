@@ -16,16 +16,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from moorwise.errors import NotFoundError, StateError, ValidationError
+from moorwise import store, validate
+from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
-from moorwise.store import as_int, audit, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 OWNER_KINDS = ("customer", "vessel")
 DOC_KINDS = ("insurance", "registration", "survey", "license", "other")
@@ -64,35 +57,35 @@ def add_document(
     expires_on: str,
 ) -> dict[str, object]:
     """Record a document, superseding the active one of the same kind."""
-    clean_owner = require_choice(owner_kind, "owner_kind", OWNER_KINDS)
-    clean_kind = require_choice(doc_kind, "doc_kind", DOC_KINDS)
-    require_positive(owner_id, "owner_id")
-    clean_reference = require_text(reference, "reference", max_length=120)
-    issued = parse_date(issued_on, "issued_on")
-    expires = parse_date(expires_on, "expires_on")
+    clean_owner = validate.require_choice(owner_kind, "owner_kind", OWNER_KINDS)
+    clean_kind = validate.require_choice(doc_kind, "doc_kind", DOC_KINDS)
+    validate.require_positive(owner_id, "owner_id")
+    clean_reference = validate.require_text(reference, "reference", max_length=120)
+    issued = validate.parse_date(issued_on, "issued_on")
+    expires = validate.parse_date(expires_on, "expires_on")
     if expires <= issued:
         raise ValidationError(
             "invalid_interval",
             f"expires_on must be after issued_on (got {issued} to {expires})",
         )
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         _check_owner(conn, clean_owner, owner_id)
-        previous = rows_to_dicts(
-            conn.execute(
-                "SELECT id FROM documents WHERE owner_kind = ? AND owner_id = ? "
-                "AND doc_kind = ? AND status = 'active' ORDER BY id",
-                (clean_owner, owner_id, clean_kind),
-            ).fetchall()
+        previous = store.fetch_all(
+            conn,
+            "SELECT id FROM documents WHERE owner_kind = ? AND owner_id = ? "
+            "AND doc_kind = ? AND status = 'active' ORDER BY id",
+            (clean_owner, owner_id, clean_kind),
         )
-        superseded_ids = [as_int(row["id"]) for row in previous]
+        superseded_ids = [store.as_int(row["id"]) for row in previous]
         conn.execute(
             "UPDATE documents SET status = 'superseded' WHERE owner_kind = ? "
             "AND owner_id = ? AND doc_kind = ? AND status = 'active'",
             (clean_owner, owner_id, clean_kind),
         )
         for old_id in superseded_ids:
-            audit(conn, actor, "supersede", "document", old_id, clean_kind)
-        cur = conn.execute(
+            store.audit(conn, actor, "supersede", "document", old_id, clean_kind)
+        document_id = store.insert_row(
+            conn,
             "INSERT INTO documents (owner_kind, owner_id, doc_kind, reference, "
             "issued_on, expires_on, status, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, 'active', ?)",
@@ -103,11 +96,10 @@ def add_document(
                 clean_reference,
                 issued.isoformat(),
                 expires.isoformat(),
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        document_id = as_int(cur.lastrowid)
-        audit(
+        store.audit(
             conn,
             actor,
             "add",
@@ -121,11 +113,9 @@ def add_document(
 
 
 def get_document(conn: sqlite3.Connection, document_id: int) -> dict[str, object]:
-    require_positive(document_id, "document_id")
-    row = conn.execute(_SELECT + "WHERE d.id = ?", (document_id,)).fetchone()
-    if row is None:
-        raise NotFoundError("document_not_found", f"document {document_id} does not exist")
-    return dict(row)
+    return store.fetch_by_id(
+        conn, _SELECT + "WHERE d.id = ?", document_id, "document_id", "document"
+    )
 
 
 def list_documents(
@@ -136,30 +126,37 @@ def list_documents(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    require_non_negative(owner_id, "owner_id")
-    if owner_kind:
-        require_choice(owner_kind, "owner_kind", OWNER_KINDS)
-    if status:
-        require_choice(status, "status", DOCUMENT_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(
+        limit,
+        (owner_kind, "owner_kind", OWNER_KINDS),
+        (status, "status", DOCUMENT_STATUSES),
+    )
+    validate.require_non_negative(owner_id, "owner_id")
+    return store.fetch_all(
+        conn,
         _SELECT + "WHERE (? = '' OR d.owner_kind = ?) AND (? = 0 OR d.owner_id = ?) "
         "AND (? = '' OR d.status = ?) ORDER BY d.expires_on, d.id LIMIT ?",
         (owner_kind, owner_kind, owner_id, owner_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def void_document(
     conn: sqlite3.Connection, actor: str, document_id: int, reason: str = ""
 ) -> dict[str, object]:
     """Void a document so it no longer counts for compliance."""
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         document = get_document(conn, document_id)
         if document["status"] == "void":
             raise StateError("document_already_void", f"document {document_id} is already void")
-        conn.execute("UPDATE documents SET status = 'void' WHERE id = ?", (document_id,))
-        audit(conn, actor, "void", "document", document_id, reason.strip())
+        store.set_status(
+            conn,
+            actor,
+            "documents",
+            document_id,
+            "void",
+            action="void",
+            detail=reason.strip(),
+        )
         return get_document(conn, document_id)
 
 
@@ -168,30 +165,31 @@ def expiring_documents(
 ) -> list[dict[str, object]]:
     """Active documents expiring after ``today`` within the window."""
     day = _require_today(today)
-    require_non_negative(within_days, "within_days")
+    validate.require_non_negative(within_days, "within_days")
     horizon = (day + timedelta(days=within_days)).isoformat()
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         _SELECT + "WHERE d.status = 'active' AND d.expires_on > ? AND d.expires_on <= ? "
         "ORDER BY d.expires_on, d.id",
         (day.isoformat(), horizon),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def expired_documents(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Active documents whose expiry date has been reached."""
     day = _require_today(today)
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         _SELECT + "WHERE d.status = 'active' AND d.expires_on <= ? " "ORDER BY d.expires_on, d.id",
         (day.isoformat(),),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def documents_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     day = _require_today(today)
     horizon = (day + timedelta(days=30)).isoformat()
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         "SELECT doc_kind, "
         "SUM(status = 'active') AS active, "
         "SUM(status = 'superseded') AS superseded, "
@@ -201,7 +199,7 @@ def documents_report(conn: sqlite3.Connection, today: date) -> dict[str, object]
         "AS expiring_30_days "
         "FROM documents GROUP BY doc_kind",
         (day.isoformat(), day.isoformat(), horizon),
-    ).fetchall()
+    )
     by_kind: dict[str, dict[str, object]] = {
         kind: {
             "active": 0,
@@ -215,25 +213,26 @@ def documents_report(conn: sqlite3.Connection, today: date) -> dict[str, object]
     for row in rows:
         entry = by_kind[str(row["doc_kind"])]
         for field in ("active", "superseded", "void", "expired", "expiring_30_days"):
-            entry[field] = as_int(row[field])
+            entry[field] = store.as_int(row[field])
     return {
         "today": day.isoformat(),
         "by_kind": by_kind,
-        "active": sum(as_int(e["active"]) for e in by_kind.values()),
-        "expired": sum(as_int(e["expired"]) for e in by_kind.values()),
-        "expiring_30_days": sum(as_int(e["expiring_30_days"]) for e in by_kind.values()),
+        "active": sum(store.as_int(e["active"]) for e in by_kind.values()),
+        "expired": sum(store.as_int(e["expired"]) for e in by_kind.values()),
+        "expiring_30_days": sum(store.as_int(e["expiring_30_days"]) for e in by_kind.values()),
     }
 
 
 def vessel_compliance(conn: sqlite3.Connection, vessel_id: int, today: date) -> dict[str, object]:
     """Insurance and registration present and unexpired means compliant."""
     day = _require_today(today)
-    get_vessel(conn, require_positive(vessel_id, "vessel_id"))
-    rows = conn.execute(
+    get_vessel(conn, validate.require_positive(vessel_id, "vessel_id"))
+    rows = store.fetch_all(
+        conn,
         "SELECT doc_kind, expires_on FROM documents WHERE owner_kind = 'vessel' "
         "AND owner_id = ? AND status = 'active' AND doc_kind IN (?, ?)",
         (vessel_id, *REQUIRED_VESSEL_KINDS),
-    ).fetchall()
+    )
     active = {str(row["doc_kind"]): str(row["expires_on"]) for row in rows}
     missing = [kind for kind in REQUIRED_VESSEL_KINDS if kind not in active]
     expired = [

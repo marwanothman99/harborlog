@@ -18,10 +18,9 @@ from __future__ import annotations
 
 import sqlite3
 
+from moorwise import store, validate
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import get_customer
-from moorwise.store import as_int, audit, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import require_actor, require_non_negative, require_positive, require_text
 
 # Per-invoice open balance for issued/partial invoices. Aggregating
 # lines and payments in separate subqueries keeps a multi-line,
@@ -39,12 +38,13 @@ _BALANCES_CTE = (
 
 
 def _row(conn: sqlite3.Connection, customer_id: int) -> dict[str, object] | None:
-    found = conn.execute(
+    found = store.fetch_first(
+        conn,
         "SELECT customer_id, limit_cents, hold, hold_reason, updated_at "
         "FROM credit_limits WHERE customer_id = ?",
         (customer_id,),
-    ).fetchone()
-    return dict(found) if found is not None else None
+    )
+    return store.row_dict(found)
 
 
 def get_credit_limit(conn: sqlite3.Connection, customer_id: int) -> dict[str, object]:
@@ -53,7 +53,7 @@ def get_credit_limit(conn: sqlite3.Connection, customer_id: int) -> dict[str, ob
     Unset means ``limit_cents`` is None (unlimited), no hold, and
     ``configured`` False; a configured limit of 0 stays 0.
     """
-    require_positive(customer_id, "customer_id")
+    validate.require_positive(customer_id, "customer_id")
     customer = get_customer(conn, customer_id)
     row = _row(conn, customer_id)
     if row is None:
@@ -70,7 +70,7 @@ def get_credit_limit(conn: sqlite3.Connection, customer_id: int) -> dict[str, ob
         "customer_id": customer_id,
         "customer_name": customer["name"],
         "limit_cents": row["limit_cents"],
-        "hold": bool(as_int(row["hold"])),
+        "hold": bool(store.as_int(row["hold"])),
         "hold_reason": row["hold_reason"],
         "configured": True,
         "updated_at": row["updated_at"],
@@ -81,10 +81,10 @@ def set_credit_limit(
     conn: sqlite3.Connection, actor: str, *, customer_id: int, limit_cents: int
 ) -> dict[str, object]:
     """Set (or replace) the limit, preserving any hold already placed."""
-    clean_actor = require_actor(actor)
-    require_positive(customer_id, "customer_id")
-    require_non_negative(limit_cents, "limit_cents")
-    with write_transaction(conn):
+    clean_actor = validate.require_actor(actor)
+    validate.require_positive(customer_id, "customer_id")
+    validate.require_non_negative(limit_cents, "limit_cents")
+    with store.write_transaction(conn):
         get_customer(conn, customer_id)
         conn.execute(
             "INSERT INTO credit_limits "
@@ -93,9 +93,9 @@ def set_credit_limit(
             "ON CONFLICT(customer_id) DO UPDATE SET "
             "limit_cents = excluded.limit_cents, "
             "updated_at = excluded.updated_at",
-            (customer_id, limit_cents, utc_now()),
+            (customer_id, limit_cents, store.utc_now()),
         )
-        audit(conn, clean_actor, "set_limit", "credit_limit", customer_id, str(limit_cents))
+        store.audit(conn, clean_actor, "set_limit", "credit_limit", customer_id, str(limit_cents))
     return get_credit_limit(conn, customer_id)
 
 
@@ -108,13 +108,13 @@ def place_hold(
     NULL limit). Placing a second hold is refused rather than quietly
     overwriting the original reason.
     """
-    clean_actor = require_actor(actor)
-    require_positive(customer_id, "customer_id")
-    clean_reason = require_text(reason, "reason")
-    with write_transaction(conn):
+    clean_actor = validate.require_actor(actor)
+    validate.require_positive(customer_id, "customer_id")
+    clean_reason = validate.require_text(reason, "reason")
+    with store.write_transaction(conn):
         get_customer(conn, customer_id)
         row = _row(conn, customer_id)
-        if row is not None and as_int(row["hold"]):
+        if row is not None and store.as_int(row["hold"]):
             raise StateError(
                 "already_on_hold",
                 f"customer {customer_id} is already on hold: {row['hold_reason']}",
@@ -126,40 +126,40 @@ def place_hold(
             "ON CONFLICT(customer_id) DO UPDATE SET "
             "hold = 1, hold_reason = excluded.hold_reason, "
             "updated_at = excluded.updated_at",
-            (customer_id, clean_reason, utc_now()),
+            (customer_id, clean_reason, store.utc_now()),
         )
-        audit(conn, clean_actor, "place_hold", "credit_limit", customer_id, clean_reason)
+        store.audit(conn, clean_actor, "place_hold", "credit_limit", customer_id, clean_reason)
     return get_credit_limit(conn, customer_id)
 
 
 def release_hold(conn: sqlite3.Connection, actor: str, *, customer_id: int) -> dict[str, object]:
     """Release a hold, clearing its reason; the limit is untouched."""
-    clean_actor = require_actor(actor)
-    require_positive(customer_id, "customer_id")
-    with write_transaction(conn):
+    clean_actor = validate.require_actor(actor)
+    validate.require_positive(customer_id, "customer_id")
+    with store.write_transaction(conn):
         get_customer(conn, customer_id)
         row = _row(conn, customer_id)
-        if row is None or not as_int(row["hold"]):
+        if row is None or not store.as_int(row["hold"]):
             raise StateError("not_on_hold", f"customer {customer_id} is not on hold")
         conn.execute(
             "UPDATE credit_limits SET hold = 0, hold_reason = '', updated_at = ? "
             "WHERE customer_id = ?",
-            (utc_now(), customer_id),
+            (store.utc_now(), customer_id),
         )
-        audit(conn, clean_actor, "release_hold", "credit_limit", customer_id)
+        store.audit(conn, clean_actor, "release_hold", "credit_limit", customer_id)
     return get_credit_limit(conn, customer_id)
 
 
 def customer_exposure(conn: sqlite3.Connection, customer_id: int) -> int:
     """Open issued/partial balance owed by the customer, in cents."""
-    require_positive(customer_id, "customer_id")
+    validate.require_positive(customer_id, "customer_id")
     get_customer(conn, customer_id)
-    row = conn.execute(
+    return store.fetch_count(
+        conn,
         _BALANCES_CTE + "SELECT COALESCE(SUM(balance_cents), 0) AS exposure_cents "
         "FROM balances WHERE customer_id = ?",
         (customer_id,),
-    ).fetchone()
-    return as_int(row["exposure_cents"]) if row is not None else 0
+    )
 
 
 def check_credit(
@@ -171,15 +171,15 @@ def check_credit(
     ``over_limit``), never just the first. Exactly at the limit is
     allowed. ``headroom_cents`` is None when no limit is configured.
     """
-    require_positive(customer_id, "customer_id")
-    require_non_negative(additional_cents, "additional_cents")
+    validate.require_positive(customer_id, "customer_id")
+    validate.require_non_negative(additional_cents, "additional_cents")
     credit = get_credit_limit(conn, customer_id)
     exposure = customer_exposure(conn, customer_id)
     limit = credit["limit_cents"]
     reasons: list[str] = []
     if credit["hold"]:
         reasons.append("on_hold")
-    if limit is not None and exposure + additional_cents > as_int(limit):
+    if limit is not None and exposure + additional_cents > store.as_int(limit):
         reasons.append("over_limit")
     return {
         "customer_id": customer_id,
@@ -189,7 +189,7 @@ def check_credit(
         "exposure_cents": exposure,
         "additional_cents": additional_cents,
         "limit_cents": limit,
-        "headroom_cents": None if limit is None else as_int(limit) - exposure,
+        "headroom_cents": None if limit is None else store.as_int(limit) - exposure,
         "hold": credit["hold"],
         "hold_reason": credit["hold_reason"],
     }
@@ -227,7 +227,8 @@ def credit_report(conn: sqlite3.Connection) -> dict[str, object]:
     ratio has no meaning; ``over_limit`` still flags exposure past a
     zero limit. Largest exposure first.
     """
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         _BALANCES_CTE + ", exposure AS ("
         "SELECT customer_id, SUM(balance_cents) AS exposure_cents "
         "FROM balances GROUP BY customer_id"
@@ -239,33 +240,33 @@ def credit_report(conn: sqlite3.Connection) -> dict[str, object]:
         "FROM customers c "
         "LEFT JOIN credit_limits cl ON cl.customer_id = c.id "
         "LEFT JOIN exposure e ON e.customer_id = c.id "
-        "ORDER BY exposure_cents DESC, c.id"
-    ).fetchall()
+        "ORDER BY exposure_cents DESC, c.id",
+    )
     customers: list[dict[str, object]] = []
-    for entry in rows_to_dicts(rows):
+    for entry in rows:
         limit = entry["limit_cents"]
-        exposure = as_int(entry["exposure_cents"])
+        exposure = store.as_int(entry["exposure_cents"])
         customers.append(
             {
                 "customer_id": entry["customer_id"],
                 "customer_name": entry["customer_name"],
                 "limit_cents": limit,
-                "hold": bool(as_int(entry["hold"])),
+                "hold": bool(store.as_int(entry["hold"])),
                 "hold_reason": entry["hold_reason"],
                 "exposure_cents": exposure,
                 "utilisation_basis_points": (
-                    exposure * 10000 // as_int(limit)
-                    if limit is not None and as_int(limit) > 0
+                    exposure * 10000 // store.as_int(limit)
+                    if limit is not None and store.as_int(limit) > 0
                     else None
                 ),
-                "over_limit": limit is not None and exposure > as_int(limit),
+                "over_limit": limit is not None and exposure > store.as_int(limit),
             }
         )
     return {
         "customers": customers,
-        "total_exposure_cents": sum(as_int(c["exposure_cents"]) for c in customers),
+        "total_exposure_cents": sum(store.as_int(c["exposure_cents"]) for c in customers),
         "total_limit_cents": sum(
-            as_int(c["limit_cents"]) for c in customers if c["limit_cents"] is not None
+            store.as_int(c["limit_cents"]) for c in customers if c["limit_cents"] is not None
         ),
         "customers_on_hold": sum(1 for c in customers if c["hold"]),
         "customers_over_limit": sum(1 for c in customers if c["over_limit"]),

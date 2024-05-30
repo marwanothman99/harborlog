@@ -19,11 +19,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timezone
 
+from moorwise import store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer
-from moorwise.store import audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import parse_date, require_choice, require_positive, require_text
 
 CHANNELS = ("email", "sms", "phone", "in_person", "letter")
 DIRECTIONS = ("inbound", "outbound")
@@ -60,26 +59,27 @@ def log_comm(
     follow_up_on: str = "",
 ) -> dict[str, object]:
     """Log one conversation; ``occurred_at`` defaults to the current minute."""
-    clean_channel = require_choice(channel, "channel", CHANNELS)
-    clean_direction = require_choice(direction, "direction", DIRECTIONS)
-    clean_subject = require_text(subject, "subject")
-    clean_body = require_text(body, "body", max_length=5000) if body.strip() else ""
+    clean_channel = validate.require_choice(channel, "channel", CHANNELS)
+    clean_direction = validate.require_choice(direction, "direction", DIRECTIONS)
+    clean_subject = validate.require_text(subject, "subject")
+    clean_body = validate.require_text(body, "body", max_length=5000) if body.strip() else ""
     if occurred_at:
         occurred = parse_datetime(occurred_at, "occurred_at")
     else:
         occurred = datetime.now(timezone.utc).replace(tzinfo=None)
     follow_up: str | None = None
     if follow_up_on:
-        follow_up_day = parse_date(follow_up_on, "follow_up_on")
+        follow_up_day = validate.parse_date(follow_up_on, "follow_up_on")
         if follow_up_day < occurred.date():
             raise ValidationError(
                 "follow_up_before_occurred",
                 "follow_up_on cannot be before the communication occurred",
             )
         follow_up = follow_up_day.isoformat()
-    with write_transaction(conn):
-        get_customer(conn, require_positive(customer_id, "customer_id"))
-        cur = conn.execute(
+    with store.write_transaction(conn):
+        get_customer(conn, validate.require_positive(customer_id, "customer_id"))
+        comm_id = store.insert_row(
+            conn,
             "INSERT INTO comms (customer_id, channel, direction, subject, body, "
             "occurred_at, follow_up_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
@@ -90,17 +90,16 @@ def log_comm(
                 clean_body,
                 occurred.strftime(_DATETIME_FORMAT),
                 follow_up,
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        comm_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "log", "comm", comm_id, f"{clean_direction}/{clean_channel}")
+        store.audit(conn, actor, "log", "comm", comm_id, f"{clean_direction}/{clean_channel}")
     return get_comm(conn, comm_id)
 
 
 def get_comm(conn: sqlite3.Connection, comm_id: int) -> dict[str, object]:
     """One logged communication with the customer's name."""
-    return fetch_one(conn, _SELECT + "WHERE c.id = ?", require_positive(comm_id, "comm_id"), "comm")
+    return store.fetch_by_id(conn, _SELECT + "WHERE c.id = ?", comm_id, "comm_id", "comm")
 
 
 def list_comms(
@@ -113,37 +112,40 @@ def list_comms(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     """Communications, most recent first, optionally filtered."""
-    require_positive(limit, "limit")
-    clauses: list[str] = []
-    params: list[object] = []
+    store.require_list_options(
+        limit,
+        (status, "status", COMM_STATUSES),
+        (channel, "channel", CHANNELS),
+        (direction, "direction", DIRECTIONS),
+    )
     if customer_id:
-        clauses.append("c.customer_id = ?")
-        params.append(require_positive(customer_id, "customer_id"))
-    if status:
-        clauses.append("c.status = ?")
-        params.append(require_choice(status, "status", COMM_STATUSES))
-    if channel:
-        clauses.append("c.channel = ?")
-        params.append(require_choice(channel, "channel", CHANNELS))
-    if direction:
-        clauses.append("c.direction = ?")
-        params.append(require_choice(direction, "direction", DIRECTIONS))
-    where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
-    rows = conn.execute(
-        _SELECT + where + "ORDER BY c.occurred_at DESC, c.id DESC LIMIT ?",
-        (*params, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+        validate.require_positive(customer_id, "customer_id")
+    return store.fetch_all(
+        conn,
+        _SELECT + "WHERE (? = 0 OR c.customer_id = ?) AND (? = '' OR c.status = ?) "
+        "AND (? = '' OR c.channel = ?) AND (? = '' OR c.direction = ?) "
+        "ORDER BY c.occurred_at DESC, c.id DESC LIMIT ?",
+        (
+            customer_id,
+            customer_id,
+            status,
+            status,
+            channel,
+            channel,
+            direction,
+            direction,
+            limit,
+        ),
+    )
 
 
 def mark_done(conn: sqlite3.Connection, actor: str, comm_id: int) -> dict[str, object]:
     """Close an open communication; a done one stays done."""
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         comm = get_comm(conn, comm_id)
         if comm["status"] != "open":
             raise StateError("comm_already_done", f"comm {comm_id} is already done")
-        conn.execute("UPDATE comms SET status = 'done' WHERE id = ?", (comm_id,))
-        audit(conn, actor, "done", "comm", comm_id)
+        store.set_status(conn, actor, "comms", comm_id, "done", action="done", detail="")
     return get_comm(conn, comm_id)
 
 
@@ -154,12 +156,12 @@ def due_follow_ups(conn: sqlite3.Connection, today: date) -> list[dict[str, obje
     appears, however overdue it was.
     """
     day = _require_day(today, "today")
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         _SELECT + "WHERE c.status = 'open' AND c.follow_up_on IS NOT NULL "
         "AND c.follow_up_on <= ? ORDER BY c.follow_up_on, c.id",
         (day.isoformat(),),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def set_preference(
@@ -171,11 +173,11 @@ def set_preference(
     marketing_opt_in: bool,
 ) -> dict[str, object]:
     """Record a customer's contact preference, replacing any previous one."""
-    clean_channel = require_choice(preferred_channel, "preferred_channel", CHANNELS)
+    clean_channel = validate.require_choice(preferred_channel, "preferred_channel", CHANNELS)
     if not isinstance(marketing_opt_in, bool):
         raise ValidationError("invalid_opt_in", "marketing_opt_in must be a boolean")
-    with write_transaction(conn):
-        get_customer(conn, require_positive(customer_id, "customer_id"))
+    with store.write_transaction(conn):
+        get_customer(conn, validate.require_positive(customer_id, "customer_id"))
         conn.execute(
             "INSERT INTO comm_preferences "
             "(customer_id, preferred_channel, marketing_opt_in, updated_at) "
@@ -184,9 +186,9 @@ def set_preference(
             "preferred_channel = excluded.preferred_channel, "
             "marketing_opt_in = excluded.marketing_opt_in, "
             "updated_at = excluded.updated_at",
-            (customer_id, clean_channel, int(marketing_opt_in), utc_now()),
+            (customer_id, clean_channel, int(marketing_opt_in), store.utc_now()),
         )
-        audit(
+        store.audit(
             conn,
             actor,
             "set_preference",
@@ -203,10 +205,10 @@ def get_preference(conn: sqlite3.Connection, customer_id: int) -> dict[str, obje
     The default is email with marketing opted out, flagged ``is_default``
     so callers never mistake absence of a row for consent.
     """
-    get_customer(conn, require_positive(customer_id, "customer_id"))
-    row = conn.execute(
-        "SELECT * FROM comm_preferences WHERE customer_id = ?", (customer_id,)
-    ).fetchone()
+    get_customer(conn, validate.require_positive(customer_id, "customer_id"))
+    row = store.fetch_first(
+        conn, "SELECT * FROM comm_preferences WHERE customer_id = ?", (customer_id,)
+    )
     if row is None:
         return {
             "customer_id": customer_id,
@@ -231,33 +233,32 @@ def comms_report(conn: sqlite3.Connection, today: date | None = None) -> dict[st
     """
     day = _require_day(today, "today") if today is not None else date.today()
 
-    def counts(column: str, keys: tuple[str, ...]) -> dict[str, int]:
-        # Column names come only from the literals below, never from input.
-        result = {key: 0 for key in keys}
-        for row in conn.execute(
-            f"SELECT {column} AS k, COUNT(*) AS n FROM comms GROUP BY {column}"  # noqa: S608
-        ):
-            result[str(row["k"])] = int(row["n"])
-        return result
-
-    by_status = counts("status", COMM_STATUSES)
-    follow_ups = conn.execute(
+    by_status = store.grouped_counts(
+        conn, "SELECT status, COUNT(*) FROM comms GROUP BY status", COMM_STATUSES
+    )
+    follow_ups = store.fetch_all(
+        conn,
         "SELECT COUNT(*) AS open_n, "
         "COALESCE(SUM(follow_up_on < ?), 0) AS overdue_n "
         "FROM comms WHERE status = 'open' AND follow_up_on IS NOT NULL",
         (day.isoformat(),),
-    ).fetchone()
-    preferences = conn.execute(
+    )[0]
+    preferences = store.fetch_all(
+        conn,
         "SELECT COUNT(*) AS recorded, "
-        "COALESCE(SUM(marketing_opt_in), 0) AS opted_in FROM comm_preferences"
-    ).fetchone()
+        "COALESCE(SUM(marketing_opt_in), 0) AS opted_in FROM comm_preferences",
+    )[0]
     return {
         "total": sum(by_status.values()),
-        "by_channel": counts("channel", CHANNELS),
-        "by_direction": counts("direction", DIRECTIONS),
+        "by_channel": store.grouped_counts(
+            conn, "SELECT channel, COUNT(*) FROM comms GROUP BY channel", CHANNELS
+        ),
+        "by_direction": store.grouped_counts(
+            conn, "SELECT direction, COUNT(*) FROM comms GROUP BY direction", DIRECTIONS
+        ),
         "by_status": by_status,
-        "open_follow_ups": int(follow_ups["open_n"]),
-        "overdue_follow_ups": int(follow_ups["overdue_n"]),
-        "preferences_recorded": int(preferences["recorded"]),
-        "marketing_opt_ins": int(preferences["opted_in"]),
+        "open_follow_ups": store.as_int(follow_ups["open_n"]),
+        "overdue_follow_ups": store.as_int(follow_ups["overdue_n"]),
+        "preferences_recorded": store.as_int(preferences["recorded"]),
+        "marketing_opt_ins": store.as_int(preferences["opted_in"]),
     }

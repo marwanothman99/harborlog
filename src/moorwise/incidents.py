@@ -17,11 +17,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from moorwise import store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_berth, get_vessel
-from moorwise.store import audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import require_choice, require_positive, require_text
 
 INCIDENT_KINDS = ("theft", "damage", "safety", "pollution", "trespass", "other")
 SEVERITIES = ("low", "medium", "high", "critical")
@@ -74,22 +73,25 @@ def report_incident(
     reported_at: str = "",
 ) -> dict[str, object]:
     """Report an incident; ``reported_at`` defaults to the current minute."""
-    clean_kind = require_choice(kind, "kind", INCIDENT_KINDS)
-    clean_severity = require_choice(severity, "severity", SEVERITIES)
-    clean_title = require_text(title, "title")
+    clean_kind = validate.require_choice(kind, "kind", INCIDENT_KINDS)
+    clean_severity = validate.require_choice(severity, "severity", SEVERITIES)
+    clean_title = validate.require_text(title, "title")
     clean_description = (
-        require_text(description, "description", max_length=2000) if description.strip() else ""
+        validate.require_text(description, "description", max_length=2000)
+        if description.strip()
+        else ""
     )
     if reported_at:
         reported = _format(parse_datetime(reported_at, "reported_at"))
     else:
         reported = _format(datetime.now(timezone.utc).replace(tzinfo=None))
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         if berth_id:
-            get_berth(conn, require_positive(berth_id, "berth_id"))
+            get_berth(conn, validate.require_positive(berth_id, "berth_id"))
         if vessel_id:
-            get_vessel(conn, require_positive(vessel_id, "vessel_id"))
-        cur = conn.execute(
+            get_vessel(conn, validate.require_positive(vessel_id, "vessel_id"))
+        incident_id = store.insert_row(
+            conn,
             "INSERT INTO incidents (kind, severity, title, description, "
             "berth_id, vessel_id, reported_at, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -101,18 +103,19 @@ def report_incident(
                 berth_id or None,
                 vessel_id or None,
                 reported,
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        incident_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "report", "incident", incident_id, f"{clean_kind}/{clean_severity}")
+        store.audit(
+            conn, actor, "report", "incident", incident_id, f"{clean_kind}/{clean_severity}"
+        )
     return get_incident(conn, incident_id)
 
 
 def get_incident(conn: sqlite3.Connection, incident_id: int) -> dict[str, object]:
     """One incident with its berth/vessel names and notes, oldest first."""
-    incident = fetch_one(
-        conn, _SELECT + "WHERE i.id = ?", require_positive(incident_id, "incident_id"), "incident"
+    incident = store.fetch_by_id(
+        conn, _SELECT + "WHERE i.id = ?", incident_id, "incident_id", "incident"
     )
     incident["notes"] = list_notes(conn, incident_id)
     return incident
@@ -127,25 +130,30 @@ def list_incidents(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     """Incidents, most severe first, then oldest report first."""
-    require_positive(limit, "limit")
+    store.require_list_options(
+        limit,
+        (status, "status", INCIDENT_STATUSES),
+        (severity, "severity", SEVERITIES),
+        (kind, "kind", INCIDENT_KINDS),
+    )
     clauses: list[str] = []
     params: list[object] = []
     if status:
         clauses.append("i.status = ?")
-        params.append(require_choice(status, "status", INCIDENT_STATUSES))
+        params.append(status)
     if severity:
         clauses.append("i.severity = ?")
-        params.append(require_choice(severity, "severity", SEVERITIES))
+        params.append(severity)
     if kind:
         clauses.append("i.kind = ?")
-        params.append(require_choice(kind, "kind", INCIDENT_KINDS))
+        params.append(kind)
     where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         _SELECT + where + "ORDER BY CASE i.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 "
         "WHEN 'medium' THEN 2 ELSE 3 END, i.reported_at, i.id LIMIT ?",
         (*params, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def transition_incident(
@@ -164,7 +172,7 @@ def transition_incident(
     incident clears both, so the record never claims a live incident was
     resolved.
     """
-    target = require_choice(status, "status", INCIDENT_STATUSES)
+    target = validate.require_choice(status, "status", INCIDENT_STATUSES)
     moment = (
         _require_now(now) if now is not None else datetime.now(timezone.utc).replace(tzinfo=None)
     )
@@ -172,8 +180,8 @@ def transition_incident(
     if target == "resolved" and not clean_resolution:
         raise ValidationError("resolution_required", "resolving an incident requires a resolution")
     if clean_resolution:
-        clean_resolution = require_text(clean_resolution, "resolution", max_length=2000)
-    with write_transaction(conn):
+        clean_resolution = validate.require_text(clean_resolution, "resolution", max_length=2000)
+    with store.write_transaction(conn):
         incident = get_incident(conn, incident_id)
         current = str(incident["status"])
         if target not in TRANSITIONS[current]:
@@ -198,8 +206,17 @@ def transition_incident(
                 (target, incident_id),
             )
         else:
-            conn.execute("UPDATE incidents SET status = ? WHERE id = ?", (target, incident_id))
-        audit(conn, actor, "transition", "incident", incident_id, f"{current}->{target}")
+            store.set_status(
+                conn,
+                actor,
+                "incidents",
+                incident_id,
+                target,
+                action="transition",
+                detail=f"{current}->{target}",
+            )
+            return get_incident(conn, incident_id)
+        store.audit(conn, actor, "transition", "incident", incident_id, f"{current}->{target}")
     return get_incident(conn, incident_id)
 
 
@@ -207,49 +224,48 @@ def add_note(
     conn: sqlite3.Connection, actor: str, incident_id: int, note: str
 ) -> dict[str, object]:
     """Append a note; a closed incident's record is final."""
-    clean_note = require_text(note, "note", max_length=2000)
-    with write_transaction(conn):
+    clean_note = validate.require_text(note, "note", max_length=2000)
+    with store.write_transaction(conn):
         incident = get_incident(conn, incident_id)
-        if incident["status"] == "closed":
-            raise StateError(
-                "incident_closed", f"incident {incident_id} is closed and takes no notes"
-            )
-        cur = conn.execute(
-            "INSERT INTO incident_notes (incident_id, note, created_at) VALUES (?, ?, ?)",
-            (incident_id, clean_note, utc_now()),
+        store.require_state(
+            incident,
+            ("open", "investigating", "resolved"),
+            "incident_closed",
+            "incident",
+            incident_id,
         )
-        note_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "note", "incident", incident_id, f"note {note_id}")
-        row = conn.execute("SELECT * FROM incident_notes WHERE id = ?", (note_id,)).fetchone()
-    return dict(row)
+        note_id = store.insert_row(
+            conn,
+            "INSERT INTO incident_notes (incident_id, note, created_at) VALUES (?, ?, ?)",
+            (incident_id, clean_note, store.utc_now()),
+        )
+        store.audit(conn, actor, "note", "incident", incident_id, f"note {note_id}")
+        row = store.fetch_one(
+            conn, "SELECT * FROM incident_notes WHERE id = ?", note_id, "incident_note"
+        )
+    return row
 
 
 def list_notes(conn: sqlite3.Connection, incident_id: int) -> list[dict[str, object]]:
-    fetch_one(
-        conn,
-        "SELECT id FROM incidents WHERE id = ?",
-        require_positive(incident_id, "incident_id"),
-        "incident",
+    store.fetch_by_id(
+        conn, "SELECT id FROM incidents WHERE id = ?", incident_id, "incident_id", "incident"
     )
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         "SELECT * FROM incident_notes WHERE incident_id = ? ORDER BY id",
         (incident_id,),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def open_incidents_by_severity(conn: sqlite3.Connection) -> dict[str, object]:
     """Unresolved (open or investigating) counts per severity, zero-filled."""
-    counts: dict[str, object] = {severity: 0 for severity in SEVERITIES}
-    rows = conn.execute(
-        "SELECT severity, COUNT(*) AS n FROM incidents "
-        "WHERE status IN ('open', 'investigating') GROUP BY severity"
-    ).fetchall()
-    total = 0
-    for row in rows:
-        counts[str(row["severity"])] = int(row["n"])
-        total += int(row["n"])
-    counts["total"] = total
+    grouped = store.grouped_counts(
+        conn,
+        "SELECT severity, COUNT(*) FROM incidents "
+        "WHERE status IN ('open', 'investigating') GROUP BY severity",
+        SEVERITIES,
+    )
+    counts: dict[str, object] = {**grouped, "total": sum(grouped.values())}
     return counts
 
 
@@ -260,14 +276,15 @@ def overdue_critical(conn: sqlite3.Connection, now: datetime) -> list[dict[str, 
     """
     moment = _require_now(now)
     cutoff = _format(moment - CRITICAL_OVERDUE_AFTER)
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         _SELECT + "WHERE i.severity = 'critical' "
         "AND i.status IN ('open', 'investigating') AND i.reported_at < ? "
         "ORDER BY i.reported_at, i.id",
         (cutoff,),
-    ).fetchall()
+    )
     overdue: list[dict[str, object]] = []
-    for row in rows_to_dicts(rows):
+    for row in rows:
         reported = parse_datetime(str(row["reported_at"]), "reported_at")
         row["age_hours"] = (moment - reported).total_seconds() / 3600
         overdue.append(row)
@@ -287,20 +304,20 @@ def incidents_report(conn: sqlite3.Connection, now: datetime | None = None) -> d
 
     def counts(column: str, keys: tuple[str, ...]) -> dict[str, int]:
         # Column names come only from the literals below, never from input.
-        result = {key: 0 for key in keys}
-        for row in conn.execute(
-            f"SELECT {column} AS k, COUNT(*) AS n FROM incidents GROUP BY {column}"  # noqa: S608
-        ):
-            result[str(row["k"])] = int(row["n"])
-        return result
+        return store.grouped_counts(
+            conn,
+            f"SELECT {column}, COUNT(*) FROM incidents GROUP BY {column}",  # noqa: S608
+            keys,
+        )
 
     by_status = counts("status", INCIDENT_STATUSES)
-    resolved = conn.execute(
+    resolved = store.fetch_all(
+        conn,
         "SELECT COUNT(*) AS n, "
         "AVG(julianday(resolved_at) - julianday(reported_at)) AS avg_days "
         "FROM incidents WHERE status IN ('resolved', 'closed') "
-        "AND resolved_at IS NOT NULL"
-    ).fetchone()
+        "AND resolved_at IS NOT NULL",
+    )[0]
     average = resolved["avg_days"]
     return {
         "total": sum(by_status.values()),
@@ -308,7 +325,7 @@ def incidents_report(conn: sqlite3.Connection, now: datetime | None = None) -> d
         "by_kind": counts("kind", INCIDENT_KINDS),
         "by_severity": counts("severity", SEVERITIES),
         "unresolved_by_severity": open_incidents_by_severity(conn),
-        "resolved_count": int(resolved["n"]),
-        "average_resolution_days": float(average) if average is not None else None,
+        "resolved_count": store.as_int(resolved["n"]),
+        "average_resolution_days": (float(average) if isinstance(average, int | float) else None),
         "overdue_critical": len(overdue_critical(conn, moment)),
     }

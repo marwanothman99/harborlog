@@ -16,11 +16,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from moorwise import store, validate
 from moorwise.billing import create_invoice
-from moorwise.errors import ConflictError, StateError, ValidationError
+from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
-from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import parse_date, require_choice, require_non_negative, require_positive
 
 LISTING_STATUSES = ("listed", "under_offer", "sold", "withdrawn")
 OFFER_STATUSES = ("pending", "accepted", "rejected", "withdrawn")
@@ -50,48 +49,41 @@ def create_listing(
     listed_on: str = "",
 ) -> dict[str, object]:
     """List a vessel for sale; one open listing per vessel."""
-    require_positive(asking_cents, "asking_cents")
-    require_non_negative(commission_bp, "commission_bp")
+    validate.require_positive(asking_cents, "asking_cents")
+    validate.require_non_negative(commission_bp, "commission_bp")
     if commission_bp > MAX_COMMISSION_BP:
         raise ValidationError(
             "commission_bp_out_of_range",
             f"commission_bp must be between 0 and {MAX_COMMISSION_BP}, " f"got {commission_bp}",
         )
     when = listed_on or date.today().isoformat()
-    parse_date(when, "listed_on")
-    with write_transaction(conn):
+    validate.parse_date(when, "listed_on")
+    with store.write_transaction(conn):
         vessel = get_vessel(conn, vessel_id)
-        if vessel["status"] != "active":
-            raise StateError(
-                "vessel_not_active",
-                f"vessel {vessel_id} is {vessel['status']}; only active " "vessels can be listed",
-            )
-        open_listing = conn.execute(
+        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_no_clash(
+            conn,
             "SELECT id FROM listings WHERE vessel_id = ? "
             "AND status IN ('listed', 'under_offer')",
             (vessel_id,),
-        ).fetchone()
-        if open_listing is not None:
-            raise ConflictError(
-                "vessel_already_listed",
-                f"vessel {vessel_id} already has open listing "
-                f"{open_listing[0]}; withdraw or sell it first",
-            )
-        cur = conn.execute(
+            "vessel_already_listed",
+            f"vessel {vessel_id} already has open listing " "{clash}; withdraw or sell it first",
+        )
+        listing_id = store.insert_row(
+            conn,
             "INSERT INTO listings (vessel_id, seller_customer_id, asking_cents, "
             "commission_bp, status, listed_on, created_at) "
             "VALUES (?, ?, ?, ?, 'listed', ?, ?)",
             (
                 vessel_id,
-                as_int(vessel["customer_id"]),
+                store.as_int(vessel["customer_id"]),
                 asking_cents,
                 commission_bp,
                 when,
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        listing_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "create",
@@ -103,8 +95,9 @@ def create_listing(
 
 
 def get_listing(conn: sqlite3.Connection, listing_id: int) -> dict[str, object]:
-    require_positive(listing_id, "listing_id")
-    return fetch_one(conn, _LISTING_SELECT + "WHERE l.id = ?", listing_id, "listing")
+    return store.fetch_by_id(
+        conn, _LISTING_SELECT + "WHERE l.id = ?", listing_id, "listing_id", "listing"
+    )
 
 
 def list_listings(
@@ -114,20 +107,18 @@ def list_listings(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", LISTING_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", LISTING_STATUSES))
+    return store.fetch_all(
+        conn,
         _LISTING_SELECT + "WHERE (? = 0 OR l.vessel_id = ?) AND (? = '' OR l.status = ?) "
         "ORDER BY l.id LIMIT ?",
         (vessel_id, vessel_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def withdraw_listing(conn: sqlite3.Connection, actor: str, listing_id: int) -> dict[str, object]:
     """Withdraw an open listing; its live offers are withdrawn with it."""
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         listing = get_listing(conn, listing_id)
         if listing["status"] == "sold":
             raise StateError(
@@ -140,8 +131,9 @@ def withdraw_listing(conn: sqlite3.Connection, actor: str, listing_id: int) -> d
             "AND status IN ('pending', 'accepted')",
             (listing_id,),
         )
-        conn.execute("UPDATE listings SET status = 'withdrawn' WHERE id = ?", (listing_id,))
-        audit(conn, actor, "withdraw", "listing", listing_id)
+        store.set_status(
+            conn, actor, "listings", listing_id, "withdrawn", action="withdraw", detail=""
+        )
     return get_listing(conn, listing_id)
 
 
@@ -155,55 +147,44 @@ def make_offer(
     offered_on: str = "",
 ) -> dict[str, object]:
     """Record a buyer's offer on an open listing; the seller cannot bid."""
-    require_positive(amount_cents, "amount_cents")
+    validate.require_positive(amount_cents, "amount_cents")
     when = offered_on or date.today().isoformat()
-    parse_date(when, "offered_on")
-    with write_transaction(conn):
+    validate.parse_date(when, "offered_on")
+    with store.write_transaction(conn):
         listing = get_listing(conn, listing_id)
-        if listing["status"] not in OPEN_LISTING_STATUSES:
-            raise StateError(
-                "listing_not_open",
-                f"listing {listing_id} is {listing['status']}; offers need "
-                "a listed or under-offer listing",
-            )
+        store.require_state(
+            listing, OPEN_LISTING_STATUSES, "listing_not_open", "listing", listing_id
+        )
         buyer = get_customer(conn, buyer_customer_id)
-        if buyer["status"] != "active":
-            raise StateError(
-                "customer_not_active",
-                f"customer {buyer_customer_id} is {buyer['status']}; only "
-                "active customers can make offers",
-            )
-        if buyer_customer_id == as_int(listing["seller_customer_id"]):
+        store.require_state(buyer, "active", "customer_not_active", "customer", buyer_customer_id)
+        if buyer_customer_id == store.as_int(listing["seller_customer_id"]):
             raise ValidationError(
                 "buyer_is_seller",
                 f"customer {buyer_customer_id} owns the vessel and cannot "
                 "offer on their own listing",
             )
-        duplicate = conn.execute(
+        store.require_no_clash(
+            conn,
             "SELECT id FROM offers WHERE listing_id = ? "
             "AND buyer_customer_id = ? AND status = 'pending'",
             (listing_id, buyer_customer_id),
-        ).fetchone()
-        if duplicate is not None:
-            raise ConflictError(
-                "duplicate_pending_offer",
-                f"customer {buyer_customer_id} already has pending offer "
-                f"{duplicate[0]} on listing {listing_id}; withdraw it first",
-            )
-        cur = conn.execute(
+            "duplicate_pending_offer",
+            f"customer {buyer_customer_id} already has pending offer "
+            f"{{clash}} on listing {listing_id}; withdraw it first",
+        )
+        offer_id = store.insert_row(
+            conn,
             "INSERT INTO offers (listing_id, buyer_customer_id, amount_cents, "
             "status, offered_on, created_at) "
             "VALUES (?, ?, ?, 'pending', ?, ?)",
-            (listing_id, buyer_customer_id, amount_cents, when, utc_now()),
+            (listing_id, buyer_customer_id, amount_cents, when, store.utc_now()),
         )
-        offer_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "offer", "offer", offer_id, f"amount {amount_cents}")
+        store.audit(conn, actor, "offer", "offer", offer_id, f"amount {amount_cents}")
     return get_offer(conn, offer_id)
 
 
 def get_offer(conn: sqlite3.Connection, offer_id: int) -> dict[str, object]:
-    require_positive(offer_id, "offer_id")
-    return fetch_one(conn, _OFFER_SELECT + "WHERE o.id = ?", offer_id, "offer")
+    return store.fetch_by_id(conn, _OFFER_SELECT + "WHERE o.id = ?", offer_id, "offer_id", "offer")
 
 
 def list_offers(
@@ -213,37 +194,30 @@ def list_offers(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", OFFER_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", OFFER_STATUSES))
+    return store.fetch_all(
+        conn,
         _OFFER_SELECT + "WHERE (? = 0 OR o.listing_id = ?) AND (? = '' OR o.status = ?) "
         "ORDER BY o.amount_cents DESC, o.id LIMIT ?",
         (listing_id, listing_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def accept_offer(conn: sqlite3.Connection, actor: str, offer_id: int) -> dict[str, object]:
     """Accept one pending offer, rejecting every other pending offer."""
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         offer = get_offer(conn, offer_id)
-        if offer["status"] != "pending":
-            raise StateError(
-                "offer_not_pending",
-                f"offer {offer_id} is {offer['status']}; only pending " "offers can be accepted",
-            )
-        listing_id = as_int(offer["listing_id"])
+        store.require_state(offer, "pending", "offer_not_pending", "offer", offer_id)
+        listing_id = store.as_int(offer["listing_id"])
         listing = get_listing(conn, listing_id)
-        if listing["status"] not in OPEN_LISTING_STATUSES:
-            raise StateError(
-                "listing_not_open",
-                f"listing {listing_id} is {listing['status']}; its offers " "cannot be accepted",
-            )
-        accepted = conn.execute(
+        store.require_state(
+            listing, OPEN_LISTING_STATUSES, "listing_not_open", "listing", listing_id
+        )
+        accepted = store.fetch_first(
+            conn,
             "SELECT id FROM offers WHERE listing_id = ? AND status = 'accepted'",
             (listing_id,),
-        ).fetchone()
+        )
         if accepted is not None:
             raise StateError(
                 "offer_already_accepted",
@@ -255,22 +229,16 @@ def accept_offer(conn: sqlite3.Connection, actor: str, offer_id: int) -> dict[st
             "AND status = 'pending' AND id != ?",
             (listing_id, offer_id),
         )
-        conn.execute("UPDATE offers SET status = 'accepted' WHERE id = ?", (offer_id,))
+        store.set_status(conn, actor, "offers", offer_id, "accepted", action="accept", detail="")
         conn.execute("UPDATE listings SET status = 'under_offer' WHERE id = ?", (listing_id,))
-        audit(conn, actor, "accept", "offer", offer_id)
     return get_offer(conn, offer_id)
 
 
 def reject_offer(conn: sqlite3.Connection, actor: str, offer_id: int) -> dict[str, object]:
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         offer = get_offer(conn, offer_id)
-        if offer["status"] != "pending":
-            raise StateError(
-                "offer_not_pending",
-                f"offer {offer_id} is {offer['status']}; only pending " "offers can be rejected",
-            )
-        conn.execute("UPDATE offers SET status = 'rejected' WHERE id = ?", (offer_id,))
-        audit(conn, actor, "reject", "offer", offer_id)
+        store.require_state(offer, "pending", "offer_not_pending", "offer", offer_id)
+        store.set_status(conn, actor, "offers", offer_id, "rejected", action="reject", detail="")
     return get_offer(conn, offer_id)
 
 
@@ -280,20 +248,17 @@ def withdraw_offer(conn: sqlite3.Connection, actor: str, offer_id: int) -> dict[
     Withdrawing the accepted offer returns an under-offer listing to
     ``listed`` so backup offers can be accepted.
     """
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         offer = get_offer(conn, offer_id)
-        if offer["status"] not in ("pending", "accepted"):
-            raise StateError(
-                "offer_not_withdrawable",
-                f"offer {offer_id} is {offer['status']} and cannot be withdrawn",
-            )
-        conn.execute("UPDATE offers SET status = 'withdrawn' WHERE id = ?", (offer_id,))
+        store.require_state(
+            offer, ("pending", "accepted"), "offer_not_withdrawable", "offer", offer_id
+        )
+        store.set_status(conn, actor, "offers", offer_id, "withdrawn", action="withdraw", detail="")
         if offer["status"] == "accepted":
             conn.execute(
                 "UPDATE listings SET status = 'listed' WHERE id = ? " "AND status = 'under_offer'",
-                (as_int(offer["listing_id"]),),
+                (store.as_int(offer["listing_id"]),),
             )
-        audit(conn, actor, "withdraw", "offer", offer_id)
     return get_offer(conn, offer_id)
 
 
@@ -312,30 +277,28 @@ def complete_sale(
     invoice is created even when the commission is zero, so the sale always
     leaves the same paper trail. Vessel ownership moves to the buyer.
     """
-    require_positive(sale_cents, "sale_cents")
-    parse_date(due_date, "due_date")
+    validate.require_positive(sale_cents, "sale_cents")
+    validate.parse_date(due_date, "due_date")
     when = sold_on or date.today().isoformat()
-    parse_date(when, "sold_on")
-    with write_transaction(conn):
+    validate.parse_date(when, "sold_on")
+    with store.write_transaction(conn):
         listing = get_listing(conn, listing_id)
-        if listing["status"] != "under_offer":
-            raise StateError(
-                "listing_not_under_offer",
-                f"listing {listing_id} is {listing['status']}; a sale needs "
-                "an under-offer listing with an accepted offer",
-            )
-        accepted = conn.execute(
+        store.require_state(
+            listing, "under_offer", "listing_not_under_offer", "listing", listing_id
+        )
+        accepted = store.fetch_first(
+            conn,
             "SELECT id, buyer_customer_id FROM offers "
             "WHERE listing_id = ? AND status = 'accepted'",
             (listing_id,),
-        ).fetchone()
+        )
         if accepted is None:
             raise StateError(
                 "no_accepted_offer",
                 f"listing {listing_id} has no accepted offer to complete",
             )
-        commission_cents = sale_cents * as_int(listing["commission_bp"]) // 10000
-        seller_id = as_int(listing["seller_customer_id"])
+        commission_cents = sale_cents * store.as_int(listing["commission_bp"]) // 10000
+        seller_id = store.as_int(listing["seller_customer_id"])
         invoice = create_invoice(
             conn,
             actor,
@@ -349,7 +312,7 @@ def complete_sale(
                 )
             ],
         )
-        invoice_id = as_int(invoice["id"])
+        invoice_id = store.as_int(invoice["id"])
         conn.execute(
             "UPDATE listings SET status = 'sold', sale_cents = ?, "
             "commission_cents = ?, commission_invoice_id = ?, sold_on = ? "
@@ -358,9 +321,9 @@ def complete_sale(
         )
         conn.execute(
             "UPDATE vessels SET customer_id = ? WHERE id = ?",
-            (int(accepted[1]), as_int(listing["vessel_id"])),
+            (int(accepted[1]), store.as_int(listing["vessel_id"])),
         )
-        audit(
+        store.audit(
             conn,
             actor,
             "sale",
@@ -378,17 +341,19 @@ def complete_sale(
 
 def brokerage_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Listing counts by status and commission invoiced on completed sales."""
-    counts = {status: 0 for status in LISTING_STATUSES}
-    for row in conn.execute("SELECT status, COUNT(*) FROM listings GROUP BY status").fetchall():
-        counts[str(row[0])] = int(row[1])
-    totals = conn.execute(
-        "SELECT COALESCE(SUM(sale_cents), 0), "
-        "COALESCE(SUM(commission_cents), 0) FROM listings WHERE status = 'sold'"
-    ).fetchone()
+    counts = store.grouped_counts(
+        conn, "SELECT status, COUNT(*) FROM listings GROUP BY status", LISTING_STATUSES
+    )
     return {
         "by_status": counts,
         "total_listings": sum(counts.values()),
         "sold_count": counts["sold"],
-        "total_sale_cents": int(totals[0]),
-        "commission_invoiced_cents": int(totals[1]),
+        "total_sale_cents": store.fetch_count(
+            conn,
+            "SELECT COALESCE(SUM(sale_cents), 0) FROM listings WHERE status = 'sold'",
+        ),
+        "commission_invoiced_cents": store.fetch_count(
+            conn,
+            "SELECT COALESCE(SUM(commission_cents), 0) FROM listings WHERE status = 'sold'",
+        ),
     }

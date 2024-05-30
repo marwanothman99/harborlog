@@ -15,24 +15,9 @@ from __future__ import annotations
 
 import sqlite3
 
+from moorwise import store, validate
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import get_vessel
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_code,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 WASTE_KINDS = ("oil", "fuel", "paint", "battery", "sewage", "general")
 CONTAINER_STATUSES = ("in_service", "full", "removed")
@@ -55,38 +40,35 @@ def create_container(
     capacity_litres: int,
     initial_litres: int = 0,
 ) -> dict[str, object]:
-    code = require_code(code, "code")
-    require_choice(waste_kind, "waste_kind", WASTE_KINDS)
-    require_positive(capacity_litres, "capacity_litres")
-    require_non_negative(initial_litres, "initial_litres")
+    code = validate.require_code(code, "code")
+    validate.require_choice(waste_kind, "waste_kind", WASTE_KINDS)
+    validate.require_positive(capacity_litres, "capacity_litres")
+    validate.require_non_negative(initial_litres, "initial_litres")
     if initial_litres > capacity_litres:
         raise ConflictError(
             "container_capacity_exceeded",
             f"initial level {initial_litres} litres exceeds capacity " f"{capacity_litres} litres",
         )
     status = _status_for_level(initial_litres, capacity_litres)
-    with write_transaction(conn):
-        existing = conn.execute(
-            "SELECT id FROM waste_containers WHERE code = ?", (code,)
-        ).fetchone()
-        if existing:
-            raise ConflictError(
-                "duplicate_container_code", f"waste container code {code} already exists"
-            )
-        cur = conn.execute(
+    with store.write_transaction(conn):
+        store.require_unique(conn, "waste_containers", "code", code, "duplicate_container_code")
+        container_id = store.insert_row(
+            conn,
             "INSERT INTO waste_containers (code, waste_kind, capacity_litres, "
             "level_litres, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (code, waste_kind, capacity_litres, initial_litres, status, utc_now()),
+            (code, waste_kind, capacity_litres, initial_litres, status, store.utc_now()),
         )
-        container_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "create", "waste_container", container_id)
+        store.audit(conn, actor, "create", "waste_container", container_id)
     return get_container(conn, container_id)
 
 
 def get_container(conn: sqlite3.Connection, container_id: int) -> dict[str, object]:
-    require_positive(container_id, "container_id")
-    return fetch_one(
-        conn, "SELECT * FROM waste_containers WHERE id = ?", container_id, "waste_container"
+    return store.fetch_by_id(
+        conn,
+        "SELECT * FROM waste_containers WHERE id = ?",
+        container_id,
+        "container_id",
+        "waste_container",
     )
 
 
@@ -97,18 +79,18 @@ def list_containers(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    if waste_kind:
-        require_choice(waste_kind, "waste_kind", WASTE_KINDS)
-    if status:
-        require_choice(status, "status", CONTAINER_STATUSES)
-    require_positive(limit, "limit")
-    rows = conn.execute(
+    store.require_list_options(
+        limit,
+        (waste_kind, "waste_kind", WASTE_KINDS),
+        (status, "status", CONTAINER_STATUSES),
+    )
+    return store.fetch_all(
+        conn,
         "SELECT * FROM waste_containers "
         "WHERE (? = '' OR waste_kind = ?) AND (? = '' OR status = ?) "
         "ORDER BY code, id LIMIT ?",
         (waste_kind, waste_kind, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def remove_container(conn: sqlite3.Connection, actor: str, container_id: int) -> dict[str, object]:
@@ -118,21 +100,31 @@ def remove_container(conn: sqlite3.Connection, actor: str, container_id: int) ->
     outside the log, so the level must be collected down to zero before
     removal is accepted.
     """
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         container = get_container(conn, container_id)
-        if container["status"] == "removed":
-            raise StateError(
-                "container_removed", f"waste container {container['code']} is already removed"
-            )
-        level = as_int(container["level_litres"])
+        store.require_state(
+            container,
+            ("in_service", "full"),
+            "container_removed",
+            "waste container",
+            container["code"],
+        )
+        level = store.as_int(container["level_litres"])
         if level > 0:
             raise StateError(
                 "container_not_empty",
                 f"waste container {container['code']} still holds {level} litres; "
                 "collect it before removal",
             )
-        conn.execute("UPDATE waste_containers SET status = 'removed' WHERE id = ?", (container_id,))
-        audit(conn, actor, "remove", "waste_container", container_id)
+        store.set_status(
+            conn,
+            actor,
+            "waste_containers",
+            container_id,
+            "removed",
+            action="remove",
+            detail="",
+        )
     return get_container(conn, container_id)
 
 
@@ -140,17 +132,20 @@ def reinstate_container(
     conn: sqlite3.Connection, actor: str, container_id: int
 ) -> dict[str, object]:
     """Return a removed (and therefore empty) container to service."""
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         container = get_container(conn, container_id)
-        if container["status"] != "removed":
-            raise StateError(
-                "container_not_removed",
-                f"waste container {container['code']} is {container['status']}, not removed",
-            )
-        conn.execute(
-            "UPDATE waste_containers SET status = 'in_service' WHERE id = ?", (container_id,)
+        store.require_state(
+            container, "removed", "container_not_removed", "waste container", container["code"]
         )
-        audit(conn, actor, "reinstate", "waste_container", container_id)
+        store.set_status(
+            conn,
+            actor,
+            "waste_containers",
+            container_id,
+            "in_service",
+            action="reinstate",
+            detail="",
+        )
     return get_container(conn, container_id)
 
 
@@ -163,40 +158,44 @@ def record_deposit(
     deposited_on: str,
     vessel_id: int = 0,
 ) -> dict[str, object]:
-    require_positive(litres, "litres")
-    parse_date(deposited_on, "deposited_on")
-    with write_transaction(conn):
+    validate.require_positive(litres, "litres")
+    validate.parse_date(deposited_on, "deposited_on")
+    with store.write_transaction(conn):
         # Re-read the level inside the lock so two deposits cannot both
         # pass the capacity check against the same stale level.
         container = get_container(conn, container_id)
         if vessel_id:
             get_vessel(conn, vessel_id)
-        if container["status"] == "removed":
-            raise StateError(
-                "container_removed",
-                f"waste container {container['code']} has been removed from service",
-            )
-        level = as_int(container["level_litres"])
-        capacity = as_int(container["capacity_litres"])
+        store.require_state(
+            container,
+            ("in_service", "full"),
+            "container_removed",
+            "waste container",
+            container["code"],
+        )
+        level = store.as_int(container["level_litres"])
+        capacity = store.as_int(container["capacity_litres"])
         if level + litres > capacity:
             raise ConflictError(
                 "container_capacity_exceeded",
                 f"deposit of {litres} litres would take container {container['code']} "
                 f"to {level + litres} litres, over its {capacity} litre capacity",
             )
-        cur = conn.execute(
+        deposit_id = store.insert_row(
+            conn,
             "INSERT INTO waste_deposits (container_id, vessel_id, litres, "
             "deposited_on, created_at) VALUES (?, ?, ?, ?, ?)",
-            (container_id, vessel_id or None, litres, deposited_on, utc_now()),
+            (container_id, vessel_id or None, litres, deposited_on, store.utc_now()),
         )
-        deposit_id = int(cur.lastrowid or 0)
         new_level = level + litres
         status = _status_for_level(new_level, capacity)
         conn.execute(
             "UPDATE waste_containers SET level_litres = ?, status = ? WHERE id = ?",
             (new_level, status, container_id),
         )
-        audit(conn, actor, "deposit", "waste_container", container_id, f"deposit {deposit_id}")
+        store.audit(
+            conn, actor, "deposit", "waste_container", container_id, f"deposit {deposit_id}"
+        )
     return {
         "id": deposit_id,
         "container_id": container_id,
@@ -218,31 +217,33 @@ def record_collection(
     collected_on: str,
     manifest_ref: str,
 ) -> dict[str, object]:
-    require_positive(litres, "litres")
-    collector = require_text(collector, "collector")
-    manifest_ref = require_text(manifest_ref, "manifest_ref")
-    parse_date(collected_on, "collected_on")
-    with write_transaction(conn):
+    validate.require_positive(litres, "litres")
+    collector = validate.require_text(collector, "collector")
+    manifest_ref = validate.require_text(manifest_ref, "manifest_ref")
+    validate.parse_date(collected_on, "collected_on")
+    with store.write_transaction(conn):
         container = get_container(conn, container_id)
-        if container["status"] == "removed":
-            raise StateError(
-                "container_removed",
-                f"waste container {container['code']} has been removed from service",
-            )
-        level = as_int(container["level_litres"])
-        capacity = as_int(container["capacity_litres"])
+        store.require_state(
+            container,
+            ("in_service", "full"),
+            "container_removed",
+            "waste container",
+            container["code"],
+        )
+        level = store.as_int(container["level_litres"])
+        capacity = store.as_int(container["capacity_litres"])
         if litres > level:
             raise ConflictError(
                 "collection_exceeds_level",
                 f"collection of {litres} litres exceeds container {container['code']} "
                 f"level of {level} litres",
             )
-        cur = conn.execute(
+        collection_id = store.insert_row(
+            conn,
             "INSERT INTO waste_collections (container_id, litres, collector, "
             "collected_on, manifest_ref, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (container_id, litres, collector, collected_on, manifest_ref, utc_now()),
+            (container_id, litres, collector, collected_on, manifest_ref, store.utc_now()),
         )
-        collection_id = int(cur.lastrowid or 0)
         new_level = level - litres
         # Below the 90% line the container is back in service; a partial
         # collection that leaves it at or above the line keeps it full.
@@ -251,7 +252,7 @@ def record_collection(
             "UPDATE waste_containers SET level_litres = ?, status = ? WHERE id = ?",
             (new_level, status, container_id),
         )
-        audit(
+        store.audit(
             conn, actor, "collect", "waste_container", container_id, f"collection {collection_id}"
         )
     return {
@@ -269,37 +270,37 @@ def record_collection(
 def list_deposits(
     conn: sqlite3.Connection, *, container_id: int = 0, limit: int = 500
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    rows = conn.execute(
+    store.require_list_options(limit)
+    return store.fetch_all(
+        conn,
         "SELECT d.*, c.code AS container_code, c.waste_kind AS waste_kind "
         "FROM waste_deposits d JOIN waste_containers c ON c.id = d.container_id "
         "WHERE (? = 0 OR d.container_id = ?) "
         "ORDER BY d.deposited_on, d.id LIMIT ?",
         (container_id, container_id, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def list_collections(
     conn: sqlite3.Connection, *, container_id: int = 0, limit: int = 500
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    rows = conn.execute(
+    store.require_list_options(limit)
+    return store.fetch_all(
+        conn,
         "SELECT w.*, c.code AS container_code, c.waste_kind AS waste_kind "
         "FROM waste_collections w JOIN waste_containers c ON c.id = w.container_id "
         "WHERE (? = 0 OR w.container_id = ?) "
         "ORDER BY w.collected_on, w.id LIMIT ?",
         (container_id, container_id, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def waste_status(conn: sqlite3.Connection) -> list[dict[str, object]]:
     """Every container with its level in basis points and headroom."""
     status: list[dict[str, object]] = []
     for container in list_containers(conn):
-        level = as_int(container["level_litres"])
-        capacity = as_int(container["capacity_litres"])
+        level = store.as_int(container["level_litres"])
+        capacity = store.as_int(container["capacity_litres"])
         container["level_basis_points"] = level * 10000 // capacity
         container["headroom_litres"] = capacity - level
         status.append(container)
@@ -307,29 +308,29 @@ def waste_status(conn: sqlite3.Connection) -> list[dict[str, object]]:
 
 
 def waste_report(conn: sqlite3.Connection) -> dict[str, object]:
-    by_kind = conn.execute(
+    by_kind = store.fetch_all(
+        conn,
         "SELECT c.waste_kind AS waste_kind, SUM(d.litres) AS litres, "
         "COUNT(*) AS deposits "
         "FROM waste_deposits d JOIN waste_containers c ON c.id = d.container_id "
-        "GROUP BY c.waste_kind ORDER BY c.waste_kind"
-    ).fetchall()
-    by_month = conn.execute(
+        "GROUP BY c.waste_kind ORDER BY c.waste_kind",
+    )
+    by_month = store.fetch_all(
+        conn,
         "SELECT substr(d.deposited_on, 1, 7) AS month, SUM(d.litres) AS litres, "
         "COUNT(*) AS deposits "
-        "FROM waste_deposits d GROUP BY month ORDER BY month"
-    ).fetchall()
-    collections = conn.execute(
-        "SELECT COALESCE(SUM(litres), 0) AS litres, COUNT(*) AS collections "
-        "FROM waste_collections"
-    ).fetchone()
+        "FROM waste_deposits d GROUP BY month ORDER BY month",
+    )
     containers = waste_status(conn)
     return {
         "containers": containers,
-        "deposits_by_kind": rows_to_dicts(by_kind),
-        "deposits_by_month": rows_to_dicts(by_month),
-        "total_deposited_litres": sum(as_int(row["litres"]) for row in by_kind),
-        "collections_total_litres": as_int(collections["litres"]),
-        "collections_count": as_int(collections["collections"]),
-        "current_level_litres": sum(as_int(c["level_litres"]) for c in containers),
+        "deposits_by_kind": by_kind,
+        "deposits_by_month": by_month,
+        "total_deposited_litres": sum(store.as_int(row["litres"]) for row in by_kind),
+        "collections_total_litres": store.fetch_count(
+            conn, "SELECT COALESCE(SUM(litres), 0) FROM waste_collections"
+        ),
+        "collections_count": store.fetch_count(conn, "SELECT COUNT(*) FROM waste_collections"),
+        "current_level_litres": sum(store.as_int(c["level_litres"]) for c in containers),
         "full_containers": sum(1 for c in containers if c["status"] == "full"),
     }

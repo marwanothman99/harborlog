@@ -16,27 +16,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from moorwise import store, validate
 from moorwise.billing import create_invoice
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.lockers import add_months, whole_months
 from moorwise.registry import get_vessel
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_code,
-    require_interval,
-    require_non_negative,
-    require_positive,
-)
 
 SLOT_STATUSES = ("available", "maintenance", "closed")
 BOOKING_STATUSES = ("booked", "stored", "launched", "cancelled")
@@ -62,34 +47,30 @@ def create_slot(
     max_weight_kg: int,
     monthly_cents: int,
 ) -> dict[str, object]:
-    clean_code = require_code(code, "code")
-    require_positive(level, "level")
-    require_positive(max_length_cm, "max_length_cm")
-    require_positive(max_weight_kg, "max_weight_kg")
-    require_non_negative(monthly_cents, "monthly_cents")
-    with write_transaction(conn):
-        clash = conn.execute("SELECT id FROM stack_slots WHERE code = ?", (clean_code,)).fetchone()
-        if clash:
-            raise ConflictError(
-                "duplicate_stack_slot_code",
-                f"a stack slot already uses code {clean_code}",
-            )
-        cur = conn.execute(
+    clean_code = validate.require_code(code, "code")
+    validate.require_positive(level, "level")
+    validate.require_positive(max_length_cm, "max_length_cm")
+    validate.require_positive(max_weight_kg, "max_weight_kg")
+    validate.require_non_negative(monthly_cents, "monthly_cents")
+    with store.write_transaction(conn):
+        store.require_unique(conn, "stack_slots", "code", clean_code, "duplicate_stack_slot_code")
+        slot_id = store.insert_row(
+            conn,
             "INSERT INTO stack_slots (code, level, max_length_cm, "
             "max_weight_kg, monthly_cents, status, created_at) "
             "VALUES (?, ?, ?, ?, ?, 'available', ?)",
-            (clean_code, level, max_length_cm, max_weight_kg, monthly_cents, utc_now()),
+            (clean_code, level, max_length_cm, max_weight_kg, monthly_cents, store.utc_now()),
         )
-        slot_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "create", "stack_slot", slot_id, clean_code)
+        store.audit(conn, actor, "create", "stack_slot", slot_id, clean_code)
     return get_slot(conn, slot_id)
 
 
 def get_slot(conn: sqlite3.Connection, slot_id: int) -> dict[str, object]:
-    return fetch_one(
+    return store.fetch_by_id(
         conn,
         "SELECT * FROM stack_slots WHERE id = ?",
-        require_positive(slot_id, "slot_id"),
+        slot_id,
+        "slot_id",
         "stack_slot",
     )
 
@@ -101,17 +82,15 @@ def list_slots(
     level: int = 0,
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", SLOT_STATUSES)
+    store.require_list_options(limit, (status, "status", SLOT_STATUSES))
     if level:
-        require_positive(level, "level")
-    rows = conn.execute(
+        validate.require_positive(level, "level")
+    return store.fetch_all(
+        conn,
         "SELECT * FROM stack_slots WHERE (? = '' OR status = ?) "
         "AND (? = 0 OR level = ?) ORDER BY level, code LIMIT ?",
         (status, status, level, level, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def set_slot_status(
@@ -121,24 +100,22 @@ def set_slot_status(
     status: str,
     today: date | None = None,
 ) -> dict[str, object]:
-    require_choice(status, "status", SLOT_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(status, "status", SLOT_STATUSES)
+    with store.write_transaction(conn):
         get_slot(conn, slot_id)
         if status != "available":
-            active = int(
-                conn.execute(
-                    "SELECT COUNT(*) FROM stack_bookings WHERE slot_id = ? "
-                    "AND status IN ('booked', 'stored') AND ends_on > ?",
-                    (slot_id, (today or date.today()).isoformat()),
-                ).fetchone()[0]
+            active = store.fetch_count(
+                conn,
+                "SELECT COUNT(*) FROM stack_bookings WHERE slot_id = ? "
+                "AND status IN ('booked', 'stored') AND ends_on > ?",
+                (slot_id, (today or date.today()).isoformat()),
             )
             if active:
                 raise StateError(
                     "stack_slot_has_future_bookings",
                     f"stack slot {slot_id} has {active} current/future booking(s)",
                 )
-        conn.execute("UPDATE stack_slots SET status = ? WHERE id = ?", (status, slot_id))
-        audit(conn, actor, "status", "stack_slot", slot_id, status)
+        store.set_status(conn, actor, "stack_slots", slot_id, status)
     return get_slot(conn, slot_id)
 
 
@@ -152,52 +129,46 @@ def book_stack(
     starts_on: str,
     ends_on: str,
 ) -> dict[str, object]:
-    start = parse_date(starts_on, "starts_on")
-    end = parse_date(ends_on, "ends_on")
-    require_interval(start, end, start_field="starts_on")
-    require_positive(vessel_weight_kg, "vessel_weight_kg")
-    with write_transaction(conn):
+    start = validate.parse_date(starts_on, "starts_on")
+    end = validate.parse_date(ends_on, "ends_on")
+    validate.require_interval(start, end, start_field="starts_on")
+    validate.require_positive(vessel_weight_kg, "vessel_weight_kg")
+    with store.write_transaction(conn):
         slot = get_slot(conn, slot_id)
         vessel = get_vessel(conn, vessel_id)
-        if vessel["status"] != "active":
-            raise StateError("vessel_not_active", f"vessel {vessel_id} is {vessel['status']}")
-        if slot["status"] != "available":
-            raise StateError(
-                "stack_slot_not_available",
-                f"stack slot {slot['code']} is {slot['status']}",
-            )
-        length_cm = as_int(vessel["length_cm"])
-        level = as_int(slot["level"])
+        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_state(slot, "available", "stack_slot_not_available", "stack slot", slot_id)
+        length_cm = store.as_int(vessel["length_cm"])
+        level = store.as_int(slot["level"])
         if level > HIGH_LEVEL and length_cm > HIGH_LEVEL_MAX_LENGTH_CM:
             raise StateError(
                 "vessel_too_large_for_level",
                 f"vessel is {length_cm}cm; slots above level {HIGH_LEVEL} "
                 f"take at most {HIGH_LEVEL_MAX_LENGTH_CM}cm",
             )
-        if length_cm > as_int(slot["max_length_cm"]):
+        if length_cm > store.as_int(slot["max_length_cm"]):
             raise ValidationError(
                 "vessel_too_long",
                 f"vessel is {length_cm}cm; slot {slot['code']} takes "
                 f"at most {slot['max_length_cm']}cm",
             )
-        if vessel_weight_kg > as_int(slot["max_weight_kg"]):
+        if vessel_weight_kg > store.as_int(slot["max_weight_kg"]):
             raise ValidationError(
                 "vessel_too_heavy",
                 f"vessel weighs {vessel_weight_kg}kg; slot {slot['code']} "
                 f"takes at most {slot['max_weight_kg']}kg",
             )
-        clash = conn.execute(
+        store.require_no_clash(
+            conn,
             "SELECT id FROM stack_bookings WHERE slot_id = ? "
             "AND status IN ('booked', 'stored') "
             "AND starts_on < ? AND ? < ends_on LIMIT 1",
             (slot_id, end.isoformat(), start.isoformat()),
-        ).fetchone()
-        if clash:
-            raise ConflictError(
-                "stack_slot_occupied",
-                f"stack slot {slot['code']} is already promised for that window",
-            )
-        cur = conn.execute(
+            "stack_slot_occupied",
+            f"stack slot {slot['code']} is already promised for that window",
+        )
+        booking_id = store.insert_row(
+            conn,
             "INSERT INTO stack_bookings (slot_id, vessel_id, "
             "vessel_weight_kg, starts_on, ends_on, status, monthly_cents, "
             "invoiced_months, created_at) "
@@ -208,12 +179,11 @@ def book_stack(
                 vessel_weight_kg,
                 start.isoformat(),
                 end.isoformat(),
-                as_int(slot["monthly_cents"]),
-                utc_now(),
+                store.as_int(slot["monthly_cents"]),
+                store.utc_now(),
             ),
         )
-        booking_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "book",
@@ -225,14 +195,15 @@ def book_stack(
 
 
 def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    return fetch_one(
+    return store.fetch_by_id(
         conn,
         "SELECT b.*, s.code AS slot_code, s.level AS level, "
         "v.name AS vessel_name, v.customer_id AS customer_id "
         "FROM stack_bookings b "
         "JOIN stack_slots s ON s.id = b.slot_id "
         "JOIN vessels v ON v.id = b.vessel_id WHERE b.id = ?",
-        require_positive(booking_id, "booking_id"),
+        booking_id,
+        "booking_id",
         "stack_booking",
     )
 
@@ -245,10 +216,9 @@ def list_bookings(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", BOOKING_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT b.*, s.code AS slot_code, s.level AS level, "
         "v.name AS vessel_name, v.customer_id AS customer_id "
         "FROM stack_bookings b "
@@ -257,15 +227,14 @@ def list_bookings(
         "WHERE (? = 0 OR b.slot_id = ?) AND (? = 0 OR b.vessel_id = ?) "
         "AND (? = '' OR b.status = ?) ORDER BY b.starts_on, b.id LIMIT ?",
         (slot_id, slot_id, vessel_id, vessel_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def transition_booking(
     conn: sqlite3.Connection, actor: str, booking_id: int, target: str
 ) -> dict[str, object]:
-    require_choice(target, "status", BOOKING_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(target, "status", BOOKING_STATUSES)
+    with store.write_transaction(conn):
         current = get_booking(conn, booking_id)
         allowed = _TRANSITIONS[str(current["status"])]
         if target not in allowed:
@@ -273,8 +242,9 @@ def transition_booking(
                 "invalid_stack_booking_transition",
                 f"stack booking {booking_id} is {current['status']}; " f"it cannot become {target}",
             )
-        conn.execute("UPDATE stack_bookings SET status = ? WHERE id = ?", (target, booking_id))
-        audit(conn, actor, target, "stack_booking", booking_id)
+        store.set_status(
+            conn, actor, "stack_bookings", booking_id, target, action=target, detail=""
+        )
     return get_booking(conn, booking_id)
 
 
@@ -287,15 +257,15 @@ def invoice_booking_months(
     due_date: str,
 ) -> dict[str, object]:
     """Invoice the next ``months`` whole months not yet billed on a booking."""
-    require_positive(months, "months")
-    parse_date(due_date, "due_date")
-    with write_transaction(conn):
+    validate.require_positive(months, "months")
+    validate.parse_date(due_date, "due_date")
+    with store.write_transaction(conn):
         booking = get_booking(conn, booking_id)
         if booking["status"] == "cancelled":
             raise StateError("stack_booking_cancelled", f"booking {booking_id} is cancelled")
-        start = parse_date(str(booking["starts_on"]), "starts_on")
-        end = parse_date(str(booking["ends_on"]), "ends_on")
-        already = as_int(booking["invoiced_months"])
+        start = validate.parse_date(str(booking["starts_on"]), "starts_on")
+        end = validate.parse_date(str(booking["ends_on"]), "ends_on")
+        already = store.as_int(booking["invoiced_months"])
         available = whole_months(start, end)
         if already + months > available:
             raise StateError(
@@ -308,7 +278,7 @@ def invoice_booking_months(
         invoice = create_invoice(
             conn,
             actor,
-            customer_id=as_int(booking["customer_id"]),
+            customer_id=store.as_int(booking["customer_id"]),
             due_date=due_date,
             lines=[
                 (
@@ -316,7 +286,7 @@ def invoice_booking_months(
                     f"level {booking['level']} "
                     f"{period_start.isoformat()}..{period_end.isoformat()}",
                     months,
-                    as_int(booking["monthly_cents"]),
+                    store.as_int(booking["monthly_cents"]),
                 )
             ],
         )
@@ -324,7 +294,7 @@ def invoice_booking_months(
             "UPDATE stack_bookings SET invoiced_months = ? WHERE id = ?",
             (already + months, booking_id),
         )
-        audit(conn, actor, "invoice", "stack_booking", booking_id, f"{months} month(s)")
+        store.audit(conn, actor, "invoice", "stack_booking", booking_id, f"{months} month(s)")
     return invoice
 
 
@@ -338,21 +308,18 @@ def record_move(
 ) -> dict[str, object]:
     """Record one forklift move in or out for a stored booking."""
     moment = parse_datetime(moved_at, "moved_at")
-    require_choice(direction, "direction", MOVE_DIRECTIONS)
-    with write_transaction(conn):
+    validate.require_choice(direction, "direction", MOVE_DIRECTIONS)
+    with store.write_transaction(conn):
         booking = get_booking(conn, booking_id)
-        if booking["status"] != "stored":
-            raise StateError(
-                "stack_booking_not_stored",
-                f"stack booking {booking_id} is {booking['status']}; " "only stored bookings move",
-            )
+        store.require_state(
+            booking, "stored", "stack_booking_not_stored", "stack booking", booking_id
+        )
         day = moment.date().isoformat()
-        moves_today = int(
-            conn.execute(
-                "SELECT COUNT(*) FROM stack_moves WHERE booking_id = ? "
-                "AND substr(moved_at, 1, 10) = ?",
-                (booking_id, day),
-            ).fetchone()[0]
+        moves_today = store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM stack_moves WHERE booking_id = ? "
+            "AND substr(moved_at, 1, 10) = ?",
+            (booking_id, day),
         )
         if moves_today >= MAX_MOVES_PER_DAY:
             raise ConflictError(
@@ -360,14 +327,14 @@ def record_move(
                 f"booking {booking_id} already has {moves_today} move(s) "
                 f"on {day}; the limit is {MAX_MOVES_PER_DAY} per day",
             )
-        cur = conn.execute(
+        move_id = store.insert_row(
+            conn,
             "INSERT INTO stack_moves (booking_id, moved_at, direction, "
             "created_at) VALUES (?, ?, ?, ?)",
-            (booking_id, moved_at.strip(), direction, utc_now()),
+            (booking_id, moved_at.strip(), direction, store.utc_now()),
         )
-        move_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "move", "stack_booking", booking_id, f"{direction} {moved_at}")
-    return fetch_one(conn, "SELECT * FROM stack_moves WHERE id = ?", move_id, "stack_move")
+        store.audit(conn, actor, "move", "stack_booking", booking_id, f"{direction} {moved_at}")
+    return store.fetch_one(conn, "SELECT * FROM stack_moves WHERE id = ?", move_id, "stack_move")
 
 
 def list_moves(
@@ -376,8 +343,9 @@ def list_moves(
     booking_id: int = 0,
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    rows = conn.execute(
+    store.require_list_options(limit)
+    return store.fetch_all(
+        conn,
         "SELECT m.*, b.slot_id AS slot_id, s.code AS slot_code, "
         "s.level AS level FROM stack_moves m "
         "JOIN stack_bookings b ON b.id = m.booking_id "
@@ -385,13 +353,13 @@ def list_moves(
         "WHERE (? = 0 OR m.booking_id = ?) "
         "ORDER BY m.moved_at, m.id LIMIT ?",
         (booking_id, booking_id, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def drystack_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     """Occupancy today by level, recurring revenue, and this month's moves."""
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         "SELECT s.level AS level, COUNT(*) AS total, "
         "SUM(CASE WHEN s.status = 'available' AND NOT EXISTS ("
         "  SELECT 1 FROM stack_bookings b WHERE b.slot_id = s.id "
@@ -407,14 +375,14 @@ def drystack_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
         "AS out_of_service "
         "FROM stack_slots s GROUP BY s.level ORDER BY s.level",
         (today.isoformat(), today.isoformat(), today.isoformat(), today.isoformat()),
-    ).fetchall()
+    )
     by_level = [
         {
-            "level": int(row["level"]),
-            "total": int(row["total"]),
-            "free": int(row["free"] or 0),
-            "occupied": int(row["occupied"] or 0),
-            "out_of_service": int(row["out_of_service"] or 0),
+            "level": store.as_int(row["level"]),
+            "total": store.as_int(row["total"]),
+            "free": store.as_int(row["free"] or 0),
+            "occupied": store.as_int(row["occupied"] or 0),
+            "out_of_service": store.as_int(row["out_of_service"] or 0),
         }
         for row in rows
     ]

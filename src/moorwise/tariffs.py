@@ -13,17 +13,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from moorwise.errors import ConflictError, ValidationError
+from moorwise import store, validate
+from moorwise.errors import ValidationError
 from moorwise.pricing import discount_percent
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import parse_date, require_interval, require_positive, require_text
 
 STANDARD_BASIS_POINTS = 10000
 MIN_MULTIPLIER_BASIS_POINTS = 1
@@ -67,30 +59,25 @@ def create_rate(
     ends_on: str,
     multiplier_basis_points: int,
 ) -> dict[str, object]:
-    name = require_text(name, "name", max_length=80)
-    start = parse_date(starts_on, "starts_on")
-    end = parse_date(ends_on, "ends_on")
-    require_interval(start, end, start_field="starts_on")
+    name = validate.require_text(name, "name", max_length=80)
+    start = validate.parse_date(starts_on, "starts_on")
+    end = validate.parse_date(ends_on, "ends_on")
+    validate.require_interval(start, end, start_field="starts_on")
     _require_multiplier(multiplier_basis_points)
-    with write_transaction(conn):
-        duplicate = conn.execute("SELECT id FROM seasonal_rates WHERE name = ?", (name,)).fetchone()
-        if duplicate:
-            raise ConflictError(
-                "duplicate_seasonal_rate_name", f"seasonal rate {name} already exists"
-            )
+    with store.write_transaction(conn):
+        store.require_unique(conn, "seasonal_rates", "name", name, "duplicate_seasonal_rate_name")
         # Half-open overlap: ranges that merely touch at a boundary date
         # share no night and are both allowed.
-        clash = conn.execute(
+        store.require_no_clash(
+            conn,
             "SELECT name FROM seasonal_rates WHERE starts_on < ? AND ? < ends_on "
             "ORDER BY starts_on LIMIT 1",
             (end.isoformat(), start.isoformat()),
-        ).fetchone()
-        if clash:
-            raise ConflictError(
-                "seasonal_rate_overlap",
-                f"seasonal rate {name} overlaps existing rate {clash[0]}",
-            )
-        cur = conn.execute(
+            "seasonal_rate_overlap",
+            f"seasonal rate {name} overlaps existing rate {{clash}}",
+        )
+        rate_id = store.insert_row(
+            conn,
             "INSERT INTO seasonal_rates (name, starts_on, ends_on, "
             "multiplier_basis_points, created_at) VALUES (?, ?, ?, ?, ?)",
             (
@@ -98,11 +85,10 @@ def create_rate(
                 start.isoformat(),
                 end.isoformat(),
                 multiplier_basis_points,
-                utc_now(),
+                store.utc_now(),
             ),
         )
-        rate_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "create",
@@ -110,39 +96,41 @@ def create_rate(
             rate_id,
             f"{name} {start.isoformat()}..{end.isoformat()} " f"x{multiplier_basis_points}bp",
         )
-    return fetch_one(conn, "SELECT * FROM seasonal_rates WHERE id = ?", rate_id, "seasonal_rate")
+    return store.fetch_one(
+        conn, "SELECT * FROM seasonal_rates WHERE id = ?", rate_id, "seasonal_rate"
+    )
 
 
 def list_rates(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    rows = conn.execute(
-        "SELECT * FROM seasonal_rates ORDER BY starts_on, id LIMIT ?", (limit,)
-    ).fetchall()
-    return rows_to_dicts(rows)
+    store.require_list_options(limit)
+    return store.fetch_all(
+        conn, "SELECT * FROM seasonal_rates ORDER BY starts_on, id LIMIT ?", (limit,)
+    )
 
 
 def delete_rate(conn: sqlite3.Connection, actor: str, rate_id: int) -> dict[str, object]:
-    require_positive(rate_id, "rate_id")
-    with write_transaction(conn):
-        rate = fetch_one(
+    validate.require_positive(rate_id, "rate_id")
+    with store.write_transaction(conn):
+        rate = store.fetch_one(
             conn, "SELECT * FROM seasonal_rates WHERE id = ?", rate_id, "seasonal_rate"
         )
         conn.execute("DELETE FROM seasonal_rates WHERE id = ?", (rate_id,))
-        audit(conn, actor, "delete", "seasonal_rate", rate_id, str(rate["name"]))
+        store.audit(conn, actor, "delete", "seasonal_rate", rate_id, str(rate["name"]))
     return rate
 
 
 def rate_for_night(conn: sqlite3.Connection, night: date) -> int:
     """Multiplier in basis points for one night; standard rate if none."""
     _require_day(night, "night")
-    row = conn.execute(
+    row = store.fetch_first(
+        conn,
         "SELECT multiplier_basis_points FROM seasonal_rates "
         "WHERE starts_on <= ? AND ? < ends_on",
         (night.isoformat(), night.isoformat()),
-    ).fetchone()
+    )
     if row is None:
         return STANDARD_BASIS_POINTS
-    return as_int(row[0])
+    return store.as_int(row[0])
 
 
 def seasonal_quote(
@@ -162,14 +150,15 @@ def seasonal_quote(
     _require_nightly_cents(nightly_cents)
     _require_day(start, "start")
     _require_day(end, "end")
-    require_interval(start, end)
+    validate.require_interval(start, end)
     nights = (end - start).days
-    rates = conn.execute(
+    rates = store.fetch_all(
+        conn,
         "SELECT name, starts_on, ends_on, multiplier_basis_points "
         "FROM seasonal_rates WHERE starts_on < ? AND ? < ends_on "
         "ORDER BY starts_on",
         (end.isoformat(), start.isoformat()),
-    ).fetchall()
+    )
     # Rates never overlap, so a single pass with a moving pointer prices
     # every night; the breakdown keeps chronological first-appearance order.
     breakdown: dict[str, list[int]] = {}
@@ -177,13 +166,13 @@ def seasonal_quote(
     rate_index = 0
     for offset in range(nights):
         night = start + timedelta(days=offset)
-        while rate_index < len(rates) and str(rates[rate_index][2]) <= night.isoformat():
+        while rate_index < len(rates) and str(rates[rate_index]["ends_on"]) <= night.isoformat():
             rate_index += 1
         name = STANDARD_NAME
         multiplier = STANDARD_BASIS_POINTS
-        if rate_index < len(rates) and str(rates[rate_index][1]) <= night.isoformat():
-            name = str(rates[rate_index][0])
-            multiplier = as_int(rates[rate_index][3])
+        if rate_index < len(rates) and str(rates[rate_index]["starts_on"]) <= night.isoformat():
+            name = str(rates[rate_index]["name"])
+            multiplier = store.as_int(rates[rate_index]["multiplier_basis_points"])
         cents = nightly_cents * multiplier // STANDARD_BASIS_POINTS
         gross_cents += cents
         entry = breakdown.setdefault(name, [0, 0])

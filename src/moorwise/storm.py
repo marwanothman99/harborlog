@@ -17,17 +17,9 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise.errors import ConflictError, StateError, ValidationError
+from moorwise import store, validate
+from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_vessel
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import parse_date, require_choice, require_positive, require_text
 
 EVENT_STATUSES = ("watch", "warning", "passed", "cancelled")
 ACTIONS = ("haul_out", "secure_lines", "remove_canvas", "relocate")
@@ -71,11 +63,9 @@ def _require_priority(priority: int) -> int:
 
 
 def _require_live_event(event: dict[str, object]) -> None:
-    if event["status"] in ("passed", "cancelled"):
-        raise StateError(
-            "storm_event_closed",
-            f"storm event {event['id']} is {event['status']}; " "preparation actions are closed",
-        )
+    store.require_state(
+        event, ("watch", "warning"), "storm_event_closed", "storm event", event["id"]
+    )
 
 
 def create_event(
@@ -86,44 +76,42 @@ def create_event(
     forecast_landfall: str,
     category: int,
 ) -> dict[str, object]:
-    clean_name = require_text(name, "name")
-    landfall = parse_date(forecast_landfall, "forecast_landfall")
+    clean_name = validate.require_text(name, "name")
+    landfall = validate.parse_date(forecast_landfall, "forecast_landfall")
     clean_category = _require_category(category)
-    with write_transaction(conn):
-        cur = conn.execute(
+    with store.write_transaction(conn):
+        event_id = store.insert_row(
+            conn,
             "INSERT INTO storm_events "
             "(name, forecast_landfall, category, status, created_at) "
             "VALUES (?, ?, ?, 'watch', ?)",
-            (clean_name, landfall.isoformat(), clean_category, utc_now()),
+            (clean_name, landfall.isoformat(), clean_category, store.utc_now()),
         )
-        event_id = as_int(cur.lastrowid)
-        audit(conn, actor, "create", "storm_event", event_id, clean_name)
+        store.audit(conn, actor, "create", "storm_event", event_id, clean_name)
         return get_event(conn, event_id)
 
 
 def get_event(conn: sqlite3.Connection, event_id: int) -> dict[str, object]:
-    return fetch_one(conn, _EVENT_QUERY, event_id, "storm_event")
+    return store.fetch_one(conn, _EVENT_QUERY, event_id, "storm_event")
 
 
 def list_events(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", EVENT_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", EVENT_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT * FROM storm_events WHERE (? = '' OR status = ?) "
         "ORDER BY forecast_landfall, id LIMIT ?",
         (status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def transition_event(
     conn: sqlite3.Connection, actor: str, event_id: int, status: str
 ) -> dict[str, object]:
-    require_choice(status, "status", EVENT_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(status, "status", EVENT_STATUSES)
+    with store.write_transaction(conn):
         event = get_event(conn, event_id)
         current = str(event["status"])
         if status not in _EVENT_TRANSITIONS[current]:
@@ -131,8 +119,7 @@ def transition_event(
                 "invalid_storm_event_transition",
                 f"storm event {event_id} cannot move from {current} to {status}",
             )
-        conn.execute("UPDATE storm_events SET status = ? WHERE id = ?", (status, event_id))
-        audit(conn, actor, "status", "storm_event", event_id, status)
+        store.set_status(conn, actor, "storm_events", event_id, status)
         return get_event(conn, event_id)
 
 
@@ -145,40 +132,34 @@ def add_action(
     action: str,
     priority: int,
 ) -> dict[str, object]:
-    clean_action = require_choice(action, "action", ACTIONS)
+    clean_action = validate.require_choice(action, "action", ACTIONS)
     clean_priority = _require_priority(priority)
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         event = get_event(conn, event_id)
         _require_live_event(event)
         vessel = get_vessel(conn, vessel_id)
-        if vessel["status"] != "active":
-            raise StateError(
-                "vessel_not_active",
-                f"vessel {vessel_id} is {vessel['status']}; " "storm actions need an active vessel",
-            )
-        duplicate = conn.execute(
-            "SELECT 1 FROM storm_actions " "WHERE event_id = ? AND vessel_id = ? AND action = ?",
+        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_no_clash(
+            conn,
+            "SELECT 1 FROM storm_actions WHERE event_id = ? AND vessel_id = ? AND action = ?",
             (event_id, vessel_id, clean_action),
-        ).fetchone()
-        if duplicate is not None:
-            raise ConflictError(
-                "duplicate_storm_action",
-                f"vessel {vessel_id} already has a {clean_action} action "
-                f"for storm event {event_id}",
-            )
-        cur = conn.execute(
+            "duplicate_storm_action",
+            f"vessel {vessel_id} already has a {clean_action} action "
+            f"for storm event {event_id}",
+        )
+        action_id = store.insert_row(
+            conn,
             "INSERT INTO storm_actions "
             "(event_id, vessel_id, action, priority, status, completed_at, created_at) "
             "VALUES (?, ?, ?, ?, 'pending', NULL, ?)",
-            (event_id, vessel_id, clean_action, clean_priority, utc_now()),
+            (event_id, vessel_id, clean_action, clean_priority, store.utc_now()),
         )
-        action_id = as_int(cur.lastrowid)
-        audit(conn, actor, "add", "storm_action", action_id, clean_action)
+        store.audit(conn, actor, "add", "storm_action", action_id, clean_action)
         return get_action(conn, action_id)
 
 
 def get_action(conn: sqlite3.Connection, action_id: int) -> dict[str, object]:
-    return fetch_one(conn, _ACTION_QUERY, action_id, "storm_action")
+    return store.fetch_one(conn, _ACTION_QUERY, action_id, "storm_action")
 
 
 def list_actions(
@@ -188,10 +169,9 @@ def list_actions(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", ACTION_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", ACTION_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT a.*, v.name AS vessel_name, v.registration AS vessel_registration, "
         "e.name AS event_name "
         "FROM storm_actions a "
@@ -200,27 +180,23 @@ def list_actions(
         "WHERE (? = 0 OR a.event_id = ?) AND (? = '' OR a.status = ?) "
         "ORDER BY a.priority, a.id LIMIT ?",
         (event_id, event_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def _settle_action(
     conn: sqlite3.Connection, actor: str, action_id: int, status: str
 ) -> dict[str, object]:
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         action = get_action(conn, action_id)
-        if action["status"] != "pending":
-            raise StateError(
-                "invalid_storm_action_transition",
-                f"storm action {action_id} is {action['status']}; "
-                f"only a pending action can become {status}",
-            )
-        completed_at = utc_now() if status == "done" else None
+        store.require_state(
+            action, "pending", "invalid_storm_action_transition", "storm action", action_id, status
+        )
+        completed_at = store.utc_now() if status == "done" else None
         conn.execute(
             "UPDATE storm_actions SET status = ?, completed_at = ? WHERE id = ?",
             (status, completed_at, action_id),
         )
-        audit(conn, actor, status, "storm_action", action_id, str(action["action"]))
+        store.audit(conn, actor, status, "storm_action", action_id, str(action["action"]))
         return get_action(conn, action_id)
 
 
@@ -240,10 +216,10 @@ def generate_actions(conn: sqlite3.Connection, actor: str, event_id: int) -> dic
     action for the event are left untouched, so a rerun creates only
     rows for vessels added since the last run.
     """
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         event = get_event(conn, event_id)
         _require_live_event(event)
-        category = as_int(event["category"])
+        category = store.as_int(event["category"])
         action, priority = ("haul_out", 1) if category >= 3 else ("secure_lines", 2)
         cur = conn.execute(
             "INSERT INTO storm_actions "
@@ -252,16 +228,15 @@ def generate_actions(conn: sqlite3.Connection, actor: str, event_id: int) -> dic
             "WHERE v.status = 'active' AND NOT EXISTS ("
             "SELECT 1 FROM storm_actions a WHERE a.event_id = ? "
             "AND a.vessel_id = v.id AND a.action = ?)",
-            (event_id, action, priority, utc_now(), event_id, action),
+            (event_id, action, priority, store.utc_now(), event_id, action),
         )
         created = cur.rowcount
-        total = as_int(
-            conn.execute(
-                "SELECT COUNT(*) FROM storm_actions WHERE event_id = ? AND action = ?",
-                (event_id, action),
-            ).fetchone()[0]
+        total = store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM storm_actions WHERE event_id = ? AND action = ?",
+            (event_id, action),
         )
-        audit(
+        store.audit(
             conn,
             actor,
             "generate",
@@ -287,30 +262,30 @@ def storm_readiness(conn: sqlite3.Connection, event_id: int) -> dict[str, object
     they lower readiness instead of disappearing from it.
     """
     get_event(conn, event_id)
-    row = conn.execute(
+    row = store.fetch_all(
+        conn,
         "SELECT COUNT(*) AS total, "
         "COALESCE(SUM(status = 'done'), 0) AS done, "
         "COALESCE(SUM(status = 'skipped'), 0) AS skipped, "
         "COALESCE(SUM(status = 'pending'), 0) AS pending "
         "FROM storm_actions WHERE event_id = ?",
         (event_id,),
-    ).fetchone()
-    total = as_int(row["total"])
-    done = as_int(row["done"])
-    pending_rows = conn.execute(
-        "SELECT priority, COUNT(*) AS pending FROM storm_actions "
+    )[0]
+    total = store.as_int(row["total"])
+    done = store.as_int(row["done"])
+    pending_by_priority = store.grouped_counts(
+        conn,
+        "SELECT priority, COUNT(*) FROM storm_actions "
         "WHERE event_id = ? AND status = 'pending' GROUP BY priority",
+        (str(priority) for priority in PRIORITIES),
         (event_id,),
-    ).fetchall()
-    pending_by_priority = {str(priority): 0 for priority in PRIORITIES}
-    for pending_row in pending_rows:
-        pending_by_priority[str(as_int(pending_row["priority"]))] = as_int(pending_row["pending"])
+    )
     return {
         "event_id": event_id,
         "total_actions": total,
         "done_actions": done,
-        "skipped_actions": as_int(row["skipped"]),
-        "pending_actions": as_int(row["pending"]),
+        "skipped_actions": store.as_int(row["skipped"]),
+        "pending_actions": store.as_int(row["pending"]),
         "readiness_basis_points": done * 10000 // total if total else 10000,
         "pending_by_priority": pending_by_priority,
     }
@@ -322,11 +297,11 @@ def storm_report(conn: sqlite3.Connection) -> dict[str, object]:
     live_events = 0
     pending_actions = 0
     for event in list_events(conn):
-        readiness = storm_readiness(conn, as_int(event["id"]))
+        readiness = storm_readiness(conn, store.as_int(event["id"]))
         events.append({**event, "readiness": readiness})
         if event["status"] in ("watch", "warning"):
             live_events += 1
-            pending_actions += as_int(readiness["pending_actions"])
+            pending_actions += store.as_int(readiness["pending_actions"])
     return {
         "events": events,
         "live_events": live_events,

@@ -12,17 +12,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from moorwise import store, validate
 from moorwise.billing import create_invoice
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_vessel
-from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 REGATTA_STATUSES = ("open", "closed", "finished", "cancelled")
 ENTRY_STATUSES = ("entered", "withdrawn", "finished", "dnf")
@@ -63,44 +56,43 @@ def create_regatta(
     entry_fee_cents: int,
     max_entries: int,
 ) -> dict[str, object]:
-    clean_name = require_text(name, "name")
-    day = parse_date(race_date, "race_date")
-    require_non_negative(entry_fee_cents, "entry_fee_cents")
-    require_positive(max_entries, "max_entries")
-    with write_transaction(conn):
-        cur = conn.execute(
+    clean_name = validate.require_text(name, "name")
+    day = validate.parse_date(race_date, "race_date")
+    validate.require_non_negative(entry_fee_cents, "entry_fee_cents")
+    validate.require_positive(max_entries, "max_entries")
+    with store.write_transaction(conn):
+        regatta_id = store.insert_row(
+            conn,
             "INSERT INTO regattas (name, race_date, entry_fee_cents, "
             "max_entries, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)",
-            (clean_name, day.isoformat(), entry_fee_cents, max_entries, utc_now()),
+            (clean_name, day.isoformat(), entry_fee_cents, max_entries, store.utc_now()),
         )
-        regatta_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "create", "regatta", regatta_id, clean_name)
+        store.audit(conn, actor, "create", "regatta", regatta_id, clean_name)
     return get_regatta(conn, regatta_id)
 
 
 def get_regatta(conn: sqlite3.Connection, regatta_id: int) -> dict[str, object]:
-    require_positive(regatta_id, "regatta_id")
-    return fetch_one(conn, "SELECT * FROM regattas WHERE id = ?", regatta_id, "regatta")
+    return store.fetch_by_id(
+        conn, "SELECT * FROM regattas WHERE id = ?", regatta_id, "regatta_id", "regatta"
+    )
 
 
 def list_regattas(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", REGATTA_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", REGATTA_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT * FROM regattas WHERE (? = '' OR status = ?) " "ORDER BY race_date, id LIMIT ?",
         (status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def transition_regatta(
     conn: sqlite3.Connection, actor: str, regatta_id: int, target: str
 ) -> dict[str, object]:
-    require_choice(target, "status", REGATTA_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(target, "status", REGATTA_STATUSES)
+    with store.write_transaction(conn):
         current = get_regatta(conn, regatta_id)
         allowed = _REGATTA_TRANSITIONS[str(current["status"])]
         if target not in allowed:
@@ -108,8 +100,7 @@ def transition_regatta(
                 "invalid_regatta_transition",
                 f"regatta {regatta_id} is {current['status']}; " f"it cannot become {target}",
             )
-        conn.execute("UPDATE regattas SET status = ? WHERE id = ?", (target, regatta_id))
-        audit(conn, actor, target, "regatta", regatta_id)
+        store.set_status(conn, actor, "regattas", regatta_id, target, action=target, detail="")
     return get_regatta(conn, regatta_id)
 
 
@@ -125,7 +116,7 @@ def enter_regatta(
     """Enter one vessel; entries close on race day, not after it."""
     clean_sail = _normalise_sail_number(sail_number)
     entered_on = today or date.today()
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         # Re-read inside the lock so the capacity, vessel, and sail-number
         # checks below cannot race another entry for the last place.
         regatta = get_regatta(conn, regatta_id)
@@ -135,7 +126,7 @@ def enter_regatta(
                 f"regatta {regatta_id} is {regatta['status']}; "
                 "entries are taken only while it is open",
             )
-        race_day = parse_date(str(regatta["race_date"]), "race_date")
+        race_day = validate.parse_date(str(regatta["race_date"]), "race_date")
         if entered_on >= race_day:
             raise StateError(
                 "entries_closed",
@@ -148,53 +139,48 @@ def enter_regatta(
                 "vessel_not_active",
                 f"vessel {vessel_id} is {vessel['status']}; " "only active vessels can be entered",
             )
-        duplicate_vessel = conn.execute(
+        store.require_no_clash(
+            conn,
             "SELECT id FROM regatta_entries WHERE regatta_id = ? AND vessel_id = ? "
             "AND status IN ('entered', 'finished', 'dnf')",
             (regatta_id, vessel_id),
-        ).fetchone()
-        if duplicate_vessel:
-            raise ConflictError(
-                "vessel_already_entered",
-                f"vessel {vessel_id} already has entry {duplicate_vessel[0]} "
-                f"in regatta {regatta_id}",
-            )
-        duplicate_sail = conn.execute(
+            "vessel_already_entered",
+            f"vessel {vessel_id} already has entry {{clash}} in regatta {regatta_id}",
+        )
+        store.require_no_clash(
+            conn,
             "SELECT id FROM regatta_entries WHERE regatta_id = ? AND sail_number = ?",
             (regatta_id, clean_sail),
-        ).fetchone()
-        if duplicate_sail:
-            raise ConflictError(
-                "sail_number_taken",
-                f"sail number {clean_sail} is already used in regatta "
-                f"{regatta_id} (entry {duplicate_sail[0]})",
-            )
-        taken = int(
-            conn.execute(
-                "SELECT COUNT(*) FROM regatta_entries WHERE regatta_id = ? "
-                "AND status IN ('entered', 'finished', 'dnf')",
-                (regatta_id,),
-            ).fetchone()[0]
+            "sail_number_taken",
+            f"sail number {clean_sail} is already used in regatta "
+            f"{regatta_id} (entry {{clash}})",
         )
-        if taken >= as_int(regatta["max_entries"]):
+        taken = store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM regatta_entries WHERE regatta_id = ? "
+            "AND status IN ('entered', 'finished', 'dnf')",
+            (regatta_id,),
+        )
+        if taken >= store.as_int(regatta["max_entries"]):
             raise ConflictError(
                 "regatta_full",
                 f"regatta {regatta_id} already has {taken} entries; "
                 f"the limit is {regatta['max_entries']}",
             )
-        cur = conn.execute(
+        entry_id = store.insert_row(
+            conn,
             "INSERT INTO regatta_entries (regatta_id, vessel_id, sail_number, "
             "status, created_at) VALUES (?, ?, ?, 'entered', ?)",
-            (regatta_id, vessel_id, clean_sail, utc_now()),
+            (regatta_id, vessel_id, clean_sail, store.utc_now()),
         )
-        entry_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "enter", "regatta_entry", entry_id, clean_sail)
+        store.audit(conn, actor, "enter", "regatta_entry", entry_id, clean_sail)
     return get_entry(conn, entry_id)
 
 
 def get_entry(conn: sqlite3.Connection, entry_id: int) -> dict[str, object]:
-    require_positive(entry_id, "entry_id")
-    return fetch_one(conn, _ENTRY_SELECT + " WHERE e.id = ?", entry_id, "regatta_entry")
+    return store.fetch_by_id(
+        conn, _ENTRY_SELECT + " WHERE e.id = ?", entry_id, "entry_id", "regatta_entry"
+    )
 
 
 def list_entries(
@@ -204,27 +190,30 @@ def list_entries(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", ENTRY_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", ENTRY_STATUSES))
+    return store.fetch_all(
+        conn,
         _ENTRY_SELECT + " WHERE (? = 0 OR e.regatta_id = ?) AND (? = '' OR e.status = ?) "
         "ORDER BY e.regatta_id, e.id LIMIT ?",
         (regatta_id, regatta_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def withdraw_entry(conn: sqlite3.Connection, actor: str, entry_id: int) -> dict[str, object]:
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         entry = get_entry(conn, entry_id)
-        if entry["status"] != "entered":
-            raise StateError(
-                "invalid_entry_transition",
-                f"entry {entry_id} is {entry['status']}; " "only an entered boat can withdraw",
-            )
-        conn.execute("UPDATE regatta_entries SET status = 'withdrawn' WHERE id = ?", (entry_id,))
-        audit(conn, actor, "withdrawn", "regatta_entry", entry_id)
+        store.require_state(
+            entry, "entered", "invalid_entry_transition", "entry", entry_id, "withdrawn"
+        )
+        store.set_status(
+            conn,
+            actor,
+            "regatta_entries",
+            entry_id,
+            "withdrawn",
+            action="withdrawn",
+            detail="",
+        )
     return get_entry(conn, entry_id)
 
 
@@ -232,37 +221,35 @@ def record_result(
     conn: sqlite3.Connection, actor: str, entry_id: int, finish_seconds: int
 ) -> dict[str, object]:
     """Record (or correct) a finishing time; the boat becomes finished."""
-    require_positive(finish_seconds, "finish_seconds")
-    with write_transaction(conn):
+    validate.require_positive(finish_seconds, "finish_seconds")
+    with store.write_transaction(conn):
         entry = get_entry(conn, entry_id)
-        if entry["status"] not in ("entered", "finished"):
-            raise StateError(
-                "invalid_entry_transition",
-                f"entry {entry_id} is {entry['status']}; "
-                "only an entered or finished boat can record a result",
-            )
+        store.require_state(
+            entry,
+            ("entered", "finished"),
+            "invalid_entry_transition",
+            "entry",
+            entry_id,
+            "finished",
+        )
         conn.execute(
             "UPDATE regatta_entries SET status = 'finished', finish_seconds = ? " "WHERE id = ?",
             (finish_seconds, entry_id),
         )
-        audit(conn, actor, "finished", "regatta_entry", entry_id, str(finish_seconds))
+        store.audit(conn, actor, "finished", "regatta_entry", entry_id, str(finish_seconds))
     return get_entry(conn, entry_id)
 
 
 def mark_dnf(conn: sqlite3.Connection, actor: str, entry_id: int) -> dict[str, object]:
     """Mark an entered boat did-not-finish; it keeps its place and no time."""
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         entry = get_entry(conn, entry_id)
-        if entry["status"] != "entered":
-            raise StateError(
-                "invalid_entry_transition",
-                f"entry {entry_id} is {entry['status']}; " "only an entered boat can be marked dnf",
-            )
+        store.require_state(entry, "entered", "invalid_entry_transition", "entry", entry_id, "dnf")
         conn.execute(
             "UPDATE regatta_entries SET status = 'dnf', finish_seconds = NULL " "WHERE id = ?",
             (entry_id,),
         )
-        audit(conn, actor, "dnf", "regatta_entry", entry_id)
+        store.audit(conn, actor, "dnf", "regatta_entry", entry_id)
     return get_entry(conn, entry_id)
 
 
@@ -270,30 +257,25 @@ def invoice_entry_fee(
     conn: sqlite3.Connection, actor: str, *, entry_id: int, due_date: str
 ) -> dict[str, object]:
     """Draft invoice for one entry fee, exactly once, to the vessel owner."""
-    parse_date(due_date, "due_date")
-    with write_transaction(conn):
+    validate.parse_date(due_date, "due_date")
+    with store.write_transaction(conn):
         entry = get_entry(conn, entry_id)
         if entry["status"] == "withdrawn":
             raise StateError(
                 "entry_withdrawn",
                 f"entry {entry_id} withdrew; there is no fee to invoice",
             )
-        fee = as_int(entry["entry_fee_cents"])
+        fee = store.as_int(entry["entry_fee_cents"])
         if fee == 0:
             raise StateError(
                 "no_entry_fee",
                 f"regatta {entry['regatta_id']} charges no entry fee",
             )
-        if entry["invoiced_invoice_id"] is not None:
-            raise StateError(
-                "entry_already_invoiced",
-                f"entry {entry_id} was already invoiced as "
-                f"invoice {entry['invoiced_invoice_id']}",
-            )
+        store.require_not_invoiced(entry, "entry_already_invoiced", "entry", entry_id)
         invoice = create_invoice(
             conn,
             actor,
-            customer_id=as_int(entry["customer_id"]),
+            customer_id=store.as_int(entry["customer_id"]),
             due_date=due_date,
             lines=[
                 (
@@ -303,40 +285,35 @@ def invoice_entry_fee(
                 )
             ],
         )
-        conn.execute(
-            "UPDATE regatta_entries SET invoiced_invoice_id = ? WHERE id = ?",
-            (as_int(invoice["id"]), entry_id),
-        )
-        audit(conn, actor, "invoice", "regatta_entry", entry_id)
+        store.mark_invoiced(conn, actor, "regatta_entries", entry_id, store.as_int(invoice["id"]))
     return invoice
 
 
 def regatta_results(conn: sqlite3.Connection, regatta_id: int) -> list[dict[str, object]]:
     """Entries fastest first; boats without a time sort last, by entry."""
     get_regatta(conn, regatta_id)
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         _ENTRY_SELECT + " WHERE e.regatta_id = ? "
         "ORDER BY e.finish_seconds IS NULL, e.finish_seconds, e.id",
         (regatta_id,),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def regattas_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Per-regatta entry counts and invoiced entry fees, with totals."""
-    rows = rows_to_dicts(
-        conn.execute(
-            "SELECT r.id AS regatta_id, r.name AS name, r.race_date AS race_date, "
-            "r.status AS status, r.entry_fee_cents AS entry_fee_cents, "
-            "r.max_entries AS max_entries, "
-            "SUM(CASE WHEN e.status IN ('entered', 'finished', 'dnf') "
-            "THEN 1 ELSE 0 END) AS entries, "
-            "SUM(CASE WHEN e.status = 'withdrawn' THEN 1 ELSE 0 END) AS withdrawn, "
-            "SUM(CASE WHEN e.invoiced_invoice_id IS NOT NULL "
-            "THEN r.entry_fee_cents ELSE 0 END) AS fees_invoiced_cents "
-            "FROM regattas r LEFT JOIN regatta_entries e ON e.regatta_id = r.id "
-            "GROUP BY r.id ORDER BY r.race_date, r.id"
-        ).fetchall()
+    rows = store.fetch_all(
+        conn,
+        "SELECT r.id AS regatta_id, r.name AS name, r.race_date AS race_date, "
+        "r.status AS status, r.entry_fee_cents AS entry_fee_cents, "
+        "r.max_entries AS max_entries, "
+        "SUM(CASE WHEN e.status IN ('entered', 'finished', 'dnf') "
+        "THEN 1 ELSE 0 END) AS entries, "
+        "SUM(CASE WHEN e.status = 'withdrawn' THEN 1 ELSE 0 END) AS withdrawn, "
+        "SUM(CASE WHEN e.invoiced_invoice_id IS NOT NULL "
+        "THEN r.entry_fee_cents ELSE 0 END) AS fees_invoiced_cents "
+        "FROM regattas r LEFT JOIN regatta_entries e ON e.regatta_id = r.id "
+        "GROUP BY r.id ORDER BY r.race_date, r.id",
     )
     for row in rows:
         # SUM over the empty side of the LEFT JOIN yields NULL, not zero.
@@ -345,6 +322,6 @@ def regattas_report(conn: sqlite3.Connection) -> dict[str, object]:
                 row[field] = 0
     return {
         "regattas": rows,
-        "total_entries": sum(as_int(row["entries"]) for row in rows),
-        "total_fees_invoiced_cents": sum(as_int(row["fees_invoiced_cents"]) for row in rows),
+        "total_entries": sum(store.as_int(row["entries"]) for row in rows),
+        "total_fees_invoiced_cents": sum(store.as_int(row["fees_invoiced_cents"]) for row in rows),
     }

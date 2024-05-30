@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-22
+
+### Changed
+
+- Shared store helpers extracted across depth modules; duplication ceiling
+  lowered to 31.4%.
+
 ## [0.14.0] - 2026-12-22
 
 ### Added

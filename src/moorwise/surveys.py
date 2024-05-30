@@ -18,16 +18,9 @@ from __future__ import annotations
 
 import sqlite3
 
+from moorwise import store, validate
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_vessel
-from moorwise.store import as_int, audit, fetch_one, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 AREAS = ("hull", "rigging", "engine", "electrical", "safety", "interior")
 SEVERITIES = ("ok", "minor", "major", "critical")
@@ -66,26 +59,24 @@ def create_survey(
     overall_rating: int,
 ) -> dict[str, object]:
     """Open a draft survey for a vessel."""
-    clean_surveyor = require_text(surveyor, "surveyor")
-    clean_date = parse_date(surveyed_on, "surveyed_on").isoformat()
+    clean_surveyor = validate.require_text(surveyor, "surveyor")
+    clean_date = validate.parse_date(surveyed_on, "surveyed_on").isoformat()
     clean_rating = _require_rating(overall_rating)
-    with write_transaction(conn):
-        get_vessel(conn, require_positive(vessel_id, "vessel_id"))
-        cur = conn.execute(
+    with store.write_transaction(conn):
+        get_vessel(conn, validate.require_positive(vessel_id, "vessel_id"))
+        survey_id = store.insert_row(
+            conn,
             "INSERT INTO surveys (vessel_id, surveyor, surveyed_on, "
             "overall_rating, created_at) VALUES (?, ?, ?, ?, ?)",
-            (vessel_id, clean_surveyor, clean_date, clean_rating, utc_now()),
+            (vessel_id, clean_surveyor, clean_date, clean_rating, store.utc_now()),
         )
-        survey_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "create", "survey", survey_id, f"rating {clean_rating}")
+        store.audit(conn, actor, "create", "survey", survey_id, f"rating {clean_rating}")
     return get_survey(conn, survey_id)
 
 
 def get_survey(conn: sqlite3.Connection, survey_id: int) -> dict[str, object]:
     """One survey with vessel names and its findings, oldest first."""
-    survey = fetch_one(
-        conn, _SELECT + "WHERE s.id = ?", require_positive(survey_id, "survey_id"), "survey"
-    )
+    survey = store.fetch_by_id(conn, _SELECT + "WHERE s.id = ?", survey_id, "survey_id", "survey")
     survey["findings"] = list_findings(conn, survey_id)
     return survey
 
@@ -98,21 +89,15 @@ def list_surveys(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     """Surveys, most recently surveyed first."""
-    require_positive(limit, "limit")
-    clauses: list[str] = []
-    params: list[object] = []
+    store.require_list_options(limit, (status, "status", SURVEY_STATUSES))
     if vessel_id:
-        clauses.append("s.vessel_id = ?")
-        params.append(require_positive(vessel_id, "vessel_id"))
-    if status:
-        clauses.append("s.status = ?")
-        params.append(require_choice(status, "status", SURVEY_STATUSES))
-    where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
-    rows = conn.execute(
-        _SELECT + where + "ORDER BY s.surveyed_on DESC, s.id DESC LIMIT ?",
-        (*params, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+        validate.require_positive(vessel_id, "vessel_id")
+    return store.fetch_all(
+        conn,
+        _SELECT + "WHERE (? = 0 OR s.vessel_id = ?) AND (? = '' OR s.status = ?) "
+        "ORDER BY s.surveyed_on DESC, s.id DESC LIMIT ?",
+        (vessel_id, vessel_id, status, status, limit),
+    )
 
 
 def amend_survey(
@@ -127,21 +112,21 @@ def amend_survey(
     """Correct a draft survey's header; a final survey refuses."""
     if not surveyor and not surveyed_on and not overall_rating:
         raise ValidationError("nothing_to_amend", "amend at least one survey field")
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         survey = get_survey(conn, survey_id)
         _require_draft(survey)
         conn.execute(
             "UPDATE surveys SET surveyor = ?, surveyed_on = ?, overall_rating = ? " "WHERE id = ?",
             (
-                require_text(surveyor, "surveyor") if surveyor else survey["surveyor"],
-                parse_date(surveyed_on, "surveyed_on").isoformat()
+                validate.require_text(surveyor, "surveyor") if surveyor else survey["surveyor"],
+                validate.parse_date(surveyed_on, "surveyed_on").isoformat()
                 if surveyed_on
                 else survey["surveyed_on"],
                 _require_rating(overall_rating) if overall_rating else survey["overall_rating"],
                 survey_id,
             ),
         )
-        audit(conn, actor, "amend", "survey", survey_id)
+        store.audit(conn, actor, "amend", "survey", survey_id)
     return get_survey(conn, survey_id)
 
 
@@ -156,20 +141,20 @@ def add_finding(
     estimated_cents: int = 0,
 ) -> dict[str, object]:
     """Add a finding to a draft survey; the note is always required."""
-    clean_area = require_choice(area, "area", AREAS)
-    clean_severity = require_choice(severity, "severity", SEVERITIES)
-    clean_note = require_text(note, "note", max_length=2000)
-    clean_estimate = require_non_negative(estimated_cents, "estimated_cents")
-    with write_transaction(conn):
+    clean_area = validate.require_choice(area, "area", AREAS)
+    clean_severity = validate.require_choice(severity, "severity", SEVERITIES)
+    clean_note = validate.require_text(note, "note", max_length=2000)
+    clean_estimate = validate.require_non_negative(estimated_cents, "estimated_cents")
+    with store.write_transaction(conn):
         survey = get_survey(conn, survey_id)
         _require_draft(survey)
-        cur = conn.execute(
+        finding_id = store.insert_row(
+            conn,
             "INSERT INTO survey_findings (survey_id, area, severity, note, "
             "estimated_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (survey_id, clean_area, clean_severity, clean_note, clean_estimate, utc_now()),
+            (survey_id, clean_area, clean_severity, clean_note, clean_estimate, store.utc_now()),
         )
-        finding_id = int(cur.lastrowid or 0)
-        audit(
+        store.audit(
             conn,
             actor,
             "finding",
@@ -177,22 +162,16 @@ def add_finding(
             survey_id,
             f"finding {finding_id} {clean_area}/{clean_severity}",
         )
-        row = conn.execute("SELECT * FROM survey_findings WHERE id = ?", (finding_id,)).fetchone()
-    return dict(row)
+        return store.fetch_one(
+            conn, "SELECT * FROM survey_findings WHERE id = ?", finding_id, "survey_finding"
+        )
 
 
 def list_findings(conn: sqlite3.Connection, survey_id: int) -> list[dict[str, object]]:
-    fetch_one(
-        conn,
-        "SELECT id FROM surveys WHERE id = ?",
-        require_positive(survey_id, "survey_id"),
-        "survey",
+    store.fetch_by_id(conn, "SELECT id FROM surveys WHERE id = ?", survey_id, "survey_id", "survey")
+    return store.fetch_all(
+        conn, "SELECT * FROM survey_findings WHERE survey_id = ? ORDER BY id", (survey_id,)
     )
-    rows = conn.execute(
-        "SELECT * FROM survey_findings WHERE survey_id = ? ORDER BY id",
-        (survey_id,),
-    ).fetchall()
-    return rows_to_dicts(rows)
 
 
 def finalize_survey(conn: sqlite3.Connection, actor: str, survey_id: int) -> dict[str, object]:
@@ -203,7 +182,7 @@ def finalize_survey(conn: sqlite3.Connection, actor: str, survey_id: int) -> dic
     required at entry, so this only bites on imported rows, which is
     exactly when the guard matters.
     """
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         survey = get_survey(conn, survey_id)
         if survey["status"] == "final":
             raise StateError("survey_already_final", f"survey {survey_id} is already final")
@@ -213,18 +192,26 @@ def finalize_survey(conn: sqlite3.Connection, actor: str, survey_id: int) -> dic
                 "survey_has_no_findings",
                 f"survey {survey_id} has no findings and cannot be finalized",
             )
-        blank_critical = conn.execute(
-            "SELECT COUNT(*) AS n FROM survey_findings WHERE survey_id = ? "
+        blank_critical = store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM survey_findings WHERE survey_id = ? "
             "AND severity = 'critical' AND TRIM(note) = ''",
             (survey_id,),
-        ).fetchone()
-        if as_int(blank_critical["n"]):
+        )
+        if blank_critical:
             raise StateError(
                 "critical_finding_without_note",
                 f"survey {survey_id} has a critical finding without a note",
             )
-        conn.execute("UPDATE surveys SET status = 'final' WHERE id = ?", (survey_id,))
-        audit(conn, actor, "finalize", "survey", survey_id, f"{len(findings)} findings")
+        store.set_status(
+            conn,
+            actor,
+            "surveys",
+            survey_id,
+            "final",
+            action="finalize",
+            detail=f"{len(findings)} findings",
+        )
     return get_survey(conn, survey_id)
 
 
@@ -234,14 +221,15 @@ def survey_summary(conn: sqlite3.Connection, survey_id: int) -> dict[str, object
     by_severity = {severity: 0 for severity in SEVERITIES}
     total_estimated = 0
     finding_count = 0
-    for row in conn.execute(
+    for row in store.fetch_all(
+        conn,
         "SELECT severity, COUNT(*) AS n, SUM(estimated_cents) AS cents "
         "FROM survey_findings WHERE survey_id = ? GROUP BY severity",
         (survey_id,),
     ):
-        by_severity[str(row["severity"])] = as_int(row["n"])
-        finding_count += as_int(row["n"])
-        total_estimated += as_int(row["cents"])
+        by_severity[str(row["severity"])] = store.as_int(row["n"])
+        finding_count += store.as_int(row["n"])
+        total_estimated += store.as_int(row["cents"])
     return {
         "survey_id": survey_id,
         "status": survey["status"],
@@ -258,16 +246,17 @@ def latest_survey(conn: sqlite3.Connection, vessel_id: int) -> dict[str, object]
     Drafts never count: an unfinished survey is not an opinion anyone
     may rely on, however recent it is.
     """
-    get_vessel(conn, require_positive(vessel_id, "vessel_id"))
-    row = conn.execute(
+    get_vessel(conn, validate.require_positive(vessel_id, "vessel_id"))
+    row = store.fetch_first(
+        conn,
         _SELECT + "WHERE s.vessel_id = ? AND s.status = 'final' "
         "ORDER BY s.surveyed_on DESC, s.id DESC LIMIT 1",
         (vessel_id,),
-    ).fetchone()
+    )
     if row is None:
         return None
     survey = dict(row)
-    survey["findings"] = list_findings(conn, as_int(survey["id"]))
+    survey["findings"] = list_findings(conn, store.as_int(survey["id"]))
     return survey
 
 
@@ -278,31 +267,31 @@ def surveys_report(conn: sqlite3.Connection) -> dict[str, object]:
     Open critical findings are the critical findings of final surveys,
     with their combined estimated remedy cost.
     """
-    by_status = {status: 0 for status in SURVEY_STATUSES}
-    for row in conn.execute("SELECT status, COUNT(*) AS n FROM surveys GROUP BY status"):
-        by_status[str(row["status"])] = as_int(row["n"])
-    by_rating = {str(rating): 0 for rating in RATINGS}
-    for row in conn.execute(
-        "SELECT overall_rating, COUNT(*) AS n FROM surveys "
-        "WHERE status = 'final' GROUP BY overall_rating"
-    ):
-        by_rating[str(as_int(row["overall_rating"]))] = as_int(row["n"])
-    critical_rows = conn.execute(
+    by_status = store.grouped_counts(
+        conn, "SELECT status, COUNT(*) FROM surveys GROUP BY status", SURVEY_STATUSES
+    )
+    by_rating = store.grouped_counts(
+        conn,
+        "SELECT overall_rating, COUNT(*) FROM surveys "
+        "WHERE status = 'final' GROUP BY overall_rating",
+        (str(rating) for rating in RATINGS),
+    )
+    open_critical = store.fetch_all(
+        conn,
         "SELECT f.*, s.vessel_id, s.surveyed_on, v.name AS vessel_name "
         "FROM survey_findings f "
         "JOIN surveys s ON s.id = f.survey_id "
         "JOIN vessels v ON v.id = s.vessel_id "
         "WHERE s.status = 'final' AND f.severity = 'critical' "
-        "ORDER BY s.surveyed_on, f.id"
-    ).fetchall()
-    open_critical = rows_to_dicts(critical_rows)
+        "ORDER BY s.surveyed_on, f.id",
+    )
     return {
         "total": sum(by_status.values()),
         "by_status": by_status,
         "by_rating": by_rating,
         "open_critical_count": len(open_critical),
         "open_critical_estimated_cents": sum(
-            as_int(finding["estimated_cents"]) for finding in open_critical
+            store.as_int(finding["estimated_cents"]) for finding in open_critical
         ),
         "open_critical_findings": open_critical,
     }

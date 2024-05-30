@@ -11,23 +11,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, time, timedelta
 
+from moorwise import store, validate
 from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.store import (
-    as_int,
-    audit,
-    fetch_one,
-    rows_to_dicts,
-    utc_now,
-    write_transaction,
-)
-from moorwise.validate import (
-    parse_date,
-    require_choice,
-    require_email,
-    require_non_negative,
-    require_positive,
-    require_text,
-)
 
 STAFF_ROLES = ("dockhand", "mechanic", "fuel_attendant", "manager", "cleaner")
 STAFF_STATUSES = ("active", "inactive")
@@ -63,27 +48,26 @@ def create_staff(
     role: str,
     hourly_cents: int,
 ) -> dict[str, object]:
-    clean_name = require_text(name, "name")
-    clean_email = require_email(email)
-    require_choice(role, "role", STAFF_ROLES)
-    require_non_negative(hourly_cents, "hourly_cents")
-    with write_transaction(conn):
-        duplicate = conn.execute("SELECT id FROM staff WHERE email = ?", (clean_email,)).fetchone()
-        if duplicate:
-            raise ConflictError("duplicate_email", f"staff email already exists: {clean_email}")
-        cur = conn.execute(
+    clean_name = validate.require_text(name, "name")
+    clean_email = validate.require_email(email)
+    validate.require_choice(role, "role", STAFF_ROLES)
+    validate.require_non_negative(hourly_cents, "hourly_cents")
+    with store.write_transaction(conn):
+        store.require_unique(conn, "staff", "email", clean_email, "duplicate_email")
+        staff_id = store.insert_row(
+            conn,
             "INSERT INTO staff (name, email, role, hourly_cents, status, created_at) "
             "VALUES (?, ?, ?, ?, 'active', ?)",
-            (clean_name, clean_email, role, hourly_cents, utc_now()),
+            (clean_name, clean_email, role, hourly_cents, store.utc_now()),
         )
-        staff_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "create", "staff", staff_id)
+        store.audit(conn, actor, "create", "staff", staff_id)
     return get_staff(conn, staff_id)
 
 
 def get_staff(conn: sqlite3.Connection, staff_id: int) -> dict[str, object]:
-    require_positive(staff_id, "staff_id")
-    return fetch_one(conn, "SELECT * FROM staff WHERE id = ?", staff_id, "staff")
+    return store.fetch_by_id(
+        conn, "SELECT * FROM staff WHERE id = ?", staff_id, "staff_id", "staff"
+    )
 
 
 def list_staff(
@@ -93,27 +77,24 @@ def list_staff(
     role: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", STAFF_STATUSES)
-    if role:
-        require_choice(role, "role", STAFF_ROLES)
-    rows = conn.execute(
+    store.require_list_options(
+        limit, (status, "status", STAFF_STATUSES), (role, "role", STAFF_ROLES)
+    )
+    return store.fetch_all(
+        conn,
         "SELECT * FROM staff WHERE (? = '' OR status = ?) "
         "AND (? = '' OR role = ?) ORDER BY name, id LIMIT ?",
         (status, status, role, role, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def set_staff_status(
     conn: sqlite3.Connection, actor: str, staff_id: int, status: str
 ) -> dict[str, object]:
-    require_choice(status, "status", STAFF_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(status, "status", STAFF_STATUSES)
+    with store.write_transaction(conn):
         get_staff(conn, staff_id)
-        conn.execute("UPDATE staff SET status = ? WHERE id = ?", (status, staff_id))
-        audit(conn, actor, status, "staff", staff_id)
+        store.set_status(conn, actor, "staff", staff_id, status, action=status, detail="")
     return get_staff(conn, staff_id)
 
 
@@ -137,50 +118,49 @@ def schedule_shift(
             "shift_too_long",
             f"a shift may not exceed 16 hours (got {starts_at} to {ends_at})",
         )
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         member = get_staff(conn, staff_id)
-        if member["status"] != "active":
-            raise StateError(
-                "staff_inactive", f"staff {staff_id} is inactive and cannot be rostered"
-            )
+        store.require_state(member, "active", "staff_inactive", "staff", staff_id)
         # Re-read the person's shifts inside the write lock so two
         # schedulers cannot both pass the overlap and rest checks.
-        for row in conn.execute(
+        for row in store.fetch_all(
+            conn,
             "SELECT id, starts_at, ends_at FROM shifts WHERE staff_id = ? "
             "AND status IN ('scheduled', 'completed') ORDER BY starts_at",
             (staff_id,),
-        ).fetchall():
-            other_start = parse_datetime(str(row[1]), "starts_at")
-            other_end = parse_datetime(str(row[2]), "ends_at")
+        ):
+            other_start = parse_datetime(str(row["starts_at"]), "starts_at")
+            other_end = parse_datetime(str(row["ends_at"]), "ends_at")
             if start < other_end and other_start < end:
                 raise ConflictError(
                     "shift_overlap",
-                    f"staff {staff_id} already works shift {row[0]} " f"({row[1]} to {row[2]})",
+                    f"staff {staff_id} already works shift {row['id']} "
+                    f"({row['starts_at']} to {row['ends_at']})",
                 )
             gap = start - other_end if start >= other_end else other_start - end
             if gap < MIN_REST:
                 raise ConflictError(
                     "insufficient_rest",
-                    f"staff {staff_id} needs 8 hours of rest around shift {row[0]} "
-                    f"({row[1]} to {row[2]})",
+                    f"staff {staff_id} needs 8 hours of rest around shift {row['id']} "
+                    f"({row['starts_at']} to {row['ends_at']})",
                 )
-        cur = conn.execute(
+        shift_id = store.insert_row(
+            conn,
             "INSERT INTO shifts (staff_id, starts_at, ends_at, status, created_at) "
             "VALUES (?, ?, ?, 'scheduled', ?)",
-            (staff_id, starts_at, ends_at, utc_now()),
+            (staff_id, starts_at, ends_at, store.utc_now()),
         )
-        shift_id = int(cur.lastrowid or 0)
-        audit(conn, actor, "schedule", "shift", shift_id)
+        store.audit(conn, actor, "schedule", "shift", shift_id)
     return get_shift(conn, shift_id)
 
 
 def get_shift(conn: sqlite3.Connection, shift_id: int) -> dict[str, object]:
-    require_positive(shift_id, "shift_id")
-    return fetch_one(
+    return store.fetch_by_id(
         conn,
         "SELECT s.*, st.name AS staff_name FROM shifts s "
         "JOIN staff st ON st.id = s.staff_id WHERE s.id = ?",
         shift_id,
+        "shift_id",
         "shift",
     )
 
@@ -192,24 +172,22 @@ def list_shifts(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    require_positive(limit, "limit")
-    if status:
-        require_choice(status, "status", SHIFT_STATUSES)
-    rows = conn.execute(
+    store.require_list_options(limit, (status, "status", SHIFT_STATUSES))
+    return store.fetch_all(
+        conn,
         "SELECT s.*, st.name AS staff_name FROM shifts s "
         "JOIN staff st ON st.id = s.staff_id "
         "WHERE (? = 0 OR s.staff_id = ?) AND (? = '' OR s.status = ?) "
         "ORDER BY s.starts_at, s.id LIMIT ?",
         (staff_id, staff_id, status, status, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def transition_shift(
     conn: sqlite3.Connection, actor: str, shift_id: int, target: str
 ) -> dict[str, object]:
-    require_choice(target, "status", SHIFT_STATUSES)
-    with write_transaction(conn):
+    validate.require_choice(target, "status", SHIFT_STATUSES)
+    with store.write_transaction(conn):
         shift = get_shift(conn, shift_id)
         if shift["status"] != "scheduled" or target == "scheduled":
             raise StateError(
@@ -217,8 +195,7 @@ def transition_shift(
                 f"shift {shift_id} is {shift['status']}; only a scheduled shift "
                 "can be completed or cancelled",
             )
-        conn.execute("UPDATE shifts SET status = ? WHERE id = ?", (target, shift_id))
-        audit(conn, actor, target, "shift", shift_id)
+        store.set_status(conn, actor, "shifts", shift_id, target, action=target, detail="")
     return get_shift(conn, shift_id)
 
 
@@ -238,12 +215,13 @@ def weekly_hours(conn: sqlite3.Connection, week_start: str) -> dict[str, object]
     ``week_start`` may be any date in the week; it is normalised to that
     week's Monday, and boundary-crossing shifts are clipped.
     """
-    any_day: date = parse_date(week_start, "week_start")
+    any_day: date = validate.parse_date(week_start, "week_start")
     monday = any_day - timedelta(days=any_day.weekday())
     window_start = datetime.combine(monday, time.min)
     window_end = window_start + timedelta(days=7)
     minutes: dict[int, int] = {}
-    for row in conn.execute(
+    for row in store.fetch_all(
+        conn,
         "SELECT staff_id, starts_at, ends_at FROM shifts "
         "WHERE status IN ('scheduled', 'completed') "
         "AND starts_at < ? AND ? < ends_at",
@@ -251,23 +229,23 @@ def weekly_hours(conn: sqlite3.Connection, week_start: str) -> dict[str, object]
             window_end.strftime(_DATETIME_FORMAT),
             window_start.strftime(_DATETIME_FORMAT),
         ),
-    ).fetchall():
-        staff_id = int(row[0])
+    ):
+        staff_id = store.as_int(row["staff_id"])
         minutes[staff_id] = minutes.get(staff_id, 0) + _clipped_minutes(
-            parse_datetime(str(row[1]), "starts_at"),
-            parse_datetime(str(row[2]), "ends_at"),
+            parse_datetime(str(row["starts_at"]), "starts_at"),
+            parse_datetime(str(row["ends_at"]), "ends_at"),
             window_start,
             window_end,
         )
-    staff_rows = conn.execute("SELECT id, name FROM staff ORDER BY name, id").fetchall()
+    staff_rows = store.fetch_all(conn, "SELECT id, name FROM staff ORDER BY name, id")
     return {
         "week_start": monday.isoformat(),
         "week_end": (monday + timedelta(days=7)).isoformat(),
         "staff": [
             {
-                "staff_id": int(row[0]),
-                "name": row[1],
-                "minutes": minutes.get(int(row[0]), 0),
+                "staff_id": store.as_int(row["id"]),
+                "name": row["name"],
+                "minutes": minutes.get(store.as_int(row["id"]), 0),
             }
             for row in staff_rows
         ],
@@ -287,25 +265,26 @@ def payroll_report(
     if end <= start:
         raise ValidationError("invalid_period", "period_end must be after period_start")
     minutes: dict[int, int] = {}
-    for row in conn.execute(
+    for row in store.fetch_all(
+        conn,
         "SELECT staff_id, starts_at, ends_at FROM shifts "
         "WHERE status = 'completed' AND starts_at < ? AND ? < ends_at",
         (period_end, period_start),
-    ).fetchall():
-        staff_id = int(row[0])
+    ):
+        staff_id = store.as_int(row["staff_id"])
         minutes[staff_id] = minutes.get(staff_id, 0) + _clipped_minutes(
-            parse_datetime(str(row[1]), "starts_at"),
-            parse_datetime(str(row[2]), "ends_at"),
+            parse_datetime(str(row["starts_at"]), "starts_at"),
+            parse_datetime(str(row["ends_at"]), "ends_at"),
             start,
             end,
         )
     entries: list[dict[str, object]] = []
     for member in list_staff(conn, limit=100000):
-        staff_id = as_int(member["id"])
+        staff_id = store.as_int(member["id"])
         worked = minutes.get(staff_id, 0)
         if not worked:
             continue
-        hourly = as_int(member["hourly_cents"])
+        hourly = store.as_int(member["hourly_cents"])
         entries.append(
             {
                 "staff_id": staff_id,
@@ -320,6 +299,6 @@ def payroll_report(
         "period_start": period_start,
         "period_end": period_end,
         "staff": entries,
-        "total_minutes": sum(as_int(entry["minutes"]) for entry in entries),
-        "total_pay_cents": sum(as_int(entry["pay_cents"]) for entry in entries),
+        "total_minutes": sum(store.as_int(entry["minutes"]) for entry in entries),
+        "total_pay_cents": sum(store.as_int(entry["pay_cents"]) for entry in entries),
     }

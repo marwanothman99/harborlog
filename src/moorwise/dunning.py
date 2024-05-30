@@ -14,9 +14,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
+from moorwise import store, validate
 from moorwise.errors import ValidationError
-from moorwise.store import audit, rows_to_dicts, utc_now, write_transaction
-from moorwise.validate import require_actor, require_positive
 
 # Stage -> minimum days overdue. Checked highest first so an invoice
 # first seen at 60+ days goes straight to stage 3.
@@ -51,7 +50,8 @@ def dunning_candidates(conn: sqlite3.Connection, today: date) -> list[dict[str, 
     # Stage 1 starts at 7 days overdue, so nothing due after this
     # cutoff can be a candidate.
     cutoff = (checked - timedelta(days=7)).isoformat()
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         "WITH balances AS ("
         "SELECT i.id AS invoice_id, i.customer_id, c.name AS customer_name, "
         "i.due_date, i.status AS invoice_status, "
@@ -73,8 +73,7 @@ def dunning_candidates(conn: sqlite3.Connection, today: date) -> list[dict[str, 
         "WHERE n.invoice_id = staged.invoice_id AND n.stage = staged.stage) "
         "ORDER BY due_date, invoice_id",
         (checked.isoformat(), cutoff),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def run_dunning(conn: sqlite3.Connection, actor: str, today: date) -> list[dict[str, object]]:
@@ -86,13 +85,14 @@ def run_dunning(conn: sqlite3.Connection, actor: str, today: date) -> list[dict[
     next stage threshold) creates nothing.
     """
     checked = _require_today(today)
-    clean_actor = require_actor(actor)
+    clean_actor = validate.require_actor(actor)
     created: list[dict[str, object]] = []
-    with write_transaction(conn):
+    with store.write_transaction(conn):
         sent_on = checked.isoformat()
-        created_at = utc_now()
+        created_at = store.utc_now()
         for candidate in dunning_candidates(conn, checked):
-            cur = conn.execute(
+            notice_id = store.insert_row(
+                conn,
                 "INSERT INTO dunning_notices (invoice_id, customer_id, stage, "
                 "sent_on, balance_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (
@@ -104,8 +104,7 @@ def run_dunning(conn: sqlite3.Connection, actor: str, today: date) -> list[dict[
                     created_at,
                 ),
             )
-            notice_id = int(cur.lastrowid or 0)
-            audit(
+            store.audit(
                 conn,
                 clean_actor,
                 "send",
@@ -140,14 +139,15 @@ def list_notices(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     """Sent notices, oldest first, optionally filtered."""
-    require_positive(limit, "limit")
+    store.require_list_options(limit)
     if invoice_id:
-        require_positive(invoice_id, "invoice_id")
+        validate.require_positive(invoice_id, "invoice_id")
     if customer_id:
-        require_positive(customer_id, "customer_id")
+        validate.require_positive(customer_id, "customer_id")
     if stage and stage not in DUNNING_STAGES:
         raise ValidationError("invalid_stage", f"stage must be one of {DUNNING_STAGES}")
-    rows = conn.execute(
+    return store.fetch_all(
+        conn,
         "SELECT n.*, c.name AS customer_name, i.due_date, "
         "i.status AS invoice_status "
         "FROM dunning_notices n "
@@ -158,23 +158,25 @@ def list_notices(
         "AND (? = 0 OR n.stage = ?) "
         "ORDER BY n.sent_on, n.id LIMIT ?",
         (invoice_id, invoice_id, customer_id, customer_id, stage, stage, limit),
-    ).fetchall()
-    return rows_to_dicts(rows)
+    )
 
 
 def dunning_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Notice counts and chased balance by stage, zero-filled."""
-    rows = conn.execute(
+    rows = store.fetch_all(
+        conn,
         "SELECT stage, COUNT(*) AS notices, "
         "COALESCE(SUM(balance_cents), 0) AS balance_cents "
-        "FROM dunning_notices GROUP BY stage"
-    ).fetchall()
-    by_stage = {int(row["stage"]): row for row in rows}
+        "FROM dunning_notices GROUP BY stage",
+    )
+    by_stage = {store.as_int(row["stage"]): row for row in rows}
     stages = [
         {
             "stage": stage,
-            "notices": int(by_stage[stage]["notices"]) if stage in by_stage else 0,
-            "balance_cents": (int(by_stage[stage]["balance_cents"]) if stage in by_stage else 0),
+            "notices": store.as_int(by_stage[stage]["notices"]) if stage in by_stage else 0,
+            "balance_cents": (
+                store.as_int(by_stage[stage]["balance_cents"]) if stage in by_stage else 0
+            ),
         }
         for stage in DUNNING_STAGES
     ]
