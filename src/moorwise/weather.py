@@ -21,25 +21,6 @@ from moorwise import store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, ValidationError
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS weather_readings (
-    id INTEGER PRIMARY KEY,
-    observed_at TEXT NOT NULL UNIQUE,
-    wind_knots INTEGER NOT NULL CHECK (wind_knots >= 0),
-    gust_knots INTEGER NOT NULL CHECK (gust_knots >= wind_knots),
-    direction_deg INTEGER NOT NULL CHECK (direction_deg BETWEEN 0 AND 359),
-    pressure_hpa_x10 INTEGER NOT NULL
-        CHECK (pressure_hpa_x10 BETWEEN 8000 AND 11000),
-    temperature_c_x10 INTEGER NOT NULL
-        CHECK (temperature_c_x10 BETWEEN -600 AND 600),
-    visibility_m INTEGER NOT NULL CHECK (visibility_m >= 0),
-    notes TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS weather_readings_observed
-    ON weather_readings (observed_at);
-"""
-
 GALE_GUST_KNOTS = 34
 # A day-over-day average pressure move of more than 1.0 hPa is a trend;
 # anything smaller is steady, so instrument noise never reads as weather.

@@ -30,42 +30,6 @@ from moorwise.registry import get_customer
 EQUIPMENT_STATUSES = ("available", "maintenance", "retired")
 RENTAL_STATUSES = ("booked", "out", "returned", "cancelled")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS equipment (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    name TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
-    deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS equipment_rentals (
-    id INTEGER PRIMARY KEY,
-    equipment_id INTEGER NOT NULL REFERENCES equipment(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'out', 'returned', 'cancelled')),
-    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
-    deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
-    deposit_returned_cents INTEGER
-        CHECK (deposit_returned_cents IS NULL OR deposit_returned_cents >= 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on),
-    CHECK (deposit_returned_cents IS NULL
-        OR deposit_returned_cents <= deposit_cents)
-);
-CREATE INDEX IF NOT EXISTS equipment_rentals_equipment_window
-    ON equipment_rentals (equipment_id, status, starts_on, ends_on);
-CREATE INDEX IF NOT EXISTS equipment_rentals_customer_status
-    ON equipment_rentals (customer_id, status, starts_on);
-"""
-
 
 def create_equipment(
     conn: sqlite3.Connection,

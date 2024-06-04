@@ -1240,4 +1240,116 @@ CREATE INDEX inspection_items_due
     ON inspection_items (result, resolved, due_on);
         """,
     ),
+    (
+        45,
+        """
+CREATE TABLE gift_cards (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    initial_cents INTEGER NOT NULL CHECK (initial_cents > 0),
+    balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'redeemed', 'expired', 'cancelled')),
+    expires_on TEXT NOT NULL,
+    purchased_by_customer_id INTEGER REFERENCES customers(id),
+    created_at TEXT NOT NULL,
+    CHECK (balance_cents <= initial_cents)
+);
+CREATE TABLE gift_card_redemptions (
+    id INTEGER PRIMARY KEY,
+    card_id INTEGER NOT NULL REFERENCES gift_cards(id),
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX gift_cards_status_expiry
+    ON gift_cards (status, expires_on);
+CREATE INDEX gift_card_redemptions_card
+    ON gift_card_redemptions (card_id, id);
+        """,
+    ),
+    (
+        46,
+        """
+CREATE TABLE loyalty_accounts (
+    customer_id INTEGER PRIMARY KEY REFERENCES customers(id),
+    points INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
+    lifetime_points INTEGER NOT NULL DEFAULT 0 CHECK (lifetime_points >= 0),
+    tier TEXT NOT NULL DEFAULT 'bronze'
+        CHECK (tier IN ('bronze', 'silver', 'gold')),
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE loyalty_events (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    kind TEXT NOT NULL CHECK (kind IN ('earn', 'redeem', 'expire', 'adjust')),
+    points INTEGER NOT NULL CHECK (points != 0),
+    reference TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX loyalty_events_customer
+    ON loyalty_events (customer_id, id);
+CREATE UNIQUE INDEX loyalty_events_earn_reference
+    ON loyalty_events (reference) WHERE kind = 'earn' AND reference != '';
+        """,
+    ),
+    (
+        47,
+        """
+CREATE TABLE weather_readings (
+    id INTEGER PRIMARY KEY,
+    observed_at TEXT NOT NULL UNIQUE,
+    wind_knots INTEGER NOT NULL CHECK (wind_knots >= 0),
+    gust_knots INTEGER NOT NULL CHECK (gust_knots >= wind_knots),
+    direction_deg INTEGER NOT NULL CHECK (direction_deg BETWEEN 0 AND 359),
+    pressure_hpa_x10 INTEGER NOT NULL
+        CHECK (pressure_hpa_x10 BETWEEN 8000 AND 11000),
+    temperature_c_x10 INTEGER NOT NULL
+        CHECK (temperature_c_x10 BETWEEN -600 AND 600),
+    visibility_m INTEGER NOT NULL CHECK (visibility_m >= 0),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX weather_readings_observed
+    ON weather_readings (observed_at);
+        """,
+    ),
+    (
+        48,
+        """
+CREATE TABLE equipment (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
+    deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE equipment_rentals (
+    id INTEGER PRIMARY KEY,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'out', 'returned', 'cancelled')),
+    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
+    deposit_cents INTEGER NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0),
+    deposit_returned_cents INTEGER
+        CHECK (deposit_returned_cents IS NULL OR deposit_returned_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on),
+    CHECK (deposit_returned_cents IS NULL
+        OR deposit_returned_cents <= deposit_cents)
+);
+CREATE INDEX equipment_rentals_equipment_window
+    ON equipment_rentals (equipment_id, status, starts_on, ends_on);
+CREATE INDEX equipment_rentals_customer_status
+    ON equipment_rentals (customer_id, status, starts_on);
+        """,
+    ),
 )

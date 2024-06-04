@@ -8,7 +8,6 @@ import pytest
 from moorwise.billing import create_invoice, get_invoice, issue_invoice
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.giftcards import (
-    SCHEMA_SQL,
     cancel_gift_card,
     expire_gift_cards,
     get_gift_card,
@@ -29,7 +28,6 @@ TODAY = date(2027, 1, 1)
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     yield connection
     connection.close()

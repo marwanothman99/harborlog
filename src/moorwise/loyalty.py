@@ -21,29 +21,6 @@ from moorwise.billing import get_invoice
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS loyalty_accounts (
-    customer_id INTEGER PRIMARY KEY REFERENCES customers(id),
-    points INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
-    lifetime_points INTEGER NOT NULL DEFAULT 0 CHECK (lifetime_points >= 0),
-    tier TEXT NOT NULL DEFAULT 'bronze'
-        CHECK (tier IN ('bronze', 'silver', 'gold')),
-    updated_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS loyalty_events (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    kind TEXT NOT NULL CHECK (kind IN ('earn', 'redeem', 'expire', 'adjust')),
-    points INTEGER NOT NULL CHECK (points != 0),
-    reference TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS loyalty_events_customer
-    ON loyalty_events (customer_id, id);
-CREATE UNIQUE INDEX IF NOT EXISTS loyalty_events_earn_reference
-    ON loyalty_events (reference) WHERE kind = 'earn' AND reference != '';
-"""
-
 TIERS = ("bronze", "silver", "gold")
 EVENT_KINDS = ("earn", "redeem", "expire", "adjust")
 

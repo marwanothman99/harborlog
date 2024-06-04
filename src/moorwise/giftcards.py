@@ -26,32 +26,6 @@ from moorwise.billing import get_invoice, record_payment
 from moorwise.errors import ConflictError, NotFoundError, StateError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS gift_cards (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    initial_cents INTEGER NOT NULL CHECK (initial_cents > 0),
-    balance_cents INTEGER NOT NULL CHECK (balance_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'redeemed', 'expired', 'cancelled')),
-    expires_on TEXT NOT NULL,
-    purchased_by_customer_id INTEGER REFERENCES customers(id),
-    created_at TEXT NOT NULL,
-    CHECK (balance_cents <= initial_cents)
-);
-CREATE TABLE IF NOT EXISTS gift_card_redemptions (
-    id INTEGER PRIMARY KEY,
-    card_id INTEGER NOT NULL REFERENCES gift_cards(id),
-    invoice_id INTEGER NOT NULL REFERENCES invoices(id),
-    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS gift_cards_status_expiry
-    ON gift_cards (status, expires_on);
-CREATE INDEX IF NOT EXISTS gift_card_redemptions_card
-    ON gift_card_redemptions (card_id, id);
-"""
-
 GIFT_CARD_STATUSES = ("active", "redeemed", "expired", "cancelled")
 
 # Unambiguous alphabet: no 0/O or 1/I to misread off a printed card.
