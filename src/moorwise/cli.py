@@ -1148,6 +1148,87 @@ def build_parser() -> argparse.ArgumentParser:
     inspection.add_parser("due", help="due inspections")
     inspection.add_parser("report", help="inspection report")
 
+    giftcard = _actions(_sub(commands, "giftcard", "gift cards"))
+    issue_card = giftcard.add_parser("issue", help="issue a gift card")
+    issue_card.add_argument("--amount-cents", type=int, required=True)
+    issue_card.add_argument("--expires", required=True)
+    issue_card.add_argument("--code", default="")
+    issue_card.add_argument("--customer-id", type=int, default=0)
+    giftcard.add_parser("list", help="list gift cards")
+    show_card = giftcard.add_parser("show", help="show one gift card")
+    _id_argument(show_card)
+    redeem_card = giftcard.add_parser("redeem", help="redeem a gift card")
+    _id_argument(redeem_card)
+    redeem_card.add_argument("--invoice-id", type=int, required=True)
+    redeem_card.add_argument("--amount-cents", type=int, default=0)
+    cancel_card = giftcard.add_parser("cancel", help="cancel a gift card")
+    _id_argument(cancel_card)
+    giftcard.add_parser("expire", help="expire gift cards")
+    redemptions = giftcard.add_parser("redemptions", help="list redemptions")
+    _id_argument(redemptions)
+    giftcard.add_parser("report", help="gift card report")
+
+    loyalty = _actions(_sub(commands, "loyalty", "loyalty points"))
+    earn = loyalty.add_parser("earn", help="earn points from an invoice")
+    earn.add_argument("--customer-id", type=int, required=True)
+    earn.add_argument("--invoice-id", type=int, required=True)
+    redeem_points = loyalty.add_parser("redeem", help="redeem points")
+    redeem_points.add_argument("--customer-id", type=int, required=True)
+    redeem_points.add_argument("--points", type=int, required=True)
+    adjust = loyalty.add_parser("adjust", help="adjust points")
+    adjust.add_argument("--customer-id", type=int, required=True)
+    adjust.add_argument("--points", type=int, required=True)
+    adjust.add_argument("--reference", required=True)
+    account = loyalty.add_parser("account", help="show an account")
+    account.add_argument("--customer-id", type=int, required=True)
+    loyalty.add_parser("accounts", help="list accounts")
+    loyalty.add_parser("events", help="list events")
+    loyalty.add_parser("report", help="loyalty report")
+
+    weather = _actions(_sub(commands, "weather", "harbour weather"))
+    record = weather.add_parser("record", help="record a reading")
+    record.add_argument("--observed", required=True)
+    record.add_argument("--wind-knots", type=int, required=True)
+    record.add_argument("--gust-knots", type=int, required=True)
+    record.add_argument("--direction-deg", type=int, required=True)
+    record.add_argument("--pressure-x10", type=int, required=True)
+    record.add_argument("--temperature-x10", type=int, required=True)
+    record.add_argument("--visibility-m", type=int, required=True)
+    weather.add_parser("list", help="list readings")
+    daily = weather.add_parser("daily", help="daily summary")
+    daily.add_argument("--date", required=True)
+    gale = weather.add_parser("gale-days", help="gale days in a month")
+    gale.add_argument("--month", required=True)
+    weather.add_parser("report", help="weather report")
+
+    rental = _actions(_sub(commands, "rental", "equipment rentals"))
+    add_equipment = rental.add_parser("equipment-add", help="add equipment")
+    add_equipment.add_argument("--code", required=True)
+    add_equipment.add_argument("--name", required=True)
+    add_equipment.add_argument("--kind", required=True)
+    add_equipment.add_argument("--daily-cents", type=int, required=True)
+    add_equipment.add_argument("--deposit-cents", type=int, default=0)
+    rental.add_parser("equipment", help="list equipment")
+    equipment_status = rental.add_parser("equipment-status", help="set equipment status")
+    _id_argument(equipment_status)
+    equipment_status.add_argument("status", choices=["available", "maintenance", "retired"])
+    book_rental = rental.add_parser("book", help="book equipment")
+    book_rental.add_argument("--equipment-id", type=int, required=True)
+    book_rental.add_argument("--customer-id", type=int, required=True)
+    book_rental.add_argument("--starts", required=True)
+    book_rental.add_argument("--ends", required=True)
+    rental.add_parser("list", help="list rentals")
+    show_rental = rental.add_parser("show", help="show one rental")
+    _id_argument(show_rental)
+    for name in ("checkout", "return", "cancel"):
+        item = rental.add_parser(name, help=f"{name} a rental")
+        _id_argument(item)
+    bill_rental = rental.add_parser("invoice", help="invoice a rental")
+    _id_argument(bill_rental)
+    bill_rental.add_argument("--due", required=True)
+    rental.add_parser("overdue", help="overdue rentals")
+    rental.add_parser("report", help="rental report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -1239,6 +1320,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             "latest",
             "payments",
             "preference",
+            "redemptions",
+            "account",
+            "accounts",
+            "daily",
+            "gale-days",
+            "equipment",
             "stays",
             "weekly",
             "payroll",
