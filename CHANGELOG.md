@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
+### Added
+
+- Gift cards with redemption against invoices.
+- Loyalty points with tiers.
+- Harbour weather log with daily summaries and gale days.
+- Equipment rentals with deposits.
+
 ## [0.14.1] - 2026-12-22
 
 ### Changed

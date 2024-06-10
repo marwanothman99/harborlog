@@ -24,10 +24,12 @@ from moorwise import (
     dunning,
     events,
     fuel,
+    giftcards,
     incidents,
     inspections,
     keys,
     lockers,
+    loyalty,
     memberships,
     moorings,
     parking,
@@ -36,6 +38,7 @@ from moorwise import (
     quotes,
     reconciliation,
     regattas,
+    rentals,
     service_plans,
     services,
     storm,
@@ -45,6 +48,7 @@ from moorwise import (
     tenders,
     visitors,
     waste,
+    weather,
     winter,
     yard,
 )
@@ -1319,5 +1323,128 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return inspections.due_inspections(conn, date.today())
         if action == "report":
             return inspections.inspections_report(conn, date.today())
+
+    if command == "giftcard":
+        if action == "issue":
+            return giftcards.issue_gift_card(
+                conn,
+                actor,
+                amount_cents=args.amount_cents,
+                expires_on=args.expires,
+                code=args.code,
+                purchased_by_customer_id=args.customer_id,
+            )
+        if action == "list":
+            return giftcards.list_gift_cards(conn)
+        if action == "show":
+            return giftcards.get_gift_card(conn, args.id)
+        if action == "redeem":
+            return giftcards.redeem_gift_card(
+                conn,
+                actor,
+                card_id=args.id,
+                invoice_id=args.invoice_id,
+                amount_cents=args.amount_cents,
+            )
+        if action == "cancel":
+            return giftcards.cancel_gift_card(conn, actor, args.id)
+        if action == "expire":
+            return giftcards.expire_gift_cards(conn, actor)
+        if action == "redemptions":
+            return giftcards.list_redemptions(conn, args.id)
+        if action == "report":
+            return giftcards.gift_cards_report(conn)
+
+    if command == "loyalty":
+        if action == "earn":
+            return loyalty.earn_points(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                invoice_id=args.invoice_id,
+            )
+        if action == "redeem":
+            return loyalty.redeem_points(
+                conn, actor, customer_id=args.customer_id, points=args.points
+            )
+        if action == "adjust":
+            return loyalty.adjust_points(
+                conn,
+                actor,
+                customer_id=args.customer_id,
+                points=args.points,
+                reference=args.reference,
+            )
+        if action == "account":
+            return loyalty.get_account(conn, args.customer_id)
+        if action == "accounts":
+            return loyalty.list_accounts(conn)
+        if action == "events":
+            return loyalty.list_events(conn)
+        if action == "report":
+            return loyalty.loyalty_report(conn)
+
+    if command == "weather":
+        if action == "record":
+            return weather.record_reading(
+                conn,
+                actor,
+                observed_at=args.observed,
+                wind_knots=args.wind_knots,
+                gust_knots=args.gust_knots,
+                direction_deg=args.direction_deg,
+                pressure_hpa_x10=args.pressure_x10,
+                temperature_c_x10=args.temperature_x10,
+                visibility_m=args.visibility_m,
+            )
+        if action == "list":
+            return weather.list_readings(conn)
+        if action == "daily":
+            return weather.daily_summary(conn, date.fromisoformat(args.date))
+        if action == "gale-days":
+            return weather.gale_days(conn, args.month)
+        if action == "report":
+            return weather.weather_report(conn)
+
+    if command == "rental":
+        if action == "equipment-add":
+            return rentals.create_equipment(
+                conn,
+                actor,
+                code=args.code,
+                name=args.name,
+                kind=args.kind,
+                daily_cents=args.daily_cents,
+                deposit_cents=args.deposit_cents,
+            )
+        if action == "equipment":
+            return rentals.list_equipment(conn)
+        if action == "equipment-status":
+            return rentals.set_equipment_status(conn, actor, args.id, args.status)
+        if action == "book":
+            return rentals.book_rental(
+                conn,
+                actor,
+                equipment_id=args.equipment_id,
+                customer_id=args.customer_id,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "list":
+            return rentals.list_rentals(conn)
+        if action == "show":
+            return rentals.get_rental(conn, args.id)
+        if action == "checkout":
+            return rentals.checkout_rental(conn, actor, args.id)
+        if action == "return":
+            return rentals.return_rental(conn, actor, args.id)
+        if action == "cancel":
+            return rentals.cancel_rental(conn, actor, args.id)
+        if action == "invoice":
+            return rentals.invoice_rental(conn, actor, rental_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return rentals.overdue_rentals(conn, date.today())
+        if action == "report":
+            return rentals.rentals_report(conn, date.today())
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

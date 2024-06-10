@@ -98,6 +98,13 @@ TABLES = (
     "quotes",
     "inspections",
     "inspection_items",
+    "gift_cards",
+    "gift_card_redemptions",
+    "loyalty_accounts",
+    "loyalty_events",
+    "weather_readings",
+    "equipment",
+    "equipment_rentals",
 )
 
 
