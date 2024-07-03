@@ -22,36 +22,6 @@ from moorwise import billing, store, validate
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS cleaning_plans (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    frequency_days INTEGER NOT NULL CHECK (frequency_days > 0),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'paused', 'cancelled')),
-    starts_on TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS cleaning_jobs (
-    id INTEGER PRIMARY KEY,
-    plan_id INTEGER REFERENCES cleaning_plans(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    scheduled_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'skipped', 'cancelled')),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS cleaning_jobs_plan_date
-    ON cleaning_jobs (plan_id, scheduled_on) WHERE plan_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS cleaning_jobs_vessel_date
-    ON cleaning_jobs (vessel_id, status, scheduled_on);
-CREATE INDEX IF NOT EXISTS cleaning_plans_vessel_status
-    ON cleaning_plans (vessel_id, status);
-"""
-
 PLAN_STATUSES = ("active", "paused", "cancelled")
 JOB_STATUSES = ("scheduled", "done", "skipped", "cancelled")
 # One generation run creates at most this many jobs; a horizon that

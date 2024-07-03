@@ -6,7 +6,6 @@ import pytest
 from moorwise.crew import create_staff, set_staff_status
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.patrols import (
-    SCHEMA_SQL,
     abandon_patrol,
     check_checkpoint,
     complete_patrol,
@@ -27,7 +26,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_staff(
         connection,
         ACTOR,

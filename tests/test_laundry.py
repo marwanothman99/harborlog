@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.laundry import (
-    SCHEMA_SQL,
     cancel_cycle,
     complete_cycle,
     complete_due_cycles,
@@ -28,7 +27,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     yield connection

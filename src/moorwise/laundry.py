@@ -26,36 +26,6 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS machines (
-    id INTEGER PRIMARY KEY,
-    code TEXT UNIQUE NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('washer', 'dryer')),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    cycle_minutes INTEGER NOT NULL CHECK (cycle_minutes > 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS laundry_cycles (
-    id INTEGER PRIMARY KEY,
-    machine_id INTEGER NOT NULL REFERENCES machines(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    started_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'running'
-        CHECK (status IN ('running', 'done', 'cancelled')),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (ends_at > started_at)
-);
-CREATE INDEX IF NOT EXISTS laundry_cycles_machine_window
-    ON laundry_cycles (machine_id, status, started_at, ends_at);
-CREATE INDEX IF NOT EXISTS laundry_cycles_customer_status
-    ON laundry_cycles (customer_id, status, invoiced_invoice_id);
-"""
-
 MACHINE_KINDS = ("washer", "dryer")
 MACHINE_STATUSES = ("available", "maintenance", "retired")
 CYCLE_STATUSES = ("running", "done", "cancelled")

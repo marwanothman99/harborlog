@@ -23,45 +23,6 @@ from moorwise.errors import ConflictError, StateError, ValidationError
 PATROL_STATUSES = ("in_progress", "completed", "abandoned")
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS patrol_routes (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    checkpoints_count INTEGER NOT NULL CHECK (checkpoints_count > 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS patrols (
-    id INTEGER PRIMARY KEY,
-    route_id INTEGER NOT NULL REFERENCES patrol_routes(id),
-    staff_id INTEGER NOT NULL REFERENCES staff(id),
-    started_at TEXT NOT NULL,
-    ended_at TEXT,
-    status TEXT NOT NULL DEFAULT 'in_progress'
-        CHECK (status IN ('in_progress', 'completed', 'abandoned')),
-    created_at TEXT NOT NULL,
-    CHECK ((status = 'in_progress') = (ended_at IS NULL)),
-    CHECK (ended_at IS NULL OR ended_at >= started_at)
-);
-CREATE TABLE IF NOT EXISTS patrol_checks (
-    id INTEGER PRIMARY KEY,
-    patrol_id INTEGER NOT NULL REFERENCES patrols(id),
-    checkpoint TEXT NOT NULL,
-    checked_at TEXT NOT NULL,
-    note TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL,
-    UNIQUE (patrol_id, checkpoint)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS patrols_one_in_progress_per_staff
-    ON patrols (staff_id) WHERE status = 'in_progress';
-CREATE INDEX IF NOT EXISTS patrols_route_status
-    ON patrols (route_id, status, started_at);
-CREATE INDEX IF NOT EXISTS patrols_staff_status
-    ON patrols (staff_id, status, started_at);
-CREATE INDEX IF NOT EXISTS patrol_checks_patrol_time
-    ON patrol_checks (patrol_id, checked_at, id);
-"""
-
 _PATROL_SELECT = (
     "SELECT p.*, r.code AS route_code, r.name AS route_name, "
     "r.checkpoints_count AS checkpoints_count, s.name AS staff_name, "

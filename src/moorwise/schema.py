@@ -1352,4 +1352,150 @@ CREATE INDEX equipment_rentals_customer_status
     ON equipment_rentals (customer_id, status, starts_on);
         """,
     ),
+    (
+        49,
+        """
+CREATE TABLE cleaning_plans (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    frequency_days INTEGER NOT NULL CHECK (frequency_days > 0),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'paused', 'cancelled')),
+    starts_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE cleaning_jobs (
+    id INTEGER PRIMARY KEY,
+    plan_id INTEGER REFERENCES cleaning_plans(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'skipped', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX cleaning_jobs_plan_date
+    ON cleaning_jobs (plan_id, scheduled_on) WHERE plan_id IS NOT NULL;
+CREATE INDEX cleaning_jobs_vessel_date
+    ON cleaning_jobs (vessel_id, status, scheduled_on);
+CREATE INDEX cleaning_plans_vessel_status
+    ON cleaning_plans (vessel_id, status);
+        """,
+    ),
+    (
+        50,
+        """
+CREATE TABLE patrol_routes (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    checkpoints_count INTEGER NOT NULL CHECK (checkpoints_count > 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE patrols (
+    id INTEGER PRIMARY KEY,
+    route_id INTEGER NOT NULL REFERENCES patrol_routes(id),
+    staff_id INTEGER NOT NULL REFERENCES staff(id),
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    status TEXT NOT NULL DEFAULT 'in_progress'
+        CHECK (status IN ('in_progress', 'completed', 'abandoned')),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'in_progress') = (ended_at IS NULL)),
+    CHECK (ended_at IS NULL OR ended_at >= started_at)
+);
+CREATE TABLE patrol_checks (
+    id INTEGER PRIMARY KEY,
+    patrol_id INTEGER NOT NULL REFERENCES patrols(id),
+    checkpoint TEXT NOT NULL,
+    checked_at TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE (patrol_id, checkpoint)
+);
+CREATE UNIQUE INDEX patrols_one_in_progress_per_staff
+    ON patrols (staff_id) WHERE status = 'in_progress';
+CREATE INDEX patrols_route_status
+    ON patrols (route_id, status, started_at);
+CREATE INDEX patrols_staff_status
+    ON patrols (staff_id, status, started_at);
+CREATE INDEX patrol_checks_patrol_time
+    ON patrol_checks (patrol_id, checked_at, id);
+        """,
+    ),
+    (
+        51,
+        """
+CREATE TABLE products (
+    id INTEGER PRIMARY KEY,
+    sku TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+    reorder_level INTEGER NOT NULL DEFAULT 0 CHECK (reorder_level >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'discontinued')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE sales (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER REFERENCES customers(id),
+    sold_on TEXT NOT NULL,
+    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'completed'
+        CHECK (status IN ('completed', 'refunded')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE sale_lines (
+    id INTEGER PRIMARY KEY,
+    sale_id INTEGER NOT NULL REFERENCES sales(id),
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX products_status_stock
+    ON products (status, stock);
+CREATE INDEX sales_sold_on
+    ON sales (sold_on, status);
+CREATE INDEX sale_lines_sale
+    ON sale_lines (sale_id, id);
+CREATE INDEX sale_lines_product
+    ON sale_lines (product_id, sale_id);
+        """,
+    ),
+    (
+        52,
+        """
+CREATE TABLE machines (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('washer', 'dryer')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    cycle_minutes INTEGER NOT NULL CHECK (cycle_minutes > 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE laundry_cycles (
+    id INTEGER PRIMARY KEY,
+    machine_id INTEGER NOT NULL REFERENCES machines(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    started_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'running'
+        CHECK (status IN ('running', 'done', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (ends_at > started_at)
+);
+CREATE INDEX laundry_cycles_machine_window
+    ON laundry_cycles (machine_id, status, started_at, ends_at);
+CREATE INDEX laundry_cycles_customer_status
+    ON laundry_cycles (customer_id, status, invoiced_invoice_id);
+        """,
+    ),
 )

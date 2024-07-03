@@ -25,45 +25,6 @@ from moorwise.registry import get_customer
 PRODUCT_STATUSES = ("active", "discontinued")
 SALE_STATUSES = ("completed", "refunded")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS products (
-    id INTEGER PRIMARY KEY,
-    sku TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
-    reorder_level INTEGER NOT NULL DEFAULT 0 CHECK (reorder_level >= 0),
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'discontinued')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sales (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER REFERENCES customers(id),
-    sold_on TEXT NOT NULL,
-    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'completed'
-        CHECK (status IN ('completed', 'refunded')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sale_lines (
-    id INTEGER PRIMARY KEY,
-    sale_id INTEGER NOT NULL REFERENCES sales(id),
-    product_id INTEGER NOT NULL REFERENCES products(id),
-    quantity INTEGER NOT NULL CHECK (quantity > 0),
-    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS products_status_stock
-    ON products (status, stock);
-CREATE INDEX IF NOT EXISTS sales_sold_on
-    ON sales (sold_on, status);
-CREATE INDEX IF NOT EXISTS sale_lines_sale
-    ON sale_lines (sale_id, id);
-CREATE INDEX IF NOT EXISTS sale_lines_product
-    ON sale_lines (product_id, sale_id);
-"""
-
 
 def _require_int(value: int, field: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):

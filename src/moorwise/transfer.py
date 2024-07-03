@@ -105,6 +105,16 @@ TABLES = (
     "weather_readings",
     "equipment",
     "equipment_rentals",
+    "cleaning_plans",
+    "cleaning_jobs",
+    "patrol_routes",
+    "patrols",
+    "patrol_checks",
+    "products",
+    "sales",
+    "sale_lines",
+    "machines",
+    "laundry_cycles",
 )
 
 
