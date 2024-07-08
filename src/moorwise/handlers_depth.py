@@ -11,8 +11,10 @@ from pathlib import Path
 from moorwise import (
     actors,
     brokerage,
+    chandlery,
     charters,
     claims,
+    cleaning,
     comms,
     credit_limits,
     credits,
@@ -28,12 +30,14 @@ from moorwise import (
     incidents,
     inspections,
     keys,
+    laundry,
     lockers,
     loyalty,
     memberships,
     moorings,
     parking,
     passes,
+    patrols,
     pedestals,
     quotes,
     reconciliation,
@@ -1446,5 +1450,147 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return rentals.overdue_rentals(conn, date.today())
         if action == "report":
             return rentals.rentals_report(conn, date.today())
+
+    if command == "cleaning":
+        if action == "plan-add":
+            return cleaning.create_plan(
+                conn,
+                actor,
+                vessel_id=args.vessel_id,
+                frequency_days=args.frequency_days,
+                price_cents=args.price_cents,
+                starts_on=args.starts,
+            )
+        if action == "plans":
+            return cleaning.list_plans(conn)
+        if action == "generate":
+            return cleaning.generate_jobs(conn, actor, args.horizon)
+        if action == "jobs":
+            return cleaning.list_jobs(conn)
+        if action == "show":
+            return cleaning.get_job(conn, args.id)
+        if action == "complete":
+            return cleaning.complete_job(conn, actor, args.id)
+        if action == "skip":
+            return cleaning.skip_job(conn, actor, args.id)
+        if action == "cancel":
+            return cleaning.cancel_job(conn, actor, args.id)
+        if action == "invoice":
+            return cleaning.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return cleaning.overdue_jobs(conn, date.today())
+        if action == "report":
+            return cleaning.cleaning_report(conn, date.today())
+
+    if command == "patrol":
+        if action == "route-add":
+            return patrols.create_route(
+                conn,
+                actor,
+                code=args.code,
+                name=args.name,
+                checkpoints_count=args.checkpoints,
+            )
+        if action == "routes":
+            return patrols.list_routes(conn)
+        if action == "start":
+            return patrols.start_patrol(
+                conn,
+                actor,
+                route_id=args.route_id,
+                staff_id=args.staff_id,
+                started_at=args.started,
+            )
+        if action == "list":
+            return patrols.list_patrols(conn)
+        if action == "show":
+            return patrols.get_patrol(conn, args.id)
+        if action == "check":
+            return patrols.check_checkpoint(
+                conn,
+                actor,
+                args.id,
+                checkpoint=args.checkpoint,
+                checked_at=args.checked,
+            )
+        if action == "checks":
+            return patrols.list_checks(conn, args.id)
+        if action == "complete":
+            return patrols.complete_patrol(conn, actor, args.id, ended_at=args.ended)
+        if action == "abandon":
+            return patrols.abandon_patrol(conn, actor, args.id)
+        if action == "report":
+            return patrols.patrols_report(conn)
+
+    if command == "shop":
+        if action == "product-add":
+            return chandlery.create_product(
+                conn,
+                actor,
+                sku=args.sku,
+                name=args.name,
+                price_cents=args.price_cents,
+                stock=args.stock,
+                reorder_level=args.reorder_level,
+            )
+        if action == "products":
+            return chandlery.list_products(conn)
+        if action == "restock":
+            return chandlery.restock(conn, actor, args.id, args.quantity)
+        if action == "low-stock":
+            return chandlery.low_stock(conn)
+        if action == "sell":
+            lines = []
+            for raw in args.line:
+                product, _, quantity = raw.partition(":")
+                lines.append((int(product), int(quantity)))
+            return chandlery.sell(conn, actor, lines=lines, customer_id=args.customer_id)
+        if action == "sales":
+            return chandlery.list_sales(conn)
+        if action == "show":
+            return chandlery.get_sale(conn, args.id)
+        if action == "refund":
+            return chandlery.refund_sale(conn, actor, args.id)
+        if action == "report":
+            return chandlery.sales_report(conn)
+
+    if command == "laundry":
+        if action == "machine-add":
+            return laundry.create_machine(
+                conn,
+                actor,
+                code=args.code,
+                kind=args.kind,
+                price_cents=args.price_cents,
+                cycle_minutes=args.cycle_minutes,
+            )
+        if action == "machines":
+            return laundry.list_machines(conn)
+        if action == "machine-status":
+            return laundry.set_machine_status(conn, actor, args.id, args.status)
+        if action == "start":
+            return laundry.start_cycle(
+                conn,
+                actor,
+                machine_id=args.machine_id,
+                customer_id=args.customer_id,
+                started_at=args.started,
+            )
+        if action == "cycles":
+            return laundry.list_cycles(conn)
+        if action == "show":
+            return laundry.get_cycle(conn, args.id)
+        if action == "complete":
+            return laundry.complete_cycle(conn, actor, args.id)
+        if action == "cancel":
+            return laundry.cancel_cycle(conn, actor, args.id)
+        if action == "complete-due":
+            return laundry.complete_due_cycles(conn, actor)
+        if action == "invoice":
+            return laundry.invoice_cycles(
+                conn, actor, customer_id=args.customer_id, due_date=args.due
+            )
+        if action == "report":
+            return laundry.laundry_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

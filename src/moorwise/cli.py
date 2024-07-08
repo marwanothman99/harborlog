@@ -1229,6 +1229,100 @@ def build_parser() -> argparse.ArgumentParser:
     rental.add_parser("overdue", help="overdue rentals")
     rental.add_parser("report", help="rental report")
 
+    cleaning = _actions(_sub(commands, "cleaning", "boat cleaning"))
+    add_plan = cleaning.add_parser("plan-add", help="add a cleaning plan")
+    add_plan.add_argument("--vessel-id", type=int, required=True)
+    add_plan.add_argument("--frequency-days", type=int, required=True)
+    add_plan.add_argument("--price-cents", type=int, required=True)
+    add_plan.add_argument("--starts", required=True)
+    cleaning.add_parser("plans", help="list plans")
+    generate_jobs = cleaning.add_parser("generate", help="generate jobs")
+    generate_jobs.add_argument("--horizon", required=True)
+    cleaning.add_parser("jobs", help="list jobs")
+    show_job = cleaning.add_parser("show", help="show one job")
+    _id_argument(show_job)
+    for name in ("complete", "skip", "cancel"):
+        item = cleaning.add_parser(name, help=f"{name} a job")
+        _id_argument(item)
+    bill_job = cleaning.add_parser("invoice", help="invoice a job")
+    _id_argument(bill_job)
+    bill_job.add_argument("--due", required=True)
+    cleaning.add_parser("overdue", help="overdue jobs")
+    cleaning.add_parser("report", help="cleaning report")
+
+    patrol = _actions(_sub(commands, "patrol", "dock patrols"))
+    add_route = patrol.add_parser("route-add", help="add a route")
+    add_route.add_argument("--code", required=True)
+    add_route.add_argument("--name", required=True)
+    add_route.add_argument("--checkpoints", type=int, required=True)
+    patrol.add_parser("routes", help="list routes")
+    start_patrol = patrol.add_parser("start", help="start a patrol")
+    start_patrol.add_argument("--route-id", type=int, required=True)
+    start_patrol.add_argument("--staff-id", type=int, required=True)
+    start_patrol.add_argument("--started", default="")
+    patrol.add_parser("list", help="list patrols")
+    show_patrol = patrol.add_parser("show", help="show one patrol")
+    _id_argument(show_patrol)
+    check = patrol.add_parser("check", help="check a checkpoint")
+    _id_argument(check)
+    check.add_argument("--checkpoint", required=True)
+    check.add_argument("--checked", default="")
+    checks = patrol.add_parser("checks", help="list checks")
+    _id_argument(checks)
+    for name in ("complete", "abandon"):
+        item = patrol.add_parser(name, help=f"{name} a patrol")
+        _id_argument(item)
+        item.add_argument("--ended", default="")
+    patrol.add_parser("report", help="patrol report")
+
+    shop = _actions(_sub(commands, "shop", "chandlery shop"))
+    add_product = shop.add_parser("product-add", help="add a product")
+    add_product.add_argument("--sku", required=True)
+    add_product.add_argument("--name", required=True)
+    add_product.add_argument("--price-cents", type=int, required=True)
+    add_product.add_argument("--stock", type=int, default=0)
+    add_product.add_argument("--reorder-level", type=int, default=0)
+    shop.add_parser("products", help="list products")
+    restock = shop.add_parser("restock", help="restock a product")
+    _id_argument(restock)
+    restock.add_argument("--quantity", type=int, required=True)
+    shop.add_parser("low-stock", help="low stock products")
+    sell = shop.add_parser("sell", help="sell products")
+    sell.add_argument("--customer-id", type=int, default=0)
+    sell.add_argument("--line", action="append", required=True, help="product_id:quantity")
+    shop.add_parser("sales", help="list sales")
+    show_sale = shop.add_parser("show", help="show one sale")
+    _id_argument(show_sale)
+    refund = shop.add_parser("refund", help="refund a sale")
+    _id_argument(refund)
+    shop.add_parser("report", help="sales report")
+
+    laundry = _actions(_sub(commands, "laundry", "laundry"))
+    add_machine = laundry.add_parser("machine-add", help="add a machine")
+    add_machine.add_argument("--code", required=True)
+    add_machine.add_argument("--kind", required=True, choices=["washer", "dryer"])
+    add_machine.add_argument("--price-cents", type=int, required=True)
+    add_machine.add_argument("--cycle-minutes", type=int, required=True)
+    laundry.add_parser("machines", help="list machines")
+    machine_status = laundry.add_parser("machine-status", help="set machine status")
+    _id_argument(machine_status)
+    machine_status.add_argument("status", choices=["available", "maintenance", "retired"])
+    start_cycle = laundry.add_parser("start", help="start a cycle")
+    start_cycle.add_argument("--machine-id", type=int, required=True)
+    start_cycle.add_argument("--customer-id", type=int, required=True)
+    start_cycle.add_argument("--started", default="")
+    laundry.add_parser("cycles", help="list cycles")
+    show_cycle = laundry.add_parser("show", help="show one cycle")
+    _id_argument(show_cycle)
+    for name in ("complete", "cancel"):
+        item = laundry.add_parser(name, help=f"{name} a cycle")
+        _id_argument(item)
+    laundry.add_parser("complete-due", help="complete due cycles")
+    bill_cycles = laundry.add_parser("invoice", help="invoice cycles")
+    bill_cycles.add_argument("--customer-id", type=int, required=True)
+    bill_cycles.add_argument("--due", required=True)
+    laundry.add_parser("report", help="laundry report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -1326,6 +1420,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             "daily",
             "gale-days",
             "equipment",
+            "plans",
+            "jobs",
+            "routes",
+            "checks",
+            "products",
+            "low-stock",
+            "sales",
+            "machines",
+            "cycles",
             "stays",
             "weekly",
             "payroll",
