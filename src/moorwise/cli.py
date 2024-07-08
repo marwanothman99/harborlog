@@ -1263,7 +1263,7 @@ def build_parser() -> argparse.ArgumentParser:
     patrol.add_parser("list", help="list patrols")
     show_patrol = patrol.add_parser("show", help="show one patrol")
     _id_argument(show_patrol)
-    check = patrol.add_parser("check", help="check a checkpoint")
+    check = patrol.add_parser("checkpoint", help="check a checkpoint")
     _id_argument(check)
     check.add_argument("--checkpoint", required=True)
     check.add_argument("--checked", default="")
