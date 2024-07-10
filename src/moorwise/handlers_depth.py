@@ -259,7 +259,7 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return passes.get_pass(conn, args.id)
         if action == "revoke":
             return passes.revoke_pass(conn, actor, args.id)
-        if action == "checkpoint":
+        if action == "check":
             return passes.check_pass(conn, pass_id=args.id, on_date=args.date)
         if action == "report":
             return passes.passes_report(conn, date.today())
@@ -638,7 +638,7 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             )
         if action == "release":
             return credit_limits.release_hold(conn, actor, customer_id=args.customer_id)
-        if action == "checkpoint":
+        if action == "check":
             return credit_limits.check_credit(conn, args.customer_id, args.additional_cents)
         if action == "report":
             return credit_limits.credit_report(conn)
