@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
+### Added
+
+- Boat cleaning plans and jobs.
+- Dock patrols with checkpoints.
+- Chandlery shop products and sales.
+- Laundry machines and cycles.
+
 ## [0.15.1] - 2026-12-22
 
 ### Changed
