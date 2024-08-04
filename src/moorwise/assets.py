@@ -25,30 +25,6 @@ from moorwise.lockers import add_months, whole_months
 
 ASSET_STATUSES = ("in_service", "disposed")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS assets (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    category TEXT NOT NULL,
-    purchased_on TEXT NOT NULL,
-    cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
-    useful_life_months INTEGER NOT NULL CHECK (useful_life_months > 0),
-    salvage_cents INTEGER NOT NULL DEFAULT 0 CHECK (salvage_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'in_service'
-        CHECK (status IN ('in_service', 'disposed')),
-    disposed_on TEXT,
-    created_at TEXT NOT NULL,
-    CHECK (salvage_cents <= cost_cents),
-    CHECK ((status = 'disposed') = (disposed_on IS NOT NULL)),
-    CHECK (disposed_on IS NULL OR disposed_on >= purchased_on)
-);
-CREATE INDEX IF NOT EXISTS assets_status_category
-    ON assets (status, category);
-CREATE INDEX IF NOT EXISTS assets_purchased_on
-    ON assets (purchased_on);
-"""
-
 
 def _require_int(value: int, field: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int):

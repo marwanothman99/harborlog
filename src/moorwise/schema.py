@@ -1498,4 +1498,86 @@ CREATE INDEX laundry_cycles_customer_status
     ON laundry_cycles (customer_id, status, invoiced_invoice_id);
         """,
     ),
+    (
+        53,
+        """
+CREATE TABLE fuel_prices (
+    id INTEGER PRIMARY KEY,
+    fuel_type TEXT NOT NULL CHECK (fuel_type IN ('diesel', 'petrol')),
+    price_cents_per_litre INTEGER NOT NULL CHECK (price_cents_per_litre > 0),
+    effective_on TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE (fuel_type, effective_on)
+);
+CREATE INDEX fuel_prices_type_effective
+    ON fuel_prices (fuel_type, effective_on);
+        """,
+    ),
+    (
+        54,
+        """
+CREATE TABLE tide_events (
+    id INTEGER PRIMARY KEY,
+    event_at TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('high', 'low')),
+    height_cm INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX tide_events_kind_time
+    ON tide_events (kind, event_at);
+        """,
+    ),
+    (
+        55,
+        """
+CREATE TABLE budgets (
+    id INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    month TEXT NOT NULL,
+    budgeted_cents INTEGER NOT NULL CHECK (budgeted_cents >= 0),
+    created_at TEXT NOT NULL,
+    UNIQUE (category, month)
+);
+CREATE TABLE expenses (
+    id INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    spent_on TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    description TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX budgets_month_category
+    ON budgets (month, category);
+CREATE INDEX expenses_spent_category
+    ON expenses (spent_on, category);
+CREATE INDEX expenses_category_spent
+    ON expenses (category, spent_on);
+        """,
+    ),
+    (
+        56,
+        """
+CREATE TABLE assets (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    purchased_on TEXT NOT NULL,
+    cost_cents INTEGER NOT NULL CHECK (cost_cents >= 0),
+    useful_life_months INTEGER NOT NULL CHECK (useful_life_months > 0),
+    salvage_cents INTEGER NOT NULL DEFAULT 0 CHECK (salvage_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'in_service'
+        CHECK (status IN ('in_service', 'disposed')),
+    disposed_on TEXT,
+    created_at TEXT NOT NULL,
+    CHECK (salvage_cents <= cost_cents),
+    CHECK ((status = 'disposed') = (disposed_on IS NOT NULL)),
+    CHECK (disposed_on IS NULL OR disposed_on >= purchased_on)
+);
+CREATE INDEX assets_status_category
+    ON assets (status, category);
+CREATE INDEX assets_purchased_on
+    ON assets (purchased_on);
+        """,
+    ),
 )

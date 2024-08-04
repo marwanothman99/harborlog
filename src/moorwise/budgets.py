@@ -21,31 +21,6 @@ from datetime import date
 from moorwise import store, validate
 from moorwise.errors import NotFoundError, ValidationError
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS budgets (
-    id INTEGER PRIMARY KEY,
-    category TEXT NOT NULL,
-    month TEXT NOT NULL,
-    budgeted_cents INTEGER NOT NULL CHECK (budgeted_cents >= 0),
-    created_at TEXT NOT NULL,
-    UNIQUE (category, month)
-);
-CREATE TABLE IF NOT EXISTS expenses (
-    id INTEGER PRIMARY KEY,
-    category TEXT NOT NULL,
-    spent_on TEXT NOT NULL,
-    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
-    description TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS budgets_month_category
-    ON budgets (month, category);
-CREATE INDEX IF NOT EXISTS expenses_spent_category
-    ON expenses (spent_on, category);
-CREATE INDEX IF NOT EXISTS expenses_category_spent
-    ON expenses (category, spent_on);
-"""
-
 _MONTH = re.compile(r"^(\d{4})-(\d{2})$")
 
 

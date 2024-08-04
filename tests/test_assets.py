@@ -5,7 +5,6 @@ from datetime import date
 import pytest
 
 from moorwise.assets import (
-    SCHEMA_SQL,
     accumulated_depreciation,
     assets_report,
     book_value,
@@ -25,7 +24,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

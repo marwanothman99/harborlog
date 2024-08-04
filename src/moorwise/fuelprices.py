@@ -22,19 +22,6 @@ from moorwise.errors import ConflictError, ValidationError
 
 FUEL_TYPES = ("diesel", "petrol")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS fuel_prices (
-    id INTEGER PRIMARY KEY,
-    fuel_type TEXT NOT NULL CHECK (fuel_type IN ('diesel', 'petrol')),
-    price_cents_per_litre INTEGER NOT NULL CHECK (price_cents_per_litre > 0),
-    effective_on TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    UNIQUE (fuel_type, effective_on)
-);
-CREATE INDEX IF NOT EXISTS fuel_prices_type_effective
-    ON fuel_prices (fuel_type, effective_on);
-"""
-
 
 def _require_fuel_type(fuel_type: str) -> str:
     return validate.require_choice(fuel_type, "fuel_type", FUEL_TYPES)

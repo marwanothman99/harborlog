@@ -7,7 +7,6 @@ import pytest
 from moorwise.errors import ConflictError, NotFoundError, ValidationError
 from moorwise.store import connect
 from moorwise.tides import (
-    SCHEMA_SQL,
     get_event,
     list_events,
     next_tide,
@@ -22,7 +21,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.errors import ConflictError, NotFoundError, ValidationError
 from moorwise.fuelprices import (
-    SCHEMA_SQL,
     get_price,
     list_prices,
     price_change_report,
@@ -21,7 +20,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

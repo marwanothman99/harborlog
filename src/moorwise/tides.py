@@ -21,18 +21,6 @@ from moorwise import store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, ValidationError
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS tide_events (
-    id INTEGER PRIMARY KEY,
-    event_at TEXT NOT NULL UNIQUE,
-    kind TEXT NOT NULL CHECK (kind IN ('high', 'low')),
-    height_cm INTEGER NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS tide_events_kind_time
-    ON tide_events (kind, event_at);
-"""
-
 KINDS = ("high", "low")
 # The largest tidal ranges on earth are under 17 metres; 30 metres of
 # height either way is generous headroom that still catches a height
