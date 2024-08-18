@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-22
+
+### Added
+
+- Fuel price history.
+- Tide tables.
+- Operating budgets and expenses.
+- Fixed assets with depreciation.
+
 ## [0.16.1] - 2026-12-22
 
 ### Changed
