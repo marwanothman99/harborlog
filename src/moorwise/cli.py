@@ -1323,6 +1323,70 @@ def build_parser() -> argparse.ArgumentParser:
     bill_cycles.add_argument("--due", required=True)
     laundry.add_parser("report", help="laundry report")
 
+    fuel_price = _actions(_sub(commands, "fuel-price", "fuel prices"))
+    set_price = fuel_price.add_parser("set", help="set a fuel price")
+    set_price.add_argument("--type", required=True, choices=["diesel", "petrol"])
+    set_price.add_argument("--price-cents", type=int, required=True)
+    set_price.add_argument("--effective", required=True)
+    fuel_price.add_parser("list", help="list fuel prices")
+    price_on = fuel_price.add_parser("on", help="price on a date")
+    price_on.add_argument("--type", required=True, choices=["diesel", "petrol"])
+    price_on.add_argument("--date", required=True)
+    fuel_price.add_parser("report", help="price change report")
+
+    tide = _actions(_sub(commands, "tide", "tide tables"))
+    record_tide = tide.add_parser("record", help="record a tide event")
+    record_tide.add_argument("--at", required=True)
+    record_tide.add_argument("--kind", required=True, choices=["high", "low"])
+    record_tide.add_argument("--height-cm", type=int, required=True)
+    tide.add_parser("list", help="list tide events")
+    next_tide = tide.add_parser("next", help="next tide")
+    next_tide.add_argument("--after", required=True)
+    tide_range = tide.add_parser("range", help="tidal range")
+    tide_range.add_argument("--date", required=True)
+    tide.add_parser("report", help="tide report")
+
+    budget = _actions(_sub(commands, "budget", "operating budgets"))
+    set_budget = budget.add_parser("set", help="set a budget")
+    set_budget.add_argument("--category", required=True)
+    set_budget.add_argument("--month", required=True)
+    set_budget.add_argument("--budgeted-cents", type=int, required=True)
+    budget.add_parser("list", help="list budgets")
+    expense = budget.add_parser("expense", help="record an expense")
+    expense.add_argument("--category", required=True)
+    expense.add_argument("--date", required=True)
+    expense.add_argument("--amount-cents", type=int, required=True)
+    expense.add_argument("--description", default="")
+    budget.add_parser("expenses", help="list expenses")
+    actual = budget.add_parser("actual", help="budget vs actual")
+    actual.add_argument("--month", required=True)
+    overspent = budget.add_parser("overspent", help="overspent categories")
+    overspent.add_argument("--month", required=True)
+    yearly = budget.add_parser("yearly", help="yearly summary")
+    yearly.add_argument("--year", type=int, required=True)
+
+    asset = _actions(_sub(commands, "asset", "fixed assets"))
+    register_asset = asset.add_parser("register", help="register an asset")
+    register_asset.add_argument("--code", required=True)
+    register_asset.add_argument("--name", required=True)
+    register_asset.add_argument("--category", required=True)
+    register_asset.add_argument("--purchased", required=True)
+    register_asset.add_argument("--cost-cents", type=int, required=True)
+    register_asset.add_argument("--life-months", type=int, required=True)
+    register_asset.add_argument("--salvage-cents", type=int, default=0)
+    asset.add_parser("list", help="list assets")
+    show_asset = asset.add_parser("show", help="show one asset")
+    _id_argument(show_asset)
+    book_value = asset.add_parser("book-value", help="book value")
+    _id_argument(book_value)
+    book_value.add_argument("--date", required=True)
+    schedule_asset = asset.add_parser("schedule", help="depreciation schedule")
+    _id_argument(schedule_asset)
+    dispose = asset.add_parser("dispose", help="dispose an asset")
+    _id_argument(dispose)
+    dispose.add_argument("--date", required=True)
+    asset.add_parser("report", help="asset report")
+
     report = _actions(_sub(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     occupancy.add_argument("--start", required=True)
@@ -1429,6 +1493,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             "sales",
             "machines",
             "cycles",
+            "on",
+            "next",
+            "range",
+            "expenses",
+            "actual",
+            "overspent",
+            "yearly",
+            "book-value",
             "stays",
             "weekly",
             "payroll",

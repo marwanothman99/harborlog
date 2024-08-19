@@ -10,7 +10,9 @@ from pathlib import Path
 
 from moorwise import (
     actors,
+    assets,
     brokerage,
+    budgets,
     chandlery,
     charters,
     claims,
@@ -26,6 +28,7 @@ from moorwise import (
     dunning,
     events,
     fuel,
+    fuelprices,
     giftcards,
     incidents,
     inspections,
@@ -50,6 +53,7 @@ from moorwise import (
     surveys,
     tariffs,
     tenders,
+    tides,
     visitors,
     waste,
     weather,
@@ -1592,5 +1596,99 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             )
         if action == "report":
             return laundry.laundry_report(conn)
+
+    if command == "fuel-price":
+        if action == "set":
+            return fuelprices.set_price(
+                conn,
+                actor,
+                fuel_type=args.type,
+                price_cents_per_litre=args.price_cents,
+                effective_on=args.effective,
+            )
+        if action == "list":
+            return fuelprices.list_prices(conn)
+        if action == "on":
+            result = fuelprices.price_on(conn, args.type, date.fromisoformat(args.date))
+            return result if result is not None else {"price": None}
+        if action == "report":
+            return fuelprices.price_change_report(conn)
+
+    if command == "tide":
+        if action == "record":
+            return tides.record_event(
+                conn,
+                actor,
+                event_at=args.at,
+                kind=args.kind,
+                height_cm=args.height_cm,
+            )
+        if action == "list":
+            return tides.list_events(conn)
+        if action == "next":
+            result = tides.next_tide(conn, datetime.fromisoformat(args.after))
+            return result if result is not None else {"next": None}
+        if action == "range":
+            return tides.tidal_range(conn, date.fromisoformat(args.date))
+        if action == "report":
+            return tides.tides_report(conn)
+
+    if command == "budget":
+        if action == "set":
+            return budgets.set_budget(
+                conn,
+                actor,
+                category=args.category,
+                month=args.month,
+                budgeted_cents=args.budgeted_cents,
+            )
+        if action == "list":
+            return budgets.list_budgets(conn)
+        if action == "expense":
+            return budgets.record_expense(
+                conn,
+                actor,
+                category=args.category,
+                spent_on=args.date,
+                amount_cents=args.amount_cents,
+                description=args.description,
+            )
+        if action == "expenses":
+            return budgets.list_expenses(conn)
+        if action == "actual":
+            return budgets.budget_vs_actual(conn, args.month)
+        if action == "overspent":
+            return budgets.overspent_categories(conn, args.month)
+        if action == "yearly":
+            return budgets.yearly_summary(conn, args.year)
+
+    if command == "asset":
+        if action == "register":
+            return assets.register_asset(
+                conn,
+                actor,
+                code=args.code,
+                name=args.name,
+                category=args.category,
+                purchased_on=args.purchased,
+                cost_cents=args.cost_cents,
+                useful_life_months=args.life_months,
+                salvage_cents=args.salvage_cents,
+            )
+        if action == "list":
+            return assets.list_assets(conn)
+        if action == "show":
+            return assets.get_asset(conn, args.id)
+        if action == "book-value":
+            return {
+                "asset_id": args.id,
+                "book_value_cents": assets.book_value(conn, args.id, args.date),
+            }
+        if action == "schedule":
+            return assets.depreciation_schedule(conn, args.id)
+        if action == "dispose":
+            return assets.dispose_asset(conn, actor, args.id, args.date)
+        if action == "report":
+            return assets.assets_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

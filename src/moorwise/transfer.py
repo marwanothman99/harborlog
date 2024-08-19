@@ -115,6 +115,11 @@ TABLES = (
     "sale_lines",
     "machines",
     "laundry_cycles",
+    "fuel_prices",
+    "tide_events",
+    "budgets",
+    "expenses",
+    "assets",
 )
 
 
