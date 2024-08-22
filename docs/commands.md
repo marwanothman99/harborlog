@@ -142,3 +142,8 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `tide record|list|next|range|report`
 - `budget set|list|expense|expenses|actual|overspent|yearly`
 - `asset register|list|show|book-value|schedule|dispose|report`
+
+- `dredging project-add|list|show|start|log|logs|complete|cancel|report`
+- `water record|list|show|monthly|alerts`
+- `cart add|list|show|checkout|checkouts|return|lost|overdue|report`
+- `ferry route-add|routes|schedule-trip|trips|show|book|tickets|board|depart|report`
