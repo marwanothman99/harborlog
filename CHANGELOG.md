@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-22
+
+### Added
+
+- Dredging projects.
+- Water quality sampling.
+- Dock carts.
+- Harbour ferry routes, trips and tickets.
+
 ## [0.17.0] - 2026-12-22
 
 ### Added

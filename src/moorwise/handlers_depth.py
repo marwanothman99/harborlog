@@ -13,6 +13,7 @@ from moorwise import (
     assets,
     brokerage,
     budgets,
+    carts,
     chandlery,
     charters,
     claims,
@@ -24,9 +25,11 @@ from moorwise import (
     csv_io,
     deposits,
     documents,
+    dredging,
     drystack,
     dunning,
     events,
+    ferries,
     fuel,
     fuelprices,
     giftcards,
@@ -56,6 +59,7 @@ from moorwise import (
     tides,
     visitors,
     waste,
+    waterquality,
     weather,
     winter,
     yard,
@@ -1690,5 +1694,129 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return assets.dispose_asset(conn, actor, args.id, args.date)
         if action == "report":
             return assets.assets_report(conn)
+
+    if command == "dredging":
+        if action == "project-add":
+            return dredging.create_project(
+                conn,
+                actor,
+                name=args.name,
+                area=args.area,
+                planned_volume_m3=args.planned_m3,
+                budget_cents=args.budget_cents,
+                starts_on=args.starts,
+            )
+        if action == "list":
+            return dredging.list_projects(conn)
+        if action == "show":
+            return dredging.get_project(conn, args.id)
+        if action == "start":
+            return dredging.start_project(conn, actor, args.id)
+        if action == "log":
+            return dredging.log_dredging(
+                conn,
+                actor,
+                project_id=args.project,
+                logged_on=args.date,
+                volume_m3=args.volume_m3,
+                cost_cents=args.cost_cents,
+            )
+        if action == "logs":
+            return dredging.list_logs(conn)
+        if action == "complete":
+            return dredging.complete_project(conn, actor, args.id, force=args.force)
+        if action == "cancel":
+            return dredging.cancel_project(conn, actor, args.id)
+        if action == "report":
+            return dredging.dredging_report(conn)
+
+    if command == "water":
+        if action == "record":
+            return waterquality.record_sample(
+                conn,
+                actor,
+                sampled_at=args.at,
+                location=args.location,
+                ph_x100=args.ph_x100,
+                dissolved_oxygen_x10=args.do_x10,
+                turbidity_ntu_x10=args.turbidity_x10,
+                ecoli_cfu=args.ecoli,
+                temperature_c_x10=args.temp_x10,
+            )
+        if action == "list":
+            return waterquality.list_samples(conn)
+        if action == "show":
+            return waterquality.get_sample(conn, args.id)
+        if action == "monthly":
+            return waterquality.monthly_report(conn, args.month)
+        if action == "alerts":
+            return waterquality.alerts(conn)
+
+    if command == "cart":
+        if action == "add":
+            return carts.create_cart(conn, actor, code=args.code)
+        if action == "list":
+            return carts.list_carts(conn)
+        if action == "show":
+            return carts.get_cart(conn, args.id)
+        if action == "checkout":
+            return carts.checkout_cart(
+                conn,
+                actor,
+                cart_id=args.cart,
+                customer_id=args.customer,
+                checked_out_at=args.at,
+            )
+        if action == "checkouts":
+            return carts.list_checkouts(conn)
+        if action == "return":
+            return carts.return_cart(conn, actor, args.id, returned_at=args.at)
+        if action == "lost":
+            return carts.mark_lost(conn, actor, args.id)
+        if action == "overdue":
+            return carts.overdue_checkouts(conn)
+        if action == "report":
+            return carts.carts_report(conn)
+
+    if command == "ferry":
+        if action == "route-add":
+            return ferries.create_route(
+                conn,
+                actor,
+                code=args.code,
+                origin=args.origin,
+                destination=args.destination,
+                capacity=args.capacity,
+                fare_cents=args.fare_cents,
+            )
+        if action == "routes":
+            return ferries.list_routes(conn)
+        if action == "schedule-trip":
+            return ferries.schedule_trip(
+                conn,
+                actor,
+                route_id=args.route,
+                departs_at=args.departs,
+            )
+        if action == "trips":
+            return ferries.list_trips(conn)
+        if action == "show":
+            return ferries.get_trip(conn, args.id)
+        if action == "book":
+            return ferries.book_ticket(
+                conn,
+                actor,
+                trip_id=args.trip,
+                passenger_name=args.passenger,
+                seats=args.seats,
+            )
+        if action == "tickets":
+            return ferries.list_tickets(conn)
+        if action == "board":
+            return ferries.board_ticket(conn, actor, args.id)
+        if action == "depart":
+            return ferries.depart_trip(conn, actor, args.id)
+        if action == "report":
+            return ferries.ferry_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

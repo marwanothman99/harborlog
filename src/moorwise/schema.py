@@ -1580,4 +1580,128 @@ CREATE INDEX assets_purchased_on
     ON assets (purchased_on);
         """,
     ),
+    (
+        57,
+        """
+CREATE TABLE dredging_projects (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    area TEXT NOT NULL,
+    planned_volume_m3 INTEGER NOT NULL CHECK (planned_volume_m3 > 0),
+    removed_volume_m3 INTEGER NOT NULL DEFAULT 0
+        CHECK (removed_volume_m3 >= 0),
+    budget_cents INTEGER NOT NULL CHECK (budget_cents >= 0),
+    spent_cents INTEGER NOT NULL DEFAULT 0 CHECK (spent_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'planned'
+        CHECK (status IN ('planned', 'in_progress', 'completed', 'cancelled')),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT,
+    created_at TEXT NOT NULL,
+    CHECK (ends_on IS NULL OR ends_on >= starts_on)
+);
+CREATE TABLE dredging_logs (
+    id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES dredging_projects(id),
+    logged_on TEXT NOT NULL,
+    volume_m3 INTEGER NOT NULL CHECK (volume_m3 > 0),
+    cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX dredging_projects_status
+    ON dredging_projects (status, starts_on);
+CREATE INDEX dredging_logs_project_date
+    ON dredging_logs (project_id, logged_on, id);
+        """,
+    ),
+    (
+        58,
+        """
+CREATE TABLE water_samples (
+    id INTEGER PRIMARY KEY,
+    sampled_at TEXT NOT NULL,
+    location TEXT NOT NULL,
+    ph_x100 INTEGER NOT NULL CHECK (ph_x100 BETWEEN 0 AND 1400),
+    dissolved_oxygen_x10 INTEGER NOT NULL CHECK (dissolved_oxygen_x10 >= 0),
+    turbidity_ntu_x10 INTEGER NOT NULL CHECK (turbidity_ntu_x10 >= 0),
+    ecoli_cfu INTEGER NOT NULL CHECK (ecoli_cfu >= 0),
+    temperature_c_x10 INTEGER NOT NULL
+        CHECK (temperature_c_x10 BETWEEN -600 AND 600),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX water_samples_sampled_at
+    ON water_samples (sampled_at);
+CREATE INDEX water_samples_location_sampled
+    ON water_samples (location, sampled_at);
+        """,
+    ),
+    (
+        59,
+        """
+CREATE TABLE carts (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'in_use', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE cart_checkouts (
+    id INTEGER PRIMARY KEY,
+    cart_id INTEGER NOT NULL REFERENCES carts(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    checked_out_at TEXT NOT NULL,
+    returned_at TEXT,
+    status TEXT NOT NULL DEFAULT 'out'
+        CHECK (status IN ('out', 'returned', 'lost')),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
+    CHECK (returned_at IS NULL OR returned_at >= checked_out_at)
+);
+CREATE UNIQUE INDEX cart_checkouts_one_out_per_cart
+    ON cart_checkouts (cart_id) WHERE status = 'out';
+CREATE INDEX cart_checkouts_status_out
+    ON cart_checkouts (status, checked_out_at);
+CREATE INDEX cart_checkouts_customer_status
+    ON cart_checkouts (customer_id, status, checked_out_at);
+        """,
+    ),
+    (
+        60,
+        """
+CREATE TABLE ferry_routes (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    origin TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE ferry_trips (
+    id INTEGER PRIMARY KEY,
+    route_id INTEGER NOT NULL REFERENCES ferry_routes(id),
+    departs_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
+    created_at TEXT NOT NULL,
+    UNIQUE (route_id, departs_at)
+);
+CREATE TABLE ferry_tickets (
+    id INTEGER PRIMARY KEY,
+    trip_id INTEGER NOT NULL REFERENCES ferry_trips(id),
+    customer_id INTEGER REFERENCES customers(id),
+    passenger_name TEXT NOT NULL,
+    seats INTEGER NOT NULL CHECK (seats > 0),
+    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'boarded', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX ferry_trips_route_time
+    ON ferry_trips (route_id, status, departs_at);
+CREATE INDEX ferry_tickets_trip_status
+    ON ferry_tickets (trip_id, status);
+CREATE INDEX ferry_tickets_customer
+    ON ferry_tickets (customer_id, status);
+        """,
+    ),
 )
