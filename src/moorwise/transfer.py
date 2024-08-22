@@ -120,6 +120,14 @@ TABLES = (
     "budgets",
     "expenses",
     "assets",
+    "dredging_projects",
+    "dredging_logs",
+    "water_samples",
+    "carts",
+    "cart_checkouts",
+    "ferry_routes",
+    "ferry_trips",
+    "ferry_tickets",
 )
 
 

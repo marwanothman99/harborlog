@@ -22,37 +22,6 @@ import sqlite3
 from moorwise import store, validate
 from moorwise.errors import StateError, ValidationError
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS dredging_projects (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    area TEXT NOT NULL,
-    planned_volume_m3 INTEGER NOT NULL CHECK (planned_volume_m3 > 0),
-    removed_volume_m3 INTEGER NOT NULL DEFAULT 0
-        CHECK (removed_volume_m3 >= 0),
-    budget_cents INTEGER NOT NULL CHECK (budget_cents >= 0),
-    spent_cents INTEGER NOT NULL DEFAULT 0 CHECK (spent_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'planned'
-        CHECK (status IN ('planned', 'in_progress', 'completed', 'cancelled')),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT,
-    created_at TEXT NOT NULL,
-    CHECK (ends_on IS NULL OR ends_on >= starts_on)
-);
-CREATE TABLE IF NOT EXISTS dredging_logs (
-    id INTEGER PRIMARY KEY,
-    project_id INTEGER NOT NULL REFERENCES dredging_projects(id),
-    logged_on TEXT NOT NULL,
-    volume_m3 INTEGER NOT NULL CHECK (volume_m3 > 0),
-    cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS dredging_projects_status
-    ON dredging_projects (status, starts_on);
-CREATE INDEX IF NOT EXISTS dredging_logs_project_date
-    ON dredging_logs (project_id, logged_on, id);
-"""
-
 STATUSES = ("planned", "in_progress", "completed", "cancelled")
 
 

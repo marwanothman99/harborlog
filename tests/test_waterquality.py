@@ -6,7 +6,6 @@ import pytest
 from moorwise.errors import NotFoundError, ValidationError
 from moorwise.store import connect
 from moorwise.waterquality import (
-    SCHEMA_SQL,
     alerts,
     compliance,
     get_sample,
@@ -21,7 +20,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

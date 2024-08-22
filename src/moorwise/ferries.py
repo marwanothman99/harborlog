@@ -20,44 +20,6 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS ferry_routes (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    origin TEXT NOT NULL,
-    destination TEXT NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS ferry_trips (
-    id INTEGER PRIMARY KEY,
-    route_id INTEGER NOT NULL REFERENCES ferry_routes(id),
-    departs_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
-    created_at TEXT NOT NULL,
-    UNIQUE (route_id, departs_at)
-);
-CREATE TABLE IF NOT EXISTS ferry_tickets (
-    id INTEGER PRIMARY KEY,
-    trip_id INTEGER NOT NULL REFERENCES ferry_trips(id),
-    customer_id INTEGER REFERENCES customers(id),
-    passenger_name TEXT NOT NULL,
-    seats INTEGER NOT NULL CHECK (seats > 0),
-    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'boarded', 'cancelled')),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ferry_trips_route_time
-    ON ferry_trips (route_id, status, departs_at);
-CREATE INDEX IF NOT EXISTS ferry_tickets_trip_status
-    ON ferry_tickets (trip_id, status);
-CREATE INDEX IF NOT EXISTS ferry_tickets_customer
-    ON ferry_tickets (customer_id, status);
-"""
-
 TRIP_STATUSES = ("scheduled", "departed", "cancelled", "completed")
 TICKET_STATUSES = ("booked", "boarded", "cancelled")
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"

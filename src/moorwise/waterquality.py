@@ -23,25 +23,6 @@ from moorwise import store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS water_samples (
-    id INTEGER PRIMARY KEY,
-    sampled_at TEXT NOT NULL,
-    location TEXT NOT NULL,
-    ph_x100 INTEGER NOT NULL CHECK (ph_x100 BETWEEN 0 AND 1400),
-    dissolved_oxygen_x10 INTEGER NOT NULL CHECK (dissolved_oxygen_x10 >= 0),
-    turbidity_ntu_x10 INTEGER NOT NULL CHECK (turbidity_ntu_x10 >= 0),
-    ecoli_cfu INTEGER NOT NULL CHECK (ecoli_cfu >= 0),
-    temperature_c_x10 INTEGER NOT NULL
-        CHECK (temperature_c_x10 BETWEEN -600 AND 600),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS water_samples_sampled_at
-    ON water_samples (sampled_at);
-CREATE INDEX IF NOT EXISTS water_samples_location_sampled
-    ON water_samples (location, sampled_at);
-"""
-
 PH_MIN_X100 = 650
 PH_MAX_X100 = 850
 DISSOLVED_OXYGEN_MIN_X10 = 50

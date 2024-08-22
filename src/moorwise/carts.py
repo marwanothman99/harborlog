@@ -29,34 +29,6 @@ CHECKOUT_STATUSES = ("out", "returned", "lost")
 OVERDUE_AFTER = timedelta(hours=4)
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS carts (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'in_use', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS cart_checkouts (
-    id INTEGER PRIMARY KEY,
-    cart_id INTEGER NOT NULL REFERENCES carts(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    checked_out_at TEXT NOT NULL,
-    returned_at TEXT,
-    status TEXT NOT NULL DEFAULT 'out'
-        CHECK (status IN ('out', 'returned', 'lost')),
-    created_at TEXT NOT NULL,
-    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
-    CHECK (returned_at IS NULL OR returned_at >= checked_out_at)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS cart_checkouts_one_out_per_cart
-    ON cart_checkouts (cart_id) WHERE status = 'out';
-CREATE INDEX IF NOT EXISTS cart_checkouts_status_out
-    ON cart_checkouts (status, checked_out_at);
-CREATE INDEX IF NOT EXISTS cart_checkouts_customer_status
-    ON cart_checkouts (customer_id, status, checked_out_at);
-"""
-
 
 def _stamp(moment: datetime) -> str:
     return moment.strftime(_DATETIME_FORMAT)

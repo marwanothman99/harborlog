@@ -4,7 +4,6 @@ from collections.abc import Iterator
 import pytest
 
 from moorwise.dredging import (
-    SCHEMA_SQL,
     cancel_project,
     complete_project,
     create_project,
@@ -25,7 +24,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 
