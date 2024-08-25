@@ -128,6 +128,11 @@ TABLES = (
     "ferry_routes",
     "ferry_trips",
     "ferry_tickets",
+    "dive_jobs",
+    "sail_jobs",
+    "transport_jobs",
+    "wifi_plans",
+    "wifi_vouchers",
 )
 
 

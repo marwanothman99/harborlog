@@ -1704,4 +1704,119 @@ CREATE INDEX ferry_tickets_customer
     ON ferry_tickets (customer_id, status);
         """,
     ),
+    (
+        61,
+        """
+CREATE TABLE dive_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    kind TEXT NOT NULL
+        CHECK (kind IN ('hull_clean', 'propeller', 'anode', 'inspection')),
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE INDEX dive_jobs_status_date
+    ON dive_jobs (status, scheduled_on);
+CREATE INDEX dive_jobs_vessel_date
+    ON dive_jobs (vessel_id, scheduled_on);
+CREATE INDEX dive_jobs_customer_status
+    ON dive_jobs (customer_id, status);
+CREATE INDEX dive_jobs_kind_status
+    ON dive_jobs (kind, status);
+        """,
+    ),
+    (
+        62,
+        """
+CREATE TABLE sail_jobs (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    vessel_id INTEGER REFERENCES vessels(id),
+    sail_type TEXT NOT NULL
+        CHECK (sail_type IN ('mainsail', 'genoa', 'jib', 'spinnaker',
+                             'mizzen', 'staysail', 'other')),
+    description TEXT NOT NULL DEFAULT '',
+    received_on TEXT NOT NULL,
+    promised_on TEXT,
+    status TEXT NOT NULL DEFAULT 'received'
+        CHECK (status IN ('received', 'in_progress', 'ready',
+                          'collected', 'cancelled')),
+    quote_cents INTEGER NOT NULL CHECK (quote_cents >= 0),
+    final_cents INTEGER CHECK (final_cents IS NULL OR final_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (promised_on IS NULL OR promised_on >= received_on),
+    CHECK ((status IN ('ready', 'collected')) = (final_cents IS NOT NULL)),
+    CHECK (invoice_id IS NULL OR status IN ('ready', 'collected'))
+);
+CREATE INDEX sail_jobs_customer_status
+    ON sail_jobs (customer_id, status);
+CREATE INDEX sail_jobs_status_promised
+    ON sail_jobs (status, promised_on);
+        """,
+    ),
+    (
+        63,
+        """
+CREATE TABLE transport_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    origin TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    distance_km INTEGER NOT NULL CHECK (distance_km > 0),
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'in_transit', 'delivered', 'cancelled')),
+    rate_cents_per_km INTEGER NOT NULL CHECK (rate_cents_per_km >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'delivered')
+);
+CREATE INDEX transport_jobs_status_scheduled
+    ON transport_jobs (status, scheduled_on);
+CREATE INDEX transport_jobs_customer_status
+    ON transport_jobs (customer_id, status, scheduled_on);
+CREATE INDEX transport_jobs_vessel_status
+    ON transport_jobs (vessel_id, status, scheduled_on);
+        """,
+    ),
+    (
+        64,
+        """
+CREATE TABLE wifi_plans (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    days INTEGER NOT NULL CHECK (days > 0),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    data_mb INTEGER NOT NULL CHECK (data_mb > 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE wifi_vouchers (
+    id INTEGER PRIMARY KEY,
+    plan_id INTEGER NOT NULL REFERENCES wifi_plans(id),
+    code TEXT NOT NULL UNIQUE,
+    customer_id INTEGER REFERENCES customers(id),
+    issued_on TEXT NOT NULL,
+    expires_on TEXT NOT NULL,
+    data_used_mb INTEGER NOT NULL DEFAULT 0 CHECK (data_used_mb >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'expired', 'revoked', 'exhausted')),
+    created_at TEXT NOT NULL,
+    CHECK (expires_on > issued_on)
+);
+CREATE INDEX wifi_vouchers_plan_status
+    ON wifi_vouchers (plan_id, status);
+CREATE INDEX wifi_vouchers_customer_status
+    ON wifi_vouchers (customer_id, status);
+CREATE INDEX wifi_vouchers_status_expires
+    ON wifi_vouchers (status, expires_on);
+        """,
+    ),
 )

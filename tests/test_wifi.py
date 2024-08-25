@@ -9,7 +9,6 @@ from moorwise.errors import ConflictError, NotFoundError, StateError, Validation
 from moorwise.registry import create_customer, set_customer_status
 from moorwise.store import connect
 from moorwise.wifi import (
-    SCHEMA_SQL,
     check_voucher,
     create_plan,
     expire_vouchers,
@@ -30,7 +29,6 @@ ACTOR = "test-operator"
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     yield connection
     connection.close()
 

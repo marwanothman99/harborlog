@@ -28,36 +28,6 @@ from moorwise import store, validate
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS wifi_plans (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    days INTEGER NOT NULL CHECK (days > 0),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    data_mb INTEGER NOT NULL CHECK (data_mb > 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS wifi_vouchers (
-    id INTEGER PRIMARY KEY,
-    plan_id INTEGER NOT NULL REFERENCES wifi_plans(id),
-    code TEXT NOT NULL UNIQUE,
-    customer_id INTEGER REFERENCES customers(id),
-    issued_on TEXT NOT NULL,
-    expires_on TEXT NOT NULL,
-    data_used_mb INTEGER NOT NULL DEFAULT 0 CHECK (data_used_mb >= 0),
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'expired', 'revoked', 'exhausted')),
-    created_at TEXT NOT NULL,
-    CHECK (expires_on > issued_on)
-);
-CREATE INDEX IF NOT EXISTS wifi_vouchers_plan_status
-    ON wifi_vouchers (plan_id, status);
-CREATE INDEX IF NOT EXISTS wifi_vouchers_customer_status
-    ON wifi_vouchers (customer_id, status);
-CREATE INDEX IF NOT EXISTS wifi_vouchers_status_expires
-    ON wifi_vouchers (status, expires_on);
-"""
-
 WIFI_VOUCHER_STATUSES = ("active", "expired", "revoked", "exhausted")
 
 # Unambiguous alphabet: no 0/O or 1/I to misread off a printed voucher.
