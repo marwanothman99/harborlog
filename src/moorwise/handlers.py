@@ -54,6 +54,10 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         "water",
         "cart",
         "ferry",
+        "diving",
+        "sail-repair",
+        "transport",
+        "wifi",
     }:
         getters = {
             "customer": registry.get_customer,
@@ -243,6 +247,10 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         "water",
         "cart",
         "ferry",
+        "diving",
+        "sail-repair",
+        "transport",
+        "wifi",
     }:
         return dispatch_depth(conn, actor, args)
     if command in {"invoice", "meter", "work", "waitlist", "report", "audit"} or key in {
