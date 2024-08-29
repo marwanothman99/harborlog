@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-22
+
+### Added
+
+- Diving services.
+- Sail loft repairs.
+- Boat transport.
+- WiFi plans and vouchers.
+
 ## [0.18.0] - 2026-12-22
 
 ### Added
