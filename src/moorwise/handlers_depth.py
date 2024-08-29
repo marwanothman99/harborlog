@@ -24,6 +24,7 @@ from moorwise import (
     crew,
     csv_io,
     deposits,
+    diving,
     documents,
     dredging,
     drystack,
@@ -49,6 +50,7 @@ from moorwise import (
     reconciliation,
     regattas,
     rentals,
+    sailrepair,
     service_plans,
     services,
     storm,
@@ -57,10 +59,12 @@ from moorwise import (
     tariffs,
     tenders,
     tides,
+    transport,
     visitors,
     waste,
     waterquality,
     weather,
+    wifi,
     winter,
     yard,
 )
@@ -1818,5 +1822,121 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return ferries.depart_trip(conn, actor, args.id)
         if action == "report":
             return ferries.ferry_report(conn)
+
+    if command == "diving":
+        if action == "schedule-job":
+            return diving.schedule_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                kind=args.kind,
+                scheduled_on=args.date,
+                price_cents=args.price_cents,
+            )
+        if action == "list":
+            return diving.list_jobs(conn)
+        if action == "show":
+            return diving.get_job(conn, args.id)
+        if action == "complete":
+            return diving.complete_job(conn, actor, args.id)
+        if action == "invoice":
+            return diving.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return diving.overdue_jobs(conn)
+        if action == "report":
+            return diving.diving_report(conn)
+
+    if command == "sail-repair":
+        if action == "receive":
+            return sailrepair.create_job(
+                conn,
+                actor,
+                customer_id=args.customer,
+                vessel_id=args.vessel,
+                sail_type=args.type,
+                received_on=args.date,
+                quote_cents=args.quote_cents,
+            )
+        if action == "list":
+            return sailrepair.list_jobs(conn)
+        if action == "show":
+            return sailrepair.get_job(conn, args.id)
+        if action == "start":
+            return sailrepair.start_job(conn, actor, args.id)
+        if action == "ready":
+            return sailrepair.complete_job(conn, actor, args.id, final_cents=args.final_cents)
+        if action == "collect":
+            return sailrepair.collect_job(conn, actor, args.id)
+        if action == "invoice":
+            return sailrepair.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "report":
+            return sailrepair.sail_repair_report(conn, date.today())
+
+    if command == "transport":
+        if action == "book":
+            return transport.book_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                origin=args.origin,
+                destination=args.destination,
+                distance_km=args.distance_km,
+                scheduled_on=args.date,
+                rate_cents_per_km=args.rate_cents,
+            )
+        if action == "list":
+            return transport.list_jobs(conn)
+        if action == "show":
+            return transport.get_job(conn, args.id)
+        if action == "start":
+            return transport.start_job(conn, actor, args.id)
+        if action == "deliver":
+            return transport.deliver_job(conn, actor, args.id)
+        if action == "invoice":
+            return transport.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "report":
+            return transport.transport_report(conn)
+
+    if command == "wifi":
+        if action == "plan-add":
+            return wifi.create_plan(
+                conn,
+                actor,
+                code=args.code,
+                days=args.days,
+                price_cents=args.price_cents,
+                data_mb=args.data_mb,
+            )
+        if action == "plans":
+            return wifi.list_plans(conn)
+        if action == "issue":
+            return wifi.issue_voucher(
+                conn,
+                actor,
+                plan_id=args.plan,
+                issued_on=args.date,
+                customer_id=args.customer,
+                code=args.code,
+            )
+        if action == "list":
+            return wifi.list_vouchers(conn)
+        if action == "show":
+            return wifi.get_voucher(conn, args.id)
+        if action == "check-voucher":
+            return wifi.check_voucher(conn, args.code, args.date or None)
+        if action == "usage":
+            return wifi.record_usage(
+                conn,
+                actor,
+                args.id,
+                data_mb=args.data_mb,
+                on=args.date or None,
+            )
+        if action == "revoke":
+            return wifi.revoke_voucher(conn, actor, args.id)
+        if action == "report":
+            return wifi.wifi_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
