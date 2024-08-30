@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-22
+
+### Changed
+
+- Coverage floor raised to the measured 97%; duplication ceiling set to the measured level.
+
 ## [0.19.0] - 2026-12-22
 
 ### Added
