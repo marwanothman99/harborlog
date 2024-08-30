@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "moorwise"
-version = "0.19.0"
+version = "0.19.1"
 description = "Marina berth and vessel operations CLI"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -56,4 +56,4 @@ branch = true
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 96
+fail_under = 97
