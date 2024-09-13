@@ -25,36 +25,6 @@ from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.lockers import add_months
 from moorwise.registry import get_customer, get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS electronics_jobs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    device TEXT NOT NULL,
-    kind TEXT NOT NULL
-        CHECK (kind IN ('install', 'repair', 'calibrate')),
-    scheduled_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'cancelled')),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    warranty_months INTEGER NOT NULL DEFAULT 12
-        CHECK (warranty_months >= 0),
-    completed_on TEXT,
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK ((status = 'done') = (completed_on IS NOT NULL)),
-    CHECK (invoice_id IS NULL OR status = 'done')
-);
-CREATE INDEX IF NOT EXISTS electronics_jobs_status_date
-    ON electronics_jobs (status, scheduled_on);
-CREATE INDEX IF NOT EXISTS electronics_jobs_vessel_date
-    ON electronics_jobs (vessel_id, scheduled_on);
-CREATE INDEX IF NOT EXISTS electronics_jobs_customer_status
-    ON electronics_jobs (customer_id, status);
-CREATE INDEX IF NOT EXISTS electronics_jobs_kind_status
-    ON electronics_jobs (kind, status);
-"""
-
 JOB_KINDS = ("install", "repair", "calibrate")
 JOB_STATUSES = ("scheduled", "done", "cancelled")
 _KIND_LABELS = {

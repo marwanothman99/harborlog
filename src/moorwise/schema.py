@@ -1819,4 +1819,134 @@ CREATE INDEX wifi_vouchers_status_expires
     ON wifi_vouchers (status, expires_on);
         """,
     ),
+    (
+        65,
+        """
+CREATE TABLE engine_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    kind TEXT NOT NULL
+        CHECK (kind IN ('service', 'repair', 'overhaul', 'inspection')),
+    scheduled_on TEXT NOT NULL,
+    engine_hours INTEGER NOT NULL CHECK (engine_hours >= 0),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    labour_cents INTEGER NOT NULL CHECK (labour_cents >= 0),
+    parts_cents INTEGER NOT NULL CHECK (parts_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE INDEX engine_jobs_status_date
+    ON engine_jobs (status, scheduled_on);
+CREATE INDEX engine_jobs_vessel_date
+    ON engine_jobs (vessel_id, scheduled_on);
+CREATE INDEX engine_jobs_customer_status
+    ON engine_jobs (customer_id, status);
+CREATE INDEX engine_jobs_kind_status
+    ON engine_jobs (kind, status);
+        """,
+    ),
+    (
+        66,
+        """
+CREATE TABLE rigging_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    kind TEXT NOT NULL
+        CHECK (kind IN ('standing', 'running', 'tuning', 'inspection')),
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE TABLE rigging_items (
+    id INTEGER PRIMARY KEY,
+    job_id INTEGER NOT NULL REFERENCES rigging_jobs(id),
+    description TEXT NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX rigging_jobs_status_date
+    ON rigging_jobs (status, scheduled_on);
+CREATE INDEX rigging_jobs_vessel_date
+    ON rigging_jobs (vessel_id, scheduled_on);
+CREATE INDEX rigging_jobs_customer_status
+    ON rigging_jobs (customer_id, status);
+CREATE INDEX rigging_items_job
+    ON rigging_items (job_id);
+        """,
+    ),
+    (
+        67,
+        """
+CREATE TABLE electronics_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    device TEXT NOT NULL,
+    kind TEXT NOT NULL
+        CHECK (kind IN ('install', 'repair', 'calibrate')),
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    warranty_months INTEGER NOT NULL DEFAULT 12
+        CHECK (warranty_months >= 0),
+    completed_on TEXT,
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'done') = (completed_on IS NOT NULL)),
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE INDEX electronics_jobs_status_date
+    ON electronics_jobs (status, scheduled_on);
+CREATE INDEX electronics_jobs_vessel_date
+    ON electronics_jobs (vessel_id, scheduled_on);
+CREATE INDEX electronics_jobs_customer_status
+    ON electronics_jobs (customer_id, status);
+CREATE INDEX electronics_jobs_kind_status
+    ON electronics_jobs (kind, status);
+        """,
+    ),
+    (
+        68,
+        """
+CREATE TABLE valeting_packages (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    hours_x10 INTEGER NOT NULL CHECK (hours_x10 > 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE valeting_jobs (
+    id INTEGER PRIMARY KEY,
+    package_id INTEGER NOT NULL REFERENCES valeting_packages(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE INDEX valeting_jobs_status_date
+    ON valeting_jobs (status, scheduled_on);
+CREATE INDEX valeting_jobs_vessel_date
+    ON valeting_jobs (vessel_id, scheduled_on);
+CREATE INDEX valeting_jobs_customer_status
+    ON valeting_jobs (customer_id, status);
+CREATE INDEX valeting_jobs_package_status
+    ON valeting_jobs (package_id, status);
+        """,
+    ),
 )

@@ -133,6 +133,12 @@ TABLES = (
     "transport_jobs",
     "wifi_plans",
     "wifi_vouchers",
+    "engine_jobs",
+    "rigging_jobs",
+    "rigging_items",
+    "electronics_jobs",
+    "valeting_packages",
+    "valeting_jobs",
 )
 
 

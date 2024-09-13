@@ -36,33 +36,6 @@ _KIND_LABELS = {
     "inspection": "inspection",
 }
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS engine_jobs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    kind TEXT NOT NULL
-        CHECK (kind IN ('service', 'repair', 'overhaul', 'inspection')),
-    scheduled_on TEXT NOT NULL,
-    engine_hours INTEGER NOT NULL CHECK (engine_hours >= 0),
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'cancelled')),
-    labour_cents INTEGER NOT NULL CHECK (labour_cents >= 0),
-    parts_cents INTEGER NOT NULL CHECK (parts_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (invoice_id IS NULL OR status = 'done')
-);
-CREATE INDEX IF NOT EXISTS engine_jobs_status_date
-    ON engine_jobs (status, scheduled_on);
-CREATE INDEX IF NOT EXISTS engine_jobs_vessel_date
-    ON engine_jobs (vessel_id, scheduled_on);
-CREATE INDEX IF NOT EXISTS engine_jobs_customer_status
-    ON engine_jobs (customer_id, status);
-CREATE INDEX IF NOT EXISTS engine_jobs_kind_status
-    ON engine_jobs (kind, status);
-"""
-
 _JOB_SELECT = (
     "SELECT j.*, v.name AS vessel_name, c.name AS customer_name, "
     "j.labour_cents + j.parts_cents AS total_cents, "

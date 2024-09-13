@@ -22,39 +22,6 @@ from moorwise import billing, store, validate
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS rigging_jobs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    kind TEXT NOT NULL
-        CHECK (kind IN ('standing', 'running', 'tuning', 'inspection')),
-    scheduled_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'cancelled')),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (invoice_id IS NULL OR status = 'done')
-);
-CREATE TABLE IF NOT EXISTS rigging_items (
-    id INTEGER PRIMARY KEY,
-    job_id INTEGER NOT NULL REFERENCES rigging_jobs(id),
-    description TEXT NOT NULL,
-    quantity INTEGER NOT NULL CHECK (quantity > 0),
-    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS rigging_jobs_status_date
-    ON rigging_jobs (status, scheduled_on);
-CREATE INDEX IF NOT EXISTS rigging_jobs_vessel_date
-    ON rigging_jobs (vessel_id, scheduled_on);
-CREATE INDEX IF NOT EXISTS rigging_jobs_customer_status
-    ON rigging_jobs (customer_id, status);
-CREATE INDEX IF NOT EXISTS rigging_items_job
-    ON rigging_items (job_id);
-"""
-
 JOB_KINDS = ("standing", "running", "tuning", "inspection")
 JOB_STATUSES = ("scheduled", "done", "cancelled")
 _KIND_LABELS = {

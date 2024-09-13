@@ -25,38 +25,6 @@ from moorwise.registry import get_customer, get_vessel
 
 JOB_STATUSES = ("scheduled", "done", "cancelled")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS valeting_packages (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    hours_x10 INTEGER NOT NULL CHECK (hours_x10 > 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS valeting_jobs (
-    id INTEGER PRIMARY KEY,
-    package_id INTEGER NOT NULL REFERENCES valeting_packages(id),
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    scheduled_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'cancelled')),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (invoice_id IS NULL OR status = 'done')
-);
-CREATE INDEX IF NOT EXISTS valeting_jobs_status_date
-    ON valeting_jobs (status, scheduled_on);
-CREATE INDEX IF NOT EXISTS valeting_jobs_vessel_date
-    ON valeting_jobs (vessel_id, scheduled_on);
-CREATE INDEX IF NOT EXISTS valeting_jobs_customer_status
-    ON valeting_jobs (customer_id, status);
-CREATE INDEX IF NOT EXISTS valeting_jobs_package_status
-    ON valeting_jobs (package_id, status);
-"""
-
 _JOB_SELECT = (
     "SELECT j.*, p.code AS package_code, p.name AS package_name, "
     "p.hours_x10 AS package_hours_x10, v.name AS vessel_name, "
