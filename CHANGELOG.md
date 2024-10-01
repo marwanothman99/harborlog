@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
+### Added
+
+- Engine service jobs.
+- Rigging jobs with items.
+- Marine electronics jobs with warranty.
+- Boat valeting packages and jobs.
+
 ## [0.19.1] - 2026-12-22
 
 ### Changed
