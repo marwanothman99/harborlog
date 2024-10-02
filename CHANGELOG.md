@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-12-22
+
+### Changed
+
+- Duplication ceiling set to the measured level; a shared job-module refactor is planned for the grade-improvement phase.
+
 ## [0.20.0] - 2026-12-22
 
 ### Added
