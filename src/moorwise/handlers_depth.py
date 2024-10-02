@@ -29,6 +29,8 @@ from moorwise import (
     dredging,
     drystack,
     dunning,
+    electronics,
+    engines,
     events,
     ferries,
     fuel,
@@ -50,6 +52,7 @@ from moorwise import (
     reconciliation,
     regattas,
     rentals,
+    rigging,
     sailrepair,
     service_plans,
     services,
@@ -60,6 +63,7 @@ from moorwise import (
     tenders,
     tides,
     transport,
+    valeting,
     visitors,
     waste,
     waterquality,
@@ -1938,5 +1942,129 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return wifi.revoke_voucher(conn, actor, args.id)
         if action == "report":
             return wifi.wifi_report(conn)
+
+    if command == "engine":
+        if action == "schedule-job":
+            return engines.schedule_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                kind=args.kind,
+                scheduled_on=args.date,
+                engine_hours=args.hours,
+                labour_cents=args.labour_cents,
+                parts_cents=args.parts_cents,
+            )
+        if action == "list":
+            return engines.list_jobs(conn)
+        if action == "show":
+            return engines.get_job(conn, args.id)
+        if action == "complete":
+            return engines.complete_job(conn, actor, args.id)
+        if action == "invoice":
+            return engines.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return engines.overdue_jobs(conn)
+        if action == "due":
+            return engines.service_due_report(conn)
+        if action == "report":
+            return engines.engines_report(conn)
+
+    if command == "rigging":
+        if action == "schedule-job":
+            return rigging.schedule_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                kind=args.kind,
+                scheduled_on=args.date,
+                price_cents=args.price_cents,
+            )
+        if action == "list":
+            return rigging.list_jobs(conn)
+        if action == "show":
+            return rigging.get_job(conn, args.id)
+        if action == "add-item":
+            return rigging.add_item(
+                conn,
+                actor,
+                job_id=args.job,
+                description=args.description,
+                quantity=args.quantity,
+                unit_cents=args.unit_cents,
+            )
+        if action == "items":
+            return rigging.list_items(conn, job_id=args.id)
+        if action == "complete":
+            return rigging.complete_job(conn, actor, args.id)
+        if action == "invoice":
+            return rigging.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return rigging.overdue_jobs(conn)
+        if action == "report":
+            return rigging.rigging_report(conn)
+
+    if command == "electronics":
+        if action == "schedule-job":
+            return electronics.schedule_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                device=args.device,
+                kind=args.kind,
+                scheduled_on=args.date,
+                price_cents=args.price_cents,
+            )
+        if action == "list":
+            return electronics.list_jobs(conn)
+        if action == "show":
+            return electronics.get_job(conn, args.id)
+        if action == "complete":
+            return electronics.complete_job(conn, actor, args.id)
+        if action == "warranty":
+            return electronics.warranty_check(conn, args.id)
+        if action == "invoice":
+            return electronics.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return electronics.overdue_jobs(conn)
+        if action == "report":
+            return electronics.electronics_report(conn)
+
+    if command == "valeting":
+        if action == "package-add":
+            return valeting.create_package(
+                conn,
+                actor,
+                code=args.code,
+                name=args.name,
+                price_cents=args.price_cents,
+                hours_x10=args.hours_x10,
+            )
+        if action == "packages":
+            return valeting.list_packages(conn)
+        if action == "book":
+            return valeting.book_job(
+                conn,
+                actor,
+                package_id=args.package,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                scheduled_on=args.date,
+            )
+        if action == "list":
+            return valeting.list_jobs(conn)
+        if action == "show":
+            return valeting.get_job(conn, args.id)
+        if action == "complete":
+            return valeting.complete_job(conn, actor, args.id)
+        if action == "invoice":
+            return valeting.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return valeting.overdue_jobs(conn)
+        if action == "report":
+            return valeting.valeting_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
