@@ -36,6 +36,7 @@ from moorwise import (
     fuel,
     fuelprices,
     giftcards,
+    harbourdues,
     incidents,
     inspections,
     keys,
@@ -48,12 +49,14 @@ from moorwise import (
     passes,
     patrols,
     pedestals,
+    pilotage,
     quotes,
     reconciliation,
     regattas,
     rentals,
     rigging,
     sailrepair,
+    salvage,
     service_plans,
     services,
     storm,
@@ -62,6 +65,7 @@ from moorwise import (
     tariffs,
     tenders,
     tides,
+    towage,
     transport,
     valeting,
     visitors,
@@ -2066,5 +2070,116 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return valeting.overdue_jobs(conn)
         if action == "report":
             return valeting.valeting_report(conn)
+
+    if command == "pilotage":
+        if action == "book":
+            return pilotage.book_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                pilot_name=args.pilot,
+                from_location=args.from_location,
+                to_location=args.to_location,
+                scheduled_at=args.at,
+                fee_cents=args.fee_cents,
+            )
+        if action == "list":
+            return pilotage.list_jobs(conn)
+        if action == "show":
+            return pilotage.get_job(conn, args.id)
+        if action == "complete":
+            return pilotage.complete_job(conn, actor, args.id)
+        if action == "invoice":
+            return pilotage.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "report":
+            return pilotage.pilotage_report(conn)
+
+    if command == "towage":
+        if action == "book":
+            return towage.book_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                tug_name=args.tug,
+                origin=args.origin,
+                destination=args.destination,
+                distance_km=args.distance_km,
+                scheduled_on=args.date,
+                rate_cents_per_km=args.rate_cents,
+            )
+        if action == "list":
+            return towage.list_jobs(conn)
+        if action == "show":
+            return towage.get_job(conn, args.id)
+        if action == "start":
+            return towage.start_job(conn, actor, args.id)
+        if action == "deliver":
+            return towage.deliver_job(conn, actor, args.id)
+        if action == "invoice":
+            return towage.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return towage.overdue_jobs(conn)
+        if action == "report":
+            return towage.towage_report(conn)
+
+    if command == "harbour-dues":
+        if action == "rate-set":
+            return harbourdues.set_rate(
+                conn,
+                actor,
+                vessel_class=args.vessel_class,
+                cents_per_gt_per_day=args.cents,
+            )
+        if action == "rates":
+            return harbourdues.list_rates(conn)
+        if action == "open-charge":
+            return harbourdues.open_charge(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                vessel_class=args.vessel_class,
+                gross_tonnage=args.gt,
+                arrived_on=args.arrived,
+            )
+        if action == "list":
+            return harbourdues.list_charges(conn)
+        if action == "show":
+            return harbourdues.get_charge(conn, args.id)
+        if action == "close-charge":
+            return harbourdues.close_charge(conn, actor, args.id, departed_on=args.departed)
+        if action == "invoice":
+            return harbourdues.invoice_charge(conn, actor, charge_id=args.id, due_date=args.due)
+        if action == "open-charges":
+            return harbourdues.open_charges(conn)
+        if action == "report":
+            return harbourdues.dues_report(conn)
+
+    if command == "salvage":
+        if action == "open-case":
+            return salvage.open_case(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                incident_on=args.date,
+                description=args.description,
+                vessel_value_cents=args.value_cents,
+                award_bp=args.award_bp,
+            )
+        if action == "list":
+            return salvage.list_cases(conn)
+        if action == "show":
+            return salvage.get_case(conn, args.id)
+        if action == "award":
+            return salvage.case_award(conn, args.id)
+        if action == "settle":
+            return salvage.settle_case(conn, actor, args.id, settled_cents=args.settled_cents)
+        if action == "invoice":
+            return salvage.invoice_case(conn, actor, case_id=args.id, due_date=args.due)
+        if action == "report":
+            return salvage.salvage_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
