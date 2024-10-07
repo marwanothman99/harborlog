@@ -25,33 +25,6 @@ from moorwise.billing import create_invoice
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS tow_jobs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    tug_name TEXT NOT NULL,
-    origin TEXT NOT NULL,
-    destination TEXT NOT NULL,
-    distance_km INTEGER NOT NULL CHECK (distance_km > 0),
-    scheduled_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'in_tow', 'delivered', 'cancelled')),
-    rate_cents_per_km INTEGER NOT NULL CHECK (rate_cents_per_km >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (invoice_id IS NULL OR status = 'delivered')
-);
-CREATE INDEX IF NOT EXISTS tow_jobs_status_scheduled
-    ON tow_jobs (status, scheduled_on);
-CREATE INDEX IF NOT EXISTS tow_jobs_tug_scheduled
-    ON tow_jobs (tug_name, scheduled_on);
-CREATE INDEX IF NOT EXISTS tow_jobs_customer_status
-    ON tow_jobs (customer_id, status, scheduled_on);
-CREATE INDEX IF NOT EXISTS tow_jobs_vessel_status
-    ON tow_jobs (vessel_id, status, scheduled_on);
-"""
-
 TOW_STATUSES = ("booked", "in_tow", "delivered", "cancelled")
 
 _SELECT = (

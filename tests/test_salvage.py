@@ -6,7 +6,6 @@ import pytest
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.registry import create_customer, create_vessel, set_customer_status
 from moorwise.salvage import (
-    SCHEMA_SQL,
     case_award,
     close_case,
     get_case,
@@ -23,7 +22,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     create_vessel(

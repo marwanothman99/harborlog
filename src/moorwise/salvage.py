@@ -26,32 +26,6 @@ from moorwise.billing import create_invoice
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS salvage_cases (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    incident_on TEXT NOT NULL,
-    description TEXT NOT NULL,
-    vessel_value_cents INTEGER NOT NULL CHECK (vessel_value_cents >= 0),
-    award_bp INTEGER NOT NULL CHECK (award_bp BETWEEN 0 AND 10000),
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'settled', 'closed')),
-    settled_cents INTEGER CHECK (settled_cents IS NULL OR settled_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (status != 'open' OR settled_cents IS NULL),
-    CHECK (status != 'settled' OR settled_cents IS NOT NULL),
-    CHECK (invoice_id IS NULL OR settled_cents IS NOT NULL)
-);
-CREATE INDEX IF NOT EXISTS salvage_cases_status_incident
-    ON salvage_cases (status, incident_on);
-CREATE INDEX IF NOT EXISTS salvage_cases_vessel_status
-    ON salvage_cases (vessel_id, status);
-CREATE INDEX IF NOT EXISTS salvage_cases_customer_status
-    ON salvage_cases (customer_id, status);
-"""
-
 SALVAGE_STATUSES = ("open", "settled", "closed")
 MAX_AWARD_BP = 10000
 

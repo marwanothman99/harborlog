@@ -32,32 +32,6 @@ from moorwise.registry import get_customer, get_vessel
 JOB_STATUSES = ("booked", "completed", "cancelled")
 JOB_WINDOW = timedelta(hours=2)
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS pilot_jobs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    pilot_name TEXT NOT NULL,
-    from_location TEXT NOT NULL,
-    to_location TEXT NOT NULL,
-    scheduled_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'completed', 'cancelled')),
-    fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (invoice_id IS NULL OR status = 'completed')
-);
-CREATE INDEX IF NOT EXISTS pilot_jobs_pilot_time
-    ON pilot_jobs (pilot_name, status, scheduled_at);
-CREATE INDEX IF NOT EXISTS pilot_jobs_status_time
-    ON pilot_jobs (status, scheduled_at);
-CREATE INDEX IF NOT EXISTS pilot_jobs_vessel_time
-    ON pilot_jobs (vessel_id, scheduled_at);
-CREATE INDEX IF NOT EXISTS pilot_jobs_customer_status
-    ON pilot_jobs (customer_id, status);
-"""
-
 _JOB_SELECT = (
     "SELECT j.*, v.name AS vessel_name, c.name AS customer_name "
     "FROM pilot_jobs j JOIN vessels v ON v.id = j.vessel_id "

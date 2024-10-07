@@ -27,46 +27,6 @@ from moorwise import billing, store, validate
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS dues_rates (
-    id INTEGER PRIMARY KEY,
-    vessel_class TEXT NOT NULL UNIQUE,
-    cents_per_gt_per_day INTEGER NOT NULL CHECK (cents_per_gt_per_day >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS dues_charges (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    vessel_class TEXT NOT NULL,
-    gross_tonnage INTEGER NOT NULL CHECK (gross_tonnage > 0),
-    arrived_on TEXT NOT NULL,
-    departed_on TEXT,
-    status TEXT NOT NULL DEFAULT 'open'
-        CHECK (status IN ('open', 'closed', 'invoiced')),
-    amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (departed_on IS NULL OR departed_on >= arrived_on),
-    CHECK (
-        (status = 'open' AND departed_on IS NULL
-            AND amount_cents IS NULL AND invoice_id IS NULL)
-        OR (status = 'closed' AND departed_on IS NOT NULL
-            AND amount_cents IS NOT NULL AND invoice_id IS NULL)
-        OR (status = 'invoiced' AND departed_on IS NOT NULL
-            AND amount_cents IS NOT NULL AND invoice_id IS NOT NULL)
-    )
-);
-CREATE UNIQUE INDEX IF NOT EXISTS dues_charges_one_open_per_vessel
-    ON dues_charges (vessel_id) WHERE status = 'open';
-CREATE INDEX IF NOT EXISTS dues_charges_status_arrived
-    ON dues_charges (status, arrived_on);
-CREATE INDEX IF NOT EXISTS dues_charges_customer_status
-    ON dues_charges (customer_id, status);
-CREATE INDEX IF NOT EXISTS dues_charges_class_status
-    ON dues_charges (vessel_class, status);
-"""
-
 CHARGE_STATUSES = ("open", "closed", "invoiced")
 
 _CHARGE_SELECT = (
