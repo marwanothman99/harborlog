@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-22
+
+### Added
+
+- Pilotage jobs.
+- Towage jobs.
+- Harbour dues rates and charges.
+- Salvage cases.
+
 ## [0.20.1] - 2026-12-22
 
 ### Changed
