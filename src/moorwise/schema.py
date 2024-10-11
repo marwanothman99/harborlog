@@ -1949,4 +1949,131 @@ CREATE INDEX valeting_jobs_package_status
     ON valeting_jobs (package_id, status);
         """,
     ),
+    (
+        69,
+        """
+CREATE TABLE pilot_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    pilot_name TEXT NOT NULL,
+    from_location TEXT NOT NULL,
+    to_location TEXT NOT NULL,
+    scheduled_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'completed', 'cancelled')),
+    fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'completed')
+);
+CREATE INDEX pilot_jobs_pilot_time
+    ON pilot_jobs (pilot_name, status, scheduled_at);
+CREATE INDEX pilot_jobs_status_time
+    ON pilot_jobs (status, scheduled_at);
+CREATE INDEX pilot_jobs_vessel_time
+    ON pilot_jobs (vessel_id, scheduled_at);
+CREATE INDEX pilot_jobs_customer_status
+    ON pilot_jobs (customer_id, status);
+        """,
+    ),
+    (
+        70,
+        """
+CREATE TABLE tow_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    tug_name TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    distance_km INTEGER NOT NULL CHECK (distance_km > 0),
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'in_tow', 'delivered', 'cancelled')),
+    rate_cents_per_km INTEGER NOT NULL CHECK (rate_cents_per_km >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'delivered')
+);
+CREATE INDEX tow_jobs_status_scheduled
+    ON tow_jobs (status, scheduled_on);
+CREATE INDEX tow_jobs_tug_scheduled
+    ON tow_jobs (tug_name, scheduled_on);
+CREATE INDEX tow_jobs_customer_status
+    ON tow_jobs (customer_id, status, scheduled_on);
+CREATE INDEX tow_jobs_vessel_status
+    ON tow_jobs (vessel_id, status, scheduled_on);
+        """,
+    ),
+    (
+        71,
+        """
+CREATE TABLE dues_rates (
+    id INTEGER PRIMARY KEY,
+    vessel_class TEXT NOT NULL UNIQUE,
+    cents_per_gt_per_day INTEGER NOT NULL CHECK (cents_per_gt_per_day >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE dues_charges (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    vessel_class TEXT NOT NULL,
+    gross_tonnage INTEGER NOT NULL CHECK (gross_tonnage > 0),
+    arrived_on TEXT NOT NULL,
+    departed_on TEXT,
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'closed', 'invoiced')),
+    amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (departed_on IS NULL OR departed_on >= arrived_on),
+    CHECK (
+        (status = 'open' AND departed_on IS NULL
+            AND amount_cents IS NULL AND invoice_id IS NULL)
+        OR (status = 'closed' AND departed_on IS NOT NULL
+            AND amount_cents IS NOT NULL AND invoice_id IS NULL)
+        OR (status = 'invoiced' AND departed_on IS NOT NULL
+            AND amount_cents IS NOT NULL AND invoice_id IS NOT NULL)
+    )
+);
+CREATE UNIQUE INDEX dues_charges_one_open_per_vessel
+    ON dues_charges (vessel_id) WHERE status = 'open';
+CREATE INDEX dues_charges_status_arrived
+    ON dues_charges (status, arrived_on);
+CREATE INDEX dues_charges_customer_status
+    ON dues_charges (customer_id, status);
+CREATE INDEX dues_charges_class_status
+    ON dues_charges (vessel_class, status);
+        """,
+    ),
+    (
+        72,
+        """
+CREATE TABLE salvage_cases (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    incident_on TEXT NOT NULL,
+    description TEXT NOT NULL,
+    vessel_value_cents INTEGER NOT NULL CHECK (vessel_value_cents >= 0),
+    award_bp INTEGER NOT NULL CHECK (award_bp BETWEEN 0 AND 10000),
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'settled', 'closed')),
+    settled_cents INTEGER CHECK (settled_cents IS NULL OR settled_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (status != 'open' OR settled_cents IS NULL),
+    CHECK (status != 'settled' OR settled_cents IS NOT NULL),
+    CHECK (invoice_id IS NULL OR settled_cents IS NOT NULL)
+);
+CREATE INDEX salvage_cases_status_incident
+    ON salvage_cases (status, incident_on);
+CREATE INDEX salvage_cases_vessel_status
+    ON salvage_cases (vessel_id, status);
+CREATE INDEX salvage_cases_customer_status
+    ON salvage_cases (customer_id, status);
+        """,
+    ),
 )

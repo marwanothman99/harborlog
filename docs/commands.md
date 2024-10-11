@@ -157,3 +157,8 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `rigging schedule-job|list|show|add-item|items|complete|invoice|overdue|report`
 - `electronics schedule-job|list|show|complete|warranty|invoice|overdue|report`
 - `valeting package-add|packages|book|list|show|complete|invoice|overdue|report`
+
+- `pilotage book|list|show|complete|invoice|report`
+- `towage book|list|show|start|deliver|invoice|overdue|report`
+- `harbour-dues rate-set|rates|open-charge|list|show|close-charge|invoice|open-charges|report`
+- `salvage open-case|list|show|award|settle|invoice|report`

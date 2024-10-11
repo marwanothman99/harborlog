@@ -139,6 +139,11 @@ TABLES = (
     "electronics_jobs",
     "valeting_packages",
     "valeting_jobs",
+    "pilot_jobs",
+    "tow_jobs",
+    "dues_rates",
+    "dues_charges",
+    "salvage_cases",
 )
 
 
