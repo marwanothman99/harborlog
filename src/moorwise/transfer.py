@@ -144,6 +144,10 @@ TABLES = (
     "dues_rates",
     "dues_charges",
     "salvage_cases",
+    "antifouling_jobs",
+    "carpentry_jobs",
+    "plumbing_jobs",
+    "upholstery_jobs",
 )
 
 

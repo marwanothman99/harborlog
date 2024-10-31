@@ -7,7 +7,6 @@ from datetime import date, datetime
 import pytest
 
 from moorwise.antifouling import (
-    SCHEMA_SQL,
     antifouling_report,
     cancel_job,
     complete_job,
@@ -27,7 +26,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     create_vessel(

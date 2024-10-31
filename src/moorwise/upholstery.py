@@ -18,32 +18,6 @@ from moorwise import billing, store, validate
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS upholstery_jobs (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    vessel_id INTEGER REFERENCES vessels(id),
-    item TEXT NOT NULL,
-    fabric TEXT NOT NULL,
-    received_on TEXT NOT NULL,
-    promised_on TEXT,
-    status TEXT NOT NULL DEFAULT 'received'
-        CHECK (status IN ('received', 'in_progress', 'ready',
-                          'collected', 'cancelled')),
-    quote_cents INTEGER NOT NULL CHECK (quote_cents >= 0),
-    final_cents INTEGER CHECK (final_cents IS NULL OR final_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (promised_on IS NULL OR promised_on >= received_on),
-    CHECK ((status IN ('ready', 'collected')) = (final_cents IS NOT NULL)),
-    CHECK (invoice_id IS NULL OR status IN ('ready', 'collected'))
-);
-CREATE INDEX IF NOT EXISTS upholstery_jobs_customer_status
-    ON upholstery_jobs (customer_id, status);
-CREATE INDEX IF NOT EXISTS upholstery_jobs_status_promised
-    ON upholstery_jobs (status, promised_on);
-"""
-
 JOB_STATUSES = ("received", "in_progress", "ready", "collected", "cancelled")
 
 _JOB_SELECT = (

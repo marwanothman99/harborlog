@@ -24,30 +24,6 @@ from moorwise.registry import get_customer, get_vessel
 
 JOB_STATUSES = ("scheduled", "done", "cancelled")
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS carpentry_jobs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    description TEXT NOT NULL,
-    scheduled_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'cancelled')),
-    labour_cents INTEGER NOT NULL CHECK (labour_cents >= 0),
-    materials_cents INTEGER NOT NULL DEFAULT 0
-        CHECK (materials_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (invoice_id IS NULL OR status = 'done')
-);
-CREATE INDEX IF NOT EXISTS carpentry_jobs_status_date
-    ON carpentry_jobs (status, scheduled_on);
-CREATE INDEX IF NOT EXISTS carpentry_jobs_vessel_date
-    ON carpentry_jobs (vessel_id, scheduled_on);
-CREATE INDEX IF NOT EXISTS carpentry_jobs_customer_status
-    ON carpentry_jobs (customer_id, status);
-"""
-
 _JOB_SELECT = (
     "SELECT j.*, j.labour_cents + j.materials_cents AS total_cents, "
     "v.name AS vessel_name, c.name AS customer_name "

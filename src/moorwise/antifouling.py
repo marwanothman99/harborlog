@@ -22,29 +22,6 @@ from moorwise import billing, store, validate
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS antifouling_jobs (
-    id INTEGER PRIMARY KEY,
-    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    scheduled_on TEXT NOT NULL,
-    coats INTEGER NOT NULL CHECK (coats > 0),
-    paint_litres_x10 INTEGER NOT NULL CHECK (paint_litres_x10 > 0),
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'done', 'cancelled')),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK (invoice_id IS NULL OR status = 'done')
-);
-CREATE INDEX IF NOT EXISTS antifouling_jobs_status_date
-    ON antifouling_jobs (status, scheduled_on);
-CREATE INDEX IF NOT EXISTS antifouling_jobs_vessel_date
-    ON antifouling_jobs (vessel_id, scheduled_on);
-CREATE INDEX IF NOT EXISTS antifouling_jobs_customer_status
-    ON antifouling_jobs (customer_id, status);
-"""
-
 JOB_STATUSES = ("scheduled", "done", "cancelled")
 
 _JOB_SELECT = (
