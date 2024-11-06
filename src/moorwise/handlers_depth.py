@@ -10,9 +10,11 @@ from pathlib import Path
 
 from moorwise import (
     actors,
+    antifouling,
     assets,
     brokerage,
     budgets,
+    carpentry,
     carts,
     chandlery,
     charters,
@@ -50,6 +52,7 @@ from moorwise import (
     patrols,
     pedestals,
     pilotage,
+    plumbing,
     quotes,
     reconciliation,
     regattas,
@@ -67,6 +70,7 @@ from moorwise import (
     tides,
     towage,
     transport,
+    upholstery,
     valeting,
     visitors,
     waste,
@@ -2181,5 +2185,89 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return salvage.invoice_case(conn, actor, case_id=args.id, due_date=args.due)
         if action == "report":
             return salvage.salvage_report(conn)
+
+    if command in ("antifouling", "carpentry", "plumbing"):
+        module = {
+            "antifouling": antifouling,
+            "carpentry": carpentry,
+            "plumbing": plumbing,
+        }[command]
+        if action == "schedule-job":
+            if command == "antifouling":
+                return antifouling.schedule_job(
+                    conn,
+                    actor,
+                    vessel_id=args.vessel,
+                    customer_id=args.customer,
+                    scheduled_on=args.date,
+                    coats=args.coats,
+                    paint_litres_x10=args.paint_x10,
+                    price_cents=args.price_cents,
+                )
+            if command == "carpentry":
+                return carpentry.schedule_job(
+                    conn,
+                    actor,
+                    vessel_id=args.vessel,
+                    customer_id=args.customer,
+                    description=args.description,
+                    scheduled_on=args.date,
+                    labour_cents=args.labour_cents,
+                    materials_cents=args.materials_cents,
+                )
+            return plumbing.schedule_job(
+                conn,
+                actor,
+                vessel_id=args.vessel,
+                customer_id=args.customer,
+                kind=args.kind,
+                scheduled_on=args.date,
+                price_cents=args.price_cents,
+                urgent=args.urgent,
+            )
+        if action == "list":
+            return module.list_jobs(conn)
+        if action == "show":
+            return module.get_job(conn, args.id)
+        if action == "complete":
+            return module.complete_job(conn, actor, args.id)
+        if action == "invoice":
+            return module.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "overdue":
+            return module.overdue_jobs(conn)
+        if action == "report":
+            report = {
+                "antifouling": antifouling.antifouling_report,
+                "carpentry": carpentry.carpentry_report,
+                "plumbing": plumbing.plumbing_report,
+            }[command]
+            return report(conn)
+
+    if command == "upholstery":
+        if action == "receive":
+            return upholstery.create_job(
+                conn,
+                actor,
+                customer_id=args.customer,
+                vessel_id=args.vessel,
+                item=args.item,
+                fabric=args.fabric,
+                received_on=args.date,
+                quote_cents=args.quote_cents,
+            )
+        if action == "list":
+            return upholstery.list_jobs(conn)
+        if action == "show":
+            return upholstery.get_job(conn, args.id)
+        if action == "start":
+            return upholstery.start_job(conn, actor, args.id)
+        if action == "ready":
+            return upholstery.complete_job(conn, actor, args.id, final_cents=args.final_cents)
+        if action == "collect":
+            return upholstery.collect_job(conn, actor, args.id)
+        if action == "invoice":
+            return upholstery.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
+        if action == "report":
+            return upholstery.upholstery_report(conn, date.today())
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

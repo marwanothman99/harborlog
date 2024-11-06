@@ -2076,4 +2076,111 @@ CREATE INDEX salvage_cases_customer_status
     ON salvage_cases (customer_id, status);
         """,
     ),
+    (
+        73,
+        """
+CREATE TABLE antifouling_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    scheduled_on TEXT NOT NULL,
+    coats INTEGER NOT NULL CHECK (coats > 0),
+    paint_litres_x10 INTEGER NOT NULL CHECK (paint_litres_x10 > 0),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE INDEX antifouling_jobs_status_date
+    ON antifouling_jobs (status, scheduled_on);
+CREATE INDEX antifouling_jobs_vessel_date
+    ON antifouling_jobs (vessel_id, scheduled_on);
+CREATE INDEX antifouling_jobs_customer_status
+    ON antifouling_jobs (customer_id, status);
+        """,
+    ),
+    (
+        74,
+        """
+CREATE TABLE carpentry_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    description TEXT NOT NULL,
+    scheduled_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    labour_cents INTEGER NOT NULL CHECK (labour_cents >= 0),
+    materials_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (materials_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE INDEX carpentry_jobs_status_date
+    ON carpentry_jobs (status, scheduled_on);
+CREATE INDEX carpentry_jobs_vessel_date
+    ON carpentry_jobs (vessel_id, scheduled_on);
+CREATE INDEX carpentry_jobs_customer_status
+    ON carpentry_jobs (customer_id, status);
+        """,
+    ),
+    (
+        75,
+        """
+CREATE TABLE plumbing_jobs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    kind TEXT NOT NULL
+        CHECK (kind IN ('freshwater', 'wastewater', 'bilge', 'seacock')),
+    scheduled_on TEXT NOT NULL,
+    urgent INTEGER NOT NULL DEFAULT 0 CHECK (urgent IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'done', 'cancelled')),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'done')
+);
+CREATE INDEX plumbing_jobs_status_date
+    ON plumbing_jobs (status, scheduled_on);
+CREATE INDEX plumbing_jobs_vessel_date
+    ON plumbing_jobs (vessel_id, scheduled_on);
+CREATE INDEX plumbing_jobs_customer_status
+    ON plumbing_jobs (customer_id, status);
+CREATE INDEX plumbing_jobs_kind_status
+    ON plumbing_jobs (kind, status);
+        """,
+    ),
+    (
+        76,
+        """
+CREATE TABLE upholstery_jobs (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    vessel_id INTEGER REFERENCES vessels(id),
+    item TEXT NOT NULL,
+    fabric TEXT NOT NULL,
+    received_on TEXT NOT NULL,
+    promised_on TEXT,
+    status TEXT NOT NULL DEFAULT 'received'
+        CHECK (status IN ('received', 'in_progress', 'ready',
+                          'collected', 'cancelled')),
+    quote_cents INTEGER NOT NULL CHECK (quote_cents >= 0),
+    final_cents INTEGER CHECK (final_cents IS NULL OR final_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (promised_on IS NULL OR promised_on >= received_on),
+    CHECK ((status IN ('ready', 'collected')) = (final_cents IS NOT NULL)),
+    CHECK (invoice_id IS NULL OR status IN ('ready', 'collected'))
+);
+CREATE INDEX upholstery_jobs_customer_status
+    ON upholstery_jobs (customer_id, status);
+CREATE INDEX upholstery_jobs_status_promised
+    ON upholstery_jobs (status, promised_on);
+        """,
+    ),
 )
