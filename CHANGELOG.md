@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-22
+
+### Added
+
+- Antifouling jobs.
+- Carpentry jobs.
+- Marine plumbing jobs with urgent surcharge.
+- Upholstery jobs.
+
 ## [0.21.1] - 2026-12-22
 
 ### Changed
