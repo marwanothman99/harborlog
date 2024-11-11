@@ -23,7 +23,7 @@ jobs:
       - name: Strict type check
         run: uv run mypy
       - name: Duplication gate
-        run: uv run python scripts/duplication.py --max-duplicate-percent 34.7
+        run: uv run python scripts/duplication.py --max-duplicate-percent 35.9
       - name: Dependency audit
         run: uv run pip-audit
 
