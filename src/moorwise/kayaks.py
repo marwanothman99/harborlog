@@ -30,38 +30,6 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS kayaks (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    seats INTEGER NOT NULL CHECK (seats BETWEEN 1 AND 3),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS kayak_hires (
-    id INTEGER PRIMARY KEY,
-    kayak_id INTEGER NOT NULL REFERENCES kayaks(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    hired_at TEXT NOT NULL,
-    returned_at TEXT,
-    status TEXT NOT NULL DEFAULT 'out'
-        CHECK (status IN ('out', 'returned', 'lost')),
-    charge_cents INTEGER CHECK (charge_cents IS NULL OR charge_cents >= 0),
-    created_at TEXT NOT NULL,
-    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
-    CHECK (returned_at IS NULL OR returned_at >= hired_at),
-    CHECK ((status = 'returned') = (charge_cents IS NOT NULL))
-);
-CREATE UNIQUE INDEX IF NOT EXISTS kayak_hires_one_out_per_kayak
-    ON kayak_hires (kayak_id) WHERE status = 'out';
-CREATE INDEX IF NOT EXISTS kayak_hires_status_hired
-    ON kayak_hires (status, hired_at);
-CREATE INDEX IF NOT EXISTS kayak_hires_customer_status
-    ON kayak_hires (customer_id, status, hired_at);
-"""
-
 KAYAK_STATUSES = ("available", "hired", "maintenance", "retired")
 # hired is reached only through a hire, never set by hand.
 MANUAL_KAYAK_STATUSES = ("available", "maintenance", "retired")

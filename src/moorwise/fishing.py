@@ -31,39 +31,6 @@ from moorwise import store, validate
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS fishing_permits (
-    id INTEGER PRIMARY KEY,
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    permit_type TEXT NOT NULL
-        CHECK (permit_type IN ('day', 'week', 'season')),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'revoked', 'expired')),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE TABLE IF NOT EXISTS catch_logs (
-    id INTEGER PRIMARY KEY,
-    permit_id INTEGER NOT NULL REFERENCES fishing_permits(id),
-    caught_on TEXT NOT NULL,
-    species TEXT NOT NULL,
-    weight_grams INTEGER NOT NULL CHECK (weight_grams > 0),
-    released INTEGER NOT NULL DEFAULT 0 CHECK (released IN (0, 1)),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS fishing_permits_customer_status
-    ON fishing_permits (customer_id, status, starts_on);
-CREATE INDEX IF NOT EXISTS fishing_permits_status_ends
-    ON fishing_permits (status, ends_on);
-CREATE INDEX IF NOT EXISTS catch_logs_permit_date
-    ON catch_logs (permit_id, caught_on);
-CREATE INDEX IF NOT EXISTS catch_logs_species
-    ON catch_logs (species, caught_on);
-"""
-
 PERMIT_TYPES = ("day", "week", "season")
 PERMIT_STATUSES = ("active", "revoked", "expired")
 PERMIT_DURATIONS = {"day": 1, "week": 7, "season": 90}

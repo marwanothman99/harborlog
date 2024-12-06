@@ -5,7 +5,6 @@ from datetime import datetime
 import pytest
 
 from moorwise.bikehire import (
-    SCHEMA_SQL,
     bikehire_report,
     create_bike,
     get_bike,
@@ -27,7 +26,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     yield connection

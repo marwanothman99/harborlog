@@ -148,6 +148,14 @@ TABLES = (
     "carpentry_jobs",
     "plumbing_jobs",
     "upholstery_jobs",
+    "shuttle_runs",
+    "shuttle_bookings",
+    "bikes",
+    "bike_hires",
+    "kayaks",
+    "kayak_hires",
+    "fishing_permits",
+    "catch_logs",
 )
 
 

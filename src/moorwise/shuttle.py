@@ -22,36 +22,6 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS shuttle_runs (
-    id INTEGER PRIMARY KEY,
-    route TEXT NOT NULL,
-    departs_at TEXT NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS shuttle_bookings (
-    id INTEGER PRIMARY KEY,
-    run_id INTEGER NOT NULL REFERENCES shuttle_runs(id),
-    customer_id INTEGER REFERENCES customers(id),
-    passenger_name TEXT NOT NULL,
-    seats INTEGER NOT NULL CHECK (seats > 0),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'boarded', 'cancelled')),
-    created_at TEXT NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS shuttle_runs_route_departure
-    ON shuttle_runs (route, departs_at) WHERE status != 'cancelled';
-CREATE INDEX IF NOT EXISTS shuttle_runs_status_departure
-    ON shuttle_runs (status, departs_at);
-CREATE INDEX IF NOT EXISTS shuttle_bookings_run_status
-    ON shuttle_bookings (run_id, status);
-CREATE INDEX IF NOT EXISTS shuttle_bookings_customer
-    ON shuttle_bookings (customer_id, status);
-"""
-
 RUN_STATUSES = ("scheduled", "departed", "cancelled", "completed")
 BOOKING_STATUSES = ("booked", "boarded", "cancelled")
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"

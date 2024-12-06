@@ -2183,4 +2183,141 @@ CREATE INDEX upholstery_jobs_status_promised
     ON upholstery_jobs (status, promised_on);
         """,
     ),
+    (
+        77,
+        """
+CREATE TABLE shuttle_runs (
+    id INTEGER PRIMARY KEY,
+    route TEXT NOT NULL,
+    departs_at TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE shuttle_bookings (
+    id INTEGER PRIMARY KEY,
+    run_id INTEGER NOT NULL REFERENCES shuttle_runs(id),
+    customer_id INTEGER REFERENCES customers(id),
+    passenger_name TEXT NOT NULL,
+    seats INTEGER NOT NULL CHECK (seats > 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'boarded', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX shuttle_runs_route_departure
+    ON shuttle_runs (route, departs_at) WHERE status != 'cancelled';
+CREATE INDEX shuttle_runs_status_departure
+    ON shuttle_runs (status, departs_at);
+CREATE INDEX shuttle_bookings_run_status
+    ON shuttle_bookings (run_id, status);
+CREATE INDEX shuttle_bookings_customer
+    ON shuttle_bookings (customer_id, status);
+        """,
+    ),
+    (
+        78,
+        """
+CREATE TABLE bikes (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL CHECK (kind IN ('city', 'mountain', 'electric')),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE bike_hires (
+    id INTEGER PRIMARY KEY,
+    bike_id INTEGER NOT NULL REFERENCES bikes(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    hired_at TEXT NOT NULL,
+    returned_at TEXT,
+    status TEXT NOT NULL DEFAULT 'out'
+        CHECK (status IN ('out', 'returned', 'lost')),
+    charge_cents INTEGER CHECK (charge_cents IS NULL OR charge_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
+    CHECK ((status = 'returned') = (charge_cents IS NOT NULL)),
+    CHECK (returned_at IS NULL OR returned_at >= hired_at)
+);
+CREATE UNIQUE INDEX bike_hires_one_out_per_bike
+    ON bike_hires (bike_id) WHERE status = 'out';
+CREATE INDEX bike_hires_status_hired
+    ON bike_hires (status, hired_at);
+CREATE INDEX bike_hires_customer_status
+    ON bike_hires (customer_id, status, hired_at);
+CREATE INDEX bikes_status_kind
+    ON bikes (status, kind);
+        """,
+    ),
+    (
+        79,
+        """
+CREATE TABLE kayaks (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    seats INTEGER NOT NULL CHECK (seats BETWEEN 1 AND 3),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE kayak_hires (
+    id INTEGER PRIMARY KEY,
+    kayak_id INTEGER NOT NULL REFERENCES kayaks(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    hired_at TEXT NOT NULL,
+    returned_at TEXT,
+    status TEXT NOT NULL DEFAULT 'out'
+        CHECK (status IN ('out', 'returned', 'lost')),
+    charge_cents INTEGER CHECK (charge_cents IS NULL OR charge_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
+    CHECK (returned_at IS NULL OR returned_at >= hired_at),
+    CHECK ((status = 'returned') = (charge_cents IS NOT NULL))
+);
+CREATE UNIQUE INDEX kayak_hires_one_out_per_kayak
+    ON kayak_hires (kayak_id) WHERE status = 'out';
+CREATE INDEX kayak_hires_status_hired
+    ON kayak_hires (status, hired_at);
+CREATE INDEX kayak_hires_customer_status
+    ON kayak_hires (customer_id, status, hired_at);
+        """,
+    ),
+    (
+        80,
+        """
+CREATE TABLE fishing_permits (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    permit_type TEXT NOT NULL
+        CHECK (permit_type IN ('day', 'week', 'season')),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'revoked', 'expired')),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE TABLE catch_logs (
+    id INTEGER PRIMARY KEY,
+    permit_id INTEGER NOT NULL REFERENCES fishing_permits(id),
+    caught_on TEXT NOT NULL,
+    species TEXT NOT NULL,
+    weight_grams INTEGER NOT NULL CHECK (weight_grams > 0),
+    released INTEGER NOT NULL DEFAULT 0 CHECK (released IN (0, 1)),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX fishing_permits_customer_status
+    ON fishing_permits (customer_id, status, starts_on);
+CREATE INDEX fishing_permits_status_ends
+    ON fishing_permits (status, ends_on);
+CREATE INDEX catch_logs_permit_date
+    ON catch_logs (permit_id, caught_on);
+CREATE INDEX catch_logs_species
+    ON catch_logs (species, caught_on);
+        """,
+    ),
 )
