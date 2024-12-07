@@ -12,6 +12,7 @@ from moorwise import (
     actors,
     antifouling,
     assets,
+    bikehire,
     brokerage,
     budgets,
     carpentry,
@@ -35,12 +36,14 @@ from moorwise import (
     engines,
     events,
     ferries,
+    fishing,
     fuel,
     fuelprices,
     giftcards,
     harbourdues,
     incidents,
     inspections,
+    kayaks,
     keys,
     laundry,
     lockers,
@@ -62,6 +65,7 @@ from moorwise import (
     salvage,
     service_plans,
     services,
+    shuttle,
     storm,
     sublets,
     surveys,
@@ -2269,5 +2273,124 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return upholstery.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
         if action == "report":
             return upholstery.upholstery_report(conn, date.today())
+
+    if command == "shuttle":
+        if action == "schedule-run":
+            return shuttle.schedule_run(
+                conn,
+                actor,
+                route=args.route,
+                departs_at=args.departs,
+                capacity=args.capacity,
+            )
+        if action == "list":
+            return shuttle.list_runs(conn)
+        if action == "show":
+            return shuttle.get_run(conn, args.id)
+        if action == "book":
+            return shuttle.book_seats(
+                conn,
+                actor,
+                run_id=args.run,
+                passenger_name=args.passenger,
+                seats=args.seats,
+            )
+        if action == "bookings":
+            return shuttle.list_bookings(conn)
+        if action == "board":
+            return shuttle.board_booking(conn, actor, args.id)
+        if action == "depart":
+            return shuttle.depart_run(conn, actor, args.id)
+        if action == "report":
+            return shuttle.shuttle_report(conn)
+
+    if command == "bike":
+        if action == "add":
+            return bikehire.create_bike(
+                conn,
+                actor,
+                code=args.code,
+                kind=args.kind,
+                hourly_cents=args.hourly_cents,
+            )
+        if action == "list":
+            return bikehire.list_bikes(conn)
+        if action == "show":
+            return bikehire.get_bike(conn, args.id)
+        if action == "hire":
+            return bikehire.hire_bike(
+                conn,
+                actor,
+                bike_id=args.bike,
+                customer_id=args.customer,
+                hired_at=args.at,
+            )
+        if action == "hires":
+            return bikehire.list_hires(conn)
+        if action == "return":
+            return bikehire.return_bike(conn, actor, args.id, returned_at=args.at)
+        if action == "overdue":
+            return bikehire.overdue_hires(conn)
+        if action == "report":
+            return bikehire.bikehire_report(conn)
+
+    if command == "kayak":
+        if action == "add":
+            return kayaks.create_kayak(
+                conn,
+                actor,
+                code=args.code,
+                seats=args.seats,
+                hourly_cents=args.hourly_cents,
+            )
+        if action == "list":
+            return kayaks.list_kayaks(conn)
+        if action == "show":
+            return kayaks.get_kayak(conn, args.id)
+        if action == "hire":
+            return kayaks.hire_kayak(
+                conn,
+                actor,
+                kayak_id=args.kayak,
+                customer_id=args.customer,
+                lifejackets=args.lifejackets,
+                hired_at=args.at,
+            )
+        if action == "hires":
+            return kayaks.list_hires(conn)
+        if action == "return":
+            return kayaks.return_kayak(conn, actor, args.id, returned_at=args.at)
+        if action == "report":
+            return kayaks.kayaks_report(conn)
+
+    if command == "fishing":
+        if action == "issue":
+            return fishing.issue_permit(
+                conn,
+                actor,
+                customer_id=args.customer,
+                permit_type=args.type,
+                starts_on=args.starts,
+            )
+        if action == "list":
+            return fishing.list_permits(conn)
+        if action == "show":
+            return fishing.get_permit(conn, args.id)
+        if action == "check-permit":
+            return fishing.check_permit(conn, args.id, args.date or None)
+        if action == "log-catch":
+            return fishing.log_catch(
+                conn,
+                actor,
+                permit_id=args.permit,
+                species=args.species,
+                weight_grams=args.weight_grams,
+                caught_on=args.date,
+                released=args.released,
+            )
+        if action == "catches":
+            return fishing.list_catches(conn)
+        if action == "report":
+            return fishing.fishing_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
