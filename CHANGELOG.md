@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-22
+
+### Added
+
+- Marina shuttle runs and bookings.
+- Bike hire.
+- Kayak hire with lifejacket checks.
+- Fishing permits and catch logs.
+
 ## [0.22.1] - 2026-12-22
 
 ### Changed
