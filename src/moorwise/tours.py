@@ -23,45 +23,6 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS tours (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS tour_departures (
-    id INTEGER PRIMARY KEY,
-    tour_id INTEGER NOT NULL REFERENCES tours(id),
-    departs_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
-    created_at TEXT NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS tour_departures_live_slot
-    ON tour_departures (tour_id, departs_at) WHERE status != 'cancelled';
-CREATE TABLE IF NOT EXISTS tour_tickets (
-    id INTEGER PRIMARY KEY,
-    departure_id INTEGER NOT NULL REFERENCES tour_departures(id),
-    customer_id INTEGER REFERENCES customers(id),
-    passenger_name TEXT NOT NULL,
-    seats INTEGER NOT NULL CHECK (seats > 0),
-    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'boarded', 'cancelled')),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS tour_departures_tour_time
-    ON tour_departures (tour_id, status, departs_at);
-CREATE INDEX IF NOT EXISTS tour_tickets_departure_status
-    ON tour_tickets (departure_id, status);
-CREATE INDEX IF NOT EXISTS tour_tickets_customer
-    ON tour_tickets (customer_id, status);
-"""
-
 DEPARTURE_STATUSES = ("scheduled", "departed", "cancelled", "completed")
 TICKET_STATUSES = ("booked", "boarded", "cancelled")
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"

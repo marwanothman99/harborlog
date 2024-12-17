@@ -24,36 +24,6 @@ from moorwise import store, validate
 from moorwise.errors import ConflictError, StateError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS dinghies (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    seats INTEGER NOT NULL CHECK (seats > 0),
-    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS dinghy_hires (
-    id INTEGER PRIMARY KEY,
-    dinghy_id INTEGER NOT NULL REFERENCES dinghies(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'out', 'returned', 'cancelled')),
-    charge_cents INTEGER NOT NULL CHECK (charge_cents >= 0),
-    created_at TEXT NOT NULL,
-    CHECK (ends_on > starts_on)
-);
-CREATE INDEX IF NOT EXISTS dinghies_status
-    ON dinghies (status);
-CREATE INDEX IF NOT EXISTS dinghy_hires_dinghy_window
-    ON dinghy_hires (dinghy_id, status, starts_on, ends_on);
-CREATE INDEX IF NOT EXISTS dinghy_hires_customer_status
-    ON dinghy_hires (customer_id, status, starts_on);
-"""
-
 DINGHY_STATUSES = ("available", "hired", "maintenance", "retired")
 # "hired" mirrors a hire on the water; it is never set by hand.
 MANUAL_DINGHY_STATUSES = ("available", "maintenance", "retired")

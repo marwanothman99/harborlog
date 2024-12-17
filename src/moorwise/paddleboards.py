@@ -31,37 +31,6 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS paddleboards (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS paddleboard_hires (
-    id INTEGER PRIMARY KEY,
-    board_id INTEGER NOT NULL REFERENCES paddleboards(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    hired_at TEXT NOT NULL,
-    returned_at TEXT,
-    status TEXT NOT NULL DEFAULT 'out'
-        CHECK (status IN ('out', 'returned', 'lost')),
-    charge_cents INTEGER CHECK (charge_cents IS NULL OR charge_cents >= 0),
-    created_at TEXT NOT NULL,
-    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
-    CHECK ((status = 'returned') = (charge_cents IS NOT NULL)),
-    CHECK (returned_at IS NULL OR returned_at >= hired_at)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS paddleboard_hires_one_out_per_board
-    ON paddleboard_hires (board_id) WHERE status = 'out';
-CREATE INDEX IF NOT EXISTS paddleboard_hires_status_hired
-    ON paddleboard_hires (status, hired_at);
-CREATE INDEX IF NOT EXISTS paddleboard_hires_customer_status
-    ON paddleboard_hires (customer_id, status, hired_at);
-"""
-
 BOARD_STATUSES = ("available", "hired", "maintenance", "retired")
 # hired is reached only through a hire, never set by hand.
 MANUAL_BOARD_STATUSES = ("available", "maintenance", "retired")

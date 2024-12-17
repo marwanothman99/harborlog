@@ -8,7 +8,6 @@ import pytest
 
 from moorwise.billing import get_invoice
 from moorwise.boatshow import (
-    SCHEMA_SQL,
     boat_show_report,
     cancel_stand,
     confirm_stand,
@@ -32,7 +31,6 @@ BEFORE_SHOW = date(2027, 6, 1)
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     yield connection

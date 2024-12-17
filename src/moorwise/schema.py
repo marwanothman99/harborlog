@@ -2320,4 +2320,144 @@ CREATE INDEX catch_logs_species
     ON catch_logs (species, caught_on);
         """,
     ),
+    (
+        81,
+        """
+CREATE TABLE paddleboards (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE paddleboard_hires (
+    id INTEGER PRIMARY KEY,
+    board_id INTEGER NOT NULL REFERENCES paddleboards(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    hired_at TEXT NOT NULL,
+    returned_at TEXT,
+    status TEXT NOT NULL DEFAULT 'out'
+        CHECK (status IN ('out', 'returned', 'lost')),
+    charge_cents INTEGER CHECK (charge_cents IS NULL OR charge_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
+    CHECK ((status = 'returned') = (charge_cents IS NOT NULL)),
+    CHECK (returned_at IS NULL OR returned_at >= hired_at)
+);
+CREATE UNIQUE INDEX paddleboard_hires_one_out_per_board
+    ON paddleboard_hires (board_id) WHERE status = 'out';
+CREATE INDEX paddleboard_hires_status_hired
+    ON paddleboard_hires (status, hired_at);
+CREATE INDEX paddleboard_hires_customer_status
+    ON paddleboard_hires (customer_id, status, hired_at);
+        """,
+    ),
+    (
+        82,
+        """
+CREATE TABLE dinghies (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    seats INTEGER NOT NULL CHECK (seats > 0),
+    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE dinghy_hires (
+    id INTEGER PRIMARY KEY,
+    dinghy_id INTEGER NOT NULL REFERENCES dinghies(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'out', 'returned', 'cancelled')),
+    charge_cents INTEGER NOT NULL CHECK (charge_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE INDEX dinghies_status
+    ON dinghies (status);
+CREATE INDEX dinghy_hires_dinghy_window
+    ON dinghy_hires (dinghy_id, status, starts_on, ends_on);
+CREATE INDEX dinghy_hires_customer_status
+    ON dinghy_hires (customer_id, status, starts_on);
+        """,
+    ),
+    (
+        83,
+        """
+CREATE TABLE tours (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE tour_departures (
+    id INTEGER PRIMARY KEY,
+    tour_id INTEGER NOT NULL REFERENCES tours(id),
+    departs_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX tour_departures_live_slot
+    ON tour_departures (tour_id, departs_at) WHERE status != 'cancelled';
+CREATE TABLE tour_tickets (
+    id INTEGER PRIMARY KEY,
+    departure_id INTEGER NOT NULL REFERENCES tour_departures(id),
+    customer_id INTEGER REFERENCES customers(id),
+    passenger_name TEXT NOT NULL,
+    seats INTEGER NOT NULL CHECK (seats > 0),
+    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'boarded', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX tour_departures_tour_time
+    ON tour_departures (tour_id, status, departs_at);
+CREATE INDEX tour_tickets_departure_status
+    ON tour_tickets (departure_id, status);
+CREATE INDEX tour_tickets_customer
+    ON tour_tickets (customer_id, status);
+        """,
+    ),
+    (
+        84,
+        """
+CREATE TABLE boat_shows (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    CHECK (ends_on >= starts_on)
+);
+CREATE TABLE exhibitor_stands (
+    id INTEGER PRIMARY KEY,
+    show_id INTEGER NOT NULL REFERENCES boat_shows(id),
+    exhibitor TEXT NOT NULL,
+    stand_code TEXT NOT NULL,
+    area_m2 INTEGER NOT NULL CHECK (area_m2 > 0),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'reserved'
+        CHECK (status IN ('reserved', 'confirmed', 'cancelled')),
+    invoice_id INTEGER REFERENCES invoices(id),
+    customer_id INTEGER REFERENCES customers(id),
+    created_at TEXT NOT NULL,
+    UNIQUE (show_id, stand_code),
+    CHECK (invoice_id IS NULL OR status = 'confirmed')
+);
+CREATE INDEX exhibitor_stands_show_status
+    ON exhibitor_stands (show_id, status);
+CREATE INDEX exhibitor_stands_customer_status
+    ON exhibitor_stands (customer_id, status);
+CREATE INDEX boat_shows_starts_on
+    ON boat_shows (starts_on);
+        """,
+    ),
 )

@@ -6,7 +6,6 @@ import pytest
 
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.paddleboards import (
-    SCHEMA_SQL,
     billed_hours,
     create_board,
     get_board,
@@ -30,7 +29,6 @@ from tests.conftest import ACTOR
 @pytest.fixture()
 def conn() -> Iterator[sqlite3.Connection]:
     connection = connect(":memory:")
-    connection.executescript(SCHEMA_SQL)
     create_customer(connection, ACTOR, name="Ada Lovelace", email="ada@example.com")
     create_customer(connection, ACTOR, name="Grace Hopper", email="grace@example.com")
     yield connection

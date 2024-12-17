@@ -31,38 +31,6 @@ from moorwise import billing, store, validate
 from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS boat_shows (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    starts_on TEXT NOT NULL,
-    ends_on TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    CHECK (ends_on >= starts_on)
-);
-CREATE TABLE IF NOT EXISTS exhibitor_stands (
-    id INTEGER PRIMARY KEY,
-    show_id INTEGER NOT NULL REFERENCES boat_shows(id),
-    exhibitor TEXT NOT NULL,
-    stand_code TEXT NOT NULL,
-    area_m2 INTEGER NOT NULL CHECK (area_m2 > 0),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'reserved'
-        CHECK (status IN ('reserved', 'confirmed', 'cancelled')),
-    invoice_id INTEGER REFERENCES invoices(id),
-    customer_id INTEGER REFERENCES customers(id),
-    created_at TEXT NOT NULL,
-    UNIQUE (show_id, stand_code),
-    CHECK (invoice_id IS NULL OR status = 'confirmed')
-);
-CREATE INDEX IF NOT EXISTS exhibitor_stands_show_status
-    ON exhibitor_stands (show_id, status);
-CREATE INDEX IF NOT EXISTS exhibitor_stands_customer_status
-    ON exhibitor_stands (customer_id, status);
-CREATE INDEX IF NOT EXISTS boat_shows_starts_on
-    ON boat_shows (starts_on);
-"""
-
 STAND_STATUSES = ("reserved", "confirmed", "cancelled")
 
 _STAND_SELECT = (

@@ -156,6 +156,15 @@ TABLES = (
     "kayak_hires",
     "fishing_permits",
     "catch_logs",
+    "paddleboards",
+    "paddleboard_hires",
+    "dinghies",
+    "dinghy_hires",
+    "tours",
+    "tour_departures",
+    "tour_tickets",
+    "boat_shows",
+    "exhibitor_stands",
 )
 
 
