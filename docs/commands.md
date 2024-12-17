@@ -172,3 +172,8 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `bike add|list|show|hire|hires|return|overdue|report`
 - `kayak add|list|show|hire|hires|return|report`
 - `fishing issue|list|show|check-permit|log-catch|catches|report`
+
+- `paddleboard add|list|show|hire|hires|return|overdue|report`
+- `dinghy add|list|show|book|hires|pickup|return|overdue|report`
+- `tour add|list|show|schedule|departures|book|tickets|board|depart|report`
+- `boat-show create|list|show|reserve|stands|confirm|invoice|report`
