@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-22
+
+### Added
+
+- Paddleboard hire.
+- Dinghy hire.
+- Harbour tours.
+- Boat show exhibitor stands.
+
 ## [0.23.1] - 2026-12-22
 
 ### Changed
