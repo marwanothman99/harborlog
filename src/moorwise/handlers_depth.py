@@ -13,6 +13,7 @@ from moorwise import (
     antifouling,
     assets,
     bikehire,
+    boatshow,
     brokerage,
     budgets,
     carpentry,
@@ -27,6 +28,7 @@ from moorwise import (
     crew,
     csv_io,
     deposits,
+    dinghies,
     diving,
     documents,
     dredging,
@@ -50,6 +52,7 @@ from moorwise import (
     loyalty,
     memberships,
     moorings,
+    paddleboards,
     parking,
     passes,
     patrols,
@@ -72,6 +75,7 @@ from moorwise import (
     tariffs,
     tenders,
     tides,
+    tours,
     towage,
     transport,
     upholstery,
@@ -2392,5 +2396,141 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return fishing.list_catches(conn)
         if action == "report":
             return fishing.fishing_report(conn)
+
+    if command == "paddleboard":
+        if action == "add":
+            return paddleboards.create_board(
+                conn,
+                actor,
+                code=args.code,
+                hourly_cents=args.hourly_cents,
+            )
+        if action == "list":
+            return paddleboards.list_boards(conn)
+        if action == "show":
+            return paddleboards.get_board(conn, args.id)
+        if action == "hire":
+            return paddleboards.hire_board(
+                conn,
+                actor,
+                board_id=args.board,
+                customer_id=args.customer,
+                hired_at=args.at,
+            )
+        if action == "hires":
+            return paddleboards.list_hires(conn)
+        if action == "return":
+            return paddleboards.return_board(conn, actor, args.id, returned_at=args.at)
+        if action == "overdue":
+            return paddleboards.overdue_hires(conn)
+        if action == "report":
+            return paddleboards.paddleboards_report(conn)
+
+    if command == "dinghy":
+        if action == "add":
+            return dinghies.create_dinghy(
+                conn,
+                actor,
+                code=args.code,
+                seats=args.seats,
+                daily_cents=args.daily_cents,
+            )
+        if action == "list":
+            return dinghies.list_dinghies(conn)
+        if action == "show":
+            return dinghies.get_dinghy(conn, args.id)
+        if action == "book":
+            return dinghies.book_hire(
+                conn,
+                actor,
+                dinghy_id=args.dinghy,
+                customer_id=args.customer,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "hires":
+            return dinghies.list_hires(conn)
+        if action == "pickup":
+            return dinghies.pickup_hire(conn, actor, args.id)
+        if action == "return":
+            return dinghies.return_hire(conn, actor, args.id)
+        if action == "overdue":
+            return dinghies.overdue_hires(conn, date.today())
+        if action == "report":
+            return dinghies.dinghies_report(conn, date.today())
+
+    if command == "tour":
+        if action == "add":
+            return tours.create_tour(
+                conn,
+                actor,
+                code=args.code,
+                name=args.name,
+                duration_minutes=args.duration_minutes,
+                capacity=args.capacity,
+                price_cents=args.price_cents,
+            )
+        if action == "list":
+            return tours.list_tours(conn)
+        if action == "show":
+            return tours.get_tour(conn, args.id)
+        if action == "schedule":
+            return tours.schedule_departure(
+                conn,
+                actor,
+                tour_id=args.tour,
+                departs_at=args.departs,
+            )
+        if action == "departures":
+            return tours.list_departures(conn)
+        if action == "book":
+            return tours.book_ticket(
+                conn,
+                actor,
+                departure_id=args.departure,
+                passenger_name=args.passenger,
+                seats=args.seats,
+            )
+        if action == "tickets":
+            return tours.list_tickets(conn)
+        if action == "board":
+            return tours.board_ticket(conn, actor, args.id)
+        if action == "depart":
+            return tours.depart_departure(conn, actor, args.id)
+        if action == "report":
+            return tours.tour_report(conn)
+
+    if command == "boat-show":
+        if action == "create":
+            return boatshow.create_show(
+                conn,
+                actor,
+                name=args.name,
+                starts_on=args.starts,
+                ends_on=args.ends,
+            )
+        if action == "list":
+            return boatshow.list_shows(conn)
+        if action == "show":
+            return boatshow.get_show(conn, args.id)
+        if action == "reserve":
+            return boatshow.reserve_stand(
+                conn,
+                actor,
+                show_id=args.show,
+                exhibitor=args.exhibitor,
+                stand_code=args.stand,
+                area_m2=args.area_m2,
+                price_cents=args.price_cents,
+                customer_id=args.customer,
+            )
+        if action == "stands":
+            return boatshow.list_stands(conn)
+        if action == "confirm":
+            return boatshow.confirm_stand(conn, actor, args.id)
+        if action == "invoice":
+            return boatshow.invoice_stand(conn, actor, stand_id=args.id, due_date=args.due)
+        if action == "report":
+            return boatshow.boat_show_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
