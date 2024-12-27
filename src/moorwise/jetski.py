@@ -24,46 +24,6 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS jetskis (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    fuel_percent INTEGER NOT NULL DEFAULT 100
-        CHECK (fuel_percent BETWEEN 0 AND 100),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
-    created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS jetski_hires (
-    id INTEGER PRIMARY KEY,
-    jetski_id INTEGER NOT NULL REFERENCES jetskis(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    hired_at TEXT NOT NULL,
-    returned_at TEXT,
-    fuel_out_percent INTEGER NOT NULL
-        CHECK (fuel_out_percent BETWEEN 0 AND 100),
-    fuel_in_percent INTEGER
-        CHECK (fuel_in_percent IS NULL OR fuel_in_percent BETWEEN 0 AND 100),
-    status TEXT NOT NULL DEFAULT 'out'
-        CHECK (status IN ('out', 'returned', 'lost')),
-    charge_cents INTEGER CHECK (charge_cents IS NULL OR charge_cents >= 0),
-    created_at TEXT NOT NULL,
-    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
-    CHECK ((status = 'returned') = (fuel_in_percent IS NOT NULL)),
-    CHECK ((status = 'returned') = (charge_cents IS NOT NULL)),
-    CHECK (returned_at IS NULL OR returned_at >= hired_at)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS jetski_hires_one_out_per_jetski
-    ON jetski_hires (jetski_id) WHERE status = 'out';
-CREATE INDEX IF NOT EXISTS jetski_hires_status_hired
-    ON jetski_hires (status, hired_at);
-CREATE INDEX IF NOT EXISTS jetski_hires_customer_status
-    ON jetski_hires (customer_id, status, hired_at);
-CREATE INDEX IF NOT EXISTS jetskis_status_fuel
-    ON jetskis (status, fuel_percent);
-"""
-
 JETSKI_STATUSES = ("available", "hired", "maintenance", "retired")
 # hired is reached only through a hire, never set by hand.
 MANUAL_JETSKI_STATUSES = ("available", "maintenance", "retired")

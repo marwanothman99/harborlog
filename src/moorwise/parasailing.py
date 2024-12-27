@@ -38,38 +38,6 @@ _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
 # Bookings in 'booked'/'boarded' still hold seats against slot
 # capacity; a cancelled booking holds nothing and frees its seats.
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS parasail_slots (
-    id INTEGER PRIMARY KEY,
-    departs_at TEXT NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'scheduled'
-        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
-    wind_knots INTEGER CHECK (wind_knots IS NULL OR wind_knots >= 0),
-    created_at TEXT NOT NULL
-);
-CREATE UNIQUE INDEX IF NOT EXISTS parasail_slots_live_departure
-    ON parasail_slots (departs_at) WHERE status != 'cancelled';
-CREATE INDEX IF NOT EXISTS parasail_slots_status_departure
-    ON parasail_slots (status, departs_at);
-CREATE TABLE IF NOT EXISTS parasail_bookings (
-    id INTEGER PRIMARY KEY,
-    slot_id INTEGER NOT NULL REFERENCES parasail_slots(id),
-    customer_id INTEGER REFERENCES customers(id),
-    passenger_name TEXT NOT NULL,
-    seats INTEGER NOT NULL CHECK (seats > 0),
-    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'boarded', 'cancelled')),
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS parasail_bookings_slot_status
-    ON parasail_bookings (slot_id, status);
-CREATE INDEX IF NOT EXISTS parasail_bookings_customer
-    ON parasail_bookings (customer_id, status);
-"""
-
 
 def schedule_slot(
     conn: sqlite3.Connection,

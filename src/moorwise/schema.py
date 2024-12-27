@@ -2460,4 +2460,80 @@ CREATE INDEX boat_shows_starts_on
     ON boat_shows (starts_on);
         """,
     ),
+    (
+        85,
+        """
+CREATE TABLE jetskis (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    fuel_percent INTEGER NOT NULL DEFAULT 100
+        CHECK (fuel_percent BETWEEN 0 AND 100),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'hired', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE jetski_hires (
+    id INTEGER PRIMARY KEY,
+    jetski_id INTEGER NOT NULL REFERENCES jetskis(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    hired_at TEXT NOT NULL,
+    returned_at TEXT,
+    fuel_out_percent INTEGER NOT NULL
+        CHECK (fuel_out_percent BETWEEN 0 AND 100),
+    fuel_in_percent INTEGER
+        CHECK (fuel_in_percent IS NULL OR fuel_in_percent BETWEEN 0 AND 100),
+    status TEXT NOT NULL DEFAULT 'out'
+        CHECK (status IN ('out', 'returned', 'lost')),
+    charge_cents INTEGER CHECK (charge_cents IS NULL OR charge_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'returned') = (returned_at IS NOT NULL)),
+    CHECK ((status = 'returned') = (fuel_in_percent IS NOT NULL)),
+    CHECK ((status = 'returned') = (charge_cents IS NOT NULL)),
+    CHECK (returned_at IS NULL OR returned_at >= hired_at)
+);
+CREATE UNIQUE INDEX jetski_hires_one_out_per_jetski
+    ON jetski_hires (jetski_id) WHERE status = 'out';
+CREATE INDEX jetski_hires_status_hired
+    ON jetski_hires (status, hired_at);
+CREATE INDEX jetski_hires_customer_status
+    ON jetski_hires (customer_id, status, hired_at);
+CREATE INDEX jetskis_status_fuel
+    ON jetskis (status, fuel_percent);
+        """,
+    ),
+    (
+        86,
+        """
+CREATE TABLE parasail_slots (
+    id INTEGER PRIMARY KEY,
+    departs_at TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'departed', 'cancelled', 'completed')),
+    wind_knots INTEGER CHECK (wind_knots IS NULL OR wind_knots >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX parasail_slots_live_departure
+    ON parasail_slots (departs_at) WHERE status != 'cancelled';
+CREATE INDEX parasail_slots_status_departure
+    ON parasail_slots (status, departs_at);
+CREATE TABLE parasail_bookings (
+    id INTEGER PRIMARY KEY,
+    slot_id INTEGER NOT NULL REFERENCES parasail_slots(id),
+    customer_id INTEGER REFERENCES customers(id),
+    passenger_name TEXT NOT NULL,
+    seats INTEGER NOT NULL CHECK (seats > 0),
+    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'boarded', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX parasail_bookings_slot_status
+    ON parasail_bookings (slot_id, status);
+CREATE INDEX parasail_bookings_customer
+    ON parasail_bookings (customer_id, status);
+        """,
+    ),
 )
