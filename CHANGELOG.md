@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-22
+
+### Added
+
+- Jet ski hire with fuel settlement.
+- Parasailing with wind limits.
+
 ## [0.24.1] - 2026-12-22
 
 ### Changed
