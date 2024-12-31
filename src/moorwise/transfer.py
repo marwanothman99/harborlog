@@ -165,6 +165,10 @@ TABLES = (
     "tour_tickets",
     "boat_shows",
     "exhibitor_stands",
+    "jetskis",
+    "jetski_hires",
+    "parasail_slots",
+    "parasail_bookings",
 )
 
 

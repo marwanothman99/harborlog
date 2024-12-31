@@ -45,6 +45,7 @@ from moorwise import (
     harbourdues,
     incidents,
     inspections,
+    jetski,
     kayaks,
     keys,
     laundry,
@@ -53,6 +54,7 @@ from moorwise import (
     memberships,
     moorings,
     paddleboards,
+    parasailing,
     parking,
     passes,
     patrols,
@@ -2532,5 +2534,71 @@ def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespac
             return boatshow.invoice_stand(conn, actor, stand_id=args.id, due_date=args.due)
         if action == "report":
             return boatshow.boat_show_report(conn)
+
+    if command == "jetski":
+        if action == "add":
+            return jetski.create_jetski(
+                conn,
+                actor,
+                code=args.code,
+                hourly_cents=args.hourly_cents,
+                fuel_percent=args.fuel_percent,
+            )
+        if action == "list":
+            return jetski.list_jetskis(conn)
+        if action == "show":
+            return jetski.get_jetski(conn, args.id)
+        if action == "hire":
+            return jetski.hire_jetski(
+                conn,
+                actor,
+                jetski_id=args.jetski,
+                customer_id=args.customer,
+                hired_at=args.at,
+            )
+        if action == "hires":
+            return jetski.list_hires(conn)
+        if action == "return":
+            return jetski.return_jetski(
+                conn,
+                actor,
+                args.id,
+                fuel_in_percent=args.fuel_in_percent,
+                returned_at=args.at,
+            )
+        if action == "overdue":
+            return jetski.overdue_hires(conn)
+        if action == "report":
+            return jetski.jetski_report(conn)
+
+    if command == "parasail":
+        if action == "schedule":
+            return parasailing.schedule_slot(
+                conn,
+                actor,
+                departs_at=args.departs,
+                capacity=args.capacity,
+                price_cents=args.price_cents,
+            )
+        if action == "list":
+            return parasailing.list_slots(conn)
+        if action == "show":
+            return parasailing.get_slot(conn, args.id)
+        if action == "book":
+            return parasailing.book_seats(
+                conn,
+                actor,
+                slot_id=args.slot,
+                passenger_name=args.passenger,
+                seats=args.seats,
+            )
+        if action == "bookings":
+            return parasailing.list_bookings(conn)
+        if action == "board":
+            return parasailing.board_booking(conn, actor, args.id)
+        if action == "depart":
+            return parasailing.depart_slot(conn, actor, args.id)
+        if action == "report":
+            return parasailing.parasailing_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

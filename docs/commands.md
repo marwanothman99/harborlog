@@ -177,3 +177,6 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `dinghy add|list|show|book|hires|pickup|return|overdue|report`
 - `tour add|list|show|schedule|departures|book|tickets|board|depart|report`
 - `boat-show create|list|show|reserve|stands|confirm|invoice|report`
+
+- `jetski add|list|show|hire|hires|return|overdue|report`
+- `parasail schedule|list|show|book|bookings|board|depart|report`
