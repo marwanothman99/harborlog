@@ -1,0 +1,453 @@
+"""Append-only migrations 1-17.
+
+Never edit a shipped migration; add the next one to the last chunk
+module (or a new chunk) and keep versions contiguous from 1.
+"""
+
+from __future__ import annotations
+
+MIGRATIONS_1: tuple[tuple[int, str], ...] = (
+    (
+        1,
+        """
+        CREATE TABLE customers (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            phone TEXT NOT NULL DEFAULT '',
+            kind TEXT NOT NULL CHECK (kind IN ('individual', 'company')),
+            status TEXT NOT NULL CHECK (status IN ('active', 'suspended', 'closed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE vessels (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            name TEXT NOT NULL,
+            registration TEXT NOT NULL UNIQUE,
+            vessel_type TEXT NOT NULL,
+            length_cm INTEGER NOT NULL CHECK (length_cm > 0),
+            beam_cm INTEGER NOT NULL CHECK (beam_cm > 0),
+            draft_cm INTEGER NOT NULL CHECK (draft_cm > 0),
+            insurance_expiry TEXT,
+            status TEXT NOT NULL CHECK (status IN ('active', 'sold', 'removed')),
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE berths (
+            id INTEGER PRIMARY KEY,
+            code TEXT NOT NULL UNIQUE,
+            pontoon TEXT NOT NULL,
+            length_cm INTEGER NOT NULL CHECK (length_cm > 0),
+            beam_cm INTEGER NOT NULL CHECK (beam_cm > 0),
+            draft_cm INTEGER NOT NULL CHECK (draft_cm > 0),
+            has_power INTEGER NOT NULL CHECK (has_power IN (0, 1)),
+            has_water INTEGER NOT NULL CHECK (has_water IN (0, 1)),
+            nightly_cents INTEGER NOT NULL CHECK (nightly_cents >= 0),
+            status TEXT NOT NULL CHECK (status IN ('available', 'maintenance', 'closed')),
+            created_at TEXT NOT NULL
+        );
+        """,
+    ),
+    (
+        2,
+        """
+        CREATE TABLE reservations (
+            id INTEGER PRIMARY KEY,
+            vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+            berth_id INTEGER NOT NULL REFERENCES berths(id),
+            start_date TEXT NOT NULL,
+            end_date TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN
+                ('booked', 'checked_in', 'completed', 'cancelled', 'no_show')),
+            quoted_cents INTEGER NOT NULL CHECK (quoted_cents >= 0),
+            created_at TEXT NOT NULL,
+            CHECK (end_date > start_date)
+        );
+        CREATE INDEX reservations_berth_dates
+            ON reservations (berth_id, start_date, end_date);
+        CREATE TABLE contracts (
+            id INTEGER PRIMARY KEY,
+            vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+            berth_id INTEGER NOT NULL REFERENCES berths(id),
+            start_date TEXT NOT NULL,
+            end_date TEXT NOT NULL,
+            monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+            deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+            status TEXT NOT NULL CHECK (status IN
+                ('draft', 'active', 'ended', 'terminated')),
+            created_at TEXT NOT NULL,
+            CHECK (end_date > start_date)
+        );
+        CREATE INDEX contracts_berth_dates ON contracts (berth_id, start_date, end_date);
+        """,
+    ),
+    (
+        3,
+        """
+        CREATE TABLE invoices (
+            id INTEGER PRIMARY KEY,
+            customer_id INTEGER NOT NULL REFERENCES customers(id),
+            issued_date TEXT,
+            due_date TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN
+                ('draft', 'issued', 'partial', 'paid', 'void')),
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE invoice_lines (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            description TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK (quantity > 0),
+            unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0)
+        );
+        CREATE TABLE payments (
+            id INTEGER PRIMARY KEY,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            method TEXT NOT NULL CHECK (method IN ('card', 'transfer', 'cash', 'other')),
+            received_date TEXT NOT NULL,
+            reference TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE meter_readings (
+            id INTEGER PRIMARY KEY,
+            berth_id INTEGER NOT NULL REFERENCES berths(id),
+            utility TEXT NOT NULL CHECK (utility IN ('electricity', 'water')),
+            reading INTEGER NOT NULL CHECK (reading >= 0),
+            reading_date TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE (berth_id, utility, reading_date)
+        );
+        """,
+    ),
+    (
+        4,
+        """
+        CREATE TABLE work_orders (
+            id INTEGER PRIMARY KEY,
+            berth_id INTEGER REFERENCES berths(id),
+            vessel_id INTEGER REFERENCES vessels(id),
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            priority TEXT NOT NULL CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
+            status TEXT NOT NULL CHECK (status IN
+                ('open', 'in_progress', 'blocked', 'done', 'cancelled')),
+            assignee TEXT NOT NULL DEFAULT '',
+            due_date TEXT,
+            estimated_cents INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cents >= 0),
+            actual_cents INTEGER CHECK (actual_cents >= 0),
+            created_at TEXT NOT NULL,
+            completed_at TEXT,
+            CHECK (berth_id IS NOT NULL OR vessel_id IS NOT NULL)
+        );
+        CREATE TABLE waitlist (
+            id INTEGER PRIMARY KEY,
+            vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+            desired_start TEXT NOT NULL,
+            desired_end TEXT NOT NULL,
+            needs_power INTEGER NOT NULL CHECK (needs_power IN (0, 1)),
+            needs_water INTEGER NOT NULL CHECK (needs_water IN (0, 1)),
+            status TEXT NOT NULL CHECK (status IN ('waiting', 'offered', 'placed', 'withdrawn')),
+            created_at TEXT NOT NULL,
+            CHECK (desired_end > desired_start)
+        );
+        CREATE TABLE audit_log (
+            id INTEGER PRIMARY KEY,
+            actor TEXT NOT NULL,
+            action TEXT NOT NULL,
+            entity TEXT NOT NULL,
+            entity_id INTEGER NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX audit_entity ON audit_log (entity, entity_id);
+        """,
+    ),
+    (
+        5,
+        """
+        ALTER TABLE reservations ADD COLUMN deposit_cents INTEGER NOT NULL DEFAULT 0
+            CHECK (deposit_cents >= 0);
+        ALTER TABLE work_orders ADD COLUMN recurrence_days INTEGER
+            CHECK (recurrence_days > 0);
+        """,
+    ),
+    (
+        6,
+        """
+        CREATE TABLE contract_billing_periods (
+            id INTEGER PRIMARY KEY,
+            contract_id INTEGER NOT NULL REFERENCES contracts(id),
+            period_start TEXT NOT NULL,
+            period_end TEXT NOT NULL,
+            invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+            created_at TEXT NOT NULL,
+            CHECK (period_end > period_start),
+            UNIQUE (contract_id, period_start, period_end)
+        );
+        """,
+    ),
+    (
+        7,
+        """
+CREATE TABLE fuel_tanks (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    fuel_type TEXT NOT NULL CHECK (fuel_type IN ('diesel', 'petrol')),
+    capacity_litres INTEGER NOT NULL CHECK (capacity_litres > 0),
+    level_litres INTEGER NOT NULL CHECK (level_litres >= 0),
+    reorder_litres INTEGER NOT NULL CHECK (reorder_litres >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE fuel_deliveries (
+    id INTEGER PRIMARY KEY,
+    tank_id INTEGER NOT NULL REFERENCES fuel_tanks(id),
+    litres INTEGER NOT NULL CHECK (litres > 0),
+    unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0),
+    supplier TEXT NOT NULL,
+    delivered_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE fuel_sales (
+    id INTEGER PRIMARY KEY,
+    tank_id INTEGER NOT NULL REFERENCES fuel_tanks(id),
+    vessel_id INTEGER REFERENCES vessels(id),
+    litres INTEGER NOT NULL CHECK (litres > 0),
+    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
+    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    sold_on TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+        """,
+    ),
+    (
+        8,
+        """
+CREATE TABLE yard_spaces (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
+    beam_cm INTEGER NOT NULL CHECK (beam_cm > 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE haul_outs (
+    id INTEGER PRIMARY KEY,
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    space_id INTEGER NOT NULL REFERENCES yard_spaces(id),
+    lift_on TEXT NOT NULL,
+    launch_on TEXT,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'in_yard', 'launched', 'cancelled')),
+    daily_cents INTEGER NOT NULL CHECK (daily_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (launch_on IS NULL OR launch_on > lift_on)
+);
+CREATE INDEX haul_outs_space_status
+    ON haul_outs (space_id, status, lift_on);
+        """,
+    ),
+    (
+        9,
+        """
+CREATE TABLE staff (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    role TEXT NOT NULL CHECK (role IN
+        ('dockhand', 'mechanic', 'fuel_attendant', 'manager', 'cleaner')),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE shifts (
+    id INTEGER PRIMARY KEY,
+    staff_id INTEGER NOT NULL REFERENCES staff(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'completed', 'cancelled')),
+    created_at TEXT NOT NULL,
+    CHECK (ends_at > starts_at)
+);
+CREATE INDEX shifts_staff_time ON shifts (staff_id, starts_at);
+        """,
+    ),
+    (
+        10,
+        """
+        ALTER TABLE meter_readings
+            ADD COLUMN invoiced_invoice_id INTEGER REFERENCES invoices(id);
+        """,
+    ),
+    (
+        11,
+        """
+CREATE TABLE venues (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE event_bookings (
+    id INTEGER PRIMARY KEY,
+    venue_id INTEGER NOT NULL REFERENCES venues(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    title TEXT NOT NULL,
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (ends_at > starts_at)
+);
+CREATE INDEX event_bookings_venue_time
+    ON event_bookings (venue_id, status, starts_at);
+        """,
+    ),
+    (
+        12,
+        """
+CREATE TABLE access_passes (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    holder_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('guest', 'vehicle')),
+    plate TEXT NOT NULL DEFAULT '',
+    valid_from TEXT NOT NULL,
+    valid_to TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'revoked')),
+    created_at TEXT NOT NULL,
+    CHECK (valid_to >= valid_from)
+);
+CREATE INDEX access_passes_customer_window
+    ON access_passes (customer_id, status, valid_from, valid_to);
+CREATE INDEX access_passes_plate_window
+    ON access_passes (plate, status, valid_from, valid_to);
+        """,
+    ),
+    (
+        13,
+        """
+CREATE TABLE seasonal_rates (
+    id INTEGER PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    multiplier_basis_points INTEGER NOT NULL
+        CHECK (multiplier_basis_points BETWEEN 1 AND 50000),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+        """,
+    ),
+    (
+        14,
+        """
+CREATE TABLE lockers (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('locker', 'dinghy_rack', 'trailer_bay')),
+    size_label TEXT NOT NULL,
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE locker_rentals (
+    id INTEGER PRIMARY KEY,
+    locker_id INTEGER NOT NULL REFERENCES lockers(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'ended', 'cancelled')),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE INDEX locker_rentals_locker_window
+    ON locker_rentals (locker_id, status, starts_on, ends_on);
+        """,
+    ),
+    (
+        15,
+        """
+CREATE TABLE service_bookings (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN
+        ('pump_out', 'laundry', 'battery_charge', 'crane_lift')),
+    vessel_id INTEGER REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    scheduled_at TEXT NOT NULL,
+    units INTEGER NOT NULL CHECK (units > 0),
+    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'done', 'cancelled')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX service_bookings_kind_time
+    ON service_bookings (kind, status, scheduled_at);
+        """,
+    ),
+    (
+        16,
+        """
+CREATE TABLE moorings (
+    id INTEGER PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
+    max_weight_kg INTEGER NOT NULL CHECK (max_weight_kg > 0),
+    nightly_cents INTEGER NOT NULL CHECK (nightly_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    last_inspected_on TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE mooring_stays (
+    id INTEGER PRIMARY KEY,
+    mooring_id INTEGER NOT NULL REFERENCES moorings(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'occupied', 'completed', 'cancelled')),
+    quoted_cents INTEGER NOT NULL CHECK (quoted_cents >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (ends_on > starts_on)
+);
+CREATE INDEX mooring_stays_mooring_time
+    ON mooring_stays (mooring_id, status, starts_on);
+        """,
+    ),
+    (
+        17,
+        """
+CREATE TABLE credit_notes (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    invoice_id INTEGER REFERENCES invoices(id),
+    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'applied', 'void')),
+    applied_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX credit_notes_customer_status
+    ON credit_notes (customer_id, status);
+        """,
+    ),
+)
