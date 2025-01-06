@@ -52,3 +52,15 @@ errors.py     typed errors with stable codes and exit statuses
 All data lives in one SQLite file (mode `0600`). Moorwise makes no network
 calls and sends nothing anywhere. Export is a JSON document the operator
 chooses to write; backup is a verified copy of the database file.
+
+## Module layout (0.26)
+
+No source file exceeds 500 lines. The CLI parser is split by area
+(`cli_core`, `cli_operations`, `cli_services`, `cli_facilities`,
+`cli_jobs`, `cli_leisure`, `cli_admin`, shared `cli_common`); depth
+handlers are split the same way (`handlers_marina`, `handlers_finance`,
+`handlers_site`, `handlers_customer`, `handlers_harbour`,
+`handlers_jobs`, `handlers_leisure`) behind the thin
+`handlers_depth.dispatch_depth` router; migrations live in
+`schema_migrations_1` … `schema_migrations_6`, concatenated in order
+by `schema.py`. New migrations append to the last chunk.
