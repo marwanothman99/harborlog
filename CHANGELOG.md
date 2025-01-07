@@ -5,6 +5,14 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-22
+
+### Changed
+
+- Split the CLI parser, depth handlers and schema migrations into
+  area modules; no source file exceeds 500 lines. No behaviour change:
+  the 727-leaf command surface and migration SQL are byte-identical.
+
 ## [0.25.1] - 2026-12-22
 
 ### Changed
