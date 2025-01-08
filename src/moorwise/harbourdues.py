@@ -21,11 +21,10 @@ open charge at a time: it cannot be in the harbour twice.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
-from moorwise import billing, store, validate
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import get_customer, get_vessel
+from moorwise import jobs_common, store, validate
+from moorwise.errors import NotFoundError, StateError, ValidationError
 
 CHARGE_STATUSES = ("open", "closed", "invoiced")
 
@@ -53,14 +52,6 @@ def _require_int(value: int, field: str, *, positive: bool) -> int:
     if positive:
         return validate.require_positive(value, field)
     return validate.require_non_negative(value, field)
-
-
-def _require_today(today: date | None) -> date:
-    if today is None:
-        return date.today()
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
 
 
 def charge_days(arrived_on: date, departed_on: date) -> int:
@@ -165,16 +156,7 @@ def open_charge(
     tonnage = _require_int(gross_tonnage, "gross_tonnage", positive=True)
     arrived = validate.parse_date(arrived_on, "arrived_on")
     with store.write_transaction(conn):
-        vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        if store.as_int(vessel["customer_id"]) != customer_id:
-            raise ConflictError(
-                "vessel_customer_mismatch",
-                f"vessel {vessel_id} belongs to customer {vessel['customer_id']}, "
-                f"not customer {customer_id}",
-            )
+        vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)
         rate_for_class(conn, klass)
         store.require_no_clash(
             conn,
@@ -202,8 +184,8 @@ def open_charge(
 
 
 def get_charge(conn: sqlite3.Connection, charge_id: int) -> dict[str, object]:
-    charge = store.fetch_by_id(
-        conn, _CHARGE_SELECT + " WHERE d.id = ?", charge_id, "charge_id", "dues_charge"
+    charge = jobs_common.get_record(
+        conn, _CHARGE_SELECT, charge_id, "charge_id", "dues_charge", alias="d"
     )
     return _decorate(charge)
 
@@ -219,12 +201,17 @@ def list_charges(
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", CHARGE_STATUSES))
     klass = _require_class(vessel_class) if vessel_class else ""
-    rows = store.fetch_all(
+    rows = jobs_common.list_filtered(
         conn,
-        _CHARGE_SELECT + " WHERE (? = 0 OR d.vessel_id = ?) AND (? = 0 OR d.customer_id = ?) "
-        "AND (? = '' OR d.vessel_class = ?) AND (? = '' OR d.status = ?) "
-        "ORDER BY d.arrived_on, d.id LIMIT ?",
-        (vessel_id, vessel_id, customer_id, customer_id, klass, klass, status, status, limit),
+        _CHARGE_SELECT,
+        [
+            ("d.vessel_id", vessel_id),
+            ("d.customer_id", customer_id),
+            ("d.vessel_class", klass),
+            ("d.status", status),
+        ],
+        "d.arrived_on, d.id",
+        limit,
     )
     return [_decorate(row) for row in rows]
 
@@ -253,19 +240,16 @@ def close_charge(
         rate = store.as_int(rate_row["cents_per_gt_per_day"])
         days = charge_days(arrived, departed)
         amount = charge_amount(days, store.as_int(charge["gross_tonnage"]), rate)
-        # store.set_status's allowlist does not cover this table yet.
-        conn.execute(
-            "UPDATE dues_charges SET status = 'closed', departed_on = ?, amount_cents = ? "
-            "WHERE id = ?",
-            (departed.isoformat(), amount, charge_id),
-        )
-        store.audit(
+        jobs_common.update_status(
             conn,
             actor,
-            "close",
+            "dues_charges",
             "dues_charge",
             charge_id,
+            "closed",
+            "close",
             f"{departed.isoformat()} {days} days {amount} cents",
+            extra={"departed_on": departed.isoformat(), "amount_cents": amount},
         )
     return get_charge(conn, charge_id)
 
@@ -274,24 +258,28 @@ def invoice_charge(
     conn: sqlite3.Connection, actor: str, *, charge_id: int, due_date: str
 ) -> dict[str, object]:
     """Invoice a closed charge once, at its frozen amount, as a draft."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        charge = get_charge(conn, charge_id)
-        if charge["status"] == "invoiced":
-            raise StateError(
-                "dues_charge_already_invoiced",
-                f"dues_charge {charge_id} was already invoiced as invoice {charge['invoice_id']}",
-            )
-        store.require_state(charge, "closed", "dues_charge_not_closed", "dues_charge", charge_id)
+    with jobs_common.invoicing(
+        conn,
+        "dues_charge",
+        charge_id,
+        get_charge,
+        due_date,
+        "closed",
+        "dues_charge_not_closed",
+        already_first=True,
+    ) as charge:
         amount = store.as_int(charge["amount_cents"])
         if amount == 0:
             raise StateError("no_harbour_dues", f"dues charge {charge_id} has a zero amount")
-        invoice = billing.create_invoice(
+        jobs_common.link_invoice(
             conn,
             actor,
-            customer_id=store.as_int(charge["customer_id"]),
-            due_date=due_date,
-            lines=[
+            "dues_charges",
+            "dues_charge",
+            charge_id,
+            store.as_int(charge["customer_id"]),
+            due_date,
+            [
                 (
                     f"Harbour dues {charge['vessel_name']} "
                     f"{charge['arrived_on']} to {charge['departed_on']} "
@@ -301,15 +289,8 @@ def invoice_charge(
                     amount,
                 )
             ],
+            set_status="invoiced",
         )
-        invoice_id = store.as_int(invoice["id"])
-        # The link column is invoice_id, so store.mark_invoiced (which
-        # writes invoiced_invoice_id) does not apply here.
-        conn.execute(
-            "UPDATE dues_charges SET status = 'invoiced', invoice_id = ? WHERE id = ?",
-            (invoice_id, charge_id),
-        )
-        store.audit(conn, actor, "invoice", "dues_charge", charge_id, f"invoice {invoice_id}")
     return get_charge(conn, charge_id)
 
 
@@ -320,7 +301,7 @@ def open_charges(conn: sqlite3.Connection, today: date | None = None) -> list[di
     so closing today would freeze exactly the accrued figure. A
     charge arriving in the future has accrued nothing yet.
     """
-    checked = _require_today(today)
+    checked = jobs_common.require_today(today)
     rows = store.fetch_all(
         conn,
         "SELECT d.*, v.name AS vessel_name, c.name AS customer_name, "
@@ -350,11 +331,9 @@ def dues_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str
     use the frozen amounts. Every class with a rate or a charge is
     reported, zero-filled.
     """
-    checked = _require_today(today)
+    checked = jobs_common.require_today(today)
     open_rows = open_charges(conn, checked)
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM dues_charges GROUP BY status", CHARGE_STATUSES
-    )
+    by_status = jobs_common.status_counts(conn, "dues_charges", CHARGE_STATUSES)
     class_rows = store.fetch_all(
         conn,
         "SELECT vessel_class, COUNT(*) AS charges, "

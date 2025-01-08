@@ -15,11 +15,10 @@ for a replacement booking.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
-from moorwise import billing, store, validate
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import get_customer, get_vessel
+from moorwise import jobs_common, store, validate
+from moorwise.errors import StateError
 
 JOB_KINDS = ("hull_clean", "propeller", "anode", "inspection")
 JOB_STATUSES = ("scheduled", "done", "cancelled")
@@ -35,14 +34,6 @@ _JOB_SELECT = (
     "FROM dive_jobs j JOIN vessels v ON v.id = j.vessel_id "
     "JOIN customers c ON c.id = j.customer_id"
 )
-
-
-def _require_today(today: date | None) -> date:
-    if today is None:
-        return date.today()
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
 
 
 def schedule_job(
@@ -65,16 +56,7 @@ def schedule_job(
     validate.require_non_negative(price_cents, "price_cents")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
-        vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        if store.as_int(vessel["customer_id"]) != customer_id:
-            raise ConflictError(
-                "vessel_customer_mismatch",
-                f"vessel {vessel_id} belongs to customer {vessel['customer_id']}, "
-                f"not customer {customer_id}",
-            )
+        vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)
         store.require_no_clash(
             conn,
             "SELECT id FROM dive_jobs WHERE vessel_id = ? AND kind = ? "
@@ -110,7 +92,7 @@ def schedule_job(
 
 
 def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    return store.fetch_by_id(conn, _JOB_SELECT + " WHERE j.id = ?", job_id, "job_id", "dive_job")
+    return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "dive_job")
 
 
 def list_jobs(
@@ -127,73 +109,69 @@ def list_jobs(
         (kind, "kind", JOB_KINDS),
         (status, "status", JOB_STATUSES),
     )
-    return store.fetch_all(
+    return jobs_common.list_filtered(
         conn,
-        _JOB_SELECT + " WHERE (? = 0 OR j.vessel_id = ?) AND (? = 0 OR j.customer_id = ?) "
-        "AND (? = '' OR j.kind = ?) AND (? = '' OR j.status = ?) "
-        "ORDER BY j.scheduled_on, j.id LIMIT ?",
-        (
-            vessel_id,
-            vessel_id,
-            customer_id,
-            customer_id,
-            kind,
-            kind,
-            status,
-            status,
-            limit,
-        ),
+        _JOB_SELECT,
+        [
+            ("j.vessel_id", vessel_id),
+            ("j.customer_id", customer_id),
+            ("j.kind", kind),
+            ("j.status", status),
+        ],
+        "j.scheduled_on, j.id",
+        limit,
     )
-
-
-def _transition_job(
-    conn: sqlite3.Connection, actor: str, job_id: int, target: str, action: str
-) -> dict[str, object]:
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(
-            job, "scheduled", "invalid_dive_job_transition", "dive_job", job_id, target
-        )
-        # store.set_status's allowlist does not cover this table yet.
-        conn.execute("UPDATE dive_jobs SET status = ? WHERE id = ?", (target, job_id))
-        store.audit(conn, actor, action, "dive_job", job_id)
-    return get_job(conn, job_id)
 
 
 def complete_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Record the dive as done; only then can it be invoiced."""
-    return _transition_job(conn, actor, job_id, "done", "complete")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "dive_jobs",
+        "dive_job",
+        job_id,
+        get_job,
+        "scheduled",
+        "done",
+        "complete",
+    )
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel a scheduled dive; it is never billed and frees the slot."""
-    return _transition_job(conn, actor, job_id, "cancelled", "cancel")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "dive_jobs",
+        "dive_job",
+        job_id,
+        get_job,
+        "scheduled",
+        "cancelled",
+        "cancel",
+    )
 
 
 def invoice_job(
     conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
 ) -> dict[str, object]:
     """Invoice a completed job once, at its booked price, as a draft."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(job, "done", "dive_job_not_done", "dive_job", job_id)
-        # The link column is invoice_id, so store.require_not_invoiced
-        # (which reads invoiced_invoice_id) does not apply here.
-        if job["invoice_id"] is not None:
-            raise StateError(
-                "dive_job_already_invoiced",
-                f"dive_job {job_id} was already invoiced as invoice {job['invoice_id']}",
-            )
+    with jobs_common.invoicing(
+        conn, "dive_job", job_id, get_job, due_date, "done", "dive_job_not_done"
+    ) as job:
         price = store.as_int(job["price_cents"])
         if price == 0:
             raise StateError("no_dive_fee", f"dive job {job_id} has a zero price")
-        invoice = billing.create_invoice(
+        jobs_common.link_invoice(
             conn,
             actor,
-            customer_id=store.as_int(job["customer_id"]),
-            due_date=due_date,
-            lines=[
+            "dive_jobs",
+            "dive_job",
+            job_id,
+            store.as_int(job["customer_id"]),
+            due_date,
+            [
                 (
                     f"Diving {_KIND_LABELS[str(job['kind'])]} "
                     f"{job['vessel_name']} {job['scheduled_on']}",
@@ -202,24 +180,18 @@ def invoice_job(
                 )
             ],
         )
-        invoice_id = store.as_int(invoice["id"])
-        conn.execute("UPDATE dive_jobs SET invoice_id = ? WHERE id = ?", (invoice_id, job_id))
-        store.audit(conn, actor, "invoice", "dive_job", job_id, f"invoice {invoice_id}")
     return get_job(conn, job_id)
 
 
 def overdue_jobs(conn: sqlite3.Connection, today: date | None = None) -> list[dict[str, object]]:
     """Scheduled jobs whose date is strictly before ``today``, oldest first."""
-    checked = _require_today(today)
-    return store.fetch_all(
+    return jobs_common.overdue_records(
         conn,
-        "SELECT j.*, v.name AS vessel_name, c.name AS customer_name, "
-        "CAST(julianday(?) - julianday(j.scheduled_on) AS INTEGER) AS days_overdue "
-        "FROM dive_jobs j JOIN vessels v ON v.id = j.vessel_id "
-        "JOIN customers c ON c.id = j.customer_id "
-        "WHERE j.status = 'scheduled' AND j.scheduled_on < ? "
-        "ORDER BY j.scheduled_on, j.id",
-        (checked.isoformat(), checked.isoformat()),
+        _JOB_SELECT,
+        jobs_common.require_today(today),
+        "j.status = 'scheduled'",
+        "j.scheduled_on",
+        "j.scheduled_on, j.id",
     )
 
 
@@ -231,60 +203,25 @@ def diving_report(conn: sqlite3.Connection, today: date | None = None) -> dict[s
     than as originally quoted; uninvoiced figures use booked prices.
     Every kind is reported, zero-filled, even with no jobs at all.
     """
-    checked = _require_today(today)
-    jobs_by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM dive_jobs GROUP BY status", JOB_STATUSES
+    checked = jobs_common.require_today(today)
+    jobs_by_status = jobs_common.status_counts(conn, "dive_jobs", JOB_STATUSES)
+    by_kind = jobs_common.kind_breakdown(conn, "dive_jobs", JOB_KINDS, "j.price_cents")
+    totals = jobs_common.breakdown_totals(
+        by_kind,
+        (
+            "invoiced_jobs",
+            "invoiced_revenue_cents",
+            "uninvoiced_done_jobs",
+            "uninvoiced_done_cents",
+        ),
     )
-    kind_rows = store.fetch_all(
-        conn,
-        "SELECT j.kind AS kind, COUNT(*) AS jobs, "
-        "SUM(j.status = 'done') AS done_jobs, "
-        "SUM(j.invoice_id IS NOT NULL) AS invoiced_jobs, "
-        "COALESCE(SUM(CASE WHEN j.status = 'done' AND j.invoice_id IS NULL "
-        "THEN 1 ELSE 0 END), 0) AS uninvoiced_done_jobs, "
-        "COALESCE(SUM(CASE WHEN j.status = 'done' AND j.invoice_id IS NULL "
-        "THEN j.price_cents ELSE 0 END), 0) AS uninvoiced_done_cents, "
-        "COALESCE((SELECT SUM(il.quantity * il.unit_cents) FROM invoice_lines il "
-        "JOIN dive_jobs j2 ON j2.invoice_id = il.invoice_id "
-        "WHERE j2.kind = j.kind), 0) AS invoiced_revenue_cents "
-        "FROM dive_jobs j GROUP BY j.kind",
-    )
-    by_kind: dict[str, dict[str, int]] = {
-        kind: {
-            "jobs": 0,
-            "done_jobs": 0,
-            "invoiced_jobs": 0,
-            "invoiced_revenue_cents": 0,
-            "uninvoiced_done_jobs": 0,
-            "uninvoiced_done_cents": 0,
-        }
-        for kind in JOB_KINDS
-    }
-    for row in kind_rows:
-        by_kind[str(row["kind"])] = {
-            field: store.as_int(row[field])
-            for field in (
-                "jobs",
-                "done_jobs",
-                "invoiced_jobs",
-                "invoiced_revenue_cents",
-                "uninvoiced_done_jobs",
-                "uninvoiced_done_cents",
-            )
-        }
     return {
         "jobs_by_status": jobs_by_status,
         "jobs_by_kind": {kind: by_kind[kind]["jobs"] for kind in JOB_KINDS},
         "by_kind": by_kind,
-        "overdue_jobs": store.fetch_count(
-            conn,
-            "SELECT COUNT(*) FROM dive_jobs " "WHERE status = 'scheduled' AND scheduled_on < ?",
-            (checked.isoformat(),),
-        ),
-        "invoiced_jobs": sum(entry["invoiced_jobs"] for entry in by_kind.values()),
-        "invoiced_revenue_cents": sum(
-            entry["invoiced_revenue_cents"] for entry in by_kind.values()
-        ),
-        "uninvoiced_done_jobs": sum(entry["uninvoiced_done_jobs"] for entry in by_kind.values()),
-        "uninvoiced_done_cents": sum(entry["uninvoiced_done_cents"] for entry in by_kind.values()),
+        "overdue_jobs": jobs_common.overdue_count(conn, "dive_jobs", checked),
+        "invoiced_jobs": totals["invoiced_jobs"],
+        "invoiced_revenue_cents": totals["invoiced_revenue_cents"],
+        "uninvoiced_done_jobs": totals["uninvoiced_done_jobs"],
+        "uninvoiced_done_cents": totals["uninvoiced_done_cents"],
     }

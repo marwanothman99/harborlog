@@ -18,12 +18,10 @@ at zero.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
-from moorwise import store, validate
-from moorwise.billing import create_invoice
+from moorwise import jobs_common, store, validate
 from moorwise.errors import StateError, ValidationError
-from moorwise.registry import get_customer, get_vessel
 
 TOW_STATUSES = ("booked", "in_tow", "delivered", "cancelled")
 
@@ -38,14 +36,6 @@ _SELECT = (
 def _with_quote(job: dict[str, object]) -> dict[str, object]:
     job["quote_cents"] = store.as_int(job["distance_km"]) * store.as_int(job["rate_cents_per_km"])
     return job
-
-
-def _require_today(today: date | None) -> date:
-    if today is None:
-        return date.today()
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
 
 
 def book_job(
@@ -74,16 +64,9 @@ def book_job(
     validate.require_non_negative(rate_cents_per_km, "rate_cents_per_km")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
-        if store.as_int(vessel["customer_id"]) != customer_id:
-            raise StateError(
-                "vessel_customer_mismatch",
-                f"vessel {vessel_id} belongs to customer "
-                f"{vessel['customer_id']}, not customer {customer_id}",
-            )
+        vessel = jobs_common.require_owned_vessel(
+            conn, vessel_id, customer_id, customer_first=True, mismatch_error=StateError
+        )
         # One tow a day per tug and per vessel: the clash probes run
         # inside the write transaction so two bookings racing for the
         # same tug cannot both slip through.
@@ -136,7 +119,7 @@ def book_job(
 
 
 def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    found = store.fetch_by_id(conn, _SELECT + " WHERE t.id = ?", job_id, "job_id", "tow_job")
+    found = jobs_common.get_record(conn, _SELECT, job_id, "job_id", "tow_job", alias="t")
     return _with_quote(found)
 
 
@@ -189,52 +172,55 @@ def job_quote(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
     }
 
 
-def _transition(
-    conn: sqlite3.Connection,
-    actor: str,
-    job_id: int,
-    *,
-    allowed: str,
-    target: str,
-    action: str,
-) -> dict[str, object]:
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(
-            job,
-            allowed,
-            "invalid_tow_transition",
-            "tow_job",
-            job_id,
-            target,
-        )
-        # tow_jobs is not in store.set_status's allowlist, so the status
-        # write is manual here and audited in the same transaction.
-        conn.execute("UPDATE tow_jobs SET status = ? WHERE id = ?", (target, job_id))
-        store.audit(conn, actor, action, "tow_job", job_id, target)
-    return get_job(conn, job_id)
-
-
 def start_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Take a booked tow under way."""
-    return _transition(conn, actor, job_id, allowed="booked", target="in_tow", action="start")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "tow_jobs",
+        "tow_job",
+        job_id,
+        get_job,
+        "booked",
+        "in_tow",
+        "start",
+        code="invalid_tow_transition",
+        detail="in_tow",
+    )
 
 
 def deliver_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Mark an in-tow job delivered; only then can it be invoiced."""
-    return _transition(
+    return jobs_common.transition(
         conn,
         actor,
+        "tow_jobs",
+        "tow_job",
         job_id,
-        allowed="in_tow",
-        target="delivered",
-        action="deliver",
+        get_job,
+        "in_tow",
+        "delivered",
+        "deliver",
+        code="invalid_tow_transition",
+        detail="delivered",
     )
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel a booked tow; a vessel already in tow cannot be cancelled."""
-    return _transition(conn, actor, job_id, allowed="booked", target="cancelled", action="cancel")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "tow_jobs",
+        "tow_job",
+        job_id,
+        get_job,
+        "booked",
+        "cancelled",
+        "cancel",
+        code="invalid_tow_transition",
+        detail="cancelled",
+    )
 
 
 def invoice_job(
@@ -245,26 +231,23 @@ def invoice_job(
     due_date: str,
 ) -> dict[str, object]:
     """Invoice a delivered tow once, at its quoted distance and rate."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(job, "delivered", "tow_job_not_delivered", "tow_job", job_id)
-        if job["invoice_id"] is not None:
-            raise StateError(
-                "tow_job_already_invoiced",
-                f"tow_job {job_id} was already invoiced as invoice {job['invoice_id']}",
-            )
+    with jobs_common.invoicing(
+        conn, "tow_job", job_id, get_job, due_date, "delivered", "tow_job_not_delivered"
+    ) as job:
         if store.as_int(job["quote_cents"]) == 0:
             raise StateError(
                 "no_towage_charge",
                 f"tow_job {job_id} moved at a zero rate; there is nothing to invoice",
             )
-        invoice = create_invoice(
+        invoice = jobs_common.link_invoice(
             conn,
             actor,
-            customer_id=store.as_int(job["customer_id"]),
-            due_date=due_date,
-            lines=[
+            "tow_jobs",
+            "tow_job",
+            job_id,
+            store.as_int(job["customer_id"]),
+            due_date,
+            [
                 (
                     f"Towage by {job['tug_name']}: {job['vessel_name']} "
                     f"({job['vessel_registration']}) "
@@ -274,68 +257,42 @@ def invoice_job(
                     store.as_int(job["rate_cents_per_km"]),
                 )
             ],
-        )
-        invoice_id = store.as_int(invoice["id"])
-        conn.execute(
-            "UPDATE tow_jobs SET invoice_id = ? WHERE id = ?",
-            (invoice_id, job_id),
-        )
-        store.audit(
-            conn,
-            actor,
-            "invoice",
-            "tow_job",
-            job_id,
-            f"invoice {invoice_id} for {job['quote_cents']} cents",
+            audit_detail=lambda invoice_id: f"invoice {invoice_id} for {job['quote_cents']} cents",
         )
     return invoice
 
 
 def overdue_jobs(conn: sqlite3.Connection, today: date | None = None) -> list[dict[str, object]]:
     """Booked tows whose scheduled day has passed, oldest first."""
-    day = _require_today(today)
-    rows = store.fetch_all(
+    rows = jobs_common.overdue_records(
         conn,
-        _SELECT + " WHERE t.status = 'booked' AND t.scheduled_on < ? "
-        "ORDER BY t.scheduled_on, t.id",
-        (day.isoformat(),),
+        _SELECT,
+        jobs_common.require_today(today),
+        "t.status = 'booked'",
+        "t.scheduled_on",
+        "t.scheduled_on, t.id",
     )
-    overdue = []
-    for row in rows:
-        job = _with_quote(row)
-        scheduled = date.fromisoformat(str(job["scheduled_on"]))
-        job["days_overdue"] = (day - scheduled).days
-        overdue.append(job)
-    return overdue
+    return [_with_quote(row) for row in rows]
 
 
 def towage_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Jobs by status, kilometres towed, pipeline quote, invoiced revenue."""
-    counts = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM tow_jobs GROUP BY status",
-        TOW_STATUSES,
+    counts = jobs_common.status_counts(conn, "tow_jobs", TOW_STATUSES)
+    delivered_km = jobs_common.aggregate(
+        conn, "tow_jobs", "COALESCE(SUM(distance_km), 0)", "WHERE status = 'delivered'"
     )
-    delivered_km = store.fetch_count(
+    pipeline_cents = jobs_common.aggregate(
         conn,
-        "SELECT COALESCE(SUM(distance_km), 0) FROM tow_jobs WHERE status = 'delivered'",
-    )
-    pipeline_cents = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(distance_km * rate_cents_per_km), 0) "
-        "FROM tow_jobs WHERE status IN ('booked', 'in_tow')",
+        "tow_jobs",
+        "COALESCE(SUM(distance_km * rate_cents_per_km), 0)",
+        "WHERE status IN ('booked', 'in_tow')",
     )
     # Revenue and kilometres are summed separately: joining jobs to
     # invoice lines would recount a job's kilometres once per line if
     # its invoice ever gained a second line.
-    revenue = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(l.quantity * l.unit_cents), 0) "
-        "FROM tow_jobs t JOIN invoice_lines l ON l.invoice_id = t.invoice_id",
-    )
-    invoiced_km = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(distance_km), 0) FROM tow_jobs WHERE invoice_id IS NOT NULL",
+    revenue = jobs_common.invoiced_revenue(conn, "tow_jobs")
+    invoiced_km = jobs_common.aggregate(
+        conn, "tow_jobs", "COALESCE(SUM(distance_km), 0)", "WHERE invoice_id IS NOT NULL"
     )
     by_tug = store.fetch_all(
         conn,
@@ -351,10 +308,7 @@ def towage_report(conn: sqlite3.Connection) -> dict[str, object]:
         "by_status": counts,
         "delivered_km": delivered_km,
         "pipeline_quote_cents": pipeline_cents,
-        "invoiced_jobs": store.fetch_count(
-            conn,
-            "SELECT COUNT(*) FROM tow_jobs WHERE invoice_id IS NOT NULL",
-        ),
+        "invoiced_jobs": jobs_common.invoiced_count(conn, "tow_jobs"),
         "invoiced_revenue_cents": revenue,
         "invoiced_km": invoiced_km,
         # Floored whole cents per invoiced kilometre; None until a tow

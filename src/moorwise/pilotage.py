@@ -24,10 +24,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import billing, store, validate
+from moorwise import jobs_common, store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError
-from moorwise.registry import get_customer, get_vessel
 
 JOB_STATUSES = ("booked", "completed", "cancelled")
 JOB_WINDOW = timedelta(hours=2)
@@ -77,16 +76,7 @@ def book_job(
     validate.require_non_negative(fee_cents, "fee_cents")
     scheduled = parse_datetime(scheduled_at, "scheduled_at")
     with store.write_transaction(conn):
-        vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        if store.as_int(vessel["customer_id"]) != customer_id:
-            raise ConflictError(
-                "vessel_customer_mismatch",
-                f"vessel {vessel_id} belongs to customer {vessel['customer_id']}, "
-                f"not customer {customer_id}",
-            )
+        vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)
         # Re-read the pilot's booked jobs inside the write lock so two
         # schedulers cannot both pass the overlap check.
         for row in store.fetch_all(
@@ -133,7 +123,7 @@ def book_job(
 
 
 def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    return store.fetch_by_id(conn, _JOB_SELECT + " WHERE j.id = ?", job_id, "job_id", "pilot_job")
+    return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "pilot_job")
 
 
 def list_jobs(
@@ -146,12 +136,12 @@ def list_jobs(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", JOB_STATUSES))
-    jobs = store.fetch_all(
+    jobs = jobs_common.list_filtered(
         conn,
-        _JOB_SELECT + " WHERE (? = 0 OR j.vessel_id = ?) AND (? = 0 OR j.customer_id = ?) "
-        "AND (? = '' OR j.status = ?) "
-        "ORDER BY j.scheduled_at, j.id",
-        (vessel_id, vessel_id, customer_id, customer_id, status, status),
+        _JOB_SELECT,
+        [("j.vessel_id", vessel_id), ("j.customer_id", customer_id), ("j.status", status)],
+        "j.scheduled_at, j.id",
+        None,
     )
     if pilot_name:
         key = _pilot_key(pilot_name)
@@ -159,54 +149,55 @@ def list_jobs(
     return jobs[:limit]
 
 
-def _transition_job(
-    conn: sqlite3.Connection, actor: str, job_id: int, target: str, action: str
-) -> dict[str, object]:
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(
-            job, "booked", "invalid_pilot_job_transition", "pilot_job", job_id, target
-        )
-        # store.set_status's allowlist does not cover this table yet.
-        conn.execute("UPDATE pilot_jobs SET status = ? WHERE id = ?", (target, job_id))
-        store.audit(conn, actor, action, "pilot_job", job_id)
-    return get_job(conn, job_id)
-
-
 def complete_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Record the movement as done; only then can it be invoiced."""
-    return _transition_job(conn, actor, job_id, "completed", "complete")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "pilot_jobs",
+        "pilot_job",
+        job_id,
+        get_job,
+        "booked",
+        "completed",
+        "complete",
+    )
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel a booked job; it is never billed and frees the pilot."""
-    return _transition_job(conn, actor, job_id, "cancelled", "cancel")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "pilot_jobs",
+        "pilot_job",
+        job_id,
+        get_job,
+        "booked",
+        "cancelled",
+        "cancel",
+    )
 
 
 def invoice_job(
     conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
 ) -> dict[str, object]:
     """Invoice a completed job once, at its booked fee, as a draft."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(job, "completed", "pilot_job_not_completed", "pilot_job", job_id)
-        # The link column is invoice_id, so store.require_not_invoiced
-        # (which reads invoiced_invoice_id) does not apply here.
-        if job["invoice_id"] is not None:
-            raise StateError(
-                "pilot_job_already_invoiced",
-                f"pilot_job {job_id} was already invoiced as invoice {job['invoice_id']}",
-            )
+    with jobs_common.invoicing(
+        conn, "pilot_job", job_id, get_job, due_date, "completed", "pilot_job_not_completed"
+    ) as job:
         fee = store.as_int(job["fee_cents"])
         if fee == 0:
             raise StateError("no_pilotage_fee", f"pilot job {job_id} has a zero fee")
-        invoice = billing.create_invoice(
+        jobs_common.link_invoice(
             conn,
             actor,
-            customer_id=store.as_int(job["customer_id"]),
-            due_date=due_date,
-            lines=[
+            "pilot_jobs",
+            "pilot_job",
+            job_id,
+            store.as_int(job["customer_id"]),
+            due_date,
+            [
                 (
                     f"Pilotage {job['vessel_name']} {job['from_location']} "
                     f"to {job['to_location']} {job['scheduled_at']}",
@@ -215,9 +206,6 @@ def invoice_job(
                 )
             ],
         )
-        invoice_id = store.as_int(invoice["id"])
-        conn.execute("UPDATE pilot_jobs SET invoice_id = ? WHERE id = ?", (invoice_id, job_id))
-        store.audit(conn, actor, "invoice", "pilot_job", job_id, f"invoice {invoice_id}")
     return get_job(conn, job_id)
 
 
@@ -231,9 +219,7 @@ def pilotage_report(conn: sqlite3.Connection) -> dict[str, object]:
     variants of one pilot report as a single entry under the first
     spelling recorded.
     """
-    jobs_by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM pilot_jobs GROUP BY status", JOB_STATUSES
-    )
+    jobs_by_status = jobs_common.status_counts(conn, "pilot_jobs", JOB_STATUSES)
     pilot_rows = store.fetch_all(
         conn,
         "SELECT j.pilot_name AS pilot_name, COUNT(*) AS jobs, "
@@ -269,15 +255,24 @@ def pilotage_report(conn: sqlite3.Connection) -> dict[str, object]:
         entry = by_pilot.setdefault(display_names[key], dict.fromkeys(fields, 0))
         for field in fields:
             entry[field] += store.as_int(row[field])
+    totals = jobs_common.breakdown_totals(
+        by_pilot,
+        (
+            "booked_jobs",
+            "booked_fee_cents",
+            "invoiced_jobs",
+            "invoiced_revenue_cents",
+            "uninvoiced_completed_jobs",
+            "uninvoiced_completed_cents",
+        ),
+    )
     return {
         "jobs_by_status": jobs_by_status,
         "by_pilot": by_pilot,
-        "booked_jobs": sum(entry["booked_jobs"] for entry in by_pilot.values()),
-        "booked_fee_cents": sum(entry["booked_fee_cents"] for entry in by_pilot.values()),
-        "invoiced_jobs": sum(entry["invoiced_jobs"] for entry in by_pilot.values()),
-        "invoiced_revenue_cents": sum(
-            entry["invoiced_revenue_cents"] for entry in by_pilot.values()
-        ),
+        "booked_jobs": totals["booked_jobs"],
+        "booked_fee_cents": totals["booked_fee_cents"],
+        "invoiced_jobs": totals["invoiced_jobs"],
+        "invoiced_revenue_cents": totals["invoiced_revenue_cents"],
         "uninvoiced_completed_jobs": sum(
             entry["uninvoiced_completed_jobs"] for entry in by_pilot.values()
         ),

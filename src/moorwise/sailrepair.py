@@ -12,11 +12,10 @@ waiting for collection is the customer's delay, not the loft's.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
-from moorwise import billing, store, validate
+from moorwise import jobs_common, store, validate
 from moorwise.errors import StateError, ValidationError
-from moorwise.registry import get_customer, get_vessel
 
 SAIL_TYPES = ("mainsail", "genoa", "jib", "spinnaker", "mizzen", "staysail", "other")
 JOB_STATUSES = ("received", "in_progress", "ready", "collected", "cancelled")
@@ -26,18 +25,6 @@ _JOB_SELECT = (
     "FROM sail_jobs j JOIN customers c ON c.id = j.customer_id "
     "LEFT JOIN vessels v ON v.id = j.vessel_id"
 )
-
-
-def _require_cents(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return validate.require_non_negative(value, field)
-
-
-def _require_today(today: date) -> date:
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
 
 
 def create_job(
@@ -72,17 +59,9 @@ def create_job(
             "promised_before_received",
             f"promised_on {promised.isoformat()} is before received_on {received.isoformat()}",
         )
-    _require_cents(quote_cents, "quote_cents")
+    jobs_common.require_cents(quote_cents, "quote_cents")
     with store.write_transaction(conn):
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        if vessel_id:
-            vessel = get_vessel(conn, vessel_id)
-            if store.as_int(vessel["customer_id"]) != customer_id:
-                raise StateError(
-                    "vessel_not_owned_by_customer",
-                    f"vessel {vessel_id} does not belong to customer {customer_id}",
-                )
+        jobs_common.require_customer_and_optional_vessel(conn, customer_id, vessel_id)
         job_id = store.insert_row(
             conn,
             "INSERT INTO sail_jobs (customer_id, vessel_id, sail_type, description, "
@@ -111,7 +90,7 @@ def create_job(
 
 
 def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    return store.fetch_by_id(conn, _JOB_SELECT + " WHERE j.id = ?", job_id, "job_id", "sail_job")
+    return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "sail_job")
 
 
 def list_jobs(
@@ -122,43 +101,26 @@ def list_jobs(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", JOB_STATUSES))
-    return store.fetch_all(
+    return jobs_common.list_filtered(
         conn,
-        _JOB_SELECT + " WHERE (? = 0 OR j.customer_id = ?) AND (? = '' OR j.status = ?) "
-        "ORDER BY j.received_on, j.id LIMIT ?",
-        (customer_id, customer_id, status, status, limit),
+        _JOB_SELECT,
+        [("j.customer_id", customer_id), ("j.status", status)],
+        "j.received_on, j.id",
+        limit,
     )
 
 
-def _transition(
-    conn: sqlite3.Connection,
-    actor: str,
-    job_id: int,
-    *,
-    allowed: tuple[str, ...],
-    target: str,
-    action: str,
-    final_cents: int | None = None,
-) -> dict[str, object]:
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(job, allowed, "invalid_sail_job_transition", "sail_job", job_id, target)
-        if final_cents is None:
-            conn.execute("UPDATE sail_jobs SET status = ? WHERE id = ?", (target, job_id))
-            detail = ""
-        else:
-            conn.execute(
-                "UPDATE sail_jobs SET status = ?, final_cents = ? WHERE id = ?",
-                (target, final_cents, job_id),
-            )
-            detail = f"final {final_cents} cents (quote {job['quote_cents']} cents)"
-        store.audit(conn, actor, action, "sail_job", job_id, detail)
-    return get_job(conn, job_id)
-
-
 def start_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    return _transition(
-        conn, actor, job_id, allowed=("received",), target="in_progress", action="start"
+    return jobs_common.transition(
+        conn,
+        actor,
+        "sail_jobs",
+        "sail_job",
+        job_id,
+        get_job,
+        ("received",),
+        "in_progress",
+        "start",
     )
 
 
@@ -166,33 +128,48 @@ def complete_job(
     conn: sqlite3.Connection, actor: str, job_id: int, *, final_cents: int
 ) -> dict[str, object]:
     """Mark a job ready, fixing the final price charged for the work."""
-    _require_cents(final_cents, "final_cents")
-    return _transition(
+    jobs_common.require_cents(final_cents, "final_cents")
+    return jobs_common.transition(
         conn,
         actor,
+        "sail_jobs",
+        "sail_job",
         job_id,
-        allowed=("in_progress",),
-        target="ready",
-        action="ready",
-        final_cents=final_cents,
+        get_job,
+        ("in_progress",),
+        "ready",
+        "ready",
+        detail=lambda job: f"final {final_cents} cents (quote {job['quote_cents']} cents)",
+        extra={"final_cents": final_cents},
     )
 
 
 def collect_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    return _transition(
-        conn, actor, job_id, allowed=("ready",), target="collected", action="collect"
+    return jobs_common.transition(
+        conn,
+        actor,
+        "sail_jobs",
+        "sail_job",
+        job_id,
+        get_job,
+        ("ready",),
+        "collected",
+        "collect",
     )
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel before the work is done; a ready sail must be collected."""
-    return _transition(
+    return jobs_common.transition(
         conn,
         actor,
+        "sail_jobs",
+        "sail_job",
         job_id,
-        allowed=("received", "in_progress"),
-        target="cancelled",
-        action="cancel",
+        get_job,
+        ("received", "in_progress"),
+        "cancelled",
+        "cancel",
     )
 
 
@@ -200,47 +177,42 @@ def invoice_job(
     conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
 ) -> dict[str, object]:
     """Invoice a ready or collected job once, at its final price."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(job, ("ready", "collected"), "sail_job_not_ready", "sail_job", job_id)
-        if job["invoice_id"] is not None:
-            raise StateError(
-                "sail_job_already_invoiced",
-                f"sail job {job_id} was already invoiced as invoice {job['invoice_id']}",
-            )
+    with jobs_common.invoicing(
+        conn,
+        "sail_job",
+        job_id,
+        get_job,
+        due_date,
+        ("ready", "collected"),
+        "sail_job_not_ready",
+        label="sail job",
+    ) as job:
         final = store.as_int(job["final_cents"])
         if final == 0:
             raise StateError("no_sail_repair_fee", f"sail job {job_id} has a zero final price")
         vessel = f" {job['vessel_name']}" if job["vessel_name"] else ""
-        invoice = billing.create_invoice(
+        jobs_common.link_invoice(
             conn,
             actor,
-            customer_id=store.as_int(job["customer_id"]),
-            due_date=due_date,
-            lines=[
-                (f"Sail repair {job['sail_type']}{vessel} received {job['received_on']}", 1, final)
-            ],
+            "sail_jobs",
+            "sail_job",
+            job_id,
+            store.as_int(job["customer_id"]),
+            due_date,
+            [(f"Sail repair {job['sail_type']}{vessel} received {job['received_on']}", 1, final)],
         )
-        invoice_id = store.as_int(invoice["id"])
-        conn.execute("UPDATE sail_jobs SET invoice_id = ? WHERE id = ?", (invoice_id, job_id))
-        store.audit(conn, actor, "invoice", "sail_job", job_id, f"invoice {invoice_id}")
     return get_job(conn, job_id)
 
 
 def overdue_jobs(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Bench jobs promised strictly before ``today``, oldest promise first."""
-    checked = _require_today(today)
-    return store.fetch_all(
+    return jobs_common.overdue_records(
         conn,
-        "SELECT j.*, c.name AS customer_name, v.name AS vessel_name, "
-        "CAST(julianday(?) - julianday(j.promised_on) AS INTEGER) AS days_overdue "
-        "FROM sail_jobs j JOIN customers c ON c.id = j.customer_id "
-        "LEFT JOIN vessels v ON v.id = j.vessel_id "
-        "WHERE j.status IN ('received', 'in_progress') "
-        "AND j.promised_on IS NOT NULL AND j.promised_on < ? "
-        "ORDER BY j.promised_on, j.id",
-        (checked.isoformat(), checked.isoformat()),
+        _JOB_SELECT,
+        jobs_common.require_today(today),
+        "j.status IN ('received', 'in_progress') AND j.promised_on IS NOT NULL",
+        "j.promised_on",
+        "j.promised_on, j.id",
     )
 
 
@@ -252,34 +224,30 @@ def sail_repair_report(conn: sqlite3.Connection, today: date) -> dict[str, objec
     work cannot quietly sit unbilled. Invoiced revenue is summed from
     the invoice lines jobs link to, as billed rather than as quoted.
     """
-    checked = _require_today(today)
-    counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM sail_jobs GROUP BY status", JOB_STATUSES
-    )
-    uninvoiced = "FROM sail_jobs WHERE status IN ('ready', 'collected') AND invoice_id IS NULL"
+    checked = jobs_common.require_today(today)
+    counts = jobs_common.status_counts(conn, "sail_jobs", JOB_STATUSES)
+    uninvoiced_where = "WHERE status IN ('ready', 'collected') AND invoice_id IS NULL"
     return {
         "jobs_by_status": counts,
-        "overdue_jobs": store.fetch_count(
+        "overdue_jobs": jobs_common.overdue_count(
             conn,
-            "SELECT COUNT(*) FROM sail_jobs WHERE status IN ('received', 'in_progress') "
-            "AND promised_on IS NOT NULL AND promised_on < ?",
-            (checked.isoformat(),),
+            "sail_jobs",
+            checked,
+            status_clause="status IN ('received', 'in_progress') AND promised_on IS NOT NULL",
+            date_column="promised_on",
         ),
-        "open_quote_cents": store.fetch_count(
+        "open_quote_cents": jobs_common.aggregate(
             conn,
-            "SELECT COALESCE(SUM(quote_cents), 0) FROM sail_jobs "
+            "sail_jobs",
+            "COALESCE(SUM(quote_cents), 0)",
             "WHERE status IN ('received', 'in_progress')",
         ),
-        "uninvoiced_ready_jobs": store.fetch_count(conn, "SELECT COUNT(*) " + uninvoiced),
-        "uninvoiced_ready_cents": store.fetch_count(
-            conn, "SELECT COALESCE(SUM(final_cents), 0) " + uninvoiced
+        "uninvoiced_ready_jobs": jobs_common.aggregate(
+            conn, "sail_jobs", "COUNT(*)", uninvoiced_where
         ),
-        "invoiced_jobs": store.fetch_count(
-            conn, "SELECT COUNT(*) FROM sail_jobs WHERE invoice_id IS NOT NULL"
+        "uninvoiced_ready_cents": jobs_common.aggregate(
+            conn, "sail_jobs", "COALESCE(SUM(final_cents), 0)", uninvoiced_where
         ),
-        "invoiced_revenue_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(il.quantity * il.unit_cents), 0) "
-            "FROM sail_jobs j JOIN invoice_lines il ON il.invoice_id = j.invoice_id",
-        ),
+        "invoiced_jobs": jobs_common.invoiced_count(conn, "sail_jobs"),
+        "invoiced_revenue_cents": jobs_common.invoiced_revenue(conn, "sail_jobs"),
     }
