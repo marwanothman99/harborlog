@@ -14,21 +14,28 @@ from the physical return (damage is often assessed later): the amount
 handed back may be recorded at return time or afterwards, never more than
 the deposit taken, and whatever is kept is reported as forfeited. A rental
 still ``out`` after its end date is overdue; on the end date itself it is
-due back that day, not yet overdue.
-"""
+due back that day, not yet overdue."""
 
 from __future__ import annotations
 
 import sqlite3
 from datetime import date
 
-from moorwise import store, validate
+from moorwise import hire_common, store, validate
 from moorwise.billing import create_invoice
 from moorwise.errors import ConflictError, StateError
-from moorwise.registry import get_customer
 
 EQUIPMENT_STATUSES = ("available", "maintenance", "retired")
-RENTAL_STATUSES = ("booked", "out", "returned", "cancelled")
+RENTAL_STATUSES = hire_common.BOOKED_HIRE_STATUSES
+_SPEC = hire_common.FleetSpec(
+    "equipment", "equipment", "equipment_rentals", "equipment_rental", "equipment_id"
+)
+_RENTAL_SELECT = (
+    "SELECT r.*, e.code AS equipment_code, e.name AS equipment_name, "
+    "c.name AS customer_name FROM equipment_rentals r "
+    "JOIN equipment e ON e.id = r.equipment_id "
+    "JOIN customers c ON c.id = r.customer_id "
+)
 
 
 def create_equipment(
@@ -46,55 +53,30 @@ def create_equipment(
     clean_kind = validate.require_text(kind, "kind", max_length=64)
     validate.require_non_negative(daily_cents, "daily_cents")
     validate.require_non_negative(deposit_cents, "deposit_cents")
-    with store.write_transaction(conn):
-        # store.require_unique's allowlist does not cover this table yet.
-        clash = store.fetch_first(conn, "SELECT id FROM equipment WHERE code = ?", (clean_code,))
-        if clash is not None:
-            raise ConflictError(
-                "duplicate_equipment_code",
-                f"code {clean_code} already exists in equipment",
-            )
-        equipment_id = store.insert_row(
-            conn,
-            "INSERT INTO equipment (code, name, kind, daily_cents, "
-            "deposit_cents, status, created_at) "
-            "VALUES (?, ?, ?, ?, ?, 'available', ?)",
-            (
-                clean_code,
-                clean_name,
-                clean_kind,
-                daily_cents,
-                deposit_cents,
-                store.utc_now(),
-            ),
-        )
-        store.audit(conn, actor, "create", "equipment", equipment_id, clean_code)
+    equipment_id = hire_common.create_item(
+        conn,
+        actor,
+        _SPEC,
+        code=clean_code,
+        columns=("name", "kind", "daily_cents", "deposit_cents"),
+        values=(clean_name, clean_kind, daily_cents, deposit_cents),
+        audit_detail=clean_code,
+    )
     return get_equipment(conn, equipment_id)
 
 
 def get_equipment(conn: sqlite3.Connection, equipment_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM equipment WHERE id = ?",
-        equipment_id,
-        "equipment_id",
-        "equipment",
-    )
+    return hire_common.get_item(conn, _SPEC, equipment_id, "equipment_id")
 
 
 def list_equipment(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    kind: str = "",
-    limit: int = 500,
+    conn: sqlite3.Connection, *, status: str = "", kind: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", EQUIPMENT_STATUSES))
-    return store.fetch_all(
+    return hire_common.list_items(
         conn,
-        "SELECT * FROM equipment WHERE (? = '' OR status = ?) "
-        "AND (? = '' OR kind = ?) ORDER BY code LIMIT ?",
-        (status, status, kind, kind, limit),
+        _SPEC,
+        limit=limit,
+        filters=(("status", status, EQUIPMENT_STATUSES), ("kind", kind, None)),
     )
 
 
@@ -105,29 +87,29 @@ def set_equipment_status(
     status: str,
     today: date | None = None,
 ) -> dict[str, object]:
-    """Move equipment in/out of service, guarding live rentals.
+    """Move equipment in/out of service, guarding live rentals."""
 
-    Taking equipment out of service (maintenance/retired) is refused while
-    a booked or out rental still runs past today; a rental ending today
-    does not block, matching the half-open window.
-    """
-    validate.require_choice(status, "status", EQUIPMENT_STATUSES)
-    with store.write_transaction(conn):
-        get_equipment(conn, equipment_id)
+    def guard(conn: sqlite3.Connection, _equipment: dict[str, object]) -> None:
         if status != "available":
-            active = store.fetch_count(
+            hire_common.require_no_active(
                 conn,
                 "SELECT COUNT(*) FROM equipment_rentals WHERE equipment_id = ? "
                 "AND status IN ('booked', 'out') AND ends_on > ?",
                 (equipment_id, (today or date.today()).isoformat()),
+                "equipment_has_active_rentals",
+                f"equipment {equipment_id} has {{active}} current/future rental(s)",
             )
-            if active:
-                raise StateError(
-                    "equipment_has_active_rentals",
-                    f"equipment {equipment_id} has {active} current/future rental(s)",
-                )
-        conn.execute("UPDATE equipment SET status = ? WHERE id = ?", (status, equipment_id))
-        store.audit(conn, actor, "status", "equipment", equipment_id, status)
+
+    hire_common.set_manual_status(
+        conn,
+        actor,
+        _SPEC,
+        equipment_id,
+        "equipment_id",
+        status,
+        choices=EQUIPMENT_STATUSES,
+        guard=guard,
+    )
     return get_equipment(conn, equipment_id)
 
 
@@ -145,22 +127,21 @@ def book_rental(
     validate.require_interval(start, end, start_field="starts_on")
     with store.write_transaction(conn):
         equipment = get_equipment(conn, equipment_id)
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        hire_common.require_active_customer(conn, customer_id)
         store.require_state(
-            equipment,
-            "available",
-            "equipment_not_available",
-            "equipment",
-            equipment["code"],
+            equipment, "available", "equipment_not_available", "equipment", equipment["code"]
         )
-        store.require_no_clash(
+        hire_common.book_window(
             conn,
-            "SELECT id FROM equipment_rentals WHERE equipment_id = ? "
-            "AND status IN ('booked', 'out') AND starts_on < ? AND ? < ends_on",
-            (equipment_id, end.isoformat(), start.isoformat()),
-            "equipment_occupied",
-            f"equipment {equipment['code']} is already rented in that window " "by rental {clash}",
+            _SPEC,
+            item_id=equipment_id,
+            start=start,
+            end=end,
+            code="equipment_occupied",
+            message=(
+                f"equipment {equipment['code']} is already rented in that window "
+                "by rental {clash}"
+            ),
         )
         rental_id = store.insert_row(
             conn,
@@ -191,19 +172,9 @@ def book_rental(
 
 def get_rental(conn: sqlite3.Connection, rental_id: int) -> dict[str, object]:
     rental = store.fetch_by_id(
-        conn,
-        "SELECT r.*, e.code AS equipment_code, e.name AS equipment_name, "
-        "c.name AS customer_name FROM equipment_rentals r "
-        "JOIN equipment e ON e.id = r.equipment_id "
-        "JOIN customers c ON c.id = r.customer_id WHERE r.id = ?",
-        rental_id,
-        "rental_id",
-        "rental",
+        conn, _RENTAL_SELECT + "WHERE r.id = ?", rental_id, "rental_id", "rental"
     )
-    days = (
-        validate.parse_date(str(rental["ends_on"]), "ends_on")
-        - validate.parse_date(str(rental["starts_on"]), "starts_on")
-    ).days
+    days = hire_common.window_days(rental)
     rental["days"] = days
     rental["amount_cents"] = days * store.as_int(rental["daily_cents"])
     deposit = store.as_int(rental["deposit_cents"])
@@ -226,24 +197,17 @@ def list_rentals(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", RENTAL_STATUSES))
-    return store.fetch_all(
+    return hire_common.list_hires(
         conn,
-        "SELECT r.*, e.code AS equipment_code, e.name AS equipment_name, "
-        "c.name AS customer_name FROM equipment_rentals r "
-        "JOIN equipment e ON e.id = r.equipment_id "
-        "JOIN customers c ON c.id = r.customer_id "
-        "WHERE (? = 0 OR r.equipment_id = ?) AND (? = 0 OR r.customer_id = ?) "
-        "AND (? = '' OR r.status = ?) ORDER BY r.starts_on, r.id LIMIT ?",
-        (
-            equipment_id,
-            equipment_id,
-            customer_id,
-            customer_id,
-            status,
-            status,
-            limit,
-        ),
+        _SPEC,
+        _RENTAL_SELECT,
+        alias="r",
+        order_column="starts_on",
+        item_id=equipment_id,
+        customer_id=customer_id,
+        status=status,
+        statuses=RENTAL_STATUSES,
+        limit=limit,
     )
 
 
@@ -253,30 +217,28 @@ def _require_deposit_return(rental: dict[str, object], amount_cents: int) -> Non
     if amount_cents > deposit:
         raise ConflictError(
             "deposit_return_exceeds_deposit",
-            f"cannot return {amount_cents} of a {deposit} deposit " f"on rental {rental['id']}",
+            f"cannot return {amount_cents} of a {deposit} deposit on rental {rental['id']}",
         )
 
 
-def _set_rental_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    rental_id: int,
-    status: str,
-    action: str,
-    detail: str = "",
-) -> None:
-    conn.execute("UPDATE equipment_rentals SET status = ? WHERE id = ?", (status, rental_id))
-    store.audit(conn, actor, action, "equipment_rental", rental_id, detail)
-
-
-def checkout_rental(conn: sqlite3.Connection, actor: str, rental_id: int) -> dict[str, object]:
+def _transition(
+    conn: sqlite3.Connection, actor: str, rental_id: int, allowed: str, target: str, action: str
+) -> dict[str, object]:
     with store.write_transaction(conn):
         current = get_rental(conn, rental_id)
         store.require_state(
-            current, "booked", "invalid_rental_transition", "rental", rental_id, "out"
+            current, allowed, "invalid_rental_transition", "rental", rental_id, target
         )
-        _set_rental_status(conn, actor, rental_id, "out", "checkout")
+        hire_common.set_record_status(conn, actor, _SPEC, rental_id, target, action)
     return get_rental(conn, rental_id)
+
+
+def checkout_rental(conn: sqlite3.Connection, actor: str, rental_id: int) -> dict[str, object]:
+    return _transition(conn, actor, rental_id, "booked", "out", "checkout")
+
+
+def cancel_rental(conn: sqlite3.Connection, actor: str, rental_id: int) -> dict[str, object]:
+    return _transition(conn, actor, rental_id, "booked", "cancelled", "cancel")
 
 
 def return_rental(
@@ -286,59 +248,28 @@ def return_rental(
     *,
     deposit_returned_cents: int | None = None,
 ) -> dict[str, object]:
-    """Record the physical return, optionally settling the deposit too.
-
-    Leaving ``deposit_returned_cents`` unset keeps the deposit outstanding
-    until :func:`return_deposit` records the settlement.
-    """
+    """Record the physical return, optionally settling the deposit too."""
     with store.write_transaction(conn):
         current = get_rental(conn, rental_id)
         store.require_state(
-            current,
-            "out",
-            "invalid_rental_transition",
-            "rental",
-            rental_id,
-            "returned",
+            current, "out", "invalid_rental_transition", "rental", rental_id, "returned"
         )
         detail = ""
         if deposit_returned_cents is not None:
             _require_deposit_return(current, deposit_returned_cents)
             conn.execute(
-                "UPDATE equipment_rentals SET deposit_returned_cents = ? " "WHERE id = ?",
+                "UPDATE equipment_rentals SET deposit_returned_cents = ? WHERE id = ?",
                 (deposit_returned_cents, rental_id),
             )
             detail = f"deposit returned {deposit_returned_cents}"
-        _set_rental_status(conn, actor, rental_id, "returned", "return", detail)
-    return get_rental(conn, rental_id)
-
-
-def cancel_rental(conn: sqlite3.Connection, actor: str, rental_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        current = get_rental(conn, rental_id)
-        store.require_state(
-            current,
-            "booked",
-            "invalid_rental_transition",
-            "rental",
-            rental_id,
-            "cancelled",
-        )
-        _set_rental_status(conn, actor, rental_id, "cancelled", "cancel")
+        hire_common.set_record_status(conn, actor, _SPEC, rental_id, "returned", "return", detail)
     return get_rental(conn, rental_id)
 
 
 def return_deposit(
-    conn: sqlite3.Connection,
-    actor: str,
-    rental_id: int,
-    amount_cents: int,
+    conn: sqlite3.Connection, actor: str, rental_id: int, amount_cents: int
 ) -> dict[str, object]:
-    """Settle a returned rental's deposit, keeping any shortfall.
-
-    The amount handed back may not exceed the deposit taken; the
-    difference is forfeited (damage, cleaning) and reported as such.
-    """
+    """Settle a returned rental's deposit, keeping any shortfall."""
     with store.write_transaction(conn):
         current = get_rental(conn, rental_id)
         store.require_state(current, "returned", "rental_not_returned", "rental", rental_id)
@@ -365,11 +296,7 @@ def return_deposit(
 
 
 def invoice_rental(
-    conn: sqlite3.Connection,
-    actor: str,
-    *,
-    rental_id: int,
-    due_date: str,
+    conn: sqlite3.Connection, actor: str, *, rental_id: int, due_date: str
 ) -> dict[str, object]:
     """Invoice a returned rental once, whole days at the snapshot rate."""
     validate.parse_date(due_date, "due_date")
@@ -379,8 +306,7 @@ def invoice_rental(
         store.require_not_invoiced(rental, "rental_already_invoiced", "rental", rental_id)
         if store.as_int(rental["daily_cents"]) == 0:
             raise StateError(
-                "no_rental_charge",
-                f"rental {rental_id} is free; there is nothing to invoice",
+                "no_rental_charge", f"rental {rental_id} is free; there is nothing to invoice"
             )
         invoice = create_invoice(
             conn,
@@ -389,18 +315,16 @@ def invoice_rental(
             due_date=due_date,
             lines=[
                 (
-                    f"equipment {rental['equipment_code']} "
-                    f"({rental['equipment_name']}) "
+                    f"equipment {rental['equipment_code']} ({rental['equipment_name']}) "
                     f"{rental['starts_on']}..{rental['ends_on']}",
                     store.as_int(rental["days"]),
                     store.as_int(rental["daily_cents"]),
                 )
             ],
         )
-        invoice_id = store.as_int(invoice["id"])
         conn.execute(
             "UPDATE equipment_rentals SET invoiced_invoice_id = ? WHERE id = ?",
-            (invoice_id, rental_id),
+            (store.as_int(invoice["id"]), rental_id),
         )
         store.audit(conn, actor, "invoice", "equipment_rental", rental_id)
     return invoice
@@ -408,47 +332,13 @@ def invoice_rental(
 
 def overdue_rentals(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Rentals still out past their end date, most overdue first."""
-    rows = store.fetch_all(
-        conn,
-        "SELECT r.*, e.code AS equipment_code, e.name AS equipment_name, "
-        "c.name AS customer_name FROM equipment_rentals r "
-        "JOIN equipment e ON e.id = r.equipment_id "
-        "JOIN customers c ON c.id = r.customer_id "
-        "WHERE r.status = 'out' AND r.ends_on < ? ORDER BY r.ends_on, r.id",
-        (today.isoformat(),),
-    )
-    for row in rows:
-        ends = validate.parse_date(str(row["ends_on"]), "ends_on")
-        row["days_overdue"] = (today - ends).days
-    return rows
+    return hire_common.overdue_window_rows(conn, _RENTAL_SELECT, alias="r", today=today)
 
 
 def rentals_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
-    """Fleet and rental counts, utilisation today, deposits, revenue.
-
-    Utilisation is the share of rentable (non-retired) equipment held by a
-    booked or out rental covering today, floored to basis points; it is
-    ``None`` when there is no rentable equipment rather than a fabricated
-    rate. Deposits held counts booked/out rentals plus returned rentals
-    whose deposit is not yet settled.
-    """
-    equipment_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM equipment GROUP BY status",
-        EQUIPMENT_STATUSES,
-    )
-    rentals_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM equipment_rentals GROUP BY status",
-        RENTAL_STATUSES,
-    )
-    rentable = store.fetch_count(conn, "SELECT COUNT(*) FROM equipment WHERE status != 'retired'")
-    in_use = store.fetch_count(
-        conn,
-        "SELECT COUNT(DISTINCT equipment_id) FROM equipment_rentals "
-        "WHERE status IN ('booked', 'out') AND starts_on <= ? AND ? < ends_on",
-        (today.isoformat(), today.isoformat()),
-    )
+    """Fleet and rental counts, utilisation today, deposits, revenue."""
+    rentable = hire_common.rentable_count(conn, _SPEC)
+    in_use = hire_common.in_use_today(conn, _SPEC, today)
     deposits = store.fetch_all(
         conn,
         "SELECT "
@@ -457,8 +347,7 @@ def rentals_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
         "THEN deposit_cents ELSE 0 END), 0) AS held, "
         "COALESCE(SUM(CASE WHEN status = 'returned' "
         "AND deposit_returned_cents IS NOT NULL "
-        "THEN deposit_cents - deposit_returned_cents ELSE 0 END), 0) "
-        "AS forfeited, "
+        "THEN deposit_cents - deposit_returned_cents ELSE 0 END), 0) AS forfeited, "
         "COALESCE(SUM(deposit_returned_cents), 0) AS returned "
         "FROM equipment_rentals",
     )[0]
@@ -471,11 +360,11 @@ def rentals_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     )[0]
     return {
         "as_of": today.isoformat(),
-        "equipment_by_status": equipment_by_status,
-        "rentals_by_status": rentals_by_status,
+        "equipment_by_status": hire_common.status_counts(conn, "equipment", EQUIPMENT_STATUSES),
+        "rentals_by_status": hire_common.status_counts(conn, "equipment_rentals", RENTAL_STATUSES),
         "rentable_equipment": rentable,
         "equipment_in_use_today": in_use,
-        "utilisation_basis_points": (in_use * 10000 // rentable if rentable else None),
+        "utilisation_basis_points": hire_common.utilisation_basis_points(in_use, rentable),
         "overdue_rentals": len(overdue_rentals(conn, today)),
         "deposits_held_cents": store.as_int(deposits["held"]),
         "deposits_forfeited_cents": store.as_int(deposits["forfeited"]),

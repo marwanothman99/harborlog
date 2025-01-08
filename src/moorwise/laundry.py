@@ -12,32 +12,35 @@ Cycles finish two ways: ``complete_due_cycles`` sweeps every running
 cycle whose window has ended, and ``complete_cycle`` records a manual
 finish at any time. Billing is batched per customer: every done,
 uninvoiced cycle goes onto one draft invoice, grouped by machine, and
-is linked to it so no cycle is ever billed twice.
-"""
+is linked to it so no cycle is ever billed twice."""
 
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
-from moorwise import store, validate
+from moorwise import hire_common, store, validate
 from moorwise.billing import create_invoice
-from moorwise.crew import parse_datetime
-from moorwise.errors import ConflictError, StateError
+from moorwise.errors import StateError
 from moorwise.registry import get_customer
 
 MACHINE_KINDS = ("washer", "dryer")
 MACHINE_STATUSES = ("available", "maintenance", "retired")
 CYCLE_STATUSES = ("running", "done", "cancelled")
-_DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
-
-
-def _stamp(moment: datetime) -> str:
-    return moment.strftime(_DATETIME_FORMAT)
-
-
-def _now(now: datetime | None) -> datetime:
-    return now if now is not None else datetime.now(timezone.utc).replace(tzinfo=None)
+_SPEC = hire_common.FleetSpec(
+    "machines",
+    "machine",
+    "laundry_cycles",
+    "laundry_cycle",
+    "machine_id",
+    start_column="started_at",
+)
+_CYCLE_SELECT = (
+    "SELECT cy.*, m.code AS machine_code, m.kind AS machine_kind, "
+    "c.name AS customer_name FROM laundry_cycles cy "
+    "JOIN machines m ON m.id = cy.machine_id "
+    "JOIN customers c ON c.id = cy.customer_id "
+)
 
 
 def create_machine(
@@ -53,51 +56,30 @@ def create_machine(
     validate.require_choice(kind, "kind", MACHINE_KINDS)
     validate.require_non_negative(price_cents, "price_cents")
     validate.require_positive(cycle_minutes, "cycle_minutes")
-    with store.write_transaction(conn):
-        # store.require_unique's allowlist does not cover this table yet.
-        clash = store.fetch_first(conn, "SELECT id FROM machines WHERE code = ?", (clean_code,))
-        if clash is not None:
-            raise ConflictError(
-                "duplicate_machine_code",
-                f"code {clean_code} already exists in machines",
-            )
-        machine_id = store.insert_row(
-            conn,
-            "INSERT INTO machines (code, kind, price_cents, cycle_minutes, "
-            "status, created_at) VALUES (?, ?, ?, ?, 'available', ?)",
-            (clean_code, kind, price_cents, cycle_minutes, store.utc_now()),
-        )
-        store.audit(conn, actor, "create", "machine", machine_id, clean_code)
+    machine_id = hire_common.create_item(
+        conn,
+        actor,
+        _SPEC,
+        code=clean_code,
+        columns=("kind", "price_cents", "cycle_minutes"),
+        values=(kind, price_cents, cycle_minutes),
+        audit_detail=clean_code,
+    )
     return get_machine(conn, machine_id)
 
 
 def get_machine(conn: sqlite3.Connection, machine_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM machines WHERE id = ?",
-        machine_id,
-        "machine_id",
-        "machine",
-    )
+    return hire_common.get_item(conn, _SPEC, machine_id, "machine_id")
 
 
 def list_machines(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    kind: str = "",
-    limit: int = 500,
+    conn: sqlite3.Connection, *, status: str = "", kind: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (status, "status", MACHINE_STATUSES),
-        (kind, "kind", MACHINE_KINDS),
-    )
-    return store.fetch_all(
+    return hire_common.list_items(
         conn,
-        "SELECT * FROM machines WHERE (? = '' OR status = ?) "
-        "AND (? = '' OR kind = ?) ORDER BY code LIMIT ?",
-        (status, status, kind, kind, limit),
+        _SPEC,
+        limit=limit,
+        filters=(("status", status, MACHINE_STATUSES), ("kind", kind, MACHINE_KINDS)),
     )
 
 
@@ -108,29 +90,29 @@ def set_machine_status(
     status: str,
     now: datetime | None = None,
 ) -> dict[str, object]:
-    """Move a machine in/out of service, guarding a cycle still running.
+    """Move a machine in/out of service, guarding a cycle still running."""
 
-    Taking a machine out of service (maintenance/retired) is refused
-    while a running cycle still ends after ``now``; a cycle ending
-    exactly now does not block, matching the half-open window.
-    """
-    validate.require_choice(status, "status", MACHINE_STATUSES)
-    with store.write_transaction(conn):
-        get_machine(conn, machine_id)
+    def guard(conn: sqlite3.Connection, _machine: dict[str, object]) -> None:
         if status != "available":
-            active = store.fetch_count(
+            hire_common.require_no_active(
                 conn,
                 "SELECT COUNT(*) FROM laundry_cycles WHERE machine_id = ? "
                 "AND status = 'running' AND ends_at > ?",
-                (machine_id, _stamp(_now(now))),
+                (machine_id, hire_common.stamp(hire_common.now_minute(now))),
+                "machine_has_running_cycle",
+                f"machine {machine_id} has {{active}} running cycle(s)",
             )
-            if active:
-                raise StateError(
-                    "machine_has_running_cycle",
-                    f"machine {machine_id} has {active} running cycle(s)",
-                )
-        conn.execute("UPDATE machines SET status = ? WHERE id = ?", (status, machine_id))
-        store.audit(conn, actor, "status", "machine", machine_id, status)
+
+    hire_common.set_manual_status(
+        conn,
+        actor,
+        _SPEC,
+        machine_id,
+        "machine_id",
+        status,
+        choices=MACHINE_STATUSES,
+        guard=guard,
+    )
     return get_machine(conn, machine_id)
 
 
@@ -143,28 +125,19 @@ def start_cycle(
     started_at: str = "",
 ) -> dict[str, object]:
     """Start a cycle; ``started_at`` defaults to the current UTC minute."""
-    start = (
-        parse_datetime(started_at, "started_at")
-        if started_at
-        else datetime.now(timezone.utc).replace(tzinfo=None, second=0, microsecond=0)
-    )
+    start = hire_common.moment(started_at, "started_at")
     with store.write_transaction(conn):
         machine = get_machine(conn, machine_id)
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        hire_common.require_active_customer(conn, customer_id)
         store.require_state(
-            machine,
-            "available",
-            "machine_not_available",
-            "machine",
-            machine["code"],
+            machine, "available", "machine_not_available", "machine", machine["code"]
         )
         end = start + timedelta(minutes=store.as_int(machine["cycle_minutes"]))
         store.require_no_clash(
             conn,
             "SELECT id FROM laundry_cycles WHERE machine_id = ? "
             "AND status = 'running' AND started_at < ? AND ? < ends_at",
-            (machine_id, _stamp(end), _stamp(start)),
+            (machine_id, hire_common.stamp(end), hire_common.stamp(start)),
             "machine_occupied",
             f"machine {machine['code']} is already running cycle {{clash}}",
         )
@@ -176,8 +149,8 @@ def start_cycle(
             (
                 machine_id,
                 customer_id,
-                _stamp(start),
-                _stamp(end),
+                hire_common.stamp(start),
+                hire_common.stamp(end),
                 store.as_int(machine["price_cents"]),
                 store.utc_now(),
             ),
@@ -188,26 +161,14 @@ def start_cycle(
             "start",
             "laundry_cycle",
             cycle_id,
-            f"machine {machine['code']} {_stamp(start)}..{_stamp(end)}",
+            f"machine {machine['code']} {hire_common.stamp(start)}..{hire_common.stamp(end)}",
         )
     return get_cycle(conn, cycle_id)
 
 
-_CYCLE_SELECT = (
-    "SELECT cy.*, m.code AS machine_code, m.kind AS machine_kind, "
-    "c.name AS customer_name FROM laundry_cycles cy "
-    "JOIN machines m ON m.id = cy.machine_id "
-    "JOIN customers c ON c.id = cy.customer_id "
-)
-
-
 def get_cycle(conn: sqlite3.Connection, cycle_id: int) -> dict[str, object]:
     return store.fetch_by_id(
-        conn,
-        _CYCLE_SELECT + "WHERE cy.id = ?",
-        cycle_id,
-        "cycle_id",
-        "laundry_cycle",
+        conn, _CYCLE_SELECT + "WHERE cy.id = ?", cycle_id, "cycle_id", "laundry_cycle"
     )
 
 
@@ -219,60 +180,47 @@ def list_cycles(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", CYCLE_STATUSES))
-    return store.fetch_all(
+    return hire_common.list_hires(
         conn,
-        _CYCLE_SELECT + "WHERE (? = 0 OR cy.machine_id = ?) AND (? = 0 OR cy.customer_id = ?) "
-        "AND (? = '' OR cy.status = ?) ORDER BY cy.started_at, cy.id LIMIT ?",
-        (
-            machine_id,
-            machine_id,
-            customer_id,
-            customer_id,
-            status,
-            status,
-            limit,
-        ),
+        _SPEC,
+        _CYCLE_SELECT,
+        alias="cy",
+        order_column="started_at",
+        item_id=machine_id,
+        customer_id=customer_id,
+        status=status,
+        statuses=CYCLE_STATUSES,
+        limit=limit,
     )
 
 
-def _set_cycle_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    cycle_id: int,
-    status: str,
-    action: str,
-    detail: str = "",
-) -> None:
-    conn.execute("UPDATE laundry_cycles SET status = ? WHERE id = ?", (status, cycle_id))
-    store.audit(conn, actor, action, "laundry_cycle", cycle_id, detail)
+def _transition(
+    conn: sqlite3.Connection, actor: str, cycle_id: int, target: str, action: str, detail: str = ""
+) -> dict[str, object]:
+    with store.write_transaction(conn):
+        current = get_cycle(conn, cycle_id)
+        store.require_state(
+            current, "running", "invalid_cycle_transition", "laundry_cycle", cycle_id, target
+        )
+        hire_common.set_record_status(conn, actor, _SPEC, cycle_id, target, action, detail)
+    return get_cycle(conn, cycle_id)
 
 
 def complete_cycle(conn: sqlite3.Connection, actor: str, cycle_id: int) -> dict[str, object]:
     """Record a manual finish; the machine is free from this moment."""
-    with store.write_transaction(conn):
-        current = get_cycle(conn, cycle_id)
-        store.require_state(
-            current,
-            "running",
-            "invalid_cycle_transition",
-            "laundry_cycle",
-            cycle_id,
-            "done",
-        )
-        _set_cycle_status(conn, actor, cycle_id, "done", "complete", "manual")
-    return get_cycle(conn, cycle_id)
+    return _transition(conn, actor, cycle_id, "done", "complete", "manual")
+
+
+def cancel_cycle(conn: sqlite3.Connection, actor: str, cycle_id: int) -> dict[str, object]:
+    """Cancel a running cycle; it frees the machine and is never billed."""
+    return _transition(conn, actor, cycle_id, "cancelled", "cancel")
 
 
 def complete_due_cycles(
     conn: sqlite3.Connection, actor: str, now: datetime | None = None
 ) -> list[dict[str, object]]:
-    """Finish every running cycle whose window has ended, oldest first.
-
-    A cycle ending exactly at ``now`` is due: its half-open window no
-    longer covers the current minute.
-    """
-    stamp = _stamp(_now(now))
+    """Finish every running cycle whose window has ended, oldest first."""
+    stamp = hire_common.stamp(hire_common.now_minute(now))
     with store.write_transaction(conn):
         due = store.fetch_all(
             conn,
@@ -281,40 +229,16 @@ def complete_due_cycles(
             (stamp,),
         )
         for row in due:
-            _set_cycle_status(conn, actor, store.as_int(row["id"]), "done", "complete", "due")
+            hire_common.set_record_status(
+                conn, actor, _SPEC, store.as_int(row["id"]), "done", "complete", "due"
+            )
     return [get_cycle(conn, store.as_int(row["id"])) for row in due]
 
 
-def cancel_cycle(conn: sqlite3.Connection, actor: str, cycle_id: int) -> dict[str, object]:
-    """Cancel a running cycle; it frees the machine and is never billed."""
-    with store.write_transaction(conn):
-        current = get_cycle(conn, cycle_id)
-        store.require_state(
-            current,
-            "running",
-            "invalid_cycle_transition",
-            "laundry_cycle",
-            cycle_id,
-            "cancelled",
-        )
-        _set_cycle_status(conn, actor, cycle_id, "cancelled", "cancel")
-    return get_cycle(conn, cycle_id)
-
-
 def invoice_cycles(
-    conn: sqlite3.Connection,
-    actor: str,
-    *,
-    customer_id: int,
-    due_date: str,
+    conn: sqlite3.Connection, actor: str, *, customer_id: int, due_date: str
 ) -> dict[str, object]:
-    """Bill every done, uninvoiced cycle of one customer on one invoice.
-
-    Lines group cycles by machine at their snapshotted price. Free
-    cycles ride along and are marked invoiced with the rest; a batch
-    worth nothing at all is refused whole rather than raising a zero
-    invoice, and running or cancelled cycles are never billed.
-    """
+    """Bill every done, uninvoiced cycle of one customer on one invoice."""
     validate.parse_date(due_date, "due_date")
     with store.write_transaction(conn):
         get_customer(conn, customer_id)
@@ -370,30 +294,9 @@ def invoice_cycles(
 
 
 def laundry_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:
-    """Fleet counts, utilisation now, unbilled cycles, and revenue.
-
-    Utilisation is the share of rentable (non-retired) machines with a
-    running cycle covering ``now``, floored to basis points; it is
-    ``None`` when there is no rentable machine rather than a fabricated
-    rate.
-    """
-    stamp = _stamp(_now(now))
-    machines_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM machines GROUP BY status",
-        MACHINE_STATUSES,
-    )
-    machines_by_kind = store.grouped_counts(
-        conn,
-        "SELECT kind, COUNT(*) FROM machines GROUP BY kind",
-        MACHINE_KINDS,
-    )
-    cycles_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM laundry_cycles GROUP BY status",
-        CYCLE_STATUSES,
-    )
-    rentable = store.fetch_count(conn, "SELECT COUNT(*) FROM machines WHERE status != 'retired'")
+    """Fleet counts, utilisation now, unbilled cycles, and revenue."""
+    stamp = hire_common.stamp(hire_common.now_minute(now))
+    rentable = hire_common.rentable_count(conn, _SPEC)
     in_use = store.fetch_count(
         conn,
         "SELECT COUNT(DISTINCT machine_id) FROM laundry_cycles "
@@ -417,12 +320,14 @@ def laundry_report(conn: sqlite3.Connection, now: datetime | None = None) -> dic
     )[0]
     return {
         "as_of": stamp,
-        "machines_by_status": machines_by_status,
-        "machines_by_kind": machines_by_kind,
-        "cycles_by_status": cycles_by_status,
+        "machines_by_status": hire_common.status_counts(conn, "machines", MACHINE_STATUSES),
+        "machines_by_kind": store.grouped_counts(
+            conn, "SELECT kind, COUNT(*) FROM machines GROUP BY kind", MACHINE_KINDS
+        ),
+        "cycles_by_status": hire_common.status_counts(conn, "laundry_cycles", CYCLE_STATUSES),
         "rentable_machines": rentable,
         "machines_in_use_now": in_use,
-        "utilisation_basis_points": (in_use * 10000 // rentable if rentable else None),
+        "utilisation_basis_points": hire_common.utilisation_basis_points(in_use, rentable),
         "unbilled_cycles": store.as_int(unbilled["cycles"]),
         "unbilled_cents": store.as_int(unbilled["cents"]),
         "invoiced_cycles": store.as_int(revenue["invoiced"]),

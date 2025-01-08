@@ -12,74 +12,53 @@ pickup moves it to ``hired`` and return moves it back to ``available``;
 ``hired`` is never set by hand. Taking a dinghy out of service
 (maintenance/retired) is refused while a booked or out hire still runs
 past today. A hire still ``out`` after its end date is overdue; on the
-end date itself it is due back that day, not yet overdue.
-"""
+end date itself it is due back that day, not yet overdue."""
 
 from __future__ import annotations
 
 import sqlite3
 from datetime import date
 
-from moorwise import store, validate
-from moorwise.errors import ConflictError, StateError
-from moorwise.registry import get_customer
+from moorwise import hire_common, store, validate
 
-DINGHY_STATUSES = ("available", "hired", "maintenance", "retired")
-# "hired" mirrors a hire on the water; it is never set by hand.
-MANUAL_DINGHY_STATUSES = ("available", "maintenance", "retired")
-HIRE_STATUSES = ("booked", "out", "returned", "cancelled")
+DINGHY_STATUSES = hire_common.FLEET_STATUSES
+MANUAL_DINGHY_STATUSES = hire_common.MANUAL_FLEET_STATUSES
+HIRE_STATUSES = hire_common.BOOKED_HIRE_STATUSES
+_SPEC = hire_common.FleetSpec("dinghies", "dinghy", "dinghy_hires", "dinghy_hire", "dinghy_id")
+_HIRE_SELECT = (
+    "SELECT h.*, d.code AS dinghy_code, c.name AS customer_name "
+    "FROM dinghy_hires h JOIN dinghies d ON d.id = h.dinghy_id "
+    "JOIN customers c ON c.id = h.customer_id "
+)
 
 
 def create_dinghy(
-    conn: sqlite3.Connection,
-    actor: str,
-    *,
-    code: str,
-    seats: int,
-    daily_cents: int,
+    conn: sqlite3.Connection, actor: str, *, code: str, seats: int, daily_cents: int
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     validate.require_positive(seats, "seats")
     validate.require_non_negative(daily_cents, "daily_cents")
-    with store.write_transaction(conn):
-        # store.require_unique's allowlist does not cover this table yet.
-        clash = store.fetch_first(conn, "SELECT id FROM dinghies WHERE code = ?", (clean_code,))
-        if clash is not None:
-            raise ConflictError(
-                "duplicate_dinghy_code",
-                f"code {clean_code} already exists in dinghies",
-            )
-        dinghy_id = store.insert_row(
-            conn,
-            "INSERT INTO dinghies (code, seats, daily_cents, status, created_at) "
-            "VALUES (?, ?, ?, 'available', ?)",
-            (clean_code, seats, daily_cents, store.utc_now()),
-        )
-        store.audit(conn, actor, "create", "dinghy", dinghy_id, clean_code)
+    dinghy_id = hire_common.create_item(
+        conn,
+        actor,
+        _SPEC,
+        code=clean_code,
+        columns=("seats", "daily_cents"),
+        values=(seats, daily_cents),
+        audit_detail=clean_code,
+    )
     return get_dinghy(conn, dinghy_id)
 
 
 def get_dinghy(conn: sqlite3.Connection, dinghy_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM dinghies WHERE id = ?",
-        dinghy_id,
-        "dinghy_id",
-        "dinghy",
-    )
+    return hire_common.get_item(conn, _SPEC, dinghy_id, "dinghy_id")
 
 
 def list_dinghies(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    limit: int = 500,
+    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", DINGHY_STATUSES))
-    return store.fetch_all(
-        conn,
-        "SELECT * FROM dinghies WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?",
-        (status, status, limit),
+    return hire_common.list_items(
+        conn, _SPEC, limit=limit, filters=(("status", status, DINGHY_STATUSES),)
     )
 
 
@@ -90,36 +69,31 @@ def set_dinghy_status(
     status: str,
     today: date | None = None,
 ) -> dict[str, object]:
-    """Move a dinghy in/out of service, guarding live hires.
+    """Move a dinghy in/out of service, guarding live hires."""
 
-    Taking a dinghy out of service (maintenance/retired) is refused while
-    a booked or out hire still runs past today; a hire ending today does
-    not block, matching the half-open window. Any manual change while the
-    dinghy is on the water is refused: return the hire first.
-    """
-    validate.require_choice(status, "status", MANUAL_DINGHY_STATUSES)
-    with store.write_transaction(conn):
-        dinghy = get_dinghy(conn, dinghy_id)
-        if dinghy["status"] == "hired":
-            raise StateError(
-                "dinghy_hired",
-                f"dinghy {dinghy['code']} is out on hire; return it first",
-            )
+    def guard(conn: sqlite3.Connection, dinghy: dict[str, object]) -> None:
         if status != "available":
-            active = store.fetch_count(
+            hire_common.require_no_active(
                 conn,
                 "SELECT COUNT(*) FROM dinghy_hires WHERE dinghy_id = ? "
                 "AND status IN ('booked', 'out') AND ends_on > ?",
                 (dinghy_id, (today or date.today()).isoformat()),
+                "dinghy_has_active_hires",
+                f"dinghy {dinghy['code']} has {{active}} current/future hire(s)",
             )
-            if active:
-                raise StateError(
-                    "dinghy_has_active_hires",
-                    f"dinghy {dinghy['code']} has {active} current/future hire(s)",
-                )
-        # store.set_status's allowlist does not cover this table yet.
-        conn.execute("UPDATE dinghies SET status = ? WHERE id = ?", (status, dinghy_id))
-        store.audit(conn, actor, "status", "dinghy", dinghy_id, status)
+
+    hire_common.set_manual_status(
+        conn,
+        actor,
+        _SPEC,
+        dinghy_id,
+        "dinghy_id",
+        status,
+        out_status="hired",
+        out_code="dinghy_hired",
+        out_message="dinghy {code} is out on hire; return it first",
+        guard=guard,
+    )
     return get_dinghy(conn, dinghy_id)
 
 
@@ -137,28 +111,22 @@ def book_hire(
     validate.require_interval(start, end, start_field="starts_on")
     with store.write_transaction(conn):
         dinghy = get_dinghy(conn, dinghy_id)
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        hire_common.require_active_customer(conn, customer_id)
         # A dinghy out today may still take a future booking; only
-        # maintenance/retired refuse, and the overlap probe below holds
-        # the window itself.
+        # maintenance/retired refuse, and the overlap probe holds the window.
         store.require_state(
-            dinghy,
-            ("available", "hired"),
-            "dinghy_not_available",
-            "dinghy",
-            dinghy["code"],
+            dinghy, ("available", "hired"), "dinghy_not_available", "dinghy", dinghy["code"]
         )
-        store.require_no_clash(
+        hire_common.book_window(
             conn,
-            "SELECT id FROM dinghy_hires WHERE dinghy_id = ? "
-            "AND status IN ('booked', 'out') AND starts_on < ? AND ? < ends_on",
-            (dinghy_id, end.isoformat(), start.isoformat()),
-            "dinghy_occupied",
-            f"dinghy {dinghy['code']} is already hired in that window by hire {{clash}}",
+            _SPEC,
+            item_id=dinghy_id,
+            start=start,
+            end=end,
+            code="dinghy_occupied",
+            message=f"dinghy {dinghy['code']} is already hired in that window by hire {{clash}}",
         )
-        days = (end - start).days
-        charge_cents = days * store.as_int(dinghy["daily_cents"])
+        charge_cents = (end - start).days * store.as_int(dinghy["daily_cents"])
         hire_id = store.insert_row(
             conn,
             "INSERT INTO dinghy_hires (dinghy_id, customer_id, starts_on, "
@@ -186,19 +154,9 @@ def book_hire(
 
 def get_hire(conn: sqlite3.Connection, hire_id: int) -> dict[str, object]:
     hire = store.fetch_by_id(
-        conn,
-        "SELECT h.*, d.code AS dinghy_code, c.name AS customer_name "
-        "FROM dinghy_hires h "
-        "JOIN dinghies d ON d.id = h.dinghy_id "
-        "JOIN customers c ON c.id = h.customer_id WHERE h.id = ?",
-        hire_id,
-        "hire_id",
-        "dinghy_hire",
+        conn, _HIRE_SELECT + "WHERE h.id = ?", hire_id, "hire_id", "dinghy_hire"
     )
-    hire["days"] = (
-        validate.parse_date(str(hire["ends_on"]), "ends_on")
-        - validate.parse_date(str(hire["starts_on"]), "starts_on")
-    ).days
+    hire["days"] = hire_common.window_days(hire)
     return hire
 
 
@@ -210,29 +168,17 @@ def list_hires(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", HIRE_STATUSES))
-    return store.fetch_all(
+    return hire_common.list_hires(
         conn,
-        "SELECT h.*, d.code AS dinghy_code, c.name AS customer_name "
-        "FROM dinghy_hires h "
-        "JOIN dinghies d ON d.id = h.dinghy_id "
-        "JOIN customers c ON c.id = h.customer_id "
-        "WHERE (? = 0 OR h.dinghy_id = ?) AND (? = 0 OR h.customer_id = ?) "
-        "AND (? = '' OR h.status = ?) ORDER BY h.starts_on, h.id LIMIT ?",
-        (dinghy_id, dinghy_id, customer_id, customer_id, status, status, limit),
+        _SPEC,
+        _HIRE_SELECT,
+        order_column="starts_on",
+        item_id=dinghy_id,
+        customer_id=customer_id,
+        status=status,
+        statuses=HIRE_STATUSES,
+        limit=limit,
     )
-
-
-def _set_hire_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    hire_id: int,
-    status: str,
-    action: str,
-) -> None:
-    # store.set_status's allowlist does not cover this table yet.
-    conn.execute("UPDATE dinghy_hires SET status = ? WHERE id = ?", (status, hire_id))
-    store.audit(conn, actor, action, "dinghy_hire", hire_id)
 
 
 def pickup_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
@@ -244,11 +190,7 @@ def pickup_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str,
         )
         dinghy = get_dinghy(conn, store.as_int(current["dinghy_id"]))
         store.require_state(
-            dinghy,
-            ("available", "hired"),
-            "dinghy_not_available",
-            "dinghy",
-            dinghy["code"],
+            dinghy, ("available", "hired"), "dinghy_not_available", "dinghy", dinghy["code"]
         )
         # Windows never overlap, but picking up a future booking while an
         # earlier hire is still on the water would double-let the hull.
@@ -259,7 +201,7 @@ def pickup_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str,
             "dinghy_already_out",
             f"dinghy {dinghy['code']} is already out on hire {{clash}}",
         )
-        _set_hire_status(conn, actor, hire_id, "out", "pickup")
+        hire_common.set_record_status(conn, actor, _SPEC, hire_id, "out", "pickup")
         conn.execute(
             "UPDATE dinghies SET status = 'hired' WHERE id = ?",
             (store.as_int(current["dinghy_id"]),),
@@ -267,85 +209,46 @@ def pickup_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str,
     return get_hire(conn, hire_id)
 
 
-def return_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
-    """Take the dinghy back: out -> returned, dinghy -> available."""
+def _transition(
+    conn: sqlite3.Connection, actor: str, hire_id: int, allowed: str, target: str, action: str
+) -> dict[str, object]:
     with store.write_transaction(conn):
         current = get_hire(conn, hire_id)
         store.require_state(
             current,
-            "out",
+            allowed,
             "invalid_dinghy_hire_transition",
             "dinghy_hire",
             hire_id,
-            "returned",
+            target,
         )
-        _set_hire_status(conn, actor, hire_id, "returned", "return")
-        conn.execute(
-            "UPDATE dinghies SET status = 'available' WHERE id = ?",
-            (store.as_int(current["dinghy_id"]),),
-        )
+        hire_common.set_record_status(conn, actor, _SPEC, hire_id, target, action)
+        if target == "returned":
+            conn.execute(
+                "UPDATE dinghies SET status = 'available' WHERE id = ?",
+                (store.as_int(current["dinghy_id"]),),
+            )
     return get_hire(conn, hire_id)
+
+
+def return_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
+    """Take the dinghy back: out -> returned, dinghy -> available."""
+    return _transition(conn, actor, hire_id, "out", "returned", "return")
 
 
 def cancel_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        current = get_hire(conn, hire_id)
-        store.require_state(
-            current,
-            "booked",
-            "invalid_dinghy_hire_transition",
-            "dinghy_hire",
-            hire_id,
-            "cancelled",
-        )
-        _set_hire_status(conn, actor, hire_id, "cancelled", "cancel")
-    return get_hire(conn, hire_id)
+    return _transition(conn, actor, hire_id, "booked", "cancelled", "cancel")
 
 
 def overdue_hires(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Hires still out past their end date, most overdue first."""
-    rows = store.fetch_all(
-        conn,
-        "SELECT h.*, d.code AS dinghy_code, c.name AS customer_name "
-        "FROM dinghy_hires h "
-        "JOIN dinghies d ON d.id = h.dinghy_id "
-        "JOIN customers c ON c.id = h.customer_id "
-        "WHERE h.status = 'out' AND h.ends_on < ? ORDER BY h.ends_on, h.id",
-        (today.isoformat(),),
-    )
-    for row in rows:
-        ends = validate.parse_date(str(row["ends_on"]), "ends_on")
-        row["days_overdue"] = (today - ends).days
-    return rows
+    return hire_common.overdue_window_rows(conn, _HIRE_SELECT, alias="h", today=today)
 
 
 def dinghies_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
-    """Fleet and hire counts, utilisation today, and charge totals.
-
-    Utilisation is the share of rentable (non-retired) dinghies held by a
-    booked or out hire covering today, floored to basis points; it is
-    ``None`` when there is no rentable dinghy rather than a fabricated
-    rate. Booked charges are snapshotted hire charges not yet earned
-    (booked/out); earned charges are returned hires. Cancelled hires
-    count for neither.
-    """
-    dinghies_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM dinghies GROUP BY status",
-        DINGHY_STATUSES,
-    )
-    hires_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM dinghy_hires GROUP BY status",
-        HIRE_STATUSES,
-    )
-    rentable = store.fetch_count(conn, "SELECT COUNT(*) FROM dinghies WHERE status != 'retired'")
-    in_use = store.fetch_count(
-        conn,
-        "SELECT COUNT(DISTINCT dinghy_id) FROM dinghy_hires "
-        "WHERE status IN ('booked', 'out') AND starts_on <= ? AND ? < ends_on",
-        (today.isoformat(), today.isoformat()),
-    )
+    """Fleet and hire counts, utilisation today, and charge totals."""
+    rentable = hire_common.rentable_count(conn, _SPEC)
+    in_use = hire_common.in_use_today(conn, _SPEC, today)
     charges = store.fetch_all(
         conn,
         "SELECT "
@@ -357,11 +260,11 @@ def dinghies_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     )[0]
     return {
         "as_of": today.isoformat(),
-        "dinghies_by_status": dinghies_by_status,
-        "hires_by_status": hires_by_status,
+        "dinghies_by_status": hire_common.status_counts(conn, "dinghies", DINGHY_STATUSES),
+        "hires_by_status": hire_common.status_counts(conn, "dinghy_hires", HIRE_STATUSES),
         "rentable_dinghies": rentable,
         "dinghies_in_use_today": in_use,
-        "utilisation_basis_points": (in_use * 10000 // rentable if rentable else None),
+        "utilisation_basis_points": hire_common.utilisation_basis_points(in_use, rentable),
         "overdue_hires": len(overdue_hires(conn, today)),
         "booked_charge_cents": store.as_int(charges["booked"]),
         "earned_charge_cents": store.as_int(charges["earned"]),
