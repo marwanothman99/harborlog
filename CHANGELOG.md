@@ -5,6 +5,15 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-22
+
+### Changed
+
+- Extracted shared job, hire and booking helpers
+  (`jobs_common`, `hire_common`, `booking_common`); filtered
+  duplication fell from 37.67% to 36.08% and the CI ceiling
+  ratcheted down to 36.1. No behaviour change.
+
 ## [0.26.0] - 2026-12-22
 
 ### Changed
