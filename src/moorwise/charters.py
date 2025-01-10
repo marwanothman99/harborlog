@@ -14,10 +14,10 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import store, validate
+from moorwise import booking_common, store, validate
 from moorwise.billing import create_invoice
 from moorwise.crew import parse_datetime
-from moorwise.errors import StateError, ValidationError
+from moorwise.errors import ValidationError
 from moorwise.registry import get_customer, get_vessel
 
 BOAT_STATUSES = ("available", "maintenance", "retired")
@@ -25,10 +25,7 @@ BOOKING_STATUSES = ("booked", "completed", "cancelled")
 MAX_CHARTER = timedelta(hours=12)
 
 
-def _billable_hours(start: datetime, end: datetime) -> int:
-    """Started hours in the window; any partial hour bills as a whole one."""
-    minutes = int((end - start).total_seconds()) // 60
-    return -(-minutes // 60)
+_billable_hours = booking_common.billable_hours
 
 
 def create_boat(
@@ -98,18 +95,15 @@ def set_boat_status(
     with store.write_transaction(conn):
         get_boat(conn, boat_id)
         if status != "available":
-            moment = (now or datetime.now()).strftime("%Y-%m-%dT%H:%M")
-            booked = store.fetch_count(
+            booking_common.require_no_future_bookings(
                 conn,
-                "SELECT COUNT(*) FROM charter_bookings WHERE boat_id = ? "
-                "AND status = 'booked' AND ends_at > ?",
-                (boat_id, moment),
+                table="charter_bookings",
+                parent_key="boat_id",
+                parent_id=boat_id,
+                now=now,
+                code="boat_has_future_bookings",
+                message=f"charter boat {boat_id} has {{count}} current/future booking(s)",
             )
-            if booked:
-                raise StateError(
-                    "boat_has_future_bookings",
-                    f"charter boat {boat_id} has {booked} current/future booking(s)",
-                )
         store.set_status(conn, actor, "charter_boats", boat_id, status)
     return get_boat(conn, boat_id)
 
@@ -126,12 +120,15 @@ def book_charter(
     captain_name: str = "",
 ) -> dict[str, object]:
     validate.require_positive(guests, "guests")
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end <= start:
-        raise ValidationError("invalid_charter_interval", "ends_at must be after starts_at")
-    if end - start > MAX_CHARTER:
-        raise ValidationError("charter_too_long", "charters are at most 12 hours")
+    start, end = booking_common.parse_window(
+        starts_at,
+        ends_at,
+        maximum=MAX_CHARTER,
+        interval_code="invalid_charter_interval",
+        interval_message="ends_at must be after starts_at",
+        too_long_code="charter_too_long",
+        too_long_message="charters are at most 12 hours",
+    )
     clean_captain = captain_name.strip()
     with store.write_transaction(conn):
         boat = get_boat(conn, boat_id)
@@ -144,23 +141,25 @@ def book_charter(
             f"{boat_id} ({boat['vessel_name']})",
         )
         store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        if guests > store.as_int(boat["max_guests"]):
-            raise ValidationError(
-                "guests_exceed_capacity",
-                f"{guests} guests exceed charter boat capacity {boat['max_guests']}",
-            )
+        booking_common.require_guests_fit(
+            guests,
+            boat["max_guests"],
+            f"{guests} guests exceed charter boat capacity {boat['max_guests']}",
+        )
         if store.as_int(boat["captain_required"]) and not clean_captain:
             raise ValidationError(
                 "captain_required",
                 f"charter boat {boat_id} requires a named captain",
             )
-        store.require_no_clash(
+        booking_common.require_window_free(
             conn,
-            "SELECT id FROM charter_bookings WHERE boat_id = ? AND status = 'booked' "
-            "AND starts_at < ? AND ? < ends_at ORDER BY starts_at LIMIT 1",
-            (boat_id, ends_at, starts_at),
-            "boat_occupied",
-            f"charter boat {boat_id} already has booking {{clash}} in that window",
+            table="charter_bookings",
+            parent_key="boat_id",
+            parent_id=boat_id,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            code="boat_occupied",
+            message=f"charter boat {boat_id} already has booking {{clash}} in that window",
         )
         quoted = _billable_hours(start, end) * store.as_int(boat["hourly_cents"])
         booking_id = store.insert_row(
@@ -273,19 +272,8 @@ def invoice_booking(
 
 
 def charters_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM charter_bookings GROUP BY status",
-        BOOKING_STATUSES,
-    )
-    revenue = store.fetch_all(
-        conn,
-        "SELECT substr(c.starts_at, 1, 7) AS month, "
-        "COALESCE(SUM(l.quantity * l.unit_cents), 0) AS revenue_cents "
-        "FROM charter_bookings c JOIN invoice_lines l "
-        "ON l.invoice_id = c.invoiced_invoice_id "
-        "GROUP BY month ORDER BY month",
-    )
+    counts = booking_common.status_counts(conn, "charter_bookings", BOOKING_STATUSES)
+    revenue = booking_common.monthly_revenue(conn, "charter_bookings", coalesce=True)
     return {
         "booked": counts["booked"],
         "completed": counts["completed"],
