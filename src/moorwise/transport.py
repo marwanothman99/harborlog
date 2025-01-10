@@ -15,10 +15,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate
-from moorwise.billing import create_invoice
+from moorwise import jobs_common, store, validate
 from moorwise.errors import StateError, ValidationError
-from moorwise.registry import get_customer, get_vessel
 
 TRANSPORT_STATUSES = ("booked", "in_transit", "delivered", "cancelled")
 
@@ -59,16 +57,9 @@ def book_job(
     validate.require_non_negative(rate_cents_per_km, "rate_cents_per_km")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
-        if store.as_int(vessel["customer_id"]) != customer_id:
-            raise StateError(
-                "vessel_customer_mismatch",
-                f"vessel {vessel_id} belongs to customer "
-                f"{vessel['customer_id']}, not customer {customer_id}",
-            )
+        vessel = jobs_common.require_owned_vessel(
+            conn, vessel_id, customer_id, customer_first=True, mismatch_error=StateError
+        )
         job_id = store.insert_row(
             conn,
             "INSERT INTO transport_jobs (vessel_id, customer_id, origin, "
@@ -100,7 +91,7 @@ def book_job(
 
 
 def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    found = store.fetch_by_id(conn, _SELECT + " WHERE t.id = ?", job_id, "job_id", "transport_job")
+    found = jobs_common.get_record(conn, _SELECT, job_id, "job_id", "transport_job", alias="t")
     return _with_quote(found)
 
 
@@ -117,13 +108,12 @@ def list_jobs(
         validate.require_positive(customer_id, "customer_id")
     if vessel_id:
         validate.require_positive(vessel_id, "vessel_id")
-    rows = store.fetch_all(
+    rows = jobs_common.list_filtered(
         conn,
-        _SELECT + " WHERE (? = '' OR t.status = ?) "
-        "AND (? = 0 OR t.customer_id = ?) "
-        "AND (? = 0 OR t.vessel_id = ?) "
-        "ORDER BY t.scheduled_on, t.id LIMIT ?",
-        (status, status, customer_id, customer_id, vessel_id, vessel_id, limit),
+        _SELECT,
+        [("t.status", status), ("t.customer_id", customer_id), ("t.vessel_id", vessel_id)],
+        "t.scheduled_on, t.id",
+        limit,
     )
     return [_with_quote(row) for row in rows]
 
@@ -139,52 +129,55 @@ def job_quote(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
     }
 
 
-def _transition(
-    conn: sqlite3.Connection,
-    actor: str,
-    job_id: int,
-    *,
-    allowed: str,
-    target: str,
-    action: str,
-) -> dict[str, object]:
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(
-            job,
-            allowed,
-            "invalid_transport_transition",
-            "transport_job",
-            job_id,
-            target,
-        )
-        # transport_jobs is not in store.set_status's allowlist, so the
-        # status write is manual here and audited in the same transaction.
-        conn.execute("UPDATE transport_jobs SET status = ? WHERE id = ?", (target, job_id))
-        store.audit(conn, actor, action, "transport_job", job_id, target)
-    return get_job(conn, job_id)
-
-
 def start_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Mark a booked job as on its way."""
-    return _transition(conn, actor, job_id, allowed="booked", target="in_transit", action="start")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "transport_jobs",
+        "transport_job",
+        job_id,
+        get_job,
+        "booked",
+        "in_transit",
+        "start",
+        code="invalid_transport_transition",
+        detail="in_transit",
+    )
 
 
 def deliver_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Mark an in-transit job delivered; only then can it be invoiced."""
-    return _transition(
+    return jobs_common.transition(
         conn,
         actor,
+        "transport_jobs",
+        "transport_job",
         job_id,
-        allowed="in_transit",
-        target="delivered",
-        action="deliver",
+        get_job,
+        "in_transit",
+        "delivered",
+        "deliver",
+        code="invalid_transport_transition",
+        detail="delivered",
     )
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel a booked job; a job already in transit cannot be cancelled."""
-    return _transition(conn, actor, job_id, allowed="booked", target="cancelled", action="cancel")
+    return jobs_common.transition(
+        conn,
+        actor,
+        "transport_jobs",
+        "transport_job",
+        job_id,
+        get_job,
+        "booked",
+        "cancelled",
+        "cancel",
+        code="invalid_transport_transition",
+        detail="cancelled",
+    )
 
 
 def invoice_job(
@@ -195,28 +188,23 @@ def invoice_job(
     due_date: str,
 ) -> dict[str, object]:
     """Invoice a delivered job once, at its quoted distance and rate."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        job = get_job(conn, job_id)
-        store.require_state(
-            job, "delivered", "transport_job_not_delivered", "transport_job", job_id
-        )
-        if job["invoice_id"] is not None:
-            raise StateError(
-                "transport_job_already_invoiced",
-                f"transport_job {job_id} was already invoiced as " f"invoice {job['invoice_id']}",
-            )
+    with jobs_common.invoicing(
+        conn, "transport_job", job_id, get_job, due_date, "delivered", "transport_job_not_delivered"
+    ) as job:
         if store.as_int(job["quote_cents"]) == 0:
             raise StateError(
                 "no_transport_charge",
                 f"transport_job {job_id} moved at a zero rate; " "there is nothing to invoice",
             )
-        invoice = create_invoice(
+        invoice = jobs_common.link_invoice(
             conn,
             actor,
-            customer_id=store.as_int(job["customer_id"]),
-            due_date=due_date,
-            lines=[
+            "transport_jobs",
+            "transport_job",
+            job_id,
+            store.as_int(job["customer_id"]),
+            due_date,
+            [
                 (
                     f"Boat transport {job['vessel_name']} "
                     f"({job['vessel_registration']}) "
@@ -226,60 +214,35 @@ def invoice_job(
                     store.as_int(job["rate_cents_per_km"]),
                 )
             ],
-        )
-        invoice_id = store.as_int(invoice["id"])
-        conn.execute(
-            "UPDATE transport_jobs SET invoice_id = ? WHERE id = ?",
-            (invoice_id, job_id),
-        )
-        store.audit(
-            conn,
-            actor,
-            "invoice",
-            "transport_job",
-            job_id,
-            f"invoice {invoice_id} for {job['quote_cents']} cents",
+            audit_detail=lambda invoice_id: f"invoice {invoice_id} for {job['quote_cents']} cents",
         )
     return invoice
 
 
 def transport_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Jobs by status, kilometres moved, pipeline quote, invoiced revenue."""
-    counts = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM transport_jobs GROUP BY status",
-        TRANSPORT_STATUSES,
+    counts = jobs_common.status_counts(conn, "transport_jobs", TRANSPORT_STATUSES)
+    delivered_km = jobs_common.aggregate(
+        conn, "transport_jobs", "COALESCE(SUM(distance_km), 0)", "WHERE status = 'delivered'"
     )
-    delivered_km = store.fetch_count(
+    pipeline_cents = jobs_common.aggregate(
         conn,
-        "SELECT COALESCE(SUM(distance_km), 0) FROM transport_jobs " "WHERE status = 'delivered'",
-    )
-    pipeline_cents = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(distance_km * rate_cents_per_km), 0) "
-        "FROM transport_jobs WHERE status IN ('booked', 'in_transit')",
+        "transport_jobs",
+        "COALESCE(SUM(distance_km * rate_cents_per_km), 0)",
+        "WHERE status IN ('booked', 'in_transit')",
     )
     # Revenue and kilometres are summed separately: joining jobs to
     # invoice lines would recount a job's kilometres once per line if
     # its invoice ever gained a second line.
-    revenue = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(l.quantity * l.unit_cents), 0) "
-        "FROM transport_jobs t JOIN invoice_lines l "
-        "ON l.invoice_id = t.invoice_id",
-    )
-    invoiced_km = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(distance_km), 0) FROM transport_jobs " "WHERE invoice_id IS NOT NULL",
+    revenue = jobs_common.invoiced_revenue(conn, "transport_jobs")
+    invoiced_km = jobs_common.aggregate(
+        conn, "transport_jobs", "COALESCE(SUM(distance_km), 0)", "WHERE invoice_id IS NOT NULL"
     )
     return {
         "by_status": counts,
         "delivered_km": delivered_km,
         "pipeline_quote_cents": pipeline_cents,
-        "invoiced_jobs": store.fetch_count(
-            conn,
-            "SELECT COUNT(*) FROM transport_jobs WHERE invoice_id IS NOT NULL",
-        ),
+        "invoiced_jobs": jobs_common.invoiced_count(conn, "transport_jobs"),
         "invoiced_revenue_cents": revenue,
         "invoiced_km": invoiced_km,
         # Floored whole cents per invoiced kilometre; None until a job

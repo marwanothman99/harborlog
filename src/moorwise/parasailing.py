@@ -26,17 +26,14 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate
+from moorwise import booking_common, store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError
-from moorwise.registry import get_customer
 
-SLOT_STATUSES = ("scheduled", "departed", "cancelled", "completed")
-BOOKING_STATUSES = ("booked", "boarded", "cancelled")
+SLOT_STATUSES = booking_common.DEPARTURE_STATUSES
+BOOKING_STATUSES = booking_common.TICKET_STATUSES
 WIND_LIMIT_KNOTS = 25
-_DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
-# Bookings in 'booked'/'boarded' still hold seats against slot
-# capacity; a cancelled booking holds nothing and frees its seats.
+_DATETIME_FORMAT = booking_common.DATETIME_FORMAT
 
 
 def schedule_slot(
@@ -80,22 +77,13 @@ def schedule_slot(
 
 _SLOT_SELECT = (
     "SELECT s.*, "
-    "(SELECT COALESCE(SUM(seats), 0) FROM parasail_bookings "
-    "WHERE slot_id = s.id AND status IN ('booked', 'boarded')) AS seats_booked, "
-    "(SELECT COALESCE(SUM(seats), 0) FROM parasail_bookings "
-    "WHERE slot_id = s.id AND status = 'boarded') AS seats_boarded, "
-    "(SELECT COALESCE(SUM(fare_cents), 0) FROM parasail_bookings "
-    "WHERE slot_id = s.id AND status IN ('booked', 'boarded')) AS revenue_cents "
-    "FROM parasail_slots s"
+    + booking_common.seat_subqueries("parasail_bookings", "s", revenue=True)
+    + "FROM parasail_slots s"
 )
 
 
 def _with_occupancy(slot: dict[str, object]) -> dict[str, object]:
-    capacity = store.as_int(slot["capacity"])
-    booked = store.as_int(slot["seats_booked"])
-    slot["seats_available"] = capacity - booked
-    # Floored, so a slot one seat short of full never reads as 100%.
-    slot["occupancy_basis_points"] = booked * 10000 // capacity
+    booking_common.with_seats_available(slot, "seats_booked", occupancy=True)
     wind = slot["wind_knots"]
     slot["over_wind_limit"] = wind is not None and store.as_int(wind) > WIND_LIMIT_KNOTS
     return slot
@@ -128,17 +116,18 @@ def set_slot_price(
 ) -> dict[str, object]:
     """Reprice a scheduled slot; sold fares keep their snapshot."""
     validate.require_non_negative(price_cents, "price_cents")
-    with store.write_transaction(conn):
-        slot = get_slot(conn, slot_id)
-        store.require_state(
-            slot, "scheduled", "parasail_slot_not_scheduled", "parasail slot", slot_id
-        )
-        conn.execute(
-            "UPDATE parasail_slots SET price_cents = ? WHERE id = ?",
-            (price_cents, slot_id),
-        )
-        store.audit(conn, actor, "price", "parasail_slot", slot_id, str(price_cents))
-    return get_slot(conn, slot_id)
+    return booking_common.set_price(
+        conn,
+        actor,
+        get=get_slot,
+        table="parasail_slots",
+        column="price_cents",
+        record_id=slot_id,
+        cents=price_cents,
+        action="price",
+        scheduled_code="parasail_slot_not_scheduled",
+        label="parasail slot",
+    )
 
 
 def record_wind(
@@ -161,14 +150,6 @@ def record_wind(
         )
         store.audit(conn, actor, "wind", "parasail_slot", slot_id, f"{wind_knots} knots")
     return get_slot(conn, slot_id)
-
-
-def _set_slot_status(
-    conn: sqlite3.Connection, actor: str, slot_id: int, status: str, action: str
-) -> None:
-    # store.set_status's allowlist does not cover this table yet.
-    conn.execute("UPDATE parasail_slots SET status = ? WHERE id = ?", (status, slot_id))
-    store.audit(conn, actor, action, "parasail_slot", slot_id, status)
 
 
 def depart_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str, object]:
@@ -194,59 +175,38 @@ def depart_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str,
                 f"slot {slot_id} wind is {wind} knots, over the "
                 f"{WIND_LIMIT_KNOTS}-knot limit; departure refused",
             )
-        _set_slot_status(conn, actor, slot_id, "departed", "depart")
+        booking_common.set_status(conn, actor, "parasail_slots", slot_id, "departed", "depart")
     return get_slot(conn, slot_id)
 
 
 def complete_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        slot = get_slot(conn, slot_id)
-        store.require_state(
-            slot,
-            "departed",
-            "invalid_parasail_slot_transition",
-            "parasail slot",
-            slot_id,
-            "completed",
-        )
-        _set_slot_status(conn, actor, slot_id, "completed", "complete")
-    return get_slot(conn, slot_id)
+    return booking_common.transition_departure(
+        conn,
+        actor,
+        get=get_slot,
+        table="parasail_slots",
+        record_id=slot_id,
+        allowed="departed",
+        target="completed",
+        action="complete",
+        code="invalid_parasail_slot_transition",
+        label="parasail slot",
+    )
 
 
 def cancel_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str, object]:
     """Cancel a scheduled slot and every booking still holding seats."""
-    with store.write_transaction(conn):
-        slot = get_slot(conn, slot_id)
-        store.require_state(
-            slot,
-            "scheduled",
-            "invalid_parasail_slot_transition",
-            "parasail slot",
-            slot_id,
-            "cancelled",
-        )
-        held = store.fetch_all(
-            conn,
-            "SELECT id FROM parasail_bookings WHERE slot_id = ? "
-            "AND status IN ('booked', 'boarded') ORDER BY id",
-            (slot_id,),
-        )
-        conn.execute(
-            "UPDATE parasail_bookings SET status = 'cancelled' "
-            "WHERE slot_id = ? AND status IN ('booked', 'boarded')",
-            (slot_id,),
-        )
-        for booking in held:
-            store.audit(
-                conn,
-                actor,
-                "cancel",
-                "parasail_booking",
-                store.as_int(booking["id"]),
-                "slot cancelled",
-            )
-        _set_slot_status(conn, actor, slot_id, "cancelled", "cancel")
-    return get_slot(conn, slot_id)
+    return booking_common.cancel_departure(
+        conn,
+        actor,
+        get=get_slot,
+        table="parasail_slots",
+        booking_table="parasail_bookings",
+        record_id=slot_id,
+        code="invalid_parasail_slot_transition",
+        label="parasail slot",
+        booking_detail="slot cancelled",
+    )
 
 
 def book_seats(
@@ -268,26 +228,18 @@ def book_seats(
     validate.require_positive(seats, "seats")
     with store.write_transaction(conn):
         slot = get_slot(conn, slot_id)
-        store.require_state(
-            slot, "scheduled", "parasail_slot_not_bookable", "parasail slot", slot_id
-        )
-        if customer_id:
-            customer = get_customer(conn, customer_id)
-            store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        # Re-read the seat count inside the lock: it is the capacity
-        # authority, not the figure get_slot computed a moment ago.
-        held = store.fetch_count(
+        booking_common.check_bookable(
             conn,
-            "SELECT COALESCE(SUM(seats), 0) FROM parasail_bookings "
-            "WHERE slot_id = ? AND status IN ('booked', 'boarded')",
-            (slot_id,),
+            slot,
+            booking_table="parasail_bookings",
+            parent_id=slot_id,
+            seats=seats,
+            customer_id=customer_id,
+            not_bookable_code="parasail_slot_not_bookable",
+            label="parasail slot",
+            full_code="parasail_slot_full",
+            full_message=f"slot {slot_id} has {{remaining}} seat(s) left, cannot book {{seats}}",
         )
-        capacity = store.as_int(slot["capacity"])
-        if held + seats > capacity:
-            raise ConflictError(
-                "parasail_slot_full",
-                f"slot {slot_id} has {capacity - held} seat(s) left, cannot book {seats}",
-            )
         fare_cents = seats * store.as_int(slot["price_cents"])
         booking_id = store.insert_row(
             conn,
@@ -344,33 +296,21 @@ def list_bookings(
     )
 
 
-def _set_booking_status(
-    conn: sqlite3.Connection, actor: str, booking_id: int, status: str, action: str
-) -> None:
-    # store.set_status's allowlist does not cover this table yet.
-    conn.execute("UPDATE parasail_bookings SET status = ? WHERE id = ?", (status, booking_id))
-    store.audit(conn, actor, action, "parasail_booking", booking_id, status)
-
-
 def board_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
     """Board a booked passenger; boarding closes once the slot departs."""
-    with store.write_transaction(conn):
-        booking = get_booking(conn, booking_id)
-        store.require_state(
-            booking,
-            "booked",
-            "invalid_parasail_booking_transition",
-            "parasail booking",
-            booking_id,
-            "boarded",
-        )
-        if booking["slot_status"] != "scheduled":
-            raise StateError(
-                "parasail_not_boarding",
-                f"slot {booking['slot_id']} is {booking['slot_status']}; boarding is closed",
-            )
-        _set_booking_status(conn, actor, booking_id, "boarded", "board")
-    return get_booking(conn, booking_id)
+    return booking_common.board_booking(
+        conn,
+        actor,
+        get=get_booking,
+        table="parasail_bookings",
+        booking_id=booking_id,
+        code="invalid_parasail_booking_transition",
+        label="parasail booking",
+        parent_status_key="slot_status",
+        parent_id_key="slot_id",
+        not_boarding_code="parasail_not_boarding",
+        not_boarding_message="slot {parent_id} is {parent_status}; boarding is closed",
+    )
 
 
 def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
@@ -378,18 +318,15 @@ def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dic
 
     A boarded passenger is already on the boat and cannot cancel.
     """
-    with store.write_transaction(conn):
-        booking = get_booking(conn, booking_id)
-        store.require_state(
-            booking,
-            "booked",
-            "invalid_parasail_booking_transition",
-            "parasail booking",
-            booking_id,
-            "cancelled",
-        )
-        _set_booking_status(conn, actor, booking_id, "cancelled", "cancel")
-    return get_booking(conn, booking_id)
+    return booking_common.cancel_booking(
+        conn,
+        actor,
+        get=get_booking,
+        table="parasail_bookings",
+        booking_id=booking_id,
+        code="invalid_parasail_booking_transition",
+        label="parasail booking",
+    )
 
 
 def parasailing_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -400,24 +337,15 @@ def parasailing_report(conn: sqlite3.Connection) -> dict[str, object]:
     it counts in neither. ``None`` occupancy when no slot has offered
     capacity yet, never a fabricated zero percent.
     """
-    slots_by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM parasail_slots GROUP BY status", SLOT_STATUSES
-    )
-    bookings_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM parasail_bookings GROUP BY status",
-        BOOKING_STATUSES,
-    )
+    slots_by_status = booking_common.status_counts(conn, "parasail_slots", SLOT_STATUSES)
+    bookings_by_status = booking_common.status_counts(conn, "parasail_bookings", BOOKING_STATUSES)
     seats_booked = store.fetch_count(
         conn,
         "SELECT COALESCE(SUM(b.seats), 0) FROM parasail_bookings b "
         "JOIN parasail_slots s ON s.id = b.slot_id "
         "WHERE b.status IN ('booked', 'boarded') AND s.status != 'cancelled'",
     )
-    seats_boarded = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(seats), 0) FROM parasail_bookings WHERE status = 'boarded'",
-    )
+    seats_boarded = booking_common.boarded_seats(conn, "parasail_bookings")
     capacity_offered = store.fetch_count(
         conn,
         "SELECT COALESCE(SUM(capacity), 0) FROM parasail_slots WHERE status != 'cancelled'",
@@ -439,8 +367,8 @@ def parasailing_report(conn: sqlite3.Connection) -> dict[str, object]:
         "seats_booked": seats_booked,
         "seats_boarded": seats_boarded,
         "capacity_offered": capacity_offered,
-        "occupancy_basis_points": (
-            seats_booked * 10000 // capacity_offered if capacity_offered else None
+        "occupancy_basis_points": booking_common.occupancy_basis_points(
+            seats_booked, capacity_offered
         ),
         "revenue_cents": revenue_cents,
         "slots_over_wind_limit": slots_over_wind_limit,

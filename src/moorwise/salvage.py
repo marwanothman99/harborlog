@@ -21,10 +21,8 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate
-from moorwise.billing import create_invoice
+from moorwise import jobs_common, store, validate
 from moorwise.errors import StateError, ValidationError
-from moorwise.registry import get_customer, get_vessel
 
 SALVAGE_STATUSES = ("open", "settled", "closed")
 MAX_AWARD_BP = 10000
@@ -70,16 +68,9 @@ def open_case(
             f"award_bp must be between 0 and {MAX_AWARD_BP}, got {award_bp}",
         )
     with store.write_transaction(conn):
-        customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
-        if store.as_int(vessel["customer_id"]) != customer_id:
-            raise StateError(
-                "vessel_customer_mismatch",
-                f"vessel {vessel_id} belongs to customer "
-                f"{vessel['customer_id']}, not customer {customer_id}",
-            )
+        vessel = jobs_common.require_owned_vessel(
+            conn, vessel_id, customer_id, customer_first=True, mismatch_error=StateError
+        )
         store.require_no_clash(
             conn,
             "SELECT id FROM salvage_cases WHERE vessel_id = ? AND status = 'open'",
@@ -118,7 +109,7 @@ def open_case(
 
 
 def get_case(conn: sqlite3.Connection, case_id: int) -> dict[str, object]:
-    found = store.fetch_by_id(conn, _SELECT + " WHERE s.id = ?", case_id, "case_id", "salvage_case")
+    found = jobs_common.get_record(conn, _SELECT, case_id, "case_id", "salvage_case", alias="s")
     return _with_award(found)
 
 
@@ -135,13 +126,12 @@ def list_cases(
         validate.require_positive(customer_id, "customer_id")
     if vessel_id:
         validate.require_positive(vessel_id, "vessel_id")
-    rows = store.fetch_all(
+    rows = jobs_common.list_filtered(
         conn,
-        _SELECT + " WHERE (? = '' OR s.status = ?) "
-        "AND (? = 0 OR s.customer_id = ?) "
-        "AND (? = 0 OR s.vessel_id = ?) "
-        "ORDER BY s.incident_on, s.id LIMIT ?",
-        (status, status, customer_id, customer_id, vessel_id, vessel_id, limit),
+        _SELECT,
+        [("s.status", status), ("s.customer_id", customer_id), ("s.vessel_id", vessel_id)],
+        "s.incident_on, s.id",
+        limit,
     )
     return [_with_award(row) for row in rows]
 
@@ -182,19 +172,16 @@ def settle_case(
                 f"settlement {amount} cents exceeds the salved vessel "
                 f"value {value} cents on salvage_case {case_id}",
             )
-        # salvage_cases is not in store.set_status's allowlist, so the
-        # status write is manual here and audited in the same transaction.
-        conn.execute(
-            "UPDATE salvage_cases SET status = 'settled', settled_cents = ? WHERE id = ?",
-            (amount, case_id),
-        )
-        store.audit(
+        jobs_common.update_status(
             conn,
             actor,
-            "settle",
+            "salvage_cases",
             "salvage_case",
             case_id,
+            "settled",
+            "settle",
             f"settled {amount} cents, award {case['award_cents']} cents",
+            extra={"settled_cents": amount},
         )
     return get_case(conn, case_id)
 
@@ -227,8 +214,16 @@ def close_case(conn: sqlite3.Connection, actor: str, case_id: int) -> dict[str, 
                 f"salvage_case {case_id} settled at {settled} cents "
                 "and has not been invoiced; invoice it before closing",
             )
-        conn.execute("UPDATE salvage_cases SET status = 'closed' WHERE id = ?", (case_id,))
-        store.audit(conn, actor, "close", "salvage_case", case_id, "closed")
+        jobs_common.update_status(
+            conn,
+            actor,
+            "salvage_cases",
+            "salvage_case",
+            case_id,
+            "closed",
+            "close",
+            "closed",
+        )
     return get_case(conn, case_id)
 
 
@@ -240,27 +235,24 @@ def invoice_case(
     due_date: str,
 ) -> dict[str, object]:
     """Invoice a settled case once, at the settled amount."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        case = get_case(conn, case_id)
-        store.require_state(case, "settled", "salvage_case_not_settled", "salvage_case", case_id)
-        if case["invoice_id"] is not None:
-            raise StateError(
-                "salvage_case_already_invoiced",
-                f"salvage_case {case_id} was already invoiced as invoice {case['invoice_id']}",
-            )
+    with jobs_common.invoicing(
+        conn, "salvage_case", case_id, get_case, due_date, "settled", "salvage_case_not_settled"
+    ) as case:
         settled = store.as_int(case["settled_cents"])
         if settled == 0:
             raise StateError(
                 "no_salvage_charge",
                 f"salvage_case {case_id} settled at zero; there is nothing to invoice",
             )
-        invoice = create_invoice(
+        invoice = jobs_common.link_invoice(
             conn,
             actor,
-            customer_id=store.as_int(case["customer_id"]),
-            due_date=due_date,
-            lines=[
+            "salvage_cases",
+            "salvage_case",
+            case_id,
+            store.as_int(case["customer_id"]),
+            due_date,
+            [
                 (
                     f"Salvage award {case['vessel_name']} "
                     f"({case['vessel_registration']}) "
@@ -269,71 +261,44 @@ def invoice_case(
                     settled,
                 )
             ],
-        )
-        invoice_id = store.as_int(invoice["id"])
-        # The brief's column is invoice_id, not invoiced_invoice_id, so
-        # store.mark_invoiced does not apply; link and audit manually.
-        conn.execute(
-            "UPDATE salvage_cases SET invoice_id = ? WHERE id = ?",
-            (invoice_id, case_id),
-        )
-        store.audit(
-            conn,
-            actor,
-            "invoice",
-            "salvage_case",
-            case_id,
-            f"invoice {invoice_id} for {settled} cents",
+            audit_detail=lambda invoice_id: f"invoice {invoice_id} for {settled} cents",
         )
     return invoice
 
 
 def salvage_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Cases by status, open award exposure, settled and invoiced money."""
-    counts = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM salvage_cases GROUP BY status",
-        SALVAGE_STATUSES,
-    )
+    counts = jobs_common.status_counts(conn, "salvage_cases", SALVAGE_STATUSES)
     # Integer division in SQLite truncates toward zero; values and
     # rates are non-negative, so this is the same floor as the award
     # computed per case in Python.
-    open_award = store.fetch_count(
+    open_award = jobs_common.aggregate(
         conn,
-        "SELECT COALESCE(SUM(vessel_value_cents * award_bp / 10000), 0) "
-        "FROM salvage_cases WHERE status = 'open'",
+        "salvage_cases",
+        "COALESCE(SUM(vessel_value_cents * award_bp / 10000), 0)",
+        "WHERE status = 'open'",
     )
-    settled_total = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(settled_cents), 0) FROM salvage_cases "
-        "WHERE settled_cents IS NOT NULL",
+    settled_total = jobs_common.aggregate(
+        conn, "salvage_cases", "COALESCE(SUM(settled_cents), 0)", "WHERE settled_cents IS NOT NULL"
     )
-    uninvoiced = store.fetch_count(
-        conn,
-        "SELECT COUNT(*) FROM salvage_cases " "WHERE status = 'settled' AND invoice_id IS NULL",
+    uninvoiced = jobs_common.aggregate(
+        conn, "salvage_cases", "COUNT(*)", "WHERE status = 'settled' AND invoice_id IS NULL"
     )
-    uninvoiced_cents = store.fetch_count(
+    uninvoiced_cents = jobs_common.aggregate(
         conn,
-        "SELECT COALESCE(SUM(settled_cents), 0) FROM salvage_cases "
+        "salvage_cases",
+        "COALESCE(SUM(settled_cents), 0)",
         "WHERE status = 'settled' AND invoice_id IS NULL",
     )
     # Revenue is summed from invoice lines, not settled amounts, so
     # the report shows what was actually billed.
-    revenue = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(l.quantity * l.unit_cents), 0) "
-        "FROM salvage_cases s JOIN invoice_lines l "
-        "ON l.invoice_id = s.invoice_id",
-    )
+    revenue = jobs_common.invoiced_revenue(conn, "salvage_cases")
     return {
         "by_status": counts,
         "open_award_cents": open_award,
         "settled_cents": settled_total,
         "uninvoiced_settled_cases": uninvoiced,
         "uninvoiced_settled_cents": uninvoiced_cents,
-        "invoiced_cases": store.fetch_count(
-            conn,
-            "SELECT COUNT(*) FROM salvage_cases WHERE invoice_id IS NOT NULL",
-        ),
+        "invoiced_cases": jobs_common.invoiced_count(conn, "salvage_cases"),
         "invoiced_revenue_cents": revenue,
     }

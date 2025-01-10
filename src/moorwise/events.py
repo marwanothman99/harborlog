@@ -10,10 +10,9 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import store, validate
+from moorwise import booking_common, store, validate
 from moorwise.billing import create_invoice
 from moorwise.crew import parse_datetime
-from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer
 
 VENUE_STATUSES = ("available", "maintenance", "closed")
@@ -71,18 +70,15 @@ def set_venue_status(
     with store.write_transaction(conn):
         get_venue(conn, venue_id)
         if status != "available":
-            moment = (now or datetime.now()).strftime("%Y-%m-%dT%H:%M")
-            booked = store.fetch_count(
+            booking_common.require_no_future_bookings(
                 conn,
-                "SELECT COUNT(*) FROM event_bookings WHERE venue_id = ? "
-                "AND status = 'booked' AND ends_at > ?",
-                (venue_id, moment),
+                table="event_bookings",
+                parent_key="venue_id",
+                parent_id=venue_id,
+                now=now,
+                code="venue_has_future_events",
+                message=f"venue {venue_id} has {{count}} current/future booked event(s)",
             )
-            if booked:
-                raise StateError(
-                    "venue_has_future_events",
-                    f"venue {venue_id} has {booked} current/future booked event(s)",
-                )
         store.set_status(conn, actor, "venues", venue_id, status)
     return get_venue(conn, venue_id)
 
@@ -100,29 +96,34 @@ def book_event(
 ) -> dict[str, object]:
     clean_title = validate.require_text(title, "title")
     validate.require_positive(guests, "guests")
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end <= start:
-        raise ValidationError("invalid_event_interval", "ends_at must be after starts_at")
-    if end - start > MAX_EVENT:
-        raise ValidationError("event_too_long", "events are at most 12 hours")
+    booking_common.parse_window(
+        starts_at,
+        ends_at,
+        maximum=MAX_EVENT,
+        interval_code="invalid_event_interval",
+        interval_message="ends_at must be after starts_at",
+        too_long_code="event_too_long",
+        too_long_message="events are at most 12 hours",
+    )
     with store.write_transaction(conn):
         venue = get_venue(conn, venue_id)
         customer = get_customer(conn, customer_id)
         store.require_state(venue, "available", "venue_not_available", "venue", venue["code"])
         store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        if guests > store.as_int(venue["capacity"]):
-            raise ValidationError(
-                "guests_exceed_capacity",
-                f"{guests} guests exceed venue capacity {venue['capacity']}",
-            )
-        store.require_no_clash(
+        booking_common.require_guests_fit(
+            guests,
+            venue["capacity"],
+            f"{guests} guests exceed venue capacity {venue['capacity']}",
+        )
+        booking_common.require_window_free(
             conn,
-            "SELECT id FROM event_bookings WHERE venue_id = ? AND status = 'booked' "
-            "AND starts_at < ? AND ? < ends_at ORDER BY starts_at LIMIT 1",
-            (venue_id, ends_at, starts_at),
-            "venue_occupied",
-            f"venue {venue['code']} already has event {{clash}} in that window",
+            table="event_bookings",
+            parent_key="venue_id",
+            parent_id=venue_id,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            code="venue_occupied",
+            message=f"venue {venue['code']} already has event {{clash}} in that window",
         )
         event_id = store.insert_row(
             conn,
@@ -185,8 +186,6 @@ def invoice_event(
         store.require_not_invoiced(event, "event_already_invoiced", "event", event_id)
         start = parse_datetime(str(event["starts_at"]), "starts_at")
         end = parse_datetime(str(event["ends_at"]), "ends_at")
-        minutes = int((end - start).total_seconds()) // 60
-        hours = -(-minutes // 60)
         invoice = create_invoice(
             conn,
             actor,
@@ -196,7 +195,7 @@ def invoice_event(
                 (
                     f"Event {event['title']} at {event['venue_code']} "
                     f"{event['starts_at']}..{event['ends_at']}",
-                    hours,
+                    booking_common.billable_hours(start, end),
                     store.as_int(event["hourly_cents"]),
                 )
             ],
@@ -206,17 +205,8 @@ def invoice_event(
 
 
 def events_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM event_bookings GROUP BY status", EVENT_STATUSES
-    )
-    revenue_rows = store.fetch_all(
-        conn,
-        "SELECT substr(e.starts_at, 1, 7) AS month, "
-        "SUM(l.quantity * l.unit_cents) AS revenue_cents "
-        "FROM event_bookings e JOIN invoice_lines l "
-        "ON l.invoice_id = e.invoiced_invoice_id "
-        "GROUP BY month ORDER BY month",
-    )
+    counts = booking_common.status_counts(conn, "event_bookings", EVENT_STATUSES)
+    revenue_rows = booking_common.monthly_revenue(conn, "event_bookings", coalesce=False)
     return {
         "booked": counts["booked"],
         "completed": counts["completed"],

@@ -17,16 +17,13 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate
+from moorwise import booking_common, store, validate
 from moorwise.crew import parse_datetime
-from moorwise.errors import ConflictError, StateError
-from moorwise.registry import get_customer
+from moorwise.errors import ConflictError
 
-RUN_STATUSES = ("scheduled", "departed", "cancelled", "completed")
-BOOKING_STATUSES = ("booked", "boarded", "cancelled")
-_DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
-# Bookings in 'booked'/'boarded' still hold seats against run capacity;
-# a cancelled booking holds nothing and frees its seats for resale.
+RUN_STATUSES = booking_common.DEPARTURE_STATUSES
+BOOKING_STATUSES = booking_common.TICKET_STATUSES
+_DATETIME_FORMAT = booking_common.DATETIME_FORMAT
 
 
 def schedule_run(
@@ -70,27 +67,13 @@ def schedule_run(
 
 
 _RUN_SELECT = (
-    "SELECT r.*, "
-    "(SELECT COALESCE(SUM(seats), 0) FROM shuttle_bookings "
-    "WHERE run_id = r.id AND status IN ('booked', 'boarded')) AS seats_booked, "
-    "(SELECT COALESCE(SUM(seats), 0) FROM shuttle_bookings "
-    "WHERE run_id = r.id AND status = 'boarded') AS seats_boarded "
-    "FROM shuttle_runs r"
+    "SELECT r.*, " + booking_common.seat_subqueries("shuttle_bookings", "r") + "FROM shuttle_runs r"
 )
-
-
-def _with_occupancy(run: dict[str, object]) -> dict[str, object]:
-    capacity = store.as_int(run["capacity"])
-    booked = store.as_int(run["seats_booked"])
-    run["seats_available"] = capacity - booked
-    # Floored, so a run one seat short of full never reads as 100%.
-    run["occupancy_basis_points"] = booked * 10000 // capacity
-    return run
 
 
 def get_run(conn: sqlite3.Connection, run_id: int) -> dict[str, object]:
     run = store.fetch_by_id(conn, _RUN_SELECT + " WHERE r.id = ?", run_id, "run_id", "shuttle_run")
-    return _with_occupancy(run)
+    return booking_common.with_seats_available(run, "seats_booked", occupancy=True)
 
 
 def list_runs(
@@ -107,66 +90,54 @@ def list_runs(
         "AND (? = '' OR r.status = ?) ORDER BY r.departs_at, r.id LIMIT ?",
         (route, route, status, status, limit),
     )
-    return [_with_occupancy(run) for run in runs]
-
-
-def _set_run_status(
-    conn: sqlite3.Connection, actor: str, run_id: int, status: str, action: str
-) -> None:
-    # store.set_status's allowlist does not cover this table yet.
-    conn.execute("UPDATE shuttle_runs SET status = ? WHERE id = ?", (status, run_id))
-    store.audit(conn, actor, action, "shuttle_run", run_id, status)
+    return [
+        booking_common.with_seats_available(run, "seats_booked", occupancy=True) for run in runs
+    ]
 
 
 def depart_run(conn: sqlite3.Connection, actor: str, run_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        run = get_run(conn, run_id)
-        store.require_state(
-            run, "scheduled", "invalid_shuttle_run_transition", "shuttle run", run_id, "departed"
-        )
-        _set_run_status(conn, actor, run_id, "departed", "depart")
-    return get_run(conn, run_id)
+    return booking_common.transition_departure(
+        conn,
+        actor,
+        get=get_run,
+        table="shuttle_runs",
+        record_id=run_id,
+        allowed="scheduled",
+        target="departed",
+        action="depart",
+        code="invalid_shuttle_run_transition",
+        label="shuttle run",
+    )
 
 
 def complete_run(conn: sqlite3.Connection, actor: str, run_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        run = get_run(conn, run_id)
-        store.require_state(
-            run, "departed", "invalid_shuttle_run_transition", "shuttle run", run_id, "completed"
-        )
-        _set_run_status(conn, actor, run_id, "completed", "complete")
-    return get_run(conn, run_id)
+    return booking_common.transition_departure(
+        conn,
+        actor,
+        get=get_run,
+        table="shuttle_runs",
+        record_id=run_id,
+        allowed="departed",
+        target="completed",
+        action="complete",
+        code="invalid_shuttle_run_transition",
+        label="shuttle run",
+    )
 
 
 def cancel_run(conn: sqlite3.Connection, actor: str, run_id: int) -> dict[str, object]:
     """Cancel a scheduled run and every booking still holding seats."""
-    with store.write_transaction(conn):
-        run = get_run(conn, run_id)
-        store.require_state(
-            run, "scheduled", "invalid_shuttle_run_transition", "shuttle run", run_id, "cancelled"
-        )
-        held = store.fetch_all(
-            conn,
-            "SELECT id FROM shuttle_bookings WHERE run_id = ? AND status IN ('booked', 'boarded') "
-            "ORDER BY id",
-            (run_id,),
-        )
-        conn.execute(
-            "UPDATE shuttle_bookings SET status = 'cancelled' "
-            "WHERE run_id = ? AND status IN ('booked', 'boarded')",
-            (run_id,),
-        )
-        for booking in held:
-            store.audit(
-                conn,
-                actor,
-                "cancel",
-                "shuttle_booking",
-                store.as_int(booking["id"]),
-                "run cancelled",
-            )
-        _set_run_status(conn, actor, run_id, "cancelled", "cancel")
-    return get_run(conn, run_id)
+    return booking_common.cancel_departure(
+        conn,
+        actor,
+        get=get_run,
+        table="shuttle_runs",
+        booking_table="shuttle_bookings",
+        record_id=run_id,
+        code="invalid_shuttle_run_transition",
+        label="shuttle run",
+        booking_detail="run cancelled",
+    )
 
 
 def book_seats(
@@ -188,24 +159,18 @@ def book_seats(
     validate.require_positive(seats, "seats")
     with store.write_transaction(conn):
         run = get_run(conn, run_id)
-        store.require_state(run, "scheduled", "shuttle_run_not_bookable", "shuttle run", run_id)
-        if customer_id:
-            customer = get_customer(conn, customer_id)
-            store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        # Re-read the seat count inside the lock: it is the capacity
-        # authority, not the figure get_run computed a moment ago.
-        held = store.fetch_count(
+        booking_common.check_bookable(
             conn,
-            "SELECT COALESCE(SUM(seats), 0) FROM shuttle_bookings "
-            "WHERE run_id = ? AND status IN ('booked', 'boarded')",
-            (run_id,),
+            run,
+            booking_table="shuttle_bookings",
+            parent_id=run_id,
+            seats=seats,
+            customer_id=customer_id,
+            not_bookable_code="shuttle_run_not_bookable",
+            label="shuttle run",
+            full_code="shuttle_run_full",
+            full_message=f"run {run_id} has {{remaining}} seat(s) left, cannot book {{seats}}",
         )
-        capacity = store.as_int(run["capacity"])
-        if held + seats > capacity:
-            raise ConflictError(
-                "shuttle_run_full",
-                f"run {run_id} has {capacity - held} seat(s) left, cannot book {seats}",
-            )
         booking_id = store.insert_row(
             conn,
             "INSERT INTO shuttle_bookings (run_id, customer_id, passenger_name, "
@@ -255,33 +220,21 @@ def list_bookings(
     )
 
 
-def _set_booking_status(
-    conn: sqlite3.Connection, actor: str, booking_id: int, status: str, action: str
-) -> None:
-    # store.set_status's allowlist does not cover this table yet.
-    conn.execute("UPDATE shuttle_bookings SET status = ? WHERE id = ?", (status, booking_id))
-    store.audit(conn, actor, action, "shuttle_booking", booking_id, status)
-
-
 def board_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
     """Board a booked passenger; boarding closes once the run departs."""
-    with store.write_transaction(conn):
-        booking = get_booking(conn, booking_id)
-        store.require_state(
-            booking,
-            "booked",
-            "invalid_shuttle_booking_transition",
-            "shuttle booking",
-            booking_id,
-            "boarded",
-        )
-        if booking["run_status"] != "scheduled":
-            raise StateError(
-                "shuttle_not_boarding",
-                f"run {booking['run_id']} is {booking['run_status']}; boarding is closed",
-            )
-        _set_booking_status(conn, actor, booking_id, "boarded", "board")
-    return get_booking(conn, booking_id)
+    return booking_common.board_booking(
+        conn,
+        actor,
+        get=get_booking,
+        table="shuttle_bookings",
+        booking_id=booking_id,
+        code="invalid_shuttle_booking_transition",
+        label="shuttle booking",
+        parent_status_key="run_status",
+        parent_id_key="run_id",
+        not_boarding_code="shuttle_not_boarding",
+        not_boarding_message="run {parent_id} is {parent_status}; boarding is closed",
+    )
 
 
 def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
@@ -289,18 +242,15 @@ def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dic
 
     A boarded passenger is already on the shuttle and cannot cancel.
     """
-    with store.write_transaction(conn):
-        booking = get_booking(conn, booking_id)
-        store.require_state(
-            booking,
-            "booked",
-            "invalid_shuttle_booking_transition",
-            "shuttle booking",
-            booking_id,
-            "cancelled",
-        )
-        _set_booking_status(conn, actor, booking_id, "cancelled", "cancel")
-    return get_booking(conn, booking_id)
+    return booking_common.cancel_booking(
+        conn,
+        actor,
+        get=get_booking,
+        table="shuttle_bookings",
+        booking_id=booking_id,
+        code="invalid_shuttle_booking_transition",
+        label="shuttle booking",
+    )
 
 
 def shuttle_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -311,24 +261,15 @@ def shuttle_report(conn: sqlite3.Connection) -> dict[str, object]:
     neither the numerator nor the denominator. ``None`` when no run
     has offered capacity yet, never a fabricated zero percent.
     """
-    runs_by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM shuttle_runs GROUP BY status", RUN_STATUSES
-    )
-    bookings_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM shuttle_bookings GROUP BY status",
-        BOOKING_STATUSES,
-    )
+    runs_by_status = booking_common.status_counts(conn, "shuttle_runs", RUN_STATUSES)
+    bookings_by_status = booking_common.status_counts(conn, "shuttle_bookings", BOOKING_STATUSES)
     seats_booked = store.fetch_count(
         conn,
         "SELECT COALESCE(SUM(b.seats), 0) FROM shuttle_bookings b "
         "JOIN shuttle_runs r ON r.id = b.run_id "
         "WHERE b.status IN ('booked', 'boarded') AND r.status != 'cancelled'",
     )
-    seats_boarded = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(seats), 0) FROM shuttle_bookings WHERE status = 'boarded'",
-    )
+    seats_boarded = booking_common.boarded_seats(conn, "shuttle_bookings")
     capacity_offered = store.fetch_count(
         conn,
         "SELECT COALESCE(SUM(capacity), 0) FROM shuttle_runs WHERE status != 'cancelled'",
@@ -355,8 +296,8 @@ def shuttle_report(conn: sqlite3.Connection) -> dict[str, object]:
     )
     for row in by_route:
         offered = store.as_int(row["capacity_offered"])
-        row["occupancy_basis_points"] = (
-            store.as_int(row["seats_booked"]) * 10000 // offered if offered else None
+        row["occupancy_basis_points"] = booking_common.occupancy_basis_points(
+            store.as_int(row["seats_booked"]), offered
         )
     return {
         "runs_by_status": runs_by_status,
@@ -364,8 +305,8 @@ def shuttle_report(conn: sqlite3.Connection) -> dict[str, object]:
         "seats_booked": seats_booked,
         "seats_boarded": seats_boarded,
         "capacity_offered": capacity_offered,
-        "occupancy_basis_points": (
-            seats_booked * 10000 // capacity_offered if capacity_offered else None
+        "occupancy_basis_points": booking_common.occupancy_basis_points(
+            seats_booked, capacity_offered
         ),
         "by_route": by_route,
     }

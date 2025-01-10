@@ -15,16 +15,13 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate
+from moorwise import booking_common, store, validate
 from moorwise.crew import parse_datetime
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import get_customer
+from moorwise.errors import ConflictError, ValidationError
 
-TRIP_STATUSES = ("scheduled", "departed", "cancelled", "completed")
-TICKET_STATUSES = ("booked", "boarded", "cancelled")
-_DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
-# Tickets in 'booked'/'boarded' still hold seats against trip capacity
-# and still count as revenue; a cancelled ticket holds and earns nothing.
+TRIP_STATUSES = booking_common.DEPARTURE_STATUSES
+TICKET_STATUSES = booking_common.TICKET_STATUSES
+_DATETIME_FORMAT = booking_common.DATETIME_FORMAT
 
 
 def create_route(
@@ -48,13 +45,13 @@ def create_route(
     validate.require_positive(capacity, "capacity")
     validate.require_non_negative(fare_cents, "fare_cents")
     with store.write_transaction(conn):
-        # store.require_unique's allowlist does not cover this table yet.
-        clash = store.fetch_first(conn, "SELECT id FROM ferry_routes WHERE code = ?", (clean_code,))
-        if clash is not None:
-            raise ConflictError(
-                "duplicate_ferry_route_code",
-                "code {clean_code} already exists in ferry_routes",
-            )
+        booking_common.require_unique_code(
+            conn,
+            "ferry_routes",
+            clean_code,
+            "duplicate_ferry_route_code",
+            "code {{clean_code}} already exists in ferry_routes",
+        )
         route_id = store.insert_row(
             conn,
             "INSERT INTO ferry_routes (code, origin, destination, capacity, "
@@ -92,14 +89,16 @@ def set_route_fare(
 ) -> dict[str, object]:
     """Reprice a route; tickets already sold keep their snapshot fare."""
     validate.require_non_negative(fare_cents, "fare_cents")
-    with store.write_transaction(conn):
-        get_route(conn, route_id)
-        conn.execute(
-            "UPDATE ferry_routes SET fare_cents = ? WHERE id = ?",
-            (fare_cents, route_id),
-        )
-        store.audit(conn, actor, "fare", "ferry_route", route_id, str(fare_cents))
-    return get_route(conn, route_id)
+    return booking_common.set_price(
+        conn,
+        actor,
+        get=get_route,
+        table="ferry_routes",
+        column="fare_cents",
+        record_id=route_id,
+        cents=fare_cents,
+        action="fare",
+    )
 
 
 def schedule_trip(
@@ -136,26 +135,16 @@ _TRIP_SELECT = (
     "SELECT t.*, r.code AS route_code, r.origin AS origin, "
     "r.destination AS destination, r.capacity AS capacity, "
     "r.fare_cents AS route_fare_cents, "
-    "(SELECT COALESCE(SUM(seats), 0) FROM ferry_tickets "
-    "WHERE trip_id = t.id AND status IN ('booked', 'boarded')) AS seats_sold, "
-    "(SELECT COALESCE(SUM(seats), 0) FROM ferry_tickets "
-    "WHERE trip_id = t.id AND status = 'boarded') AS seats_boarded, "
-    "(SELECT COALESCE(SUM(fare_cents), 0) FROM ferry_tickets "
-    "WHERE trip_id = t.id AND status IN ('booked', 'boarded')) AS revenue_cents "
-    "FROM ferry_trips t JOIN ferry_routes r ON r.id = t.route_id"
+    + booking_common.seat_subqueries("ferry_tickets", "t", held_alias="seats_sold", revenue=True)
+    + "FROM ferry_trips t JOIN ferry_routes r ON r.id = t.route_id"
 )
-
-
-def _with_seats_available(trip: dict[str, object]) -> dict[str, object]:
-    trip["seats_available"] = store.as_int(trip["capacity"]) - store.as_int(trip["seats_sold"])
-    return trip
 
 
 def get_trip(conn: sqlite3.Connection, trip_id: int) -> dict[str, object]:
     trip = store.fetch_by_id(
         conn, _TRIP_SELECT + " WHERE t.id = ?", trip_id, "trip_id", "ferry_trip"
     )
-    return _with_seats_available(trip)
+    return booking_common.with_seats_available(trip, "seats_sold")
 
 
 def list_trips(
@@ -172,81 +161,52 @@ def list_trips(
         "ORDER BY t.departs_at, t.id LIMIT ?",
         (route_id, route_id, status, status, limit),
     )
-    return [_with_seats_available(trip) for trip in trips]
-
-
-def _set_trip_status(
-    conn: sqlite3.Connection, actor: str, trip_id: int, status: str, action: str
-) -> None:
-    # store.set_status's allowlist does not cover this table yet.
-    conn.execute("UPDATE ferry_trips SET status = ? WHERE id = ?", (status, trip_id))
-    store.audit(conn, actor, action, "ferry_trip", trip_id, status)
+    return [booking_common.with_seats_available(trip, "seats_sold") for trip in trips]
 
 
 def depart_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        trip = get_trip(conn, trip_id)
-        store.require_state(
-            trip,
-            "scheduled",
-            "invalid_ferry_trip_transition",
-            "ferry trip",
-            trip_id,
-            "departed",
-        )
-        _set_trip_status(conn, actor, trip_id, "departed", "depart")
-    return get_trip(conn, trip_id)
+    return booking_common.transition_departure(
+        conn,
+        actor,
+        get=get_trip,
+        table="ferry_trips",
+        record_id=trip_id,
+        allowed="scheduled",
+        target="departed",
+        action="depart",
+        code="invalid_ferry_trip_transition",
+        label="ferry trip",
+    )
 
 
 def complete_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        trip = get_trip(conn, trip_id)
-        store.require_state(
-            trip,
-            "departed",
-            "invalid_ferry_trip_transition",
-            "ferry trip",
-            trip_id,
-            "completed",
-        )
-        _set_trip_status(conn, actor, trip_id, "completed", "complete")
-    return get_trip(conn, trip_id)
+    return booking_common.transition_departure(
+        conn,
+        actor,
+        get=get_trip,
+        table="ferry_trips",
+        record_id=trip_id,
+        allowed="departed",
+        target="completed",
+        action="complete",
+        code="invalid_ferry_trip_transition",
+        label="ferry trip",
+    )
 
 
 def cancel_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
     """Cancel a scheduled trip and every ticket still holding seats."""
-    with store.write_transaction(conn):
-        trip = get_trip(conn, trip_id)
-        store.require_state(
-            trip,
-            "scheduled",
-            "invalid_ferry_trip_transition",
-            "ferry trip",
-            trip_id,
-            "cancelled",
-        )
-        held = store.fetch_all(
-            conn,
-            "SELECT id FROM ferry_tickets WHERE trip_id = ? "
-            "AND status IN ('booked', 'boarded') ORDER BY id",
-            (trip_id,),
-        )
-        conn.execute(
-            "UPDATE ferry_tickets SET status = 'cancelled' "
-            "WHERE trip_id = ? AND status IN ('booked', 'boarded')",
-            (trip_id,),
-        )
-        for ticket in held:
-            store.audit(
-                conn,
-                actor,
-                "cancel",
-                "ferry_ticket",
-                store.as_int(ticket["id"]),
-                "trip cancelled",
-            )
-        _set_trip_status(conn, actor, trip_id, "cancelled", "cancel")
-    return get_trip(conn, trip_id)
+    return booking_common.cancel_departure(
+        conn,
+        actor,
+        get=get_trip,
+        table="ferry_trips",
+        booking_table="ferry_tickets",
+        record_id=trip_id,
+        code="invalid_ferry_trip_transition",
+        label="ferry trip",
+        booking_detail="trip cancelled",
+    )
 
 
 def book_ticket(
@@ -268,24 +228,20 @@ def book_ticket(
     validate.require_positive(seats, "seats")
     with store.write_transaction(conn):
         trip = get_trip(conn, trip_id)
-        store.require_state(trip, "scheduled", "ferry_trip_not_bookable", "ferry trip", trip_id)
-        if customer_id:
-            customer = get_customer(conn, customer_id)
-            store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
-        # Re-read the seat count inside the lock: get_trip above is the
-        # same transaction, but the aggregate is the capacity authority.
-        sold = store.fetch_count(
+        booking_common.check_bookable(
             conn,
-            "SELECT COALESCE(SUM(seats), 0) FROM ferry_tickets "
-            "WHERE trip_id = ? AND status IN ('booked', 'boarded')",
-            (trip_id,),
+            trip,
+            booking_table="ferry_tickets",
+            parent_id=trip_id,
+            seats=seats,
+            customer_id=customer_id,
+            not_bookable_code="ferry_trip_not_bookable",
+            label="ferry trip",
+            full_code="ferry_trip_full",
+            full_message=(
+                "trip {{trip_id}} has {{capacity - sold}} seat(s) left, " "cannot book {{seats}}"
+            ),
         )
-        capacity = store.as_int(trip["capacity"])
-        if sold + seats > capacity:
-            raise ConflictError(
-                "ferry_trip_full",
-                "trip {trip_id} has {capacity - sold} seat(s) left, " "cannot book {seats}",
-            )
         fare_cents = seats * store.as_int(trip["route_fare_cents"])
         ticket_id = store.insert_row(
             conn,
@@ -350,71 +306,44 @@ def list_tickets(
     )
 
 
-def _set_ticket_status(
-    conn: sqlite3.Connection, actor: str, ticket_id: int, status: str, action: str
-) -> None:
-    # store.set_status's allowlist does not cover this table yet.
-    conn.execute("UPDATE ferry_tickets SET status = ? WHERE id = ?", (status, ticket_id))
-    store.audit(conn, actor, action, "ferry_ticket", ticket_id, status)
-
-
 def board_ticket(conn: sqlite3.Connection, actor: str, ticket_id: int) -> dict[str, object]:
     """Board a booked passenger; boarding closes once the trip departs."""
-    with store.write_transaction(conn):
-        ticket = get_ticket(conn, ticket_id)
-        store.require_state(
-            ticket,
-            "booked",
-            "invalid_ferry_ticket_transition",
-            "ferry ticket",
-            ticket_id,
-            "boarded",
-        )
-        if ticket["trip_status"] != "scheduled":
-            raise StateError(
-                "ferry_trip_not_boarding",
-                "trip {ticket['trip_id']} is {ticket['trip_status']}; " "boarding is closed",
-            )
-        _set_ticket_status(conn, actor, ticket_id, "boarded", "board")
-    return get_ticket(conn, ticket_id)
+    return booking_common.board_booking(
+        conn,
+        actor,
+        get=get_ticket,
+        table="ferry_tickets",
+        booking_id=ticket_id,
+        code="invalid_ferry_ticket_transition",
+        label="ferry ticket",
+        parent_status_key="trip_status",
+        parent_id_key="trip_id",
+        not_boarding_code="ferry_trip_not_boarding",
+        not_boarding_message=(
+            "trip {{ticket['trip_id']}} is {{ticket['trip_status']}}; " "boarding is closed"
+        ),
+    )
 
 
 def cancel_ticket(conn: sqlite3.Connection, actor: str, ticket_id: int) -> dict[str, object]:
     """Cancel a booked ticket, freeing its seats for resale."""
-    with store.write_transaction(conn):
-        ticket = get_ticket(conn, ticket_id)
-        store.require_state(
-            ticket,
-            "booked",
-            "invalid_ferry_ticket_transition",
-            "ferry ticket",
-            ticket_id,
-            "cancelled",
-        )
-        _set_ticket_status(conn, actor, ticket_id, "cancelled", "cancel")
-    return get_ticket(conn, ticket_id)
+    return booking_common.cancel_booking(
+        conn,
+        actor,
+        get=get_ticket,
+        table="ferry_tickets",
+        booking_id=ticket_id,
+        code="invalid_ferry_ticket_transition",
+        label="ferry ticket",
+    )
 
 
 def ferry_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Counts, seats, and revenue; cancelled tickets earn nothing."""
-    trips_by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM ferry_trips GROUP BY status", TRIP_STATUSES
-    )
-    tickets_by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM ferry_tickets GROUP BY status",
-        TICKET_STATUSES,
-    )
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(seats), 0) AS seats_sold, "
-        "COALESCE(SUM(fare_cents), 0) AS revenue_cents FROM ferry_tickets "
-        "WHERE status IN ('booked', 'boarded')",
-    )[0]
-    seats_boarded = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(seats), 0) FROM ferry_tickets " "WHERE status = 'boarded'",
-    )
+    trips_by_status = booking_common.status_counts(conn, "ferry_trips", TRIP_STATUSES)
+    tickets_by_status = booking_common.status_counts(conn, "ferry_tickets", TICKET_STATUSES)
+    totals = booking_common.held_totals(conn, "ferry_tickets")
+    seats_boarded = booking_common.boarded_seats(conn, "ferry_tickets")
     capacity_offered = store.fetch_count(
         conn,
         "SELECT COALESCE(SUM(r.capacity), 0) FROM ferry_trips t "
@@ -441,8 +370,8 @@ def ferry_report(conn: sqlite3.Connection) -> dict[str, object]:
         "seats_boarded": seats_boarded,
         "revenue_cents": store.as_int(totals["revenue_cents"]),
         "capacity_offered": capacity_offered,
-        "occupancy_basis_points": (
-            seats_sold * 10000 // capacity_offered if capacity_offered else None
+        "occupancy_basis_points": booking_common.occupancy_basis_points(
+            seats_sold, capacity_offered
         ),
         "by_route": by_route,
     }
