@@ -1,0 +1,1 @@
+{"customizations":{"vscode":{"extensions":["charliermarsh.ruff","ms-python.mypy-type-checker"],"settings":{"editor.formatOnSave":true,"python.defaultInterpreterPath":"${workspaceFolder}/.venv/bin/python"}}},"image":"mcr.microsoft.com/devcontainers/python:3.12","name":"Moorwise","postCreateCommand":"pip install uv==0.5.11 && uv sync --locked","remoteUser":"vscode"}
