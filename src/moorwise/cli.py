@@ -11,11 +11,13 @@ classification, and ``main``.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import sqlite3
 import sys
 from collections.abc import Sequence
+from datetime import datetime, timezone
 
 from moorwise import __version__, actors
 from moorwise.cli_admin import add_admin_commands
@@ -48,9 +50,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="log each command and its outcome to stderr",
     )
     parser.add_argument(
+        "--log-format",
+        choices=["text", "json"],
+        default="text",
+        help="log line format on stderr (default: text)",
+    )
+    parser.add_argument(
         "--actor",
         default=os.environ.get("MOORWISE_ACTOR", "local-owner"),
         help="who is making this change (recorded in the audit trail)",
+    )
+    parser.add_argument(
+        "--actor-token",
+        default=os.environ.get("MOORWISE_ACTOR_TOKEN", ""),
+        help="actor token, required in strict mode when the actor has one "
+        "set (prefer $MOORWISE_ACTOR_TOKEN over the command line)",
     )
     parser.set_defaults(action="")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -65,16 +79,73 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+class JsonLogFormatter(logging.Formatter):
+    """One JSON object per log line, for log collectors.
+
+    Carries the structured fields the CLI attaches to each record
+    (``event``, ``command``, ``action``, ``outcome``) alongside the
+    human message, so a line is parseable without regexes.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload: dict[str, object] = {
+            "timestamp": datetime.fromtimestamp(record.created, timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ"
+            ),
+            "level": record.levelname.lower(),
+            "logger": record.name,
+            "event": getattr(record, "event", "log"),
+            "message": record.getMessage(),
+        }
+        for field in ("command", "action", "outcome"):
+            value = getattr(record, field, None)
+            if value is not None:
+                payload[field] = value
+        return json.dumps(payload, sort_keys=True)
+
+
+def _configure_logging(*, verbose: bool, log_format: str) -> logging.Logger:
+    """Point the ``moorwise`` logger at stderr in the chosen format.
+
+    Replaces any handler a previous ``main`` call installed, so repeated
+    in-process calls never duplicate lines. Text format is unchanged
+    from the original ``basicConfig`` layout.
+    """
+    logger = logging.getLogger("moorwise")
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+        handler.close()
+    handler = logging.StreamHandler(sys.stderr)
+    if log_format == "json":
+        handler.setFormatter(JsonLogFormatter())
+    else:
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO if verbose else logging.WARNING)
+    return logging.getLogger("moorwise.cli")
+
+
+def _log_outcome(logger: logging.Logger, args: argparse.Namespace, outcome: str) -> None:
+    logger.info(
+        "command=%s action=%s outcome=%s",
+        args.command,
+        args.action,
+        outcome,
+        extra={
+            "event": "command_outcome",
+            "command": args.command,
+            "action": args.action,
+            "outcome": outcome,
+        },
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    logging.basicConfig(
-        level=logging.INFO if args.verbose else logging.WARNING,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
-    logger = logging.getLogger("moorwise.cli")
+    logger = _configure_logging(verbose=args.verbose, log_format=args.log_format)
     read_only = (
-        args.command in {"doctor", "export", "report", "audit"}
+        args.command in {"doctor", "health", "export", "report", "audit"}
         or args.action
         in {
             "list",
@@ -205,15 +276,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "deactivate",
                 "reactivate",
                 "strict",
+                "set-token",
             }:
                 access = "admin"
-            actors.authorize(conn, args.actor, access)
+            actors.authorize(conn, args.actor, access, token=args.actor_token or None)
             payload = dispatch(conn, args.actor, args)
-            logger.info("command=%s action=%s outcome=ok", args.command, args.action)
+            _log_outcome(logger, args, "ok")
         finally:
             conn.close()
     except MoorwiseError as exc:
-        logger.info("command=%s action=%s outcome=%s", args.command, args.action, exc.code)
+        _log_outcome(logger, args, exc.code)
         if args.json:
             print(render_json(exc.as_dict()), file=sys.stderr)
         else:
@@ -222,7 +294,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except sqlite3.Error as exc:
         # Constraint and integrity failures are unusable input, not crashes:
         # they leave through the same typed contract as validation errors.
-        logger.info("command=%s action=%s outcome=db_error", args.command, args.action)
+        _log_outcome(logger, args, "db_error")
         if args.json:
             print(
                 render_json({"error": "db_error", "message": str(exc)}),
@@ -232,12 +304,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"error [db_error]: {exc}", file=sys.stderr)
         return 2
     except OSError as exc:
+        _log_outcome(logger, args, "io_error")
         print(f"error [io_error]: {exc}", file=sys.stderr)
         return 2
     print(render_json(payload) if args.json else render_text(payload))
     # A partial answer (some CSV rows rejected) is exit 1, not success.
     if isinstance(payload, dict) and payload.get("errors"):
         return 1
+    # Health is a probe: unhealthy is a negative answer, not a crash.
+    if args.command == "health" and isinstance(payload, dict):
+        return 0 if payload.get("status") == "healthy" else 1
     return 0
 
 

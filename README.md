@@ -49,6 +49,9 @@ Or run it in a container:
 ```bash
 docker build -t moorwise .
 docker run --rm -v moorwise-data:/data moorwise init
+# or, with the database on a named Compose volume:
+docker compose run --rm moorwise init
+docker compose run --rm moorwise customer list
 ```
 
 ## Quick start
@@ -71,6 +74,11 @@ Global options come before the command:
 - `--actor NAME` — who is making the change, recorded in the audit trail
   (or `$MOORWISE_ACTOR`, default `local-owner`)
 - `--verbose` — log each command and its outcome to stderr
+- `--log-format text|json` — log line format (default `text`; `json` is
+  one structured object per line for log collectors)
+- `--version` — print the version and exit
+- `--actor-token TOKEN` — actor token, required in strict mode when the
+  actor has one set (prefer `$MOORWISE_ACTOR_TOKEN` over the command line)
 
 Exit codes, applied by every command: `0` answered, `1` negative or partial
 answer (not found, conflict, wrong state), `2` unusable input or

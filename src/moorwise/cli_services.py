@@ -213,6 +213,13 @@ def add_services_commands(
     for name in ("deactivate", "reactivate"):
         item = actor.add_parser(name, help=f"{name} an actor")
         item.add_argument("--name", required=True)
+    set_token = actor.add_parser("set-token", help="set or rotate an actor token")
+    set_token.add_argument("--name", required=True)
+    set_token.add_argument(
+        "--token",
+        required=True,
+        help="new token, 16-256 characters (only its SHA-256 hash is stored)",
+    )
     strict = actor.add_parser("strict", help="toggle strict mode")
     strict.add_argument("state", choices=["on", "off"])
     actor.add_parser("report", help="actor report")

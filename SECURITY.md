@@ -10,11 +10,13 @@ Do not open a public issue for an unpatched vulnerability.
 - The database and backups are created with mode `0600`; they contain
   customer contact details and payment history.
 - Every mutation is recorded in the audit trail with a required, non-blank
-  actor (`--actor` / `MOORWISE_ACTOR`). This is **attribution, not
-  authentication**: anyone with shell access to the database file can claim
-  any actor name. Protect the file and the host accordingly.
-- No network access, no telemetry, no secrets in configuration. The only
-  environment variables read are `MOORWISE_DB` and `MOORWISE_ACTOR`.
+  actor (`--actor` / `MOORWISE_ACTOR`). On its own that name is
+  **attribution, not authentication**: anyone with shell access to the
+  database file can claim any actor name. Per-actor tokens (below) close
+  that gap for actors who have one, but protect the file and the host
+  regardless.
+- No network access and no telemetry. The only environment variables read
+  are `MOORWISE_DB`, `MOORWISE_ACTOR`, and `MOORWISE_ACTOR_TOKEN`.
 - All SQL values are bound parameters. Table and column names in import and
   export come from a closed allowlist in `transfer.py`, never from input.
 - Search terms escape LIKE wildcards, so `%` and `_` match literally.
@@ -35,10 +37,31 @@ after December 2024 are not taken. `pip-audit` runs in CI so known
 advisories against the frozen set are visible rather than silent.
 
 
-## Strict actor mode
+## Strict actor mode and actor tokens
 
 Registering actors with roles (`admin`, `operator`, `viewer`) and enabling
 `actor strict on` makes the CLI authorize every command: viewers are
-read-only, operators may write, and only admins manage actors. This is
-authorization over a claimed name, not authentication; pair it with operating
-system account controls on the database file.
+read-only, operators may write, and only admins manage actors.
+
+An admin can also give an actor a token with
+`actor set-token --name NAME --token TOKEN` (16-256 characters; a
+passphrase is fine). Only the token's SHA-256 hash is stored, and the
+token is never written to the audit trail or printed. While strict mode
+is on, an actor with a token must present it on every command, via
+`$MOORWISE_ACTOR_TOKEN` (preferred) or `--actor-token`; a missing or
+wrong token is refused before the command runs. Actors without a token
+keep the claimed-name behaviour, so tokens can be rolled out one person
+at a time -- but until every actor has one, anyone who can run the CLI
+can still claim a tokenless actor's name. Setting a token again rotates
+it; the old token stops working immediately.
+
+Limits, plainly: a token is a bearer secret, not a signature. Passing it
+with `--actor-token` exposes it in shell history and the process list,
+which is why the environment variable is preferred; `actor set-token`
+takes the new token as an argument, so rotate it afterwards if that
+exposure matters, or set it from a shell that does not record history.
+Token hashes are part of the database and of JSON exports, so protect
+exports like the database itself (both are created `0600`); the minimum
+token length makes offline guessing of a leaked hash expensive, not
+impossible. And none of this replaces operating-system account controls:
+anyone who can write the database file can rewrite the registry itself.

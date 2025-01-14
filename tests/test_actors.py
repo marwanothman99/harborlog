@@ -1,5 +1,6 @@
 import sqlite3
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 
@@ -12,9 +13,11 @@ from moorwise.actors import (
     reactivate_actor,
     register_actor,
     set_actor_role,
+    set_actor_token,
     set_strict_mode,
     strict_mode,
 )
+from moorwise.cli import main as cli_main
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
 from moorwise.store import connect
 from tests.conftest import ACTOR
@@ -73,6 +76,7 @@ def test_authorize_without_strict_mode_allows_everyone(conn: sqlite3.Connection)
         "allowed": True,
         "strict_mode": False,
         "role": None,
+        "authenticated": False,
     }
     viewer = authorize(conn, "vera-viewer", "write")
     assert viewer["allowed"] is True
@@ -187,6 +191,7 @@ def test_actors_report(conn: sqlite3.Connection) -> None:
         "total": 4,
         "active": 3,
         "inactive": 1,
+        "tokens_set": 0,
         "by_role": {
             "admin": {"active": 2, "inactive": 0, "total": 2},
             "operator": {"active": 1, "inactive": 0, "total": 1},
@@ -226,3 +231,129 @@ def test_mutations_are_audited_under_the_caller(conn: sqlite3.Connection) -> Non
     ]
     assert rows[3][3] == "vera-viewer: viewer->operator"
     assert rows[6][3] == "enabled"
+
+
+def test_token_set_verify_wrong_and_missing(conn: sqlite3.Connection) -> None:
+    phrase = "correct horse battery"
+    other_phrase = "wrong horse battery!"
+    fresh_phrase = "a brand new phrase"
+    _staff(conn)
+    updated = set_actor_token(conn, "ada-admin", "oliver-operator", phrase)
+    assert updated["token_set"] is True
+    assert "token_hash" not in updated
+    assert get_actor(conn, "oliver-operator")["token_set"] is True
+    assert get_actor(conn, "ada-admin")["token_set"] is False
+    # Only the hash is stored, never the token itself.
+    stored = conn.execute(
+        "SELECT token_hash FROM actors WHERE name = 'oliver-operator'"
+    ).fetchone()[0]
+    assert stored is not None and len(stored) == 64
+    assert "correct" not in stored
+    set_strict_mode(conn, "ada-admin", True)
+    with pytest.raises(StateError) as missing:
+        authorize(conn, "oliver-operator", "write")
+    assert missing.value.code == "actor_token_required"
+    with pytest.raises(StateError) as wrong:
+        authorize(conn, "oliver-operator", "write", token=other_phrase)
+    assert wrong.value.code == "actor_token_invalid"
+    decision = authorize(conn, "oliver-operator", "write", token=phrase)
+    assert decision["allowed"] is True
+    assert decision["authenticated"] is True
+    # Rotation: the old token stops working immediately.
+    set_actor_token(conn, "ada-admin", "oliver-operator", fresh_phrase)
+    with pytest.raises(StateError) as rotated:
+        authorize(conn, "oliver-operator", "write", token=phrase)
+    assert rotated.value.code == "actor_token_invalid"
+    assert authorize(conn, "oliver-operator", "write", token=fresh_phrase)["authenticated"] is True
+    assert actors_report(conn)["tokens_set"] == 1
+
+
+def test_actor_without_token_keeps_claimed_name_behaviour(
+    conn: sqlite3.Connection,
+) -> None:
+    phrase = "correct horse battery"
+    _staff(conn)
+    set_actor_token(conn, "ada-admin", "oliver-operator", phrase)
+    set_strict_mode(conn, "ada-admin", True)
+    # Legacy actors (no token) still authorize on the claimed name alone,
+    # and the decision says plainly that nobody was authenticated.
+    decision = authorize(conn, "vera-viewer", "read")
+    assert decision["allowed"] is True
+    assert decision["authenticated"] is False
+    # A token presented for a tokenless actor is ignored, not an error.
+    assert authorize(conn, "vera-viewer", "read", token=phrase)["authenticated"] is False
+
+
+def test_token_not_required_until_strict_mode(conn: sqlite3.Connection) -> None:
+    _staff(conn)
+    set_actor_token(conn, "ada-admin", "oliver-operator", "correct horse battery")
+    decision = authorize(conn, "oliver-operator", "admin")
+    assert decision["allowed"] is True
+    assert decision["authenticated"] is False
+
+
+def test_set_token_refusals_and_audit(conn: sqlite3.Connection) -> None:
+    _staff(conn)
+    with pytest.raises(ValidationError) as short:
+        set_actor_token(conn, "ada-admin", "oliver-operator", "too-short")
+    assert short.value.code == "invalid_token"
+    with pytest.raises(NotFoundError) as missing:
+        set_actor_token(conn, "ada-admin", "nobody", "correct horse battery")
+    assert missing.value.code == "actor_not_found"
+    set_actor_token(conn, "ada-admin", "oliver-operator", "correct horse battery")
+    rows = conn.execute(
+        "SELECT actor, action, entity, detail FROM audit_log WHERE action = 'set_token'"
+    ).fetchall()
+    assert [(row[0], row[1], row[2], row[3]) for row in rows] == [
+        ("ada-admin", "set_token", "actor", "oliver-operator")
+    ]
+
+
+def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db = str(tmp_path / "marina.db")
+    monkeypatch.delenv("MOORWISE_ACTOR_TOKEN", raising=False)
+
+    def run(*argv: str) -> int:
+        return cli_main(["--db", db, *argv])
+
+    assert run("init") == 0
+    assert run("actor", "register", "--name", "ada-admin", "--role", "admin") == 0
+    assert run("actor", "register", "--name", "oliver", "--role", "operator") == 0
+    assert (
+        run(
+            "actor",
+            "set-token",
+            "--name",
+            "oliver",
+            "--token",
+            "correct horse battery",
+        )
+        == 0
+    )
+    assert run("--actor", "ada-admin", "actor", "strict", "on") == 0
+    # Missing and wrong tokens are refused; the right one (flag or env) works.
+    assert run("--actor", "oliver", "actor", "list") == 1
+    assert run("--actor", "oliver", "--actor-token", "wrong horse battery!", "actor", "list") == 1
+    assert run("--actor", "oliver", "--actor-token", "correct horse battery", "actor", "list") == 0
+    monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "correct horse battery")
+    assert run("--actor", "oliver", "actor", "list") == 0
+    monkeypatch.delenv("MOORWISE_ACTOR_TOKEN")
+    # Tokenless admin keeps the claimed-name behaviour.
+    assert run("--actor", "ada-admin", "actor", "list") == 0
+    # set-token is an admin action in strict mode: an operator cannot do it,
+    # even authenticated.
+    assert (
+        run(
+            "--actor",
+            "oliver",
+            "--actor-token",
+            "correct horse battery",
+            "actor",
+            "set-token",
+            "--name",
+            "oliver",
+            "--token",
+            "a brand new phrase",
+        )
+        == 1
+    )

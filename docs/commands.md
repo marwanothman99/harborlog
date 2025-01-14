@@ -1,7 +1,20 @@
 # Command reference
 
 Global options come before the command: `--db PATH` (or `$MOORWISE_DB`),
-`--json`, `--actor NAME` (or `$MOORWISE_ACTOR`, default `local-owner`).
+`--json`, `--actor NAME` (or `$MOORWISE_ACTOR`, default `local-owner`),
+`--verbose`, and `--log-format text|json` (default `text`; `json` writes
+one JSON object per log line to stderr with `level`, `event`, `command`,
+`action`, and `outcome`).
+
+`--version` prints the version and exits. `--actor-token TOKEN` (or
+`$MOORWISE_ACTOR_TOKEN`) supplies the actor token strict mode requires
+when the actor has one set.
+
+List commands return at most 500 rows by default. The registry, booking,
+and billing lists (`customer`, `vessel`, `berth`, `reservation`,
+`contract`, `invoice`), `report customers`, and `audit list`
+accept `--limit N` to lift or lower that cap; other lists are capped
+at 500.
 
 Exit codes: `0` answered, `1` negative/partial answer (not found, conflict,
 wrong state), `2` unusable input or environment.
@@ -10,6 +23,10 @@ wrong state), `2` unusable input or environment.
 
 - `init` — create or migrate the database.
 - `doctor` — integrity check and table count.
+- `health` — read-only probe for healthchecks/monitors: database
+  reachable, schema version vs expected, `quick_check` integrity.
+  Exit `0` healthy, `1` unhealthy (uninitialised or schema behind),
+  `2` database missing. Never creates or migrates the database.
 
 ## Registry
 
@@ -119,7 +136,7 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `tender spot-add|spots|spot-status|assign|assignments|end|cancel|invoice|report`
 - `visitor register|list|show|assign|arrive|depart|cancel|invoice|report`
 
-- `actor register|list|show|role|deactivate|reactivate|strict|report`
+- `actor register|list|show|role|deactivate|reactivate|set-token|strict|report`
 - `survey add|list|show|finding|finalize|summary|latest|report`
 - `parking zone-add|zones|zone-status|issue|permits|show|end|cancel|invoice|occupancy|report`
 
@@ -134,7 +151,7 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `rental equipment-add|equipment|equipment-status|book|list|show|checkout|return|cancel|invoice|overdue|report`
 
 - `cleaning plan-add|plans|generate|jobs|show|complete|skip|cancel|invoice|overdue|report`
-- `patrol route-add|routes|start|list|show|check|checks|complete|abandon|report`
+- `patrol route-add|routes|start|list|show|checkpoint|checks|complete|abandon|report`
 - `shop product-add|products|restock|low-stock|sell|sales|show|refund|report`
 - `laundry machine-add|machines|machine-status|start|cycles|show|complete|cancel|complete-due|invoice|report`
 

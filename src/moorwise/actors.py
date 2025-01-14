@@ -17,14 +17,20 @@ one exists; before that (bootstrap) any caller may set it, which is also
 the recovery path if every admin row is somehow removed by hand.
 
 Actor names match exactly, including case: ``Ada`` and ``ada`` are two
-different actors. Authorization here is still not authentication -- it
-checks the claimed name against the registry, it does not prove the caller
-is that person -- but it stops accidental or casual role violations and
-makes the audit trail mean something.
+different actors. Authorization over a claimed name alone is not
+authentication, so an actor may also be given a token
+(``set_actor_token``): only its SHA-256 hash is stored, and while strict
+mode is on an actor with a token must present it (``--actor-token`` or
+``$MOORWISE_ACTOR_TOKEN``) before any command runs. Actors without a
+token keep the claimed-name behaviour, so tokens can be rolled out one
+person at a time; ``SECURITY.md`` spells out the limits (a token is a
+shared secret, not a signature, and the database file still rules).
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import sqlite3
 
 from moorwise import store, validate
@@ -48,6 +54,16 @@ _ROLE_ACTIONS: dict[str, tuple[str, ...]] = {
 
 _STRICT_KEY = "strict_mode"
 
+# Tokens are bearer secrets checked against a stored SHA-256 hash. The
+# minimum length keeps an exported or leaked hash expensive to brute
+# force; there is no composition rule, a passphrase is fine.
+_MIN_TOKEN_LENGTH = 16
+_MAX_TOKEN_LENGTH = 256
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
 
 def _actor_row(conn: sqlite3.Connection, name: str) -> dict[str, object] | None:
     row = store.fetch_first(conn, "SELECT rowid AS row_id, * FROM actors WHERE name = ?", (name,))
@@ -55,10 +71,13 @@ def _actor_row(conn: sqlite3.Connection, name: str) -> dict[str, object] | None:
 
 
 def _public(row: dict[str, object]) -> dict[str, object]:
+    # token_set says whether a token exists; the hash itself never leaves
+    # this module.
     return {
         "name": row["name"],
         "role": row["role"],
         "active": bool(store.as_int(row["active"])),
+        "token_set": bool(row.get("token_hash")),
         "created_at": row["created_at"],
     }
 
@@ -166,6 +185,33 @@ def reactivate_actor(conn: sqlite3.Connection, actor: str, name: str) -> dict[st
     return _public(updated)
 
 
+def set_actor_token(
+    conn: sqlite3.Connection, actor: str, name: str, token: str
+) -> dict[str, object]:
+    """Set or rotate an actor's token; only the SHA-256 hash is stored.
+
+    The token itself is never audited, returned, or logged. Setting a
+    token takes effect for the next command once strict mode is on; with
+    strict mode off it is recorded but not yet required.
+    """
+    if not isinstance(token, str) or not _MIN_TOKEN_LENGTH <= len(token) <= _MAX_TOKEN_LENGTH:
+        raise ValidationError(
+            "invalid_token",
+            f"token must be {_MIN_TOKEN_LENGTH}-{_MAX_TOKEN_LENGTH} characters",
+        )
+    with store.write_transaction(conn):
+        row = _require_actor_row(conn, name)
+        conn.execute(
+            "UPDATE actors SET token_hash = ? WHERE name = ?",
+            (_token_hash(token), row["name"]),
+        )
+        store.audit(
+            conn, actor, "set_token", "actor", store.as_int(row["row_id"]), str(row["name"])
+        )
+        updated = _require_actor_row(conn, str(row["name"]))
+    return _public(updated)
+
+
 def strict_mode(conn: sqlite3.Connection) -> bool:
     exists = store.fetch_first(
         conn,
@@ -218,15 +264,36 @@ def set_strict_mode(conn: sqlite3.Connection, actor: str, enabled: bool) -> dict
     return {"strict_mode": enabled}
 
 
-def authorize(conn: sqlite3.Connection, actor: str, action: str) -> dict[str, object]:
+def authorize(
+    conn: sqlite3.Connection, actor: str, action: str, token: str | None = None
+) -> dict[str, object]:
     """Return the authorization decision, or raise if it is refused.
 
     With strict mode off every action is allowed and the registered role
     (if any) is reported for information. With it on, the actor must be
-    registered and active, and their role must cover the action.
+    registered and active, present their token if one is set (actors
+    without a token keep the claimed-name behaviour), and their role
+    must cover the action. ``authenticated`` in the decision is True
+    only when a token was actually verified.
     """
     caller = validate.require_actor(actor)
     clean_action = validate.require_choice(action, "action", ACTIONS)
+    # An uninitialised or pre-actors database has no registry to consult;
+    # strict mode cannot be on there, so nothing is refused. This keeps
+    # read-only probes (health, doctor) answering instead of erroring.
+    exists = store.fetch_first(
+        conn,
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'actors'",
+    )
+    if exists is None:
+        return {
+            "actor": caller,
+            "action": clean_action,
+            "allowed": True,
+            "strict_mode": False,
+            "role": None,
+            "authenticated": False,
+        }
     row = _actor_row(conn, caller)
     role = str(row["role"]) if row is not None else None
     if not strict_mode(conn):
@@ -236,12 +303,27 @@ def authorize(conn: sqlite3.Connection, actor: str, action: str) -> dict[str, ob
             "allowed": True,
             "strict_mode": False,
             "role": role,
+            "authenticated": False,
         }
     if row is None or store.as_int(row["active"]) == 0:
         raise StateError(
             "unknown_actor",
             f"actor {caller} is not a registered active actor",
         )
+    stored_hash = row.get("token_hash")
+    authenticated = False
+    if stored_hash:
+        if not token:
+            raise StateError(
+                "actor_token_required",
+                f"actor {caller} must present a token (--actor-token or " "$MOORWISE_ACTOR_TOKEN)",
+            )
+        if not hmac.compare_digest(_token_hash(token), str(stored_hash)):
+            raise StateError(
+                "actor_token_invalid",
+                f"token presented for actor {caller} does not match",
+            )
+        authenticated = True
     if clean_action not in _ROLE_ACTIONS[str(row["role"])]:
         raise StateError(
             "insufficient_role",
@@ -253,6 +335,7 @@ def authorize(conn: sqlite3.Connection, actor: str, action: str) -> dict[str, ob
         "allowed": True,
         "strict_mode": True,
         "role": role,
+        "authenticated": authenticated,
     }
 
 
@@ -275,5 +358,15 @@ def actors_report(conn: sqlite3.Connection) -> dict[str, object]:
         "total": total,
         "active": active,
         "inactive": total - active,
+        # A read-only pre-token database has no token_hash column yet.
+        "tokens_set": store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM actors WHERE token_hash IS NOT NULL"
+            if any(
+                str(column[1]) == "token_hash"
+                for column in conn.execute("PRAGMA table_info(actors)")
+            )
+            else "SELECT 0",
+        ),
         "by_role": by_role,
     }
