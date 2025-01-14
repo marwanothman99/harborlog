@@ -1,4 +1,4 @@
-"""Append-only migrations 80-86.
+"""Append-only migrations 80-87.
 
 Never edit a shipped migration; add the next one to the last chunk
 module (or a new chunk) and keep versions contiguous from 1.
@@ -256,6 +256,13 @@ CREATE INDEX parasail_bookings_slot_status
     ON parasail_bookings (slot_id, status);
 CREATE INDEX parasail_bookings_customer
     ON parasail_bookings (customer_id, status);
+        """,
+    ),
+    (
+        87,
+        """
+ALTER TABLE actors ADD COLUMN token_hash TEXT
+    CHECK (token_hash IS NULL OR length(token_hash) = 64);
         """,
     ),
 )

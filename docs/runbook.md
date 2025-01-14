@@ -30,6 +30,11 @@ to inspect data; use backup/restore for disaster recovery.
 ## When something looks wrong
 
 - `doctor` reports integrity. A failure means restore from backup.
+- `health` is the read-only probe for container healthchecks and
+  monitors: exit 0 healthy, 1 unhealthy (schema behind or integrity
+  failed), 2 database missing. It never creates or migrates anything,
+  so it is safe to poll. `--verbose --log-format json` gives one
+  structured JSON log line per command outcome on stderr.
 - `audit list --entity reservation` shows who changed what, in order.
 - Typed error codes (for example `berth_occupied`, `overpayment`) are stable
   and safe to script against; messages are for humans and may change.

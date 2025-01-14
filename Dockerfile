@@ -17,6 +17,6 @@ RUN uv sync --locked --no-dev \
 USER moorwise
 VOLUME ["/data"]
 HEALTHCHECK --interval=60s --timeout=10s \
-    CMD /app/.venv/bin/moorwise doctor || exit 1
+    CMD /app/.venv/bin/moorwise health || exit 1
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["--help"]

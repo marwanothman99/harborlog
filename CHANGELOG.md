@@ -5,6 +5,16 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-22
+
+### Added
+
+- Read-only `health` probe, Compose file and devcontainer.
+- Structured JSON logging via `--log-format json`.
+- Optional per-actor token authentication in strict mode
+  (hash-only storage, `--actor-token` / `$MOORWISE_ACTOR_TOKEN`).
+- Guards that documented commands, flags and examples match the CLI.
+
 ## [0.27.0] - 2026-12-22
 
 ### Changed

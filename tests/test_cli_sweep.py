@@ -19,6 +19,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     steps: list[tuple[tuple[str, ...], int]] = [
         (("init",), 0),
         (("doctor",), 0),
+        (("health",), 0),
         (("customer", "add", "--name", "Ada", "--email", "ada@example.com"), 0),
         (("customer", "list"), 0),
         (("customer", "show", "1"), 0),
@@ -2391,6 +2392,18 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("parasail", "depart", "1"), 0),
         (("parasail", "report"), 0),
         (("actor", "register", "--name", "local-owner", "--role", "admin"), 0),
+        (("actor", "register", "--name", "token-user", "--role", "operator"), 0),
+        (
+            (
+                "actor",
+                "set-token",
+                "--name",
+                "token-user",
+                "--token",
+                "sweep-token-passphrase",
+            ),
+            0,
+        ),
         (("actor", "list"), 0),
         (("actor", "show", "--name", "local-owner"), 0),
         (("actor", "strict", "on"), 0),

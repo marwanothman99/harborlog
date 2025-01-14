@@ -12,6 +12,7 @@ def add_core_commands(
 ) -> None:
     subcommand(commands, "init", "create or migrate the database")
     subcommand(commands, "doctor", "check database integrity")
+    subcommand(commands, "health", "read-only health probe")
 
     customer = actions(subcommand(commands, "customer", "customers"))
     add = customer.add_parser("add", help="add a customer")

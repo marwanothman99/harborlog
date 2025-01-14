@@ -30,6 +30,7 @@ __all__ = [
     "fetch_first",
     "fetch_one",
     "grouped_counts",
+    "health",
     "insert_row",
     "integrity_ok",
     "mark_invoiced",
@@ -171,6 +172,42 @@ def row_dict(row: sqlite3.Row | None) -> dict[str, object] | None:
 def integrity_ok(conn: sqlite3.Connection) -> bool:
     result = conn.execute("PRAGMA integrity_check").fetchone()
     return bool(result and result[0] == "ok")
+
+
+def health(conn: sqlite3.Connection) -> dict[str, object]:
+    """Read-only liveness probe for container healthchecks and monitors.
+
+    Healthy means the database answers, its schema is at the version
+    this build expects, and ``PRAGMA quick_check`` passes. A database
+    that exists but was never initialised (or is behind/ahead on
+    migrations) reports unhealthy rather than raising: the caller maps
+    that to exit 1, while a missing file stays exit 2 via the
+    read-only open in ``connect``.
+    """
+    expected = len(MIGRATIONS)
+    tables = int(
+        conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").fetchone()[0]
+    )
+    has_migrations = bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+        ).fetchone()
+    )
+    schema_version = 0
+    if has_migrations:
+        row = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()
+        schema_version = int(row[0]) if row and row[0] is not None else 0
+    quick = conn.execute("PRAGMA quick_check").fetchone()
+    integrity = "ok" if quick and quick[0] == "ok" else "failed"
+    healthy = integrity == "ok" and schema_version == expected
+    return {
+        "status": "healthy" if healthy else "unhealthy",
+        "database": "reachable",
+        "schema_version": schema_version,
+        "expected_schema_version": expected,
+        "integrity": integrity,
+        "tables": tables,
+    }
 
 
 def as_int(value: object) -> int:

@@ -1,0 +1,206 @@
+"""Guard tests: docs, parser, examples, listing limits, and source hygiene.
+
+These pin the surfaces that drift silently as commands are added:
+
+- every leaf command in the parser is documented in docs/commands.md and
+  every documented leaf exists (per-leaf flags are not enumerated in the
+  docs; ``--help`` is their reference, so flags are guarded the other way:
+  every flag the docs mention must exist, and every global flag must be
+  documented);
+- every runnable ``moorwise`` example block in README.md and docs/*.md
+  actually runs, in order, against a fresh database;
+- list commands cap at 500 rows by default and ``--limit`` lifts the cap
+  where the flag exists, as docs/commands.md states;
+- src/ has no function-local imports and no TODO/FIXME markers.
+"""
+
+import argparse
+import ast
+import json
+import re
+import shlex
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from moorwise.cli import build_parser, main
+from moorwise.registry import create_customer, list_customers
+from moorwise.store import connect
+from tests.conftest import ACTOR
+
+ROOT = Path(__file__).resolve().parent.parent
+DOC_FILES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+
+# Flags in the docs that belong to other tools (uv, docker, ruff), not to
+# the moorwise parser. Each must still appear in the docs, so this list
+# cannot rot into a blanket exemption.
+EXTERNAL_FLAGS = {"--locked", "--rm", "--check"}
+
+
+def _leaves(
+    parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()
+) -> dict[tuple[str, ...], argparse.ArgumentParser]:
+    found: dict[tuple[str, ...], argparse.ArgumentParser] = {}
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for name, sub in action.choices.items():
+                found.update(_leaves(sub, (*prefix, name)))
+    if not found:
+        found[prefix] = parser
+    return found
+
+
+def _top_level_commands(parser: argparse.ArgumentParser) -> set[str]:
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            return set(action.choices)
+    return set()
+
+
+def _documented_leaves() -> set[tuple[str, ...]]:
+    parser = build_parser()
+    top_level = _top_level_commands(parser)
+    documented: set[tuple[str, ...]] = set()
+    for path in DOC_FILES:
+        text = path.read_text(encoding="utf-8")
+        # A bullet whose first span is a command must name a real group,
+        # so a renamed group cannot slip past the span filter below.
+        if path.name == "commands.md":
+            for bullet in re.finditer(r"^- `([^`]+)`", text, flags=re.MULTILINE):
+                first = bullet.group(1).split()[0]
+                assert first in top_level, f"{path.name}: unknown group {first!r}"
+                if len(bullet.group(1).split()) == 1:
+                    documented.add((first,))
+        for span in re.findall(r"`([^`]+)`", text):
+            tokens = span.split()
+            if not tokens or tokens[0] not in top_level:
+                continue
+            if len(tokens) == 1:
+                continue  # prose span; 1-level leaves come from bullets below
+            if not re.fullmatch(r"[a-z][a-z0-9|-]*", tokens[1]):
+                documented.add((tokens[0],))
+            else:
+                for action in tokens[1].split("|"):
+                    documented.add((tokens[0], action))
+    return documented
+
+
+def test_every_leaf_command_is_documented_and_vice_versa() -> None:
+    parser_leaves = set(_leaves(build_parser()))
+    documented = _documented_leaves()
+    assert documented - parser_leaves == set(), "documented but not in parser"
+    assert parser_leaves - documented == set(), "in parser but not documented"
+
+
+def test_documented_flags_exist_and_global_flags_are_documented() -> None:
+    parser = build_parser()
+    parser_flags = {
+        option
+        for leaf in _leaves(parser).values()
+        for action in leaf._actions
+        for option in action.option_strings
+    }
+    global_flags = {option for action in parser._actions for option in action.option_strings}
+    docs = "\n".join(path.read_text(encoding="utf-8") for path in DOC_FILES)
+    documented_flags = set(re.findall(r"--[a-z][a-z0-9-]*", docs))
+    assert documented_flags - parser_flags - global_flags == EXTERNAL_FLAGS
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for flag in sorted(global_flags - {"-h", "--help"}):
+        assert flag in readme, f"global flag {flag} not documented in README"
+
+
+def _bash_blocks(path: Path) -> list[list[str]]:
+    blocks: list[list[str]] = []
+    current: list[str] | None = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            if current is None and line.strip() == "```bash":
+                current = []
+            elif current is not None:
+                blocks.append([entry for entry in current if entry.strip()])
+                current = None
+        elif current is not None:
+            current.append(line)
+    return blocks
+
+
+@pytest.mark.parametrize("path", DOC_FILES, ids=lambda path: path.name)
+def test_runnable_doc_examples_execute(
+    path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bash blocks made only of moorwise commands run verbatim, in order.
+
+    Blocks for other tools (uv, docker, environment assignments) are
+    skipped, but a block that mentions moorwise without being runnable
+    must be one of the known install/container forms, so a new example
+    cannot silently go unexecuted.
+    """
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "backups").mkdir()
+    # The runbook operates on an existing marina.db; the README quick
+    # start creates its own, so only pre-create where no init is shown.
+    blocks = _bash_blocks(path)
+    runnable = [
+        block for block in blocks if block and all(line.startswith("moorwise ") for line in block)
+    ]
+    for block in blocks:
+        if block in runnable or not any("moorwise" in line for line in block):
+            continue
+        assert all(
+            line.startswith(("uv ", "docker ", "#")) for line in block
+        ), f"{path.name}: unexecuted moorwise example block: {block}"
+    if runnable and not any(" init" in line for block in runnable for line in block):
+        assert main(["--db", "marina.db", "init"]) == 0
+    for block in runnable:
+        for line in block:
+            argv = shlex.split(line)[1:]
+            # The runbook's fixed /tmp path is redirected into tmp_path.
+            argv = [
+                str(tmp_path / "restore-check.db")
+                if arg == "/tmp/restore-check.db"  # noqa: S108
+                else arg
+                for arg in argv
+            ]
+            assert main(argv) == 0, f"{path.name}: example failed: {line}"
+
+
+def test_listing_caps_at_500_by_default_and_limit_lifts_it(
+    conn: sqlite3.Connection, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """docs/commands.md: lists cap at 500 rows; --limit lifts the cap."""
+    total = 505
+    for index in range(total):
+        create_customer(conn, ACTOR, name=f"Customer {index:03d}", email=f"c{index}@example.com")
+    assert len(list_customers(conn)) == 500
+    assert len(list_customers(conn, limit=total)) == total
+    # The same behaviour through the CLI, where --limit is exposed.
+    db = tmp_path / "marina.db"
+    assert main(["--db", str(db), "init"]) == 0
+    capsys.readouterr()
+    cli_conn = connect(str(db))
+    for index in range(total):
+        create_customer(
+            cli_conn, ACTOR, name=f"Customer {index:03d}", email=f"c{index}@example.com"
+        )
+    cli_conn.close()
+    assert main(["--db", str(db), "--json", "customer", "list"]) == 0
+    assert len(json.loads(capsys.readouterr().out)) == 500
+    assert main(["--db", str(db), "--json", "customer", "list", "--limit", "505"]) == 0
+    assert len(json.loads(capsys.readouterr().out)) == total
+
+
+def test_source_has_no_local_imports_or_markers() -> None:
+    offenders: list[str] = []
+    for path in sorted((ROOT / "src" / "moorwise").glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for marker in ("TODO", "FIXME"):
+            if marker in text:
+                offenders.append(f"{path.name}: contains {marker}")
+        tree = ast.parse(text, filename=str(path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                for inner in ast.walk(node):
+                    if isinstance(inner, ast.Import | ast.ImportFrom):
+                        offenders.append(f"{path.name}:{inner.lineno}: import inside {node.name}")
+    assert offenders == []

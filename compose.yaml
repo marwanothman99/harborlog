@@ -1,0 +1,24 @@
+# Moorwise is a CLI, not a daemon: this service exists so commands run
+# against a named volume with the database in one place, e.g.
+#   docker compose run --rm moorwise init
+#   docker compose run --rm moorwise customer list
+# The entrypoint initialises/migrates /data/moorwise.db once per run.
+services:
+  moorwise:
+    build: .
+    image: moorwise:local
+    environment:
+      MOORWISE_DB: /data/moorwise.db
+    volumes:
+      - moorwise-data:/data
+    # Read-only probe: never creates or migrates the database.
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/moorwise", "health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    command: ["--help"]
+
+volumes:
+  moorwise-data:

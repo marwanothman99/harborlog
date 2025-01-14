@@ -415,6 +415,8 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             return actors.deactivate_actor(conn, actor, args.name)
         if action == "reactivate":
             return actors.reactivate_actor(conn, actor, args.name)
+        if action == "set-token":
+            return actors.set_actor_token(conn, actor, args.name, args.token)
         if action == "strict":
             return actors.set_strict_mode(conn, actor, args.state == "on")
         if action == "report":
