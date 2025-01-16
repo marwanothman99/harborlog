@@ -5,6 +5,18 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-22
+
+### Added
+
+- Read-only `metrics` snapshot and optional JSON `--error-log`.
+
+### Changed
+
+- Shared storage helpers; duplication 35.97% to 35.61%, ceiling 35.7.
+- Expanded README and architecture documentation; CI concurrency,
+  timeouts and step summaries.
+
 ## [0.28.0] - 2026-12-22
 
 ### Added
