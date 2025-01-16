@@ -4,7 +4,11 @@ Global options come before the command: `--db PATH` (or `$MOORWISE_DB`),
 `--json`, `--actor NAME` (or `$MOORWISE_ACTOR`, default `local-owner`),
 `--verbose`, and `--log-format text|json` (default `text`; `json` writes
 one JSON object per log line to stderr with `level`, `event`, `command`,
-`action`, and `outcome`).
+`action`, and `outcome`). `--error-log PATH` (or `$MOORWISE_ERROR_LOG`)
+appends one JSON line per failed command (timestamp, `code`, `message`,
+`command`, `action`, `exit_status`; never argv or secrets, and the actor
+token is scrubbed from the message) to a local file, created mode `0600`;
+successful commands write nothing, and an unwritable log only warns.
 
 `--version` prints the version and exits. `--actor-token TOKEN` (or
 `$MOORWISE_ACTOR_TOKEN`) supplies the actor token strict mode requires
@@ -27,6 +31,15 @@ wrong state), `2` unusable input or environment.
   reachable, schema version vs expected, `quick_check` integrity.
   Exit `0` healthy, `1` unhealthy (uninitialised or schema behind),
   `2` database missing. Never creates or migrates the database.
+- `metrics` — read-only operational snapshot: entity counts, schema
+  version, database size, audit volume, open invoice position.
+- `metrics` — read-only operational snapshot in one set-based query:
+  counts per major entity (customers, vessels, berths, reservations,
+  contracts, invoices, payments, work orders) with active/open subsets,
+  open-invoice count and balance in cents, audit events, schema version
+  vs expected, table count, and database size in bytes. Exit `0` on an
+  initialised database, `2` if missing or uninitialised. Never creates
+  or migrates the database.
 
 ## Registry
 
