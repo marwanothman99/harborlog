@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
-from moorwise import store, validate
+from moorwise import storage_catalog, storage_common, store, validate
 from moorwise.errors import StateError, ValidationError
 from moorwise.pricing import discount_percent
 from moorwise.registry import get_vessel
@@ -40,31 +40,29 @@ def create_mooring(
         if last_inspected_on
         else None
     )
-    with store.write_transaction(conn):
-        store.require_unique(conn, "moorings", "code", clean_code, "duplicate_mooring_code")
-        mooring_id = store.insert_row(
-            conn,
-            "INSERT INTO moorings (code, max_length_cm, max_weight_kg, "
-            "nightly_cents, status, last_inspected_on, created_at) "
-            "VALUES (?, ?, ?, ?, 'available', ?, ?)",
-            (clean_code, max_length_cm, max_weight_kg, nightly_cents, inspected, store.utc_now()),
-        )
-        store.audit(conn, actor, "create", "mooring", mooring_id, clean_code)
-    return get_mooring(conn, mooring_id)
+    return storage_catalog.create_resource(
+        conn,
+        actor,
+        storage_common.MOORINGS,
+        clean_code,
+        "duplicate_mooring_code",
+        ("code", "max_length_cm", "max_weight_kg", "nightly_cents", "last_inspected_on"),
+        (clean_code, max_length_cm, max_weight_kg, nightly_cents, inspected),
+        get_mooring,
+    )
 
 
 def get_mooring(conn: sqlite3.Connection, mooring_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM moorings WHERE id = ?", mooring_id, "mooring_id", "mooring"
-    )
+    return storage_catalog.get_resource(conn, storage_common.MOORINGS, mooring_id)
 
 
 def list_moorings(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", MOORING_STATUSES))
-    query = "SELECT * FROM moorings WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?"
-    return store.fetch_all(conn, query, (status, status, limit))
+    return storage_catalog.list_resources(
+        conn, storage_common.MOORINGS, limit, [("status", status, "")]
+    )
 
 
 def record_inspection(
@@ -96,23 +94,9 @@ def set_mooring_status(
     status: str,
     today: date | None = None,
 ) -> dict[str, object]:
-    validate.require_choice(status, "status", MOORING_STATUSES)
-    with store.write_transaction(conn):
-        get_mooring(conn, mooring_id)
-        if status != "available":
-            stays = store.fetch_count(
-                conn,
-                "SELECT COUNT(*) FROM mooring_stays WHERE mooring_id = ? "
-                "AND status IN ('booked', 'occupied') AND ends_on > ?",
-                (mooring_id, (today or date.today()).isoformat()),
-            )
-            if stays:
-                raise StateError(
-                    "mooring_has_future_stays",
-                    f"mooring {mooring_id} has {stays} current/future stay(s)",
-                )
-        store.set_status(conn, actor, "moorings", mooring_id, status)
-    return get_mooring(conn, mooring_id)
+    return storage_catalog.set_resource_status(
+        conn, actor, storage_common.MOORINGS, mooring_id, status, get_mooring, today
+    )
 
 
 def book_mooring(
@@ -125,9 +109,7 @@ def book_mooring(
     starts_on: str,
     ends_on: str,
 ) -> dict[str, object]:
-    start = validate.parse_date(starts_on, "starts_on")
-    end = validate.parse_date(ends_on, "ends_on")
-    validate.require_interval(start, end, start_field="starts_on")
+    start, end = storage_common.parse_window(starts_on, ends_on)
     validate.require_positive(vessel_weight_kg, "vessel_weight_kg")
     with store.write_transaction(conn):
         mooring = get_mooring(conn, mooring_id)
@@ -159,14 +141,15 @@ def book_mooring(
                 f"{inspected_raw or 'never'}; stays starting {starts_on} need an "
                 f"inspection within {INSPECTION_VALID_DAYS} days",
             )
-        store.require_no_clash(
+        storage_common.require_window_free(
             conn,
-            "SELECT id FROM mooring_stays WHERE mooring_id = ? "
-            "AND status IN ('booked', 'occupied') "
-            "AND starts_on < ? AND ? < ends_on LIMIT 1",
-            (mooring_id, end.isoformat(), start.isoformat()),
+            storage_common.MOORINGS,
+            mooring_id,
+            start,
+            end,
             "mooring_occupied",
             f"mooring {mooring['code']} is already promised for that window",
+            limit_one=True,
         )
         nights = (end - start).days
         subtotal = nights * store.as_int(mooring["nightly_cents"])
@@ -189,17 +172,21 @@ def book_mooring(
     return get_stay(conn, stay_id)
 
 
+_STAY_SELECT = (
+    "SELECT s.*, m.code AS mooring_code, v.name AS vessel_name, "
+    "v.customer_id AS customer_id FROM mooring_stays s "
+    "JOIN moorings m ON m.id = s.mooring_id "
+    "JOIN vessels v ON v.id = s.vessel_id "
+)
+_STAY_LIST_SELECT = (
+    "SELECT s.*, m.code AS mooring_code, v.name AS vessel_name "
+    "FROM mooring_stays s JOIN moorings m ON m.id = s.mooring_id "
+    "JOIN vessels v ON v.id = s.vessel_id "
+)
+
+
 def get_stay(conn: sqlite3.Connection, stay_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT s.*, m.code AS mooring_code, v.name AS vessel_name, "
-        "v.customer_id AS customer_id FROM mooring_stays s "
-        "JOIN moorings m ON m.id = s.mooring_id "
-        "JOIN vessels v ON v.id = s.vessel_id WHERE s.id = ?",
-        stay_id,
-        "stay_id",
-        "mooring_stay",
-    )
+    return storage_catalog.get_booking(conn, _STAY_SELECT, "s", stay_id, "stay_id", "mooring_stay")
 
 
 def list_stays(
@@ -210,14 +197,12 @@ def list_stays(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", STAY_STATUSES))
-    return store.fetch_all(
+    return storage_catalog.list_bookings(
         conn,
-        "SELECT s.*, m.code AS mooring_code, v.name AS vessel_name "
-        "FROM mooring_stays s JOIN moorings m ON m.id = s.mooring_id "
-        "JOIN vessels v ON v.id = s.vessel_id "
-        "WHERE (? = 0 OR s.mooring_id = ?) AND (? = '' OR s.status = ?) "
-        "ORDER BY s.starts_on, s.id LIMIT ?",
-        (mooring_id, mooring_id, status, status, limit),
+        _STAY_LIST_SELECT,
+        [("s.mooring_id", mooring_id), ("s.status", status)],
+        "s.starts_on, s.id",
+        limit,
     )
 
 
@@ -225,19 +210,23 @@ def transition_stay(
     conn: sqlite3.Connection, actor: str, stay_id: int, target: str
 ) -> dict[str, object]:
     validate.require_choice(target, "status", STAY_STATUSES)
-    with store.write_transaction(conn):
-        current = get_stay(conn, stay_id)
-        allowed = {
-            "occupied": ("booked",),
-            "completed": ("occupied",),
-            "cancelled": ("booked",),
-            "booked": (),
-        }[target]
-        store.require_state(
-            current, allowed, "invalid_stay_transition", "mooring stay", stay_id, target
-        )
-        store.set_status(conn, actor, "mooring_stays", stay_id, target, action=target, detail="")
-    return get_stay(conn, stay_id)
+    allowed = {
+        "occupied": ("booked",),
+        "completed": ("occupied",),
+        "cancelled": ("booked",),
+        "booked": (),
+    }[target]
+    return storage_common.transition(
+        conn,
+        actor,
+        "mooring_stays",
+        stay_id,
+        target,
+        get_stay,
+        allowed,
+        "invalid_stay_transition",
+        "mooring stay",
+    )
 
 
 def moorings_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:

@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import store, validate
+from moorwise import storage_common, store, validate
 from moorwise.billing import create_invoice
 from moorwise.bookings import occupancy_clashes
 from moorwise.errors import ConflictError, StateError
@@ -255,15 +255,18 @@ def depart(
 
 
 def cancel_visitor(conn: sqlite3.Connection, actor: str, visitor_id: int) -> dict[str, object]:
-    with store.write_transaction(conn):
-        visitor = get_visitor(conn, visitor_id)
-        store.require_state(
-            visitor, "expected", "invalid_visitor_transition", "visitor", visitor_id, "cancelled"
-        )
-        store.set_status(
-            conn, actor, "visitors", visitor_id, "cancelled", action="cancel", detail=""
-        )
-    return get_visitor(conn, visitor_id)
+    return storage_common.transition(
+        conn,
+        actor,
+        "visitors",
+        visitor_id,
+        "cancelled",
+        get_visitor,
+        ("expected",),
+        "invalid_visitor_transition",
+        "visitor",
+        action="cancel",
+    )
 
 
 def invoice_visitor(
