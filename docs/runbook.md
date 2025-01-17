@@ -35,6 +35,12 @@ to inspect data; use backup/restore for disaster recovery.
   failed), 2 database missing. It never creates or migrates anything,
   so it is safe to poll. `--verbose --log-format json` gives one
   structured JSON log line per command outcome on stderr.
+- `metrics` is the read-only numbers snapshot (entity counts, open
+  invoice balance, audit events, schema version, database bytes) for
+  dashboards and capacity checks; it never creates or migrates.
+- `--error-log PATH` (or `$MOORWISE_ERROR_LOG`) appends one JSON line
+  per failed command to a local file — code, message, command, exit
+  status, no secrets — for later review; successes write nothing.
 - `audit list --entity reservation` shows who changed what, in order.
 - Typed error codes (for example `berth_occupied`, `overpayment`) are stable
   and safe to script against; messages are for humans and may change.

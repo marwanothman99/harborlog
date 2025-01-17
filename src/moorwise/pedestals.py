@@ -15,9 +15,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import store, validate
-from moorwise.billing import create_invoice
-from moorwise.errors import StateError, ValidationError
+from moorwise import storage_catalog, storage_common, store, validate
+from moorwise.errors import ValidationError
 from moorwise.registry import get_berth, get_vessel
 
 PEDESTAL_AMPS = (16, 32, 63)
@@ -42,28 +41,23 @@ def create_pedestal(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     _require_amps(amps, "amps")
-    with store.write_transaction(conn):
-        if berth_id:
-            get_berth(conn, berth_id)
-        store.require_unique(conn, "pedestals", "code", clean_code, "duplicate_pedestal_code")
-        pedestal_id = store.insert_row(
-            conn,
-            "INSERT INTO pedestals (code, berth_id, amps, status, created_at) "
-            "VALUES (?, ?, ?, 'available', ?)",
-            (clean_code, berth_id or None, amps, store.utc_now()),
-        )
-        store.audit(conn, actor, "create", "pedestal", pedestal_id, f"{clean_code} {amps}A")
-    return get_pedestal(conn, pedestal_id)
+    return storage_catalog.create_resource(
+        conn,
+        actor,
+        storage_common.PEDESTALS,
+        clean_code,
+        "duplicate_pedestal_code",
+        ("code", "berth_id", "amps"),
+        (clean_code, berth_id or None, amps),
+        get_pedestal,
+        audit_detail=f"{clean_code} {amps}A",
+        before_unique=(lambda: get_berth(conn, berth_id)) if berth_id else None,
+    )
 
 
 def get_pedestal(conn: sqlite3.Connection, pedestal_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT p.*, b.code AS berth_code FROM pedestals p "
-        "LEFT JOIN berths b ON b.id = p.berth_id WHERE p.id = ?",
-        pedestal_id,
-        "pedestal_id",
-        "pedestal",
+    return storage_catalog.get_resource(
+        conn, storage_common.PEDESTALS, pedestal_id, join_berth=True
     )
 
 
@@ -77,13 +71,12 @@ def list_pedestals(
     store.require_list_options(limit, (status, "status", PEDESTAL_STATUSES))
     if amps:
         _require_amps(amps, "amps")
-    return store.fetch_all(
+    return storage_catalog.list_resources(
         conn,
-        "SELECT p.*, b.code AS berth_code FROM pedestals p "
-        "LEFT JOIN berths b ON b.id = p.berth_id "
-        "WHERE (? = '' OR p.status = ?) AND (? = 0 OR p.amps = ?) "
-        "ORDER BY p.code LIMIT ?",
-        (status, status, amps, amps, limit),
+        storage_common.PEDESTALS,
+        limit,
+        [("status", status, ""), ("amps", amps, 0)],
+        join_berth=True,
     )
 
 
@@ -94,23 +87,9 @@ def set_pedestal_status(
     status: str,
     today: date | None = None,
 ) -> dict[str, object]:
-    validate.require_choice(status, "status", PEDESTAL_STATUSES)
-    with store.write_transaction(conn):
-        get_pedestal(conn, pedestal_id)
-        if status != "available":
-            assignments = store.fetch_count(
-                conn,
-                "SELECT COUNT(*) FROM pedestal_assignments "
-                "WHERE pedestal_id = ? AND status = 'active' AND ends_on > ?",
-                (pedestal_id, (today or date.today()).isoformat()),
-            )
-            if assignments:
-                raise StateError(
-                    "pedestal_has_future_assignments",
-                    f"pedestal {pedestal_id} has {assignments} " "current/future assignment(s)",
-                )
-        store.set_status(conn, actor, "pedestals", pedestal_id, status)
-    return get_pedestal(conn, pedestal_id)
+    return storage_catalog.set_resource_status(
+        conn, actor, storage_common.PEDESTALS, pedestal_id, status, get_pedestal, today
+    )
 
 
 def assign_pedestal(
@@ -124,9 +103,7 @@ def assign_pedestal(
     ends_on: str,
     daily_cents: int,
 ) -> dict[str, object]:
-    start = validate.parse_date(starts_on, "starts_on")
-    end = validate.parse_date(ends_on, "ends_on")
-    validate.require_interval(start, end, start_field="starts_on")
+    start, end = storage_common.parse_window(starts_on, ends_on)
     validate.require_positive(vessel_amps, "vessel_amps")
     validate.require_non_negative(daily_cents, "daily_cents")
     with store.write_transaction(conn):
@@ -142,13 +119,15 @@ def assign_pedestal(
                 f"vessel needs {vessel_amps}A; pedestal {pedestal['code']} "
                 f"supplies {pedestal['amps']}A",
             )
-        store.require_no_clash(
+        storage_common.require_window_free(
             conn,
-            "SELECT id FROM pedestal_assignments WHERE pedestal_id = ? "
-            "AND status = 'active' AND starts_on < ? AND ? < ends_on LIMIT 1",
-            (pedestal_id, end.isoformat(), start.isoformat()),
+            storage_common.PEDESTALS,
+            pedestal_id,
+            start,
+            end,
             "pedestal_occupied",
             f"pedestal {pedestal['code']} is already assigned for that window",
+            limit_one=True,
         )
         assignment_id = store.insert_row(
             conn,
@@ -175,14 +154,27 @@ def assign_pedestal(
     return get_assignment(conn, assignment_id)
 
 
+_ASSIGNMENT_SELECT = (
+    "SELECT a.*, p.code AS pedestal_code, p.amps AS amps, "
+    "v.name AS vessel_name, v.customer_id AS customer_id "
+    "FROM pedestal_assignments a "
+    "JOIN pedestals p ON p.id = a.pedestal_id "
+    "JOIN vessels v ON v.id = a.vessel_id "
+)
+_ASSIGNMENT_LIST_SELECT = (
+    "SELECT a.*, p.code AS pedestal_code, p.amps AS amps, "
+    "v.name AS vessel_name "
+    "FROM pedestal_assignments a "
+    "JOIN pedestals p ON p.id = a.pedestal_id "
+    "JOIN vessels v ON v.id = a.vessel_id "
+)
+
+
 def get_assignment(conn: sqlite3.Connection, assignment_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
+    return storage_catalog.get_booking(
         conn,
-        "SELECT a.*, p.code AS pedestal_code, p.amps AS amps, "
-        "v.name AS vessel_name, v.customer_id AS customer_id "
-        "FROM pedestal_assignments a "
-        "JOIN pedestals p ON p.id = a.pedestal_id "
-        "JOIN vessels v ON v.id = a.vessel_id WHERE a.id = ?",
+        _ASSIGNMENT_SELECT,
+        "a",
         assignment_id,
         "assignment_id",
         "pedestal_assignment",
@@ -198,42 +190,29 @@ def list_assignments(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", ASSIGNMENT_STATUSES))
-    return store.fetch_all(
+    return storage_catalog.list_bookings(
         conn,
-        "SELECT a.*, p.code AS pedestal_code, p.amps AS amps, "
-        "v.name AS vessel_name "
-        "FROM pedestal_assignments a "
-        "JOIN pedestals p ON p.id = a.pedestal_id "
-        "JOIN vessels v ON v.id = a.vessel_id "
-        "WHERE (? = 0 OR a.pedestal_id = ?) AND (? = 0 OR a.vessel_id = ?) "
-        "AND (? = '' OR a.status = ?) ORDER BY a.starts_on, a.id LIMIT ?",
-        (pedestal_id, pedestal_id, vessel_id, vessel_id, status, status, limit),
+        _ASSIGNMENT_LIST_SELECT,
+        [("a.pedestal_id", pedestal_id), ("a.vessel_id", vessel_id), ("a.status", status)],
+        "a.starts_on, a.id",
+        limit,
     )
 
 
 def _transition_assignment(
     conn: sqlite3.Connection, actor: str, assignment_id: int, target: str
 ) -> dict[str, object]:
-    with store.write_transaction(conn):
-        current = get_assignment(conn, assignment_id)
-        store.require_state(
-            current,
-            "active",
-            "invalid_assignment_transition",
-            "pedestal assignment",
-            assignment_id,
-            target,
-        )
-        store.set_status(
-            conn,
-            actor,
-            "pedestal_assignments",
-            assignment_id,
-            target,
-            action=target,
-            detail="",
-        )
-    return get_assignment(conn, assignment_id)
+    return storage_common.transition(
+        conn,
+        actor,
+        "pedestal_assignments",
+        assignment_id,
+        target,
+        get_assignment,
+        ("active",),
+        "invalid_assignment_transition",
+        "pedestal assignment",
+    )
 
 
 def end_assignment(conn: sqlite3.Connection, actor: str, assignment_id: int) -> dict[str, object]:
@@ -253,25 +232,21 @@ def invoice_assignment(
     validate.parse_date(due_date, "due_date")
     with store.write_transaction(conn):
         assignment = get_assignment(conn, assignment_id)
-        if assignment["status"] == "cancelled":
-            raise StateError(
-                "assignment_cancelled",
-                f"pedestal assignment {assignment_id} was cancelled; "
-                "there is nothing to invoice",
-            )
-        store.require_not_invoiced(
-            assignment, "assignment_already_invoiced", "pedestal assignment", assignment_id
-        )
-        days = (
-            date.fromisoformat(str(assignment["ends_on"]))
-            - date.fromisoformat(str(assignment["starts_on"]))
-        ).days
-        invoice = create_invoice(
+        return storage_common.invoice_once(
             conn,
             actor,
-            customer_id=store.as_int(assignment["customer_id"]),
+            table="pedestal_assignments",
+            record=assignment,
+            record_id=assignment_id,
             due_date=due_date,
-            lines=[
+            customer_id=store.as_int(assignment["customer_id"]),
+            cancelled_code="assignment_cancelled",
+            cancelled_message=(
+                f"pedestal assignment {assignment_id} was cancelled; " "there is nothing to invoice"
+            ),
+            already_code="assignment_already_invoiced",
+            label="pedestal assignment",
+            make_lines=lambda days: [
                 (
                     f"Shore power {assignment['pedestal_code']} "
                     f"({assignment['amps']}A) {assignment['starts_on']}"
@@ -281,10 +256,6 @@ def invoice_assignment(
                 )
             ],
         )
-        store.mark_invoiced(
-            conn, actor, "pedestal_assignments", assignment_id, store.as_int(invoice["id"])
-        )
-    return invoice
 
 
 def pedestals_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:

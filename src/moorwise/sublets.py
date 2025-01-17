@@ -18,13 +18,12 @@ a recomputation that could drift from what was charged.
 from __future__ import annotations
 
 import sqlite3
+from datetime import date
 
-from moorwise import store, validate
-from moorwise.billing import create_invoice
+from moorwise import storage_catalog, storage_common, store, validate
 from moorwise.bookings import check_fit
 from moorwise.contracts import get_contract
-from moorwise.errors import StateError, ValidationError
-from moorwise.lockers import add_months, whole_months
+from moorwise.errors import ValidationError
 from moorwise.registry import get_berth, get_customer, get_vessel
 
 SUBLET_STATUSES = ("pending", "approved", "active", "ended", "rejected", "cancelled")
@@ -83,9 +82,7 @@ def request_sublet(
     marina_fee_basis_points: int = DEFAULT_MARINA_FEE_BASIS_POINTS,
 ) -> dict[str, object]:
     """Record a pending sublet request after every structural check."""
-    start = validate.parse_date(starts_on, "starts_on")
-    end = validate.parse_date(ends_on, "ends_on")
-    validate.require_interval(start, end, start_field="starts_on")
+    start, end = storage_common.parse_window(starts_on, ends_on)
     validate.require_non_negative(monthly_cents, "monthly_cents")
     validate.require_non_negative(marina_fee_basis_points, "marina_fee_basis_points")
     if marina_fee_basis_points > MAX_MARINA_FEE_BASIS_POINTS:
@@ -156,11 +153,12 @@ def list_sublets(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", SUBLET_STATUSES))
-    return store.fetch_all(
+    return storage_catalog.list_bookings(
         conn,
-        _SELECT + "WHERE (? = 0 OR s.contract_id = ?) AND (? = '' OR s.status = ?) "
-        "ORDER BY s.starts_on, s.id LIMIT ?",
-        (contract_id, contract_id, status, status, limit),
+        _SELECT,
+        [("s.contract_id", contract_id), ("s.status", status)],
+        "s.starts_on, s.id",
+        limit,
     )
 
 
@@ -174,27 +172,35 @@ def _transition_sublet(
         "ended": ("active",),
         "cancelled": ("pending", "approved"),
     }[target]
-    with store.write_transaction(conn):
-        sublet = get_sublet(conn, sublet_id)
-        store.require_state(
-            sublet, allowed, "invalid_sublet_transition", "sublet", sublet_id, target
-        )
+
+    def guard(guard_conn: sqlite3.Connection, sublet: dict[str, object]) -> None:
         if target in _HOLDING_STATUSES:
             # Approval is where competing pending requests are decided, and
             # the contract may have ended since the request was recorded.
-            contract = get_contract(conn, store.as_int(sublet["contract_id"]))
+            contract = get_contract(guard_conn, store.as_int(sublet["contract_id"]))
             store.require_state(
                 contract, "active", "contract_not_active", "contract", sublet["contract_id"]
             )
             _require_no_overlap(
-                conn,
+                guard_conn,
                 store.as_int(sublet["contract_id"]),
                 str(sublet["starts_on"]),
                 str(sublet["ends_on"]),
                 exclude_sublet=sublet_id,
             )
-        store.set_status(conn, actor, "sublets", sublet_id, target, action=target, detail="")
-    return get_sublet(conn, sublet_id)
+
+    return storage_common.transition(
+        conn,
+        actor,
+        "sublets",
+        sublet_id,
+        target,
+        get_sublet,
+        allowed,
+        "invalid_sublet_transition",
+        "sublet",
+        before_set=guard,
+    )
 
 
 def approve_sublet(conn: sqlite3.Connection, actor: str, sublet_id: int) -> dict[str, object]:
@@ -238,51 +244,29 @@ def invoice_sublet_months(
     with store.write_transaction(conn):
         sublet = get_sublet(conn, sublet_id)
         store.require_state(sublet, _BILLABLE_STATUSES, "sublet_not_billable", "sublet", sublet_id)
-        start = validate.parse_date(str(sublet["starts_on"]), "starts_on")
-        end = validate.parse_date(str(sublet["ends_on"]), "ends_on")
-        already = store.as_int(sublet["invoiced_months"])
-        available = whole_months(start, end)
-        if already + months > available:
-            raise StateError(
-                "sublet_months_exceeded",
-                f"sublet {sublet_id} has {available} whole month(s), "
-                f"{already} already invoiced; cannot bill {months} more",
-            )
         monthly = store.as_int(sublet["monthly_cents"])
         fee_cents = months * monthly * store.as_int(sublet["marina_fee_bp"]) // 10000
-        period_start = add_months(start, already)
-        period_end = add_months(start, already + months)
-        period = f"{period_start.isoformat()}..{period_end.isoformat()}"
-        lines = [
-            (
-                f"Sublet berth {sublet['berth_code']} rent {period}",
-                months,
-                monthly,
-            )
-        ]
-        if fee_cents > 0:
-            lines.append((f"Marina sublet fee {period}", 1, fee_cents))
-        invoice = create_invoice(
+
+        def make_lines(period_start: date, period_end: date) -> list[tuple[str, int, int]]:
+            period = f"{period_start.isoformat()}..{period_end.isoformat()}"
+            lines = [(f"Sublet berth {sublet['berth_code']} rent {period}", months, monthly)]
+            if fee_cents > 0:
+                lines.append((f"Marina sublet fee {period}", 1, fee_cents))
+            return lines
+
+        return storage_common.invoice_months(
             conn,
             actor,
-            customer_id=store.as_int(sublet["subtenant_customer_id"]),
-            due_date=due_date,
-            lines=lines,
-        )
-        conn.execute(
-            "UPDATE sublets SET invoiced_months = ?, "
-            "invoiced_fee_cents = invoiced_fee_cents + ? WHERE id = ?",
-            (already + months, fee_cents, sublet_id),
-        )
-        store.audit(
-            conn,
-            actor,
-            "invoice",
-            "sublet",
+            storage_common.SUBLET_BILLING,
+            sublet,
             sublet_id,
-            f"{months} month(s), fee {fee_cents}",
+            months,
+            due_date,
+            store.as_int(sublet["subtenant_customer_id"]),
+            make_lines,
+            audit_detail=f"{months} month(s), fee {fee_cents}",
+            extra_assignments=(("invoiced_fee_cents", fee_cents),),
         )
-    return invoice
 
 
 def sublets_report(conn: sqlite3.Connection) -> dict[str, object]:

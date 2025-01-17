@@ -61,6 +61,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="who is making this change (recorded in the audit trail)",
     )
     parser.add_argument(
+        "--error-log",
+        default=os.environ.get("MOORWISE_ERROR_LOG", ""),
+        help="append one JSON line per failed command to PATH "
+        "(or $MOORWISE_ERROR_LOG; code/message/command only, no secrets)",
+    )
+    parser.add_argument(
         "--actor-token",
         default=os.environ.get("MOORWISE_ACTOR_TOKEN", ""),
         help="actor token, required in strict mode when the actor has one "
@@ -140,12 +146,54 @@ def _log_outcome(logger: logging.Logger, args: argparse.Namespace, outcome: str)
     )
 
 
+def _append_error_log(
+    path: str,
+    args: argparse.Namespace,
+    *,
+    code: str,
+    message: str,
+    exit_status: int,
+) -> None:
+    """Append one JSON line for a failed command to the error log.
+
+    Only the stable code, human message, command/action, and exit
+    status are recorded — never argv, the actor token, or other
+    secrets; the token is also scrubbed from the message itself in
+    case a validation error echoed it. A log that cannot be written
+    warns on stderr but never masks the command's own outcome. New
+    files are created mode 0600, like the database.
+    """
+    if not path:
+        return
+    token = getattr(args, "actor_token", "")
+    if token:
+        message = message.replace(token, "[redacted]")
+    record = {
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "level": "error",
+        "event": "command_failed",
+        "code": code,
+        "message": message,
+        "command": args.command,
+        "action": args.action,
+        "exit_status": exit_status,
+    }
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, (json.dumps(record, sort_keys=True) + "\n").encode())
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        print(f"warning: cannot write error log {path}: {exc}", file=sys.stderr)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     logger = _configure_logging(verbose=args.verbose, log_format=args.log_format)
     read_only = (
-        args.command in {"doctor", "health", "export", "report", "audit"}
+        args.command in {"doctor", "health", "metrics", "export", "report", "audit"}
         or args.action
         in {
             "list",
@@ -286,6 +334,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             conn.close()
     except MoorwiseError as exc:
         _log_outcome(logger, args, exc.code)
+        _append_error_log(
+            args.error_log, args, code=exc.code, message=exc.message, exit_status=exc.exit_status
+        )
         if args.json:
             print(render_json(exc.as_dict()), file=sys.stderr)
         else:
@@ -295,6 +346,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # Constraint and integrity failures are unusable input, not crashes:
         # they leave through the same typed contract as validation errors.
         _log_outcome(logger, args, "db_error")
+        _append_error_log(args.error_log, args, code="db_error", message=str(exc), exit_status=2)
         if args.json:
             print(
                 render_json({"error": "db_error", "message": str(exc)}),
@@ -305,15 +357,34 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     except OSError as exc:
         _log_outcome(logger, args, "io_error")
+        _append_error_log(args.error_log, args, code="io_error", message=str(exc), exit_status=2)
         print(f"error [io_error]: {exc}", file=sys.stderr)
         return 2
     print(render_json(payload) if args.json else render_text(payload))
     # A partial answer (some CSV rows rejected) is exit 1, not success.
     if isinstance(payload, dict) and payload.get("errors"):
+        errors = payload["errors"]
+        count = len(errors) if isinstance(errors, list) else 1
+        _append_error_log(
+            args.error_log,
+            args,
+            code="partial_error",
+            message=f"partial answer: {count} row(s) rejected",
+            exit_status=1,
+        )
         return 1
     # Health is a probe: unhealthy is a negative answer, not a crash.
     if args.command == "health" and isinstance(payload, dict):
-        return 0 if payload.get("status") == "healthy" else 1
+        if payload.get("status") == "healthy":
+            return 0
+        _append_error_log(
+            args.error_log,
+            args,
+            code="unhealthy",
+            message="health probe reported unhealthy",
+            exit_status=1,
+        )
+        return 1
     return 0
 
 

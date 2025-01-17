@@ -1,34 +1,38 @@
 # Architecture
 
-Moorwise is layered so each rule has one home:
+Moorwise is layered so each rule has one home. A command flows in one
+direction only:
 
 ```
-cli.py        parse flags, map typed errors to exit codes, print
-handlers.py   registry/booking commands: arguments -> domain call
-handlers_operations.py billing/operations/report/data commands
-render.py     text/JSON formatting only, no derivations
-registry.py   customers, vessels, berths
-bookings.py   reservations (shared occupancy check)
-contracts.py  long-term contracts under the same occupancy rules
-waitlist.py   waitlist entries and berth matching
-billing.py    invoices, payments, utility meters
-contract_billing.py contract periods, late fees, invoice splits
-fuel.py       fuel dock tanks, deliveries, sales
-yard.py       haul-out spaces and scheduling
-crew.py       staff, shifts, payroll
-csv_io.py     CSV import/export with per-row savepoints
-statements.py customer statements, insurance alerts
-operations.py work orders and marina reports
-transfer.py   export/import, backup/restore, audit listing
-pricing.py    exact-cent money maths (pure)
-scheduling.py fit, overlap, occupancy maths (pure)
-reporting.py  arrears/revenue aggregation (pure)
-maintenance.py urgency scoring and SLA planning (pure)
-store.py      SQLite connection, transactions, audit
-schema.py     append-only migrations
-validate.py   shared input validation
-errors.py     typed errors with stable codes and exit statuses
+operator / script
+      |
+      v
+cli.py + cli_*.py      parse flags, global options, exit-code mapping
+      |
+      v
+handlers*.py           arguments -> one domain call -> payload (thin)
+      |
+      v
+domain modules         rules, state machines, conflict checks, reports
+      |                (registry, bookings, billing, fuel, engines, ...)
+      v
+store.py               SQLite connection, BEGIN IMMEDIATE transactions,
+                       audit trail, migrations, health probe
+      |
+      v
+one SQLite file        mode 0600, no network, no telemetry
 ```
+
+Cross-cutting pieces sit beside that flow, not inside it: `render.py`
+formats payloads as text or JSON and derives nothing; `pricing.py`,
+`scheduling.py`, `reporting.py`, and `maintenance.py` are pure maths with
+no database access; `validate.py` and `errors.py` give every module the
+same input rules and typed errors with stable codes; `actors.py` decides
+whether a caller may run a command at all (roles, strict mode, tokens)
+before dispatch. Shared mechanics for the three big module families live
+in `jobs_common.py`, `hire_common.py`, and `booking_common.py`, so a
+fix to invoice-once, ceiling-hour billing, or seat-capacity checks lands
+once instead of fifteen times.
 
 ## Invariants
 
@@ -38,22 +42,34 @@ errors.py     typed errors with stable codes and exit statuses
 - Invoice totals are derived from lines, never stored, so they cannot
   disagree with the lines. Status is recomputed from payments in the same
   transaction that records the payment.
-- Every mutation writes an audit row in the same transaction.
-- Migrations are append-only and contiguity-checked; each applies atomically.
+- Every mutation writes an audit row in the same transaction, under a
+  required non-blank actor.
+- Money is integer USD cents everywhere; fractional cents are refused,
+  never rounded silently. Dates are ISO; stay intervals are half-open
+  `[start, end)` unless a module documents an inclusive window.
+- Nothing is silently clamped, defaulted, or skipped: overpayment,
+  over-capacity, and out-of-state transitions are refused whole, and
+  partial answers are reported as partial with exit code 1.
+- Migrations are append-only and contiguity-checked; each applies
+  atomically. Shipped migrations are never edited.
 - Import applies the whole file in one transaction into an empty database;
   unknown tables or columns fail the import. Import files are size-bounded
-  and exports are written mode `0600`.
+  (64 MiB) and exports are written mode `0600`.
 - Read-only commands open the database with SQLite `mode=ro`: they never
-  create, migrate, or write. Database errors leave through the same typed
-  exit-code contract as validation errors, never as tracebacks.
+  create, migrate, or write. Database and OS errors leave through the same
+  typed exit-code contract as validation errors, never as tracebacks.
+- All SQL values are bound parameters. The only interpolated identifiers
+  come from closed allowlists in `store.py`, the `*_common.py` modules,
+  and `transfer.py`.
 
 ## Data and egress
 
 All data lives in one SQLite file (mode `0600`). Moorwise makes no network
 calls and sends nothing anywhere. Export is a JSON document the operator
-chooses to write; backup is a verified copy of the database file.
+chooses to write; backup is a verified copy of the database file, and
+restore verifies before it replaces anything.
 
-## Module layout (0.26)
+## Module layout
 
 No source file exceeds 500 lines. The CLI parser is split by area
 (`cli_core`, `cli_operations`, `cli_services`, `cli_facilities`,
@@ -64,3 +80,164 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_depth.dispatch_depth` router; migrations live in
 `schema_migrations_1` … `schema_migrations_6`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
+
+## Module map
+
+Every module in `src/moorwise`, grouped by area. Each module opens with a
+docstring stating its invariants; that docstring is the contract.
+
+### Entry and presentation
+
+- `cli.py` — Command-line entry point: parse, call a handler, format, exit.
+- `cli_common.py` — Shared helpers for building the command-line parser.
+- `cli_core.py` — Core marina operations: customers, vessels, berths, bookings, billing, crew.
+- `cli_operations.py` — Site operations: events, storage, services, documents, and security.
+- `cli_services.py` — Customer services: charters, memberships, visitors, and compliance.
+- `cli_facilities.py` — Facilities and commerce: rentals, shop, laundry, budgets, and transport.
+- `cli_jobs.py` — Workshop and harbour jobs: engines, rigging, trades, and salvage.
+- `cli_leisure.py` — Leisure hire and activities: shuttle, bikes, kayaks, tours, and shows.
+- `cli_admin.py` — Reports, data transfer, backup, and the audit trail.
+- `handlers.py` — CLI handlers: parse-shaped arguments in, domain call, payload out.
+- `handlers_operations.py` — CLI handlers for billing, operations, reports, and data transfer.
+- `handlers_depth.py` — Thin dispatcher over the grouped depth command handlers.
+- `handlers_marina.py` — CLI handlers: Fuel dock, yard, crew, events, passes, tariffs, lockers, services and moorings.
+- `handlers_finance.py` — CLI handlers: Credits, winter storage, regattas, deposits, dunning, dry stack, documents, credit.
+- `handlers_site.py` — CLI handlers: Waste, keys, charters, sublets, storm preparation, memberships, bank.
+- `handlers_customer.py` — CLI handlers: Parking, claims, communications, quotes, inspections, gift cards, loyalty,.
+- `handlers_harbour.py` — CLI handlers: Fuel prices, tides, budgets, assets, dredging, water quality, carts, ferries,.
+- `handlers_jobs.py` — CLI handlers: Pilotage, towage, harbour dues, salvage, trade jobs, shuttle, bike and kayak hire,.
+- `handlers_leisure.py` — CLI handlers: Harbour tours, boat show, jet ski hire and parasailing.
+- `render.py` — Text rendering for CLI results. Formatting only; no derivations.
+
+### Core marina
+
+- `registry.py` — Customers, vessels, and berths: the marina's standing records.
+- `bookings.py` — Reservations, long-term contracts, and the waitlist.
+- `contracts.py` — Long-term berth contracts, sharing the reservation occupancy rules.
+- `waitlist.py` — Waitlist: vessels waiting for a berth that fits and is free.
+- `billing.py` — Invoices, payments, and utility meter billing.
+- `contract_billing.py` — Contract billing, late fees, and invoice splitting.
+- `utility_billing.py` — Utility billing runs: turn meter readings into one invoice per berth.
+- `statements.py` — Customer statements and insurance expiry alerts.
+- `operations.py` — Maintenance work orders and marina-level reports.
+- `maintenance.py` — Work-order queue planning: urgency, ordering, recurrence, SLAs.
+- `csv_io.py` — CSV import and export for the standing records.
+- `transfer.py` — Export, import, backup, and restore.
+
+### Money and customer accounts
+
+- `credits.py` — Credit notes and payment allocation across a customer's invoices.
+- `credit_limits.py` — Customer credit control: limits, holds, and exposure.
+- `deposits.py` — Security deposits ledger.
+- `dunning.py` — Dunning reminders for overdue invoices.
+- `giftcards.py` — Gift cards: prepaid balances redeemed against invoices.
+- `loyalty.py` — Loyalty points earned on paid invoices and redeemed for value.
+- `memberships.py` — Club memberships: tiers, annual terms, guest passes, and discounts.
+- `reconciliation.py` — Bank reconciliation: statement lines matched against recorded payments.
+- `quotes.py` — Berth quotes: priced offers kept as history until they convert.
+- `comms.py` — Customer communications log and contact preferences.
+- `claims.py` — Insurance claims against vessel policies.
+- `documents.py` — Customer and vessel documents with expiry tracking.
+- `brokerage.py` — Boat brokerage: sale listings, buyer offers, and commission invoicing.
+
+### Site and facilities
+
+- `fuel.py` — Fuel dock: tanks, supplier deliveries, and sales to vessels.
+- `fuelprices.py` — Fuel price history: what diesel and petrol cost, from when.
+- `yard.py` — Haul-out and boatyard: yard spaces, lifts, launches, and storage billing.
+- `crew.py` — Marina staff and shifts: rostering rules and payroll arithmetic.
+- `events.py` — Clubhouse and venue event bookings.
+- `passes.py` — Guest and vehicle access passes for the marina gate.
+- `tariffs.py` — Seasonal berth tariffs: date-ranged multipliers on the nightly rate.
+- `lockers.py` — Storage lockers, dinghy racks, and trailer bays rented by the month.
+- `services.py` — Marina services: pump-out, laundry, battery charging, crane lifts.
+- `moorings.py` — Swing moorings: inspection-gated stays in the mooring field.
+- `winter.py` — Winter storage: indoor sheds and outdoor hardstanding by the month.
+- `drystack.py` — Dry-stack storage: racked slots by level, billed by the month.
+- `pedestals.py` — Shore-power pedestals: rated supply points assigned to vessels by the day.
+- `tenders.py` — Tender dock spots rented by the month to a customer's small boats.
+- `parking.py` — Car parking zones and the permits that fill them, day by day.
+- `carts.py` — Dock carts: the hand carts customers borrow to move gear along the dock.
+- `laundry.py` — Laundry room: washers, dryers, and per-cycle billing.
+- `chandlery.py` — Chandlery shop: stocked products, basket sales, and refunds.
+- `rentals.py` — Equipment rentals: bookable kit, deposits, and day-rate billing.
+- `wifi.py` — WiFi vouchers: prepaid marina internet access by days and data.
+- `keys.py` — Access key and fob management.
+- `waste.py` — Environmental waste log: containers, deposits, and collections.
+
+### Harbour operations
+
+- `ferries.py` — Harbour ferry: routes, scheduled trips, and seat tickets.
+- `shuttle.py` — Marina shuttle: scheduled runs and passenger seat bookings.
+- `tides.py` — Tide tables: high and low water events, ranges, and the next tide.
+- `weather.py` — Harbour weather log: observations, daily summaries, and gale days.
+- `dredging.py` — Dredging projects: planned volumes, daily logs, and budget variance.
+- `waterquality.py` — Harbour water quality samples and compliance reporting.
+- `storm.py` — Storm preparation: forecast events and per-vessel readiness actions.
+- `incidents.py` — Security and safety incidents around the marina.
+- `patrols.py` — Dock patrols: routes, checkpoint checks, and completion reporting.
+- `inspections.py` — Safety inspections and their corrective actions.
+- `surveys.py` — Vessel condition surveys and their findings.
+- `visitors.py` — Visiting vessels: guest berthing for boats that are not customers yet.
+- `sublets.py` — Slip subletting: a contract holder lets their berth to another customer.
+- `charters.py` — Charter fleet bookings.
+- `regattas.py` — Regattas: race entries, results, and entry-fee invoicing.
+- `service_plans.py` — Recurring maintenance service plans for vessels.
+- `cleaning.py` — Recurring and one-off boat cleaning.
+- `budgets.py` — Operating budgets and the expenses measured against them.
+- `assets.py` — Marina fixed assets and straight-line depreciation.
+
+### Workshop and vessel jobs
+
+- `engines.py` — Engine service: scheduled work, completion, invoicing, service dues.
+- `rigging.py` — Rigging work: standing and running rigging, tuning, inspection.
+- `electronics.py` — Marine electronics: installs, repairs, and calibrations.
+- `valeting.py` — Boat valeting: wash, polish, and detailing packages booked per vessel.
+- `diving.py` — Diving services: hull cleans, propeller work, anodes, inspections.
+- `sailrepair.py` — Sail loft repair jobs.
+- `transport.py` — Boat transport: moving a vessel between places by road or water.
+- `pilotage.py` — Pilotage: harbour pilots guiding vessels between locations.
+- `towage.py` — Towage: moving a vessel under tow behind a named tug.
+- `harbourdues.py` — Harbour dues: tonnage-based charges for time spent in the harbour.
+- `salvage.py` — Salvage cases: recovering a vessel and charging the salvage award.
+- `antifouling.py` — Antifouling: hull paint jobs, completion, invoicing, paint usage.
+- `carpentry.py` — Carpentry jobs: joinery and woodwork billed as labour plus materials.
+- `plumbing.py` — Marine plumbing: freshwater, wastewater, bilge, and seacock work.
+- `upholstery.py` — Upholstery workshop jobs: cushions, covers, and cabin trim.
+
+### Leisure hire and activities
+
+- `bikehire.py` — Bike hire: the marina's rental bikes, hired out by the hour.
+- `kayaks.py` — Kayak hire: the small fleet customers take out by the hour.
+- `paddleboards.py` — Paddleboard hire: the boards customers take out by the hour.
+- `dinghies.py` — Dinghy hire: a small fleet let by the day.
+- `jetski.py` — Jet ski hire: powered craft let out by the hour, fuel included.
+- `tours.py` — Harbour tours: guided trips, scheduled departures, and seat tickets.
+- `parasailing.py` — Parasailing: timed flight slots and passenger seat bookings.
+- `fishing.py` — Fishing permits and catch logs for the marina's fishing water.
+- `boatshow.py` — Boat shows and exhibitor stands.
+
+### Shared mechanics
+
+- `jobs_common.py` — Shared mechanics for the vessel job modules.
+- `hire_common.py` — Shared mechanics for the hire fleets (bikes, kayaks, boards, ...).
+- `booking_common.py` — Shared mechanics for seat and window bookings.
+- `pricing.py` — Money and pricing arithmetic.
+- `scheduling.py` — Berth scheduling: half-open reservation intervals and physical fit.
+- `reporting.py` — Pure invoice reporting aggregations.
+- `validate.py` — Input validation shared by every domain module.
+- `errors.py` — Typed errors with stable codes and a documented exit-status contract.
+- `actors.py` — Actor registry, roles, and strict-mode authorization.
+
+### Persistence
+
+- `store.py` — SQLite persistence: migrations, transactions, and the audit trail.
+- `schema.py` — Database schema: append-only migrations.
+- `schema_migrations_1.py` — Append-only migrations 1-17.
+- `schema_migrations_2.py` — Append-only migrations 18-33.
+- `schema_migrations_3.py` — Append-only migrations 34-49.
+- `schema_migrations_4.py` — Append-only migrations 50-65.
+- `schema_migrations_5.py` — Append-only migrations 66-79.
+- `schema_migrations_6.py` — Append-only migrations 80-87.
+
+`metrics.py` is the read-only operational snapshot (counts, balances, schema version).

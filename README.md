@@ -35,6 +35,20 @@ free for the next vessel.
 - **Data** — CSV import/export, JSON export/import (all-or-nothing, into an empty database),
   verified backup and restore, and a full audit trail.
 
+
+### Feature map
+
+| Area | What it covers |
+|---|---|
+| Berths and stays | Registry, reservations, long-term contracts, waitlist, seasonal tariffs, berth quotes, slip subletting, visiting vessels, swing moorings |
+| Money | Invoices and payments, contract billing periods, utility metering, credit notes and allocation, credit limits and holds, security deposits, dunning, bank reconciliation, gift cards, loyalty points, memberships, budgets and expenses, fixed assets |
+| Site operations | Fuel dock and price history, yard haul-outs, dry-stack and winter storage, lockers, tender dock, parking permits, dock carts, laundry, chandlery shop, equipment rentals, WiFi vouchers, shore-power pedestals, waste log |
+| People and safety | Crew shifts and payroll, access passes, key/fob management, dock patrols, security incidents, safety inspections, condition surveys, storm preparation, documents and compliance, insurance claims, communications log |
+| Harbour | Ferry and shuttle seats, harbour tours, tides, weather log, dredging, water quality, pilotage, towage, harbour dues, salvage, regattas, events and venues, fishing permits |
+| Workshop | Engine service, rigging, marine electronics, valeting, diving, sail repair, boat transport, antifouling, carpentry, plumbing, upholstery, cleaning plans, service plans, work orders |
+| Leisure hire | Bikes, kayaks, paddleboards, dinghies, jet skis, parasailing, boat-show stands, charters, brokerage |
+| Data and admin | CSV and JSON import/export, verified backup/restore, audit trail, actor registry with roles and tokens, health probe, occupancy/arrears/revenue reports |
+
 ## Install
 
 Requires Python 3.10 or newer. The runtime has no third-party dependencies.
@@ -79,6 +93,10 @@ Global options come before the command:
 - `--version` — print the version and exit
 - `--actor-token TOKEN` — actor token, required in strict mode when the
   actor has one set (prefer `$MOORWISE_ACTOR_TOKEN` over the command line)
+- `--error-log PATH` — append one JSON line per failed command to PATH
+  (or `$MOORWISE_ERROR_LOG`; code/message/command only, no secrets)
+- `--error-log PATH` — append one JSON line per failed command to a local
+  file (or `$MOORWISE_ERROR_LOG`; code/message/command only, no secrets)
 
 Exit codes, applied by every command: `0` answered, `1` negative or partial
 answer (not found, conflict, wrong state), `2` unusable input or
@@ -100,10 +118,18 @@ MOORWISE_ACTOR=front-desk
 
 ## Architecture
 
-Layered, standard-library-only Python over SQLite: a thin CLI over domain
-modules (registry, bookings, billing, operations), pure pricing/scheduling/
-reporting maths, and a store layer owning migrations, transactions, and the
-audit trail. Details and invariants are in
+Layered, standard-library-only Python over SQLite. A command flows one way:
+the CLI modules parse flags and map typed errors to exit codes, thin
+handlers turn arguments into one domain call, domain modules hold the rules
+(fit and overlap checks, state machines, invoice-once billing, capacity
+limits), and the store layer owns the connection, `BEGIN IMMEDIATE`
+transactions, migrations, and the audit trail. Renderers format only;
+pricing, scheduling, and reporting maths are pure functions with no database
+access. Shared mechanics for the workshop-job, hire-fleet, and seat-booking
+module families live in `jobs_common`, `hire_common`, and `booking_common`,
+so each rule has exactly one home. No source file exceeds 500 lines.
+
+Details, invariants, and the full module map are in
 [docs/architecture.md](docs/architecture.md).
 
 ## Development
@@ -117,18 +143,49 @@ uv run mypy
 uv run coverage run -m pytest && uv run coverage report
 ```
 
+The workflow that keeps the codebase honest:
+
+1. **Domain first.** New behaviour lands in a domain module with its rules
+   and state machine, then a thin handler, then CLI flags, then a sweep
+   entry so every leaf command is exercised end to end.
+2. **Exact tests.** Tests assert values, error codes, audit rows, and exit
+   codes, not shapes. Guards fail the suite if a documented command or flag
+   drifts from the parser, if a documented example stops running, or if a
+   list silently truncates past its page size.
+3. **Green at every commit.** Lint, format, strict mypy, the duplication
+   gate, and the full suite with its coverage floor all pass before a
+   change is committed; releases are tagged and recorded in the changelog.
+4. **No new dependencies.** The runtime is standard library only and the
+   dev toolchain is frozen (below), so `uv sync --locked` is the whole
+   setup. A devcontainer and a Compose file are included for editors and
+   containers respectively.
+
 CI runs lint, format, strict type checking, a duplication gate, and a
-dependency audit, plus the test suite with a coverage floor across
-Python 3.10/3.11/3.12 on Linux, macOS, and Windows.
+dependency audit (`pip-audit`), plus the test suite with a coverage floor
+across Python 3.10/3.11/3.12 on Linux, macOS, and Windows. Superseded runs
+are cancelled automatically and every job has a timeout.
 
 ## Security and dependency policy
 
-The database and backups are created mode `0600`. The actor name is
-attribution, not authentication — protect the database file. Every library,
-direct and transitive, is capped at its last release line of December 2024
-or earlier (`exclude-newer = "2024-12-31T23:59:59Z"`), the lockfile is
-committed, and CI installs with `uv sync --locked`. See
-[SECURITY.md](SECURITY.md) for the reasoning and its cost.
+The security model in one paragraph: Moorwise is a single-operator tool
+whose database file is the trust boundary. The database, backups, restores,
+and exports are created mode `0600`; there is no network access and no
+telemetry. Every mutation is audited under a required actor name — by
+itself that name is attribution, not authentication. Offices that need
+segregation of duties can register actors with roles (`admin`, `operator`,
+`viewer`), enable strict mode so every command is authorized, and give
+actors tokens (only SHA-256 hashes are stored) that must be presented on
+each command. All SQL values are bound parameters, imports are
+size-bounded and transactional, and read-only commands physically cannot
+write (`mode=ro`). Protect the host and the database file regardless; the
+full reasoning and limits are in [SECURITY.md](SECURITY.md).
+
+Every library, direct and transitive, is capped at its last release line of
+December 2024 or earlier (`exclude-newer = "2024-12-31T23:59:59Z"`), the
+lockfile is committed, CI installs with `uv sync --locked`, and Dependabot
+ignores versions past the caps. The cost is real — post-2024 security fixes
+are not taken — so `pip-audit` runs in CI to keep known advisories visible
+rather than silent.
 
 ## Contributing
 

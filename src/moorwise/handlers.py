@@ -14,6 +14,7 @@ from moorwise.billing import get_invoice
 from moorwise.errors import ValidationError
 from moorwise.handlers_depth import dispatch_depth
 from moorwise.handlers_operations import dispatch_operations
+from moorwise.metrics import metrics
 from moorwise.operations import get_work_order
 from moorwise.store import health, integrity_ok
 
@@ -95,6 +96,8 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
         return {"database": args.db, "integrity": "ok" if integrity_ok(conn) else "failed"}
     if key == "health":
         return health(conn)
+    if key == "metrics":
+        return metrics(conn)
     if key == "doctor":
         tables = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").fetchone()[
             0
