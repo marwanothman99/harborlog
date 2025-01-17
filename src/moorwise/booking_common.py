@@ -82,6 +82,13 @@ def _entity(table: str) -> str:
         raise ValidationError("unknown_table", f"no booking writer for {table}") from None
 
 
+def _parent_key(table: str) -> str:
+    try:
+        return _BOOKING_PARENTS[table]
+    except KeyError:
+        raise ValidationError("unknown_table", f"no booking writer for {table}") from None
+
+
 def occupancy_basis_points(booked: int, capacity: int) -> int | None:
     """Floored occupancy, or ``None`` when no capacity was offered.
 
@@ -111,7 +118,7 @@ def seat_subqueries(
     ``alias`` is the departure table's alias in the outer query; the
     booking table and its parent key come from the allowlist.
     """
-    parent_key = _BOOKING_PARENTS[table]
+    parent_key = _parent_key(table)
     held = (
         f"(SELECT COALESCE(SUM(seats), 0) FROM {table} "  # noqa: S608
         f"WHERE {parent_key} = {alias}.id "
@@ -135,9 +142,10 @@ def set_status(
     conn: sqlite3.Connection, actor: str, table: str, record_id: int, status: str, action: str
 ) -> None:
     """Move one booking/departure row to ``status`` and audit it."""
+    entity = _entity(table)
     query = f"UPDATE {table} SET status = ? WHERE id = ?"  # noqa: S608
     conn.execute(query, (status, record_id))
-    store.audit(conn, actor, action, _entity(table), record_id, status)
+    store.audit(conn, actor, action, entity, record_id, status)
 
 
 def transition_departure(
@@ -178,7 +186,7 @@ def cancel_departure(
     Held bookings are audited one by one before the departure itself,
     matching the order each module has always recorded.
     """
-    parent_key = _BOOKING_PARENTS[booking_table]
+    parent_key = _parent_key(booking_table)
     with store.write_transaction(conn):
         record = get(conn, record_id)
         store.require_state(record, "scheduled", code, label, record_id, "cancelled")
@@ -236,7 +244,7 @@ def check_bookable(
     """
     store.require_state(parent, "scheduled", not_bookable_code, label, parent_id)
     require_active_customer(conn, customer_id)
-    parent_key = _BOOKING_PARENTS[booking_table]
+    parent_key = _parent_key(booking_table)
     held = store.fetch_count(
         conn,
         f"SELECT COALESCE(SUM(seats), 0) FROM {booking_table} "  # noqa: S608
