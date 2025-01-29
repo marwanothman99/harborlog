@@ -262,10 +262,20 @@ def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[s
                     )
                 _check_row_types(table, index, row, types)
                 placeholders = ", ".join("?" for _ in columns)
-                conn.execute(
-                    f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",  # noqa: S608
-                    [row[column] for column in columns],
-                )
+                try:
+                    conn.execute(
+                        f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({placeholders})",  # noqa: S608
+                        [row[column] for column in columns],
+                    )
+                except sqlite3.IntegrityError as exc:
+                    # FK, unique, CHECK and NOT NULL failures are the
+                    # export's fault; name the exact row so a hand-edited
+                    # file can be fixed without bisecting it. The outer
+                    # transaction still rolls the whole import back.
+                    raise ValidationError(
+                        "invalid_export_row",
+                        f"{table} row {index}: {exc}",
+                    ) from exc
             counts[table] = len(rows)
         audit(conn, actor, "import", "database", 0, f"{sum(counts.values())} rows")
     return counts
@@ -297,8 +307,11 @@ def backup_database(conn: sqlite3.Connection, destination: str | Path) -> dict[s
     target = sqlite3.connect(str(dest))
     try:
         conn.backup(target)
-    finally:
+    except sqlite3.Error as exc:
         target.close()
+        dest.unlink(missing_ok=True)
+        raise EnvironmentProblem("backup_failed", f"backup could not be written: {exc}") from exc
+    target.close()
     os.chmod(dest, 0o600)
     check = connect(dest, read_only=True)
     try:
@@ -329,8 +342,13 @@ def restore_database(source: str | Path, destination: str | Path) -> dict[str, o
         target = sqlite3.connect(str(dest))
         try:
             source_conn.backup(target)
-        finally:
+        except sqlite3.Error as exc:
             target.close()
+            dest.unlink(missing_ok=True)
+            raise EnvironmentProblem(
+                "restore_failed", f"restore could not be written: {exc}"
+            ) from exc
+        target.close()
     finally:
         source_conn.close()
     os.chmod(dest, 0o600)

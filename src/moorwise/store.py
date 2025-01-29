@@ -83,13 +83,21 @@ def connect(path: str | Path, *, read_only: bool = False) -> sqlite3.Connection:
     except sqlite3.Error as exc:
         raise EnvironmentProblem("db_unusable", f"cannot open database: {exc}") from exc
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    if read_only:
-        return conn
-    conn.execute("PRAGMA journal_mode = WAL")
-    if not existed and str(path) != ":memory:":
-        os.chmod(db_path, 0o600)
-    migrate(conn)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        if read_only:
+            return conn
+        conn.execute("PRAGMA journal_mode = WAL")
+        if not existed and str(path) != ":memory:":
+            os.chmod(db_path, 0o600)
+        migrate(conn)
+    except sqlite3.Error as exc:
+        # A corrupt or non-SQLite file surfaces here, not at connect()
+        # time; report it through the typed contract, not as a crash.
+        conn.close()
+        raise EnvironmentProblem(
+            "db_unusable", f"database is corrupt or unreadable: {exc}"
+        ) from exc
     return conn
 
 
@@ -170,7 +178,12 @@ def row_dict(row: sqlite3.Row | None) -> dict[str, object] | None:
 
 
 def integrity_ok(conn: sqlite3.Connection) -> bool:
-    result = conn.execute("PRAGMA integrity_check").fetchone()
+    try:
+        result = conn.execute("PRAGMA integrity_check").fetchone()
+    except sqlite3.Error:
+        # A file that is not a database at all fails the check by
+        # raising; that is a failed check, not a crash.
+        return False
     return bool(result and result[0] == "ok")
 
 
@@ -185,6 +198,21 @@ def health(conn: sqlite3.Connection) -> dict[str, object]:
     read-only open in ``connect``.
     """
     expected = len(MIGRATIONS)
+    try:
+        return _health_probe(conn, expected)
+    except sqlite3.Error:
+        # Corrupt file: the probe's job is to say so, not to raise.
+        return {
+            "status": "unhealthy",
+            "database": "unreachable",
+            "schema_version": 0,
+            "expected_schema_version": expected,
+            "integrity": "failed",
+            "tables": 0,
+        }
+
+
+def _health_probe(conn: sqlite3.Connection, expected: int) -> dict[str, object]:
     tables = int(
         conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").fetchone()[0]
     )

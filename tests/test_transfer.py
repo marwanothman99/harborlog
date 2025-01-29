@@ -66,8 +66,12 @@ def test_import_rolls_back_whole_file_on_bad_row(
     payload = json.loads(export_json(seeded))
     payload["tables"]["vessels"][0]["customer_id"] = 999
     fresh = connect(":memory:")
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(ValidationError) as exc:
         import_data(fresh, ACTOR, payload)
+    # The failure names the exact table and row, not a bare FK error.
+    assert exc.value.code == "invalid_export_row"
+    assert exc.value.message.startswith("vessels row 0:")
+    assert "FOREIGN KEY" in exc.value.message
     assert fresh.execute("SELECT COUNT(*) FROM customers").fetchone()[0] == 0
 
 
