@@ -327,7 +327,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "set-token",
             }:
                 access = "admin"
-            actors.authorize(conn, args.actor, access, token=args.actor_token or None)
+            # health/doctor are read-only probes reporting counts and
+            # integrity only; they must answer (unhealthy) even when the
+            # database is too corrupt to read the actor registry.
+            if args.command not in {"health", "doctor"}:
+                actors.authorize(conn, args.actor, access, token=args.actor_token or None)
             payload = dispatch(conn, args.actor, args)
             _log_outcome(logger, args, "ok")
         finally:

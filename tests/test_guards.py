@@ -32,10 +32,11 @@ from tests.conftest import ACTOR
 ROOT = Path(__file__).resolve().parent.parent
 DOC_FILES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 
-# Flags in the docs that belong to other tools (uv, docker, ruff), not to
+# Flags in the docs that belong to other tools (uv, docker, ruff,
+# scripts/check_dependency_dates.py), not to
 # the moorwise parser. Each must still appear in the docs, so this list
 # cannot rot into a blanket exemption.
-EXTERNAL_FLAGS = {"--locked", "--rm", "--check"}
+EXTERNAL_FLAGS = {"--locked", "--rm", "--check", "--markdown"}
 
 
 def _leaves(

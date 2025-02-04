@@ -5,6 +5,21 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-22
+
+### Added
+
+- Direct tests for the shared job/hire/booking/storage helpers.
+- Dependency-date verification script and documentation; every
+  locked package verified released on or before 2024-12-31.
+- Release artifact checksums.
+
+### Fixed
+
+- Corrupt databases and import row failures now report typed,
+  row-attributed errors instead of raw database errors.
+- Booking allowlist checks run before any write.
+
 ## [0.29.0] - 2026-12-22
 
 ### Added

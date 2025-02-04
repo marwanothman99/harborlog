@@ -99,9 +99,13 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
     if key == "metrics":
         return metrics(conn)
     if key == "doctor":
-        tables = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").fetchone()[
-            0
-        ]
+        try:
+            tables = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
+            ).fetchone()[0]
+        except sqlite3.Error:
+            # Corrupt file: report failed integrity instead of crashing.
+            return {"integrity": "failed", "tables": 0}
         return {"integrity": "ok" if integrity_ok(conn) else "failed", "tables": tables}
 
     if command == "customer":

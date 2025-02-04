@@ -288,7 +288,9 @@ def test_import_integrity_failure_is_typed_exit_2(
     code, out, err = run(fresh, "--json", "import", str(bad_file), capsys=capsys)
     assert code == 2
     assert out == ""
-    assert json.loads(err)["error"] == "db_error"
+    error = json.loads(err)
+    assert error["error"] == "invalid_export_row"
+    assert error["message"].startswith("vessels row 0:")
     assert "Traceback" not in err
 
 

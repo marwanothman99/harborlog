@@ -26,6 +26,11 @@ jobs:
         run: uv run pytest
       - name: Build sdist and wheel
         run: uv build
+      - name: Checksum release artifacts
+        run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
       - name: Build and smoke-test container
         run: |
           docker build -t moorwise:release .
