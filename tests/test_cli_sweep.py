@@ -21,6 +21,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("doctor",), 0),
         (("health",), 0),
         (("metrics",), 0),
+        (("completions", "bash"), 0),
         (("customer", "add", "--name", "Ada", "--email", "ada@example.com"), 0),
         (("customer", "list"), 0),
         (("customer", "show", "1"), 0),
