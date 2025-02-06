@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from moorwise.billing import invoice_paid_sql, invoice_total_sql
 from moorwise.errors import EnvironmentProblem
 from moorwise.schema import MIGRATIONS
 
@@ -37,7 +38,8 @@ _REQUIRED_TABLES = (
 # single consistent read. Open invoices are issued/partial ones; their
 # balance is lines minus payments, matching billing's derivation
 # (drafts are not yet owed, void/paid owe nothing).
-_SNAPSHOT_SQL = """
+_SNAPSHOT_SQL = (
+    """
 SELECT
     (SELECT COUNT(*) FROM customers) AS customers,
     (SELECT COUNT(*) FROM customers WHERE status = 'active') AS active_customers,
@@ -53,10 +55,12 @@ SELECT
         WHERE status IN ('issued', 'partial')) AS open_invoices,
     (SELECT COALESCE(SUM(line_total - paid), 0) FROM (
         SELECT
-            COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines
-                WHERE invoice_id = invoices.id), 0) AS line_total,
-            COALESCE((SELECT SUM(amount_cents) FROM payments
-                WHERE invoice_id = invoices.id), 0) AS paid
+            """  # noqa: S608 - totals fragments are allowlisted
+    + invoice_total_sql("invoices.id")
+    + """ AS line_total,
+            """
+    + invoice_paid_sql("invoices.id")
+    + """ AS paid
         FROM invoices WHERE status IN ('issued', 'partial')
     )) AS open_invoice_balance_cents,
     (SELECT COUNT(*) FROM payments) AS payments,
@@ -70,6 +74,7 @@ SELECT
     (SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size())
         AS database_bytes
 """
+)
 
 
 def metrics(conn: sqlite3.Connection) -> dict[str, object]:

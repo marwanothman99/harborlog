@@ -4,6 +4,9 @@
 
 The database is one file. Point `--db` (or `MOORWISE_DB`) at it and set
 `MOORWISE_ACTOR` per operator so the audit trail attributes changes.
+Per-operator defaults can live in `~/.config/moorwise/config.toml`
+(keys `db`, `actor`, `json`, `log_format`, `error_log`; flags and
+environment variables override it), so daily commands stay short.
 
 ## Backup
 
@@ -38,6 +41,10 @@ to inspect data; use backup/restore for disaster recovery.
 - `metrics` is the read-only numbers snapshot (entity counts, open
   invoice balance, audit events, schema version, database bytes) for
   dashboards and capacity checks; it never creates or migrates.
+- Shell completions for bash, zsh, and fish are generated from the
+  parser by the `completions` command (no database needed); redirect
+  its output to your shell's completion directory, as each script's
+  header comment describes.
 - `--error-log PATH` (or `$MOORWISE_ERROR_LOG`) appends one JSON line
   per failed command to a local file — code, message, command, exit
   status, no secrets — for later review; successes write nothing.

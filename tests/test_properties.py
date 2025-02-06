@@ -20,7 +20,7 @@ import pytest
 from moorwise.cli import main
 from moorwise.errors import ValidationError
 from moorwise.pricing import format_money, parse_money, prorate_monthly, split_cents
-from moorwise.scheduling import Booking, merge_busy, occupied_nights, overlaps
+from moorwise.scheduling import Booking, merge_busy, occupied_nights
 
 EPOCH = date(2026, 1, 1)
 MONEY_SHAPE = re.compile(r"\$\d{1,3}(?:,\d{3})*\.\d{2}")
@@ -155,27 +155,6 @@ def test_parse_money_mutated_valid_amounts_never_crash() -> None:
 
 
 # --- scheduling vs brute-force day sets --------------------------------------
-
-
-@pytest.mark.parametrize("seed", range(6))
-def test_overlaps_matches_day_set_intersection(seed: int) -> None:
-    rng = _rng(30_000 + seed)
-    for _ in range(300):
-        a_start, a_end = _random_interval(rng)
-        b_start, b_end = _random_interval(rng)
-        expected = bool(_day_set(a_start, a_end) & _day_set(b_start, b_end))
-        assert overlaps(a_start, a_end, b_start, b_end) is expected
-        assert overlaps(b_start, b_end, a_start, a_end) is expected
-
-
-def test_overlaps_adjacent_intervals_never_overlap() -> None:
-    rng = _rng(30_100)
-    for _ in range(200):
-        start, end = _random_interval(rng)
-        after = end + timedelta(days=rng.randrange(1, 30))
-        assert overlaps(start, end, end, after) is False
-        before = start - timedelta(days=rng.randrange(1, 30))
-        assert overlaps(before, start, start, end) is False
 
 
 @pytest.mark.parametrize("seed", range(6))

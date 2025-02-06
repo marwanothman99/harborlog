@@ -14,6 +14,15 @@ successful commands write nothing, and an unwritable log only warns.
 `$MOORWISE_ACTOR_TOKEN`) supplies the actor token strict mode requires
 when the actor has one set.
 
+`--config PATH` (or `$MOORWISE_CONFIG`, else
+`~/.config/moorwise/config.toml` when present) loads global-option
+defaults from a TOML file with keys `db`, `actor`, `json`,
+`log_format`, and `error_log`. Precedence is flag, then environment
+variable, then config file, then built-in default; `--no-json`
+overrides config `json = true`. Unknown keys, wrong types, malformed
+TOML, and a named-but-missing file are typed exit-2 errors. The actor
+token is never read from the config file.
+
 List commands return at most 500 rows by default. The registry, booking,
 and billing lists (`customer`, `vessel`, `berth`, `reservation`,
 `contract`, `invoice`), `report customers`, and `audit list`
@@ -40,6 +49,13 @@ wrong state), `2` unusable input or environment.
   vs expected, table count, and database size in bytes. Exit `0` on an
   initialised database, `2` if missing or uninitialised. Never creates
   or migrates the database.
+- `completions` — print a shell completion script for bash, zsh, or
+  fish, generated from the argument parser itself, so every command,
+  action, flag, and choice is included and cannot drift from the CLI.
+  Needs no database and works before `init`. With `--json` the script
+  is returned as a `script` field instead of raw text. Install by
+  redirecting the output to your shell's completion directory, as the
+  header comment in each script describes.
 
 ## Registry
 

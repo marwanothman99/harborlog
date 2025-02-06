@@ -89,6 +89,7 @@ docstring stating its invariants; that docstring is the contract.
 ### Entry and presentation
 
 - `cli.py` — Command-line entry point: parse, call a handler, format, exit.
+- `config.py` — Optional TOML config file for the global options.
 - `cli_common.py` — Shared helpers for building the command-line parser.
 - `cli_core.py` — Core marina operations: customers, vessels, berths, bookings, billing, crew.
 - `cli_operations.py` — Site operations: events, storage, services, documents, and security.
@@ -108,6 +109,7 @@ docstring stating its invariants; that docstring is the contract.
 - `handlers_jobs.py` — CLI handlers: Pilotage, towage, harbour dues, salvage, trade jobs, shuttle, bike and kayak hire,.
 - `handlers_leisure.py` — CLI handlers: Harbour tours, boat show, jet ski hire and parasailing.
 - `render.py` — Text rendering for CLI results. Formatting only; no derivations.
+- `completions.py` — Shell completion scripts generated from the argument parser.
 
 ### Core marina
 

@@ -15,6 +15,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 
 from moorwise import store, validate
+from moorwise.billing import invoice_paid_sql, invoice_total_sql
 from moorwise.errors import ValidationError
 
 # Stage -> minimum days overdue. Checked highest first so an invoice
@@ -52,14 +53,14 @@ def dunning_candidates(conn: sqlite3.Connection, today: date) -> list[dict[str, 
     cutoff = (checked - timedelta(days=7)).isoformat()
     return store.fetch_all(
         conn,
-        "WITH balances AS ("
+        "WITH balances AS ("  # noqa: S608 - totals fragments are allowlisted
         "SELECT i.id AS invoice_id, i.customer_id, c.name AS customer_name, "
         "i.due_date, i.status AS invoice_status, "
         "CAST(julianday(?) - julianday(i.due_date) AS INTEGER) AS days_overdue, "
-        "COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines "
-        "WHERE invoice_id = i.id), 0) AS total_cents, "
-        "COALESCE((SELECT SUM(amount_cents) FROM payments "
-        "WHERE invoice_id = i.id), 0) AS paid_cents "
+        + invoice_total_sql()
+        + " AS total_cents, "
+        + invoice_paid_sql()
+        + " AS paid_cents "
         "FROM invoices i JOIN customers c ON c.id = i.customer_id "
         "WHERE i.status IN ('issued', 'partial') AND i.due_date <= ?"
         "), staged AS ("

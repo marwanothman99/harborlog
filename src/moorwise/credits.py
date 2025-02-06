@@ -16,7 +16,7 @@ import sqlite3
 from datetime import date
 
 from moorwise import store, validate
-from moorwise.billing import PAYMENT_METHODS, get_invoice, record_payment
+from moorwise.billing import PAYMENT_METHODS, get_invoice, invoice_balance_sql, record_payment
 from moorwise.errors import ConflictError, ValidationError
 from moorwise.registry import get_customer
 
@@ -159,11 +159,7 @@ def allocate_payment(
         get_customer(conn, customer_id)
         rows = store.fetch_all(
             conn,
-            "SELECT i.id, "
-            "COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines "
-            "WHERE invoice_id = i.id), 0) - "
-            "COALESCE((SELECT SUM(amount_cents) FROM payments "
-            "WHERE invoice_id = i.id), 0) AS balance_cents "
+            "SELECT i.id, " + invoice_balance_sql() + " AS balance_cents "
             "FROM invoices i WHERE i.customer_id = ? "
             "AND i.status IN ('issued', 'partial') "
             "ORDER BY i.due_date, i.id",
