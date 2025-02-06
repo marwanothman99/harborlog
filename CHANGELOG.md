@@ -5,6 +5,22 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-22
+
+### Added
+
+- Shell completions for bash, zsh and fish, generated from the parser.
+- Configuration file support (`--config`, `$MOORWISE_CONFIG`, XDG)
+  with flag > environment > config precedence.
+
+### Removed
+
+- Dead scheduling helpers with no production caller.
+
+### Changed
+
+- Invoice total/balance SQL shared from one allowlisted builder.
+
 ## [0.30.0] - 2026-12-22
 
 ### Added
