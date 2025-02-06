@@ -19,7 +19,7 @@ from moorwise import (
 )
 from moorwise.errors import ValidationError
 from moorwise.pricing import format_money, parse_money
-from moorwise.store import as_int
+from moorwise.store import as_int, verify_audit_chain
 
 MAX_IMPORT_BYTES = 64 * 1024 * 1024
 
@@ -220,5 +220,7 @@ def dispatch_operations(conn: sqlite3.Connection, actor: str, args: argparse.Nam
         return transfer.restore_database(args.source, args.destination)
     if command == "audit" and action == "list":
         return transfer.list_audit(conn, entity=args.entity, limit=args.limit)
+    if command == "audit" and action == "verify":
+        return verify_audit_chain(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {key}")

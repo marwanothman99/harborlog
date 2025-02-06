@@ -255,6 +255,14 @@ def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[s
                     )
                 extra = sorted(set(row) - set(columns))
                 missing = sorted(set(columns) - set(row))
+                if table == "audit_log" and set(missing) <= {"prev_hash", "entry_hash"}:
+                    # Exports from before the hash chain (migration 88)
+                    # have no hashes to preserve; the rows import as
+                    # legacy entries rather than failing or being
+                    # retroactively hashed.
+                    for column in missing:
+                        row[column] = None
+                    missing = []
                 if extra or missing:
                     raise ValidationError(
                         "invalid_export_row",

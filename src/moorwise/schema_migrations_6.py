@@ -265,4 +265,13 @@ ALTER TABLE actors ADD COLUMN token_hash TEXT
     CHECK (token_hash IS NULL OR length(token_hash) = 64);
         """,
     ),
+    (
+        88,
+        """
+ALTER TABLE audit_log ADD COLUMN prev_hash TEXT
+    CHECK (prev_hash IS NULL OR length(prev_hash) = 64);
+ALTER TABLE audit_log ADD COLUMN entry_hash TEXT
+    CHECK (entry_hash IS NULL OR length(entry_hash) = 64);
+        """,
+    ),
 )

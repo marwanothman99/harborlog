@@ -37,3 +37,4 @@ def add_admin_commands(
     listing = audit.add_parser("list", help="recent audit entries")
     listing.add_argument("--entity", default="")
     listing.add_argument("--limit", type=int, default=100)
+    audit.add_parser("verify", help="verify the audit hash chain")
