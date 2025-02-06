@@ -47,7 +47,7 @@ free for the next vessel.
 | Harbour | Ferry and shuttle seats, harbour tours, tides, weather log, dredging, water quality, pilotage, towage, harbour dues, salvage, regattas, events and venues, fishing permits |
 | Workshop | Engine service, rigging, marine electronics, valeting, diving, sail repair, boat transport, antifouling, carpentry, plumbing, upholstery, cleaning plans, service plans, work orders |
 | Leisure hire | Bikes, kayaks, paddleboards, dinghies, jet skis, parasailing, boat-show stands, charters, brokerage |
-| Data and admin | CSV and JSON import/export, verified backup/restore, audit trail, actor registry with roles and tokens, health probe, occupancy/arrears/revenue reports |
+| Data and admin | CSV and JSON import/export, verified backup/restore, audit trail, actor registry with roles and tokens, health probe, shell completions, occupancy/arrears/revenue reports |
 
 ## Install
 
@@ -83,8 +83,11 @@ moorwise --db marina.db report occupancy --start 2027-01-01 --end 2027-02-01
 
 Global options come before the command:
 
+- `--config PATH` — config file (or `$MOORWISE_CONFIG`; default
+  `~/.config/moorwise/config.toml` when present, see Configuration)
 - `--db PATH` — database file (or `$MOORWISE_DB`, default `moorwise.db`)
 - `--json` — machine-readable output; errors are JSON on stderr too
+- `--no-json` — human-readable output, overriding config `json = true`
 - `--actor NAME` — who is making the change, recorded in the audit trail
   (or `$MOORWISE_ACTOR`, default `local-owner`)
 - `--verbose` — log each command and its outcome to stderr
@@ -95,8 +98,6 @@ Global options come before the command:
   actor has one set (prefer `$MOORWISE_ACTOR_TOKEN` over the command line)
 - `--error-log PATH` — append one JSON line per failed command to PATH
   (or `$MOORWISE_ERROR_LOG`; code/message/command only, no secrets)
-- `--error-log PATH` — append one JSON line per failed command to a local
-  file (or `$MOORWISE_ERROR_LOG`; code/message/command only, no secrets)
 
 Exit codes, applied by every command: `0` answered, `1` negative or partial
 answer (not found, conflict, wrong state), `2` unusable input or
@@ -108,8 +109,27 @@ operation, backup, and restore are in [docs/runbook.md](docs/runbook.md).
 
 ## Configuration
 
-Configuration is two environment variables; there are no secrets to manage.
-See `.env.example`:
+An optional TOML config file sets the global options so they do not
+have to be repeated on every command. It is read from `--config PATH`,
+else `$MOORWISE_CONFIG`, else `~/.config/moorwise/config.toml` when
+that file exists (a missing default file is fine; a named file that
+does not exist is an error). Precedence, highest first: command-line
+flag, environment variable, config file, built-in default.
+
+```toml
+db = "marina.db"
+actor = "front-desk"
+json = false
+log_format = "text"
+error_log = "moorwise-errors.jsonl"
+```
+
+Those five keys are the only ones accepted; unknown keys, wrong types,
+and malformed TOML are typed errors (`config_unknown_key`,
+`config_invalid_value`, `config_invalid`), never silently ignored.
+The actor token is deliberately not a config key: it stays in
+`$MOORWISE_ACTOR_TOKEN`, out of files that get shared or committed.
+Environment variables alone also work; see `.env.example`:
 
 ```bash
 MOORWISE_DB=marina.db

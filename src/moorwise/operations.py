@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
+from moorwise.billing import invoice_paid_sql, invoice_total_sql
 from moorwise.errors import StateError
 from moorwise.maintenance import (
     Priority,
@@ -219,10 +220,10 @@ def occupancy_report(conn: sqlite3.Connection, start: str, end: str) -> dict[str
 def _invoice_rows(conn: sqlite3.Connection) -> list[InvoiceRow]:
     rows = conn.execute(
         "SELECT i.id, i.customer_id, c.name, i.issued_date, i.due_date, i.status, "
-        "COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines "
-        "WHERE invoice_id = i.id), 0), "
-        "COALESCE((SELECT SUM(amount_cents) FROM payments "
-        "WHERE invoice_id = i.id), 0) "
+        + invoice_total_sql()
+        + ", "
+        + invoice_paid_sql()
+        + " "
         "FROM invoices i JOIN customers c ON c.id = i.customer_id"
     ).fetchall()
     return [

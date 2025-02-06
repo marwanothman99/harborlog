@@ -29,6 +29,37 @@ UTILITIES = ("electricity", "water")
 # Cents per meter unit (kWh / cubic metre), set by marina policy.
 UTILITY_RATE_CENTS = {"electricity": 38, "water": 210}
 
+# The one home for the derived-total derivation. ``invoice_ref`` is a
+# column reference naming the invoice row in the outer query; it is
+# interpolated, so only the closed set below is accepted.
+_INVOICE_REFS = frozenset({"i.id", "invoices.id"})
+
+
+def _require_invoice_ref(invoice_ref: str) -> str:
+    if invoice_ref not in _INVOICE_REFS:
+        raise StateError("unknown_invoice_ref", f"no invoice totals for {invoice_ref!r}")
+    return invoice_ref
+
+
+def invoice_total_sql(invoice_ref: str = "i.id") -> str:
+    """Correlated subquery: line total in cents for one invoice row."""
+    ref = _require_invoice_ref(invoice_ref)
+    return (
+        "COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines "  # noqa: S608
+        f"WHERE invoice_id = {ref}), 0)"
+    )
+
+
+def invoice_paid_sql(invoice_ref: str = "i.id") -> str:
+    """Correlated subquery: payments received for one invoice row."""
+    ref = _require_invoice_ref(invoice_ref)
+    return f"COALESCE((SELECT SUM(amount_cents) FROM payments WHERE invoice_id = {ref}), 0)"  # noqa: S608
+
+
+def invoice_balance_sql(invoice_ref: str = "i.id") -> str:
+    """Correlated subquery: line total minus payments for one invoice."""
+    return f"{invoice_total_sql(invoice_ref)} - {invoice_paid_sql(invoice_ref)}"
+
 
 def _invoice_totals(conn: sqlite3.Connection, invoice_id: int) -> tuple[int, int]:
     total = conn.execute(
@@ -210,10 +241,10 @@ def list_invoices(
         parse_date(overdue_as_of, "overdue_as_of")
     rows = conn.execute(
         "SELECT i.*, c.name AS customer_name, "
-        "COALESCE((SELECT SUM(quantity * unit_cents) FROM invoice_lines "
-        "WHERE invoice_id = i.id), 0) AS total_cents, "
-        "COALESCE((SELECT SUM(amount_cents) FROM payments "
-        "WHERE invoice_id = i.id), 0) AS paid_cents "
+        + invoice_total_sql()
+        + " AS total_cents, "
+        + invoice_paid_sql()
+        + " AS paid_cents "
         "FROM invoices i JOIN customers c ON c.id = i.customer_id "
         "WHERE (? = 0 OR i.customer_id = ?) "
         "AND (? = '' OR i.status = ?) "

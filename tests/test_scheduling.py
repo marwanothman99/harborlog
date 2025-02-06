@@ -10,12 +10,10 @@ from moorwise.scheduling import (
     Dimensions,
     FitResult,
     berth_fits,
-    find_conflicts,
     merge_busy,
     next_available,
     occupancy_basis_points,
     occupied_nights,
-    overlaps,
 )
 
 
@@ -25,36 +23,6 @@ def d(day: int) -> date:
 
 def booking(booking_id: int, berth_id: int, start_day: int, end_day: int) -> Booking:
     return Booking(booking_id=booking_id, berth_id=berth_id, start=d(start_day), end=d(end_day))
-
-
-# --- overlaps ---------------------------------------------------------------
-
-
-def test_overlaps_partial_contained_and_identical() -> None:
-    assert overlaps(d(1), d(5), d(4), d(9)) is True
-    assert overlaps(d(4), d(9), d(1), d(5)) is True
-    assert overlaps(d(1), d(10), d(3), d(4)) is True
-    assert overlaps(d(3), d(4), d(1), d(10)) is True
-    assert overlaps(d(2), d(6), d(2), d(6)) is True
-    assert overlaps(d(1), d(3), d(5), d(7)) is False
-
-
-def test_overlaps_adjacency_checkout_equals_checkin() -> None:
-    # [1, 5) and [5, 9): checkout day 5 is free for the next vessel.
-    assert overlaps(d(1), d(5), d(5), d(9)) is False
-    assert overlaps(d(5), d(9), d(1), d(5)) is False
-
-
-@pytest.mark.parametrize(
-    ("a_start", "a_end", "b_start", "b_end"),
-    [(d(5), d(5), d(1), d(3)), (d(6), d(5), d(1), d(3)), (d(1), d(3), d(5), d(5))],
-)
-def test_overlaps_rejects_empty_or_reversed_interval(
-    a_start: date, a_end: date, b_start: date, b_end: date
-) -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        overlaps(a_start, a_end, b_start, b_end)
-    assert excinfo.value.code == "invalid_interval"
 
 
 # --- Dimensions / berth_fits --------------------------------------------------
@@ -110,35 +78,6 @@ def test_fit_result_reasons_empty_iff_fits() -> None:
     assert excinfo.value.code == "invalid_fit_result"
     with pytest.raises(ValidationError):
         FitResult(fits=False, reasons=())
-
-
-# --- find_conflicts -----------------------------------------------------------
-
-
-def test_find_conflicts_adjacency_is_not_a_conflict() -> None:
-    bookings = [booking(1, 7, 1, 5), booking(2, 7, 9, 12)]
-    # Checkin on booking 1's checkout day, checkout on booking 2's checkin day.
-    assert find_conflicts(bookings, berth_id=7, start=d(5), end=d(9)) == []
-
-
-def test_find_conflicts_sorted_by_start_then_id_and_filters() -> None:
-    bookings = [
-        booking(3, 7, 4, 8),
-        booking(2, 7, 2, 6),
-        booking(1, 7, 2, 3),
-        booking(4, 8, 2, 9),  # other berth
-        booking(5, 7, 20, 25),  # outside window
-    ]
-    conflicts = find_conflicts(bookings, berth_id=7, start=d(1), end=d(10))
-    assert [item.booking_id for item in conflicts] == [1, 2, 3]
-    excluded = find_conflicts(bookings, berth_id=7, start=d(1), end=d(10), exclude_booking_id=2)
-    assert [item.booking_id for item in excluded] == [1, 3]
-
-
-def test_find_conflicts_rejects_bad_interval() -> None:
-    with pytest.raises(ValidationError) as excinfo:
-        find_conflicts([], berth_id=7, start=d(5), end=d(5))
-    assert excinfo.value.code == "invalid_interval"
 
 
 # --- merge_busy -----------------------------------------------------------------

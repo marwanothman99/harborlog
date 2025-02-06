@@ -13,7 +13,7 @@ from datetime import date, timedelta
 
 from moorwise import storage_catalog, storage_common, store, validate
 from moorwise.errors import StateError, ValidationError
-from moorwise.pricing import discount_percent
+from moorwise.pricing import quote_stay
 from moorwise.registry import get_vessel
 
 MOORING_STATUSES = ("available", "maintenance", "closed")
@@ -151,9 +151,7 @@ def book_mooring(
             f"mooring {mooring['code']} is already promised for that window",
             limit_one=True,
         )
-        nights = (end - start).days
-        subtotal = nights * store.as_int(mooring["nightly_cents"])
-        quoted = subtotal - subtotal * discount_percent(nights) // 100
+        quoted = quote_stay(store.as_int(mooring["nightly_cents"]), start, end).total_cents
         stay_id = store.insert_row(
             conn,
             "INSERT INTO mooring_stays (mooring_id, vessel_id, starts_on, "

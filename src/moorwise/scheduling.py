@@ -21,12 +21,10 @@ __all__ = [
     "Dimensions",
     "FitResult",
     "berth_fits",
-    "find_conflicts",
     "merge_busy",
     "next_available",
     "occupancy_basis_points",
     "occupied_nights",
-    "overlaps",
 ]
 
 
@@ -50,18 +48,6 @@ def _validate_int(value: int, name: str, code: str, minimum: int) -> None:
     # bool is an int subclass; True is not a measurement or a count here.
     if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
         raise ValidationError(code, f"{name} must be an integer >= {minimum}, got {value!r}")
-
-
-def overlaps(a_start: date, a_end: date, b_start: date, b_end: date) -> bool:
-    """Return whether half-open intervals ``[a_start, a_end)`` and
-    ``[b_start, b_end)`` share at least one night.
-
-    Adjacent intervals (one ends the day the other starts) do not overlap.
-    Both intervals must satisfy ``end > start``.
-    """
-    _validate_interval(a_start, a_end, "first interval")
-    _validate_interval(b_start, b_end, "second interval")
-    return a_start < b_end and b_start < a_end
 
 
 @dataclass(frozen=True)
@@ -139,33 +125,6 @@ class Booking:
         _validate_int(self.booking_id, "booking_id", "invalid_booking", 1)
         _validate_int(self.berth_id, "berth_id", "invalid_booking", 1)
         _validate_interval(self.start, self.end, "booking interval")
-
-
-def find_conflicts(
-    bookings: Iterable[Booking],
-    berth_id: int,
-    start: date,
-    end: date,
-    exclude_booking_id: int | None = None,
-) -> list[Booking]:
-    """Bookings on ``berth_id`` overlapping ``[start, end)``.
-
-    ``exclude_booking_id`` omits one booking (e.g. the reservation being
-    moved).  Results are sorted by start, then booking id.
-    """
-    _validate_int(berth_id, "berth_id", "invalid_berth_id", 1)
-    if exclude_booking_id is not None:
-        _validate_int(exclude_booking_id, "exclude_booking_id", "invalid_booking_id", 1)
-    _validate_interval(start, end)
-    conflicts = [
-        booking
-        for booking in bookings
-        if booking.berth_id == berth_id
-        and booking.booking_id != exclude_booking_id
-        and overlaps(booking.start, booking.end, start, end)
-    ]
-    conflicts.sort(key=lambda booking: (booking.start, booking.booking_id))
-    return conflicts
 
 
 def merge_busy(bookings: Iterable[Booking], berth_id: int) -> list[tuple[date, date]]:

@@ -6,6 +6,9 @@ import pytest
 from moorwise.billing import (
     create_invoice,
     days_overdue,
+    invoice_balance_sql,
+    invoice_paid_sql,
+    invoice_total_sql,
     issue_invoice,
     list_invoices,
     record_meter_reading,
@@ -138,3 +141,13 @@ def test_meter_backwards_and_duplicate_refused(seeded: sqlite3.Connection) -> No
             seeded, ACTOR, berth_id=1, utility="water", reading=500, reading_date="2027-01-01"
         )
     assert exc.value.code == "duplicate_meter_reading"
+
+
+def test_invoice_totals_sql_allowlist() -> None:
+    assert "invoice_lines" in invoice_total_sql()
+    assert "payments" in invoice_paid_sql("invoices.id")
+    assert invoice_balance_sql().count("COALESCE") == 2
+    for builder in (invoice_total_sql, invoice_paid_sql, invoice_balance_sql):
+        with pytest.raises(StateError) as exc:
+            builder("i.id; DROP TABLE invoices")
+        assert exc.value.code == "unknown_invoice_ref"
