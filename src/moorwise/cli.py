@@ -19,7 +19,7 @@ import sys
 from collections.abc import Sequence
 from datetime import datetime, timezone
 
-from moorwise import __version__, actors
+from moorwise import __version__, actors, completions
 from moorwise.cli_admin import add_admin_commands
 from moorwise.cli_core import add_core_commands
 from moorwise.cli_facilities import add_facilities_commands
@@ -27,6 +27,7 @@ from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_leisure import add_leisure_commands
 from moorwise.cli_operations import add_operations_commands
 from moorwise.cli_services import add_services_commands
+from moorwise.config import choose_config_path, load_config
 from moorwise.errors import MoorwiseError
 from moorwise.handlers import dispatch
 from moorwise.render import render_json, render_text
@@ -38,12 +39,28 @@ def build_parser() -> argparse.ArgumentParser:
         prog="moorwise", description="Marina berth and vessel operations."
     )
     parser.add_argument("--version", action="version", version=__version__)
+    # Global options default to None so main can tell a supplied flag
+    # from an absent one and apply flag > environment > config file >
+    # built-in default (see moorwise.config).
+    parser.add_argument(
+        "--config",
+        default=None,
+        metavar="PATH",
+        help="config file (default: $MOORWISE_CONFIG or "
+        "~/.config/moorwise/config.toml when present)",
+    )
     parser.add_argument(
         "--db",
-        default=os.environ.get("MOORWISE_DB", "moorwise.db"),
-        help="database path (default: $MOORWISE_DB or moorwise.db)",
+        default=None,
+        help="database path (default: $MOORWISE_DB, config db, or moorwise.db)",
     )
-    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("--json", action="store_true", default=None, help="machine-readable output")
+    parser.add_argument(
+        "--no-json",
+        action="store_false",
+        dest="json",
+        help="human-readable output, overriding config json = true",
+    )
     parser.add_argument(
         "--verbose",
         action="store_true",
@@ -52,19 +69,21 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--log-format",
         choices=["text", "json"],
-        default="text",
-        help="log line format on stderr (default: text)",
+        default=None,
+        help="log line format on stderr (default: config log_format or text)",
     )
     parser.add_argument(
         "--actor",
-        default=os.environ.get("MOORWISE_ACTOR", "local-owner"),
-        help="who is making this change (recorded in the audit trail)",
+        default=None,
+        help="who is making this change (recorded in the audit trail; "
+        "default: $MOORWISE_ACTOR, config actor, or local-owner)",
     )
     parser.add_argument(
         "--error-log",
-        default=os.environ.get("MOORWISE_ERROR_LOG", ""),
+        default=None,
         help="append one JSON line per failed command to PATH "
-        "(or $MOORWISE_ERROR_LOG; code/message/command only, no secrets)",
+        "(or $MOORWISE_ERROR_LOG or config error_log; "
+        "code/message/command only, no secrets)",
     )
     parser.add_argument(
         "--actor-token",
@@ -188,10 +207,57 @@ def _append_error_log(
         print(f"warning: cannot write error log {path}: {exc}", file=sys.stderr)
 
 
+def _resolve_config(args: argparse.Namespace) -> None:
+    """Fill absent global options from environment, then config file.
+
+    Flags already parsed win; each remaining option takes its
+    environment variable when set, then the config-file value, then
+    the built-in default. ``--error-log ""`` and an empty
+    ``$MOORWISE_ERROR_LOG`` explicitly disable a config error log.
+    Raises the config module's typed errors for a named-but-missing
+    or invalid file.
+    """
+    path, required = choose_config_path(args.config, os.environ)
+    config = load_config(path, required=required)
+    if args.db is None:
+        args.db = os.environ.get("MOORWISE_DB") or config.db or "moorwise.db"
+    if args.actor is None:
+        args.actor = os.environ.get("MOORWISE_ACTOR") or config.actor or "local-owner"
+    if args.json is None:
+        args.json = config.json if config.json is not None else False
+    if args.log_format is None:
+        args.log_format = config.log_format or "text"
+    if args.error_log is None:
+        env_error_log = os.environ.get("MOORWISE_ERROR_LOG")
+        args.error_log = env_error_log if env_error_log is not None else (config.error_log or "")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    try:
+        _resolve_config(args)
+    except MoorwiseError as exc:
+        # The config itself is unusable, so nothing downstream (logging
+        # format, error log) can be trusted to be configured yet; the
+        # typed error still leaves through the usual contract, in JSON
+        # when the operator asked for it on the command line.
+        if args.json:
+            print(render_json(exc.as_dict()), file=sys.stderr)
+        else:
+            print(f"error [{exc.code}]: {exc.message}", file=sys.stderr)
+        return exc.exit_status
     logger = _configure_logging(verbose=args.verbose, log_format=args.log_format)
+    if args.command == "completions":
+        # Generated from the parser alone: no database is opened, so
+        # this works before init and never creates or migrates one.
+        script = completions.generate(parser, args.shell)
+        _log_outcome(logger, args, "ok")
+        if args.json:
+            print(render_json({"shell": args.shell, "script": script}))
+        else:
+            print(script, end="")
+        return 0
     read_only = (
         args.command in {"doctor", "health", "metrics", "export", "report", "audit"}
         or args.action
