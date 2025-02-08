@@ -270,6 +270,10 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
             return ferries.board_ticket(conn, actor, args.id)
         if action == "depart":
             return ferries.depart_trip(conn, actor, args.id)
+        if action == "complete":
+            return ferries.complete_trip(conn, actor, args.id)
+        if action == "cancel":
+            return ferries.cancel_trip(conn, actor, args.id)
         if action == "report":
             return ferries.ferry_report(conn)
 
@@ -386,6 +390,8 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
             )
         if action == "revoke":
             return wifi.revoke_voucher(conn, actor, args.id)
+        if action == "expire":
+            return wifi.expire_vouchers(conn, actor, args.date or None)
         if action == "report":
             return wifi.wifi_report(conn)
 

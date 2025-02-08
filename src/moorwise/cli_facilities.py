@@ -279,6 +279,10 @@ def add_facilities_commands(
     id_argument(board_ticket)
     depart_trip = ferry.add_parser("depart", help="depart a trip")
     id_argument(depart_trip)
+    complete_trip = ferry.add_parser("complete", help="complete a departed trip")
+    id_argument(complete_trip)
+    cancel_trip = ferry.add_parser("cancel", help="cancel a scheduled trip")
+    id_argument(cancel_trip)
     ferry.add_parser("report", help="ferry report")
 
     diving = actions(subcommand(commands, "diving", "diving services"))
@@ -370,4 +374,6 @@ def add_facilities_commands(
     usage.add_argument("--date", default="")
     revoke = wifi.add_parser("revoke", help="revoke a voucher")
     id_argument(revoke)
+    expire_vouchers = wifi.add_parser("expire", help="expire vouchers past their end")
+    expire_vouchers.add_argument("--date", default="")
     wifi.add_parser("report", help="wifi report")
