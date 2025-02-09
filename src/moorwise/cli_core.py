@@ -16,6 +16,7 @@ def add_core_commands(
     subcommand(commands, "metrics", "read-only operational metrics snapshot")
     completions = subcommand(commands, "completions", "print a shell completion script")
     completions.add_argument("shell", choices=["bash", "zsh", "fish"])
+    subcommand(commands, "man", "print the moorwise(1) manual page (roff)")
 
     customer = actions(subcommand(commands, "customer", "customers"))
     add = customer.add_parser("add", help="add a customer")

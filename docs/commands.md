@@ -56,6 +56,14 @@ wrong state), `2` unusable input or environment.
   is returned as a `script` field instead of raw text. Install by
   redirecting the output to your shell's completion directory, as the
   header comment in each script describes.
+- `man` — print the moorwise(1) manual page in roff, generated from
+  the argument parser itself: every leaf command with its flags,
+  choices, and positionals, plus global options, exit status,
+  environment, and files. Needs no database and works before `init`.
+  With `--json` the page is returned as a `page` field instead of raw
+  text. The committed copy lives at `docs/man/moorwise.1`; install by
+  redirecting the output into a manpath directory, and regenerate it
+  after any parser change (a guard test enforces the match).
 
 ## Registry
 
@@ -100,7 +108,9 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 
 - `export [--out FILE]`, `import FILE` (empty database only),
   `backup DESTINATION`, `restore SOURCE DESTINATION` (target must not exist),
-  `audit list [--entity NAME] [--limit N]`
+  `audit list [--entity NAME] [--limit N]`, `audit verify`
+  (recomputes the audit hash chain; exit 1 naming the first broken
+  entry, pre-chain legacy entries counted separately)
 
 - `fuel tank-add|tank-list|status|deliver|sell|invoice-sale|report`
   Deliveries cannot exceed tank capacity; sales cannot exceed the level.
@@ -192,12 +202,12 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `dredging project-add|list|show|start|log|logs|complete|cancel|report`
 - `water record|list|show|monthly|alerts`
 - `cart add|list|show|checkout|checkouts|return|lost|overdue|report`
-- `ferry route-add|routes|schedule-trip|trips|show|book|tickets|board|depart|report`
+- `ferry route-add|routes|schedule-trip|trips|show|book|tickets|board|depart|complete|cancel|report`
 
 - `diving schedule-job|list|show|complete|invoice|overdue|report`
 - `sail-repair receive|list|show|start|ready|collect|invoice|report`
 - `transport book|list|show|start|deliver|invoice|report`
-- `wifi plan-add|plans|issue|list|show|check-voucher|usage|revoke|report`
+- `wifi plan-add|plans|issue|list|show|check-voucher|usage|revoke|expire|report`
 
 - `engine schedule-job|list|show|complete|invoice|overdue|due|report`
 - `rigging schedule-job|list|show|add-item|items|complete|invoice|overdue|report`
@@ -215,14 +225,14 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `upholstery receive|list|show|start|ready|collect|invoice|report`
 
 - `shuttle schedule-run|list|show|book|bookings|board|depart|report`
-- `bike add|list|show|hire|hires|return|overdue|report`
-- `kayak add|list|show|hire|hires|return|report`
-- `fishing issue|list|show|check-permit|log-catch|catches|report`
+- `bike add|list|show|hire|hires|return|status|overdue|report`
+- `kayak add|list|show|hire|hires|return|status|report`
+- `fishing issue|list|show|check-permit|log-catch|catches|revoke|expire|report`
 
-- `paddleboard add|list|show|hire|hires|return|overdue|report`
-- `dinghy add|list|show|book|hires|pickup|return|overdue|report`
+- `paddleboard add|list|show|hire|hires|return|status|overdue|report`
+- `dinghy add|list|show|book|hires|pickup|return|cancel-hire|status|overdue|report`
 - `tour add|list|show|schedule|departures|book|tickets|board|depart|report`
-- `boat-show create|list|show|reserve|stands|confirm|invoice|report`
+- `boat-show create|list|show|reserve|stands|confirm|invoice|cancel-stand|report`
 
-- `jetski add|list|show|hire|hires|return|overdue|report`
+- `jetski add|list|show|hire|hires|return|refuel|status|overdue|report`
 - `parasail schedule|list|show|book|bookings|board|depart|report`
