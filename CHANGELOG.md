@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.32.1] - 2026-12-22
+
+### Fixed
+
+- Regenerate the man page for the release version.
+
 ## [0.32.0] - 2026-12-22
 
 ### Added
