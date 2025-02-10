@@ -9,6 +9,8 @@ These pin the surfaces that drift silently as commands are added:
   documented);
 - every runnable ``moorwise`` example block in README.md and docs/*.md
   actually runs, in order, against a fresh database;
+- docs/man/moorwise.1 lists every leaf command and is byte-identical
+  to the page ``moorwise man`` generates from the parser;
 - list commands cap at 500 rows by default and ``--limit`` lifts the cap
   where the flag exists, as docs/commands.md states;
 - src/ has no function-local imports and no TODO/FIXME markers.
@@ -24,6 +26,7 @@ from pathlib import Path
 
 import pytest
 
+from moorwise import manpage
 from moorwise.cli import build_parser, main
 from moorwise.registry import create_customer, list_customers
 from moorwise.store import connect
@@ -92,6 +95,17 @@ def test_every_leaf_command_is_documented_and_vice_versa() -> None:
     documented = _documented_leaves()
     assert documented - parser_leaves == set(), "documented but not in parser"
     assert parser_leaves - documented == set(), "in parser but not documented"
+
+
+def test_man_page_lists_every_leaf_and_matches_generated_page() -> None:
+    page = (ROOT / "docs" / "man" / "moorwise.1").read_text(encoding="utf-8")
+    for leaf in sorted(_leaves(build_parser())):
+        heading = f"\\fBmoorwise {' '.join(leaf)}\\fR"
+        assert heading in page, f"man page missing leaf {' '.join(leaf)}"
+    assert page == manpage.generate(build_parser()), (
+        "docs/man/moorwise.1 drifted from the parser; regenerate with "
+        "`moorwise man > docs/man/moorwise.1`"
+    )
 
 
 def test_documented_flags_exist_and_global_flags_are_documented() -> None:

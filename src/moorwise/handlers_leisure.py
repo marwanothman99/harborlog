@@ -94,6 +94,8 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
             return boatshow.confirm_stand(conn, actor, args.id)
         if action == "invoice":
             return boatshow.invoice_stand(conn, actor, stand_id=args.id, due_date=args.due)
+        if action == "cancel-stand":
+            return boatshow.cancel_stand(conn, actor, args.id)
         if action == "report":
             return boatshow.boat_show_report(conn)
 
@@ -128,6 +130,10 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 fuel_in_percent=args.fuel_in_percent,
                 returned_at=args.at,
             )
+        if action == "refuel":
+            return jetski.refuel_jetski(conn, actor, args.id, args.fuel_percent)
+        if action == "status":
+            return jetski.set_jetski_status(conn, actor, args.id, args.status)
         if action == "overdue":
             return jetski.overdue_hires(conn)
         if action == "report":

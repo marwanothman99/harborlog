@@ -45,9 +45,19 @@ to inspect data; use backup/restore for disaster recovery.
   parser by the `completions` command (no database needed); redirect
   its output to your shell's completion directory, as each script's
   header comment describes.
+- The manual page is likewise generated: `moorwise man` prints
+  moorwise(1) in roff (no database needed); redirect it into a
+  manpath directory to install. The committed copy is
+  `docs/man/moorwise.1`.
 - `--error-log PATH` (or `$MOORWISE_ERROR_LOG`) appends one JSON line
   per failed command to a local file — code, message, command, exit
   status, no secrets — for later review; successes write nothing.
 - `audit list --entity reservation` shows who changed what, in order.
+- `audit verify` recomputes the audit trail's SHA-256 hash chain and
+  exits 1 naming the first broken entry if a hashed entry was edited,
+  deleted, or reordered. Entries written before the chain existed are
+  reported as legacy and are not covered; deleting the newest entries
+  is only detectable by comparing the reported `chain_head` with a
+  value recorded elsewhere, so note it down after important changes.
 - Typed error codes (for example `berth_occupied`, `overpayment`) are stable
   and safe to script against; messages are for humans and may change.

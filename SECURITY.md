@@ -15,6 +15,13 @@ Do not open a public issue for an unpatched vulnerability.
   database file can claim any actor name. Per-actor tokens (below) close
   that gap for actors who have one, but protect the file and the host
   regardless.
+- Audit entries are hash-chained (SHA-256 over the previous entry's
+  hash and the entry's fields); `audit verify` detects edits, deletions,
+  and reordering of hashed entries and names the first broken one.
+  Entries predating the chain are reported as legacy, not silently
+  trusted, and tail truncation is only detectable against a
+  `chain_head` value recorded outside the database. The chain makes
+  tampering evident, not impossible: file and host controls still apply.
 - No network access and no telemetry. The only environment variables read
   are `MOORWISE_DB`, `MOORWISE_ACTOR`, and `MOORWISE_ACTOR_TOKEN`.
 - All SQL values are bound parameters. Table and column names in import and

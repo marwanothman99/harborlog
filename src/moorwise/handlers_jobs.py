@@ -305,6 +305,8 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             return bikehire.list_hires(conn)
         if action == "return":
             return bikehire.return_bike(conn, actor, args.id, returned_at=args.at)
+        if action == "status":
+            return bikehire.set_bike_status(conn, actor, args.id, args.status)
         if action == "overdue":
             return bikehire.overdue_hires(conn)
         if action == "report":
@@ -336,6 +338,8 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             return kayaks.list_hires(conn)
         if action == "return":
             return kayaks.return_kayak(conn, actor, args.id, returned_at=args.at)
+        if action == "status":
+            return kayaks.set_kayak_status(conn, actor, args.id, args.status)
         if action == "report":
             return kayaks.kayaks_report(conn)
 
@@ -366,6 +370,10 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             )
         if action == "catches":
             return fishing.list_catches(conn)
+        if action == "revoke":
+            return fishing.revoke_permit(conn, actor, args.id)
+        if action == "expire":
+            return fishing.expire_permits(conn, actor, args.date or None)
         if action == "report":
             return fishing.fishing_report(conn)
 
@@ -393,6 +401,8 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             return paddleboards.list_hires(conn)
         if action == "return":
             return paddleboards.return_board(conn, actor, args.id, returned_at=args.at)
+        if action == "status":
+            return paddleboards.set_board_status(conn, actor, args.id, args.status)
         if action == "overdue":
             return paddleboards.overdue_hires(conn)
         if action == "report":
@@ -426,6 +436,10 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             return dinghies.pickup_hire(conn, actor, args.id)
         if action == "return":
             return dinghies.return_hire(conn, actor, args.id)
+        if action == "cancel-hire":
+            return dinghies.cancel_hire(conn, actor, args.id)
+        if action == "status":
+            return dinghies.set_dinghy_status(conn, actor, args.id, args.status)
         if action == "overdue":
             return dinghies.overdue_hires(conn, date.today())
         if action == "report":

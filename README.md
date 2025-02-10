@@ -47,7 +47,7 @@ free for the next vessel.
 | Harbour | Ferry and shuttle seats, harbour tours, tides, weather log, dredging, water quality, pilotage, towage, harbour dues, salvage, regattas, events and venues, fishing permits |
 | Workshop | Engine service, rigging, marine electronics, valeting, diving, sail repair, boat transport, antifouling, carpentry, plumbing, upholstery, cleaning plans, service plans, work orders |
 | Leisure hire | Bikes, kayaks, paddleboards, dinghies, jet skis, parasailing, boat-show stands, charters, brokerage |
-| Data and admin | CSV and JSON import/export, verified backup/restore, audit trail, actor registry with roles and tokens, health probe, shell completions, occupancy/arrears/revenue reports |
+| Data and admin | CSV and JSON import/export, verified backup/restore, audit trail, actor registry with roles and tokens, health probe, shell completions, generated man page, occupancy/arrears/revenue reports |
 
 ## Install
 

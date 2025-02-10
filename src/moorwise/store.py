@@ -16,10 +16,12 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from moorwise.audit_chain import AUDIT_GENESIS_HASH, append_entry, verify_audit_chain
 from moorwise.errors import ConflictError, EnvironmentProblem, NotFoundError, StateError
 from moorwise.schema import MIGRATIONS
 
 __all__ = [
+    "AUDIT_GENESIS_HASH",
     "MIGRATIONS",
     "as_int",
     "audit",
@@ -44,6 +46,7 @@ __all__ = [
     "rows_to_dicts",
     "set_status",
     "utc_now",
+    "verify_audit_chain",
     "write_transaction",
 ]
 from moorwise.validate import require_actor, require_choice, require_positive
@@ -166,11 +169,14 @@ def audit(
     entity_id: int,
     detail: str = "",
 ) -> None:
-    conn.execute(
-        "INSERT INTO audit_log (actor, action, entity, entity_id, detail, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
-        (require_actor(actor), action, entity, entity_id, detail, utc_now()),
-    )
+    """Append one hash-chained audit entry in the caller's transaction.
+
+    Joins the outer write transaction, or owns one, so the chain
+    append serialises with other writers and cannot fork.
+    """
+    checked_actor = require_actor(actor)
+    with write_transaction(conn):
+        append_entry(conn, checked_actor, action, entity, entity_id, detail, utc_now())
 
 
 def row_dict(row: sqlite3.Row | None) -> dict[str, object] | None:

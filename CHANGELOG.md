@@ -5,6 +5,14 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-22
+
+### Added
+
+- Tamper-evident audit hash chain with `audit verify`.
+- Fleet status, expiry, refuel and cancellation CLI leaves.
+- Generated man page (`moorwise man`, `docs/man/moorwise.1`).
+
 ## [0.31.0] - 2026-12-22
 
 ### Added

@@ -43,7 +43,10 @@ once instead of fifteen times.
   disagree with the lines. Status is recomputed from payments in the same
   transaction that records the payment.
 - Every mutation writes an audit row in the same transaction, under a
-  required non-blank actor.
+  required non-blank actor. Entries are SHA-256 hash-chained to their
+  predecessor (`audit verify` recomputes the chain); pre-chain rows
+  stay NULL-hashed legacy entries rather than being retroactively
+  stamped.
 - Money is integer USD cents everywhere; fractional cents are refused,
   never rounded silently. Dates are ISO; stay intervals are half-open
   `[start, end)` unless a module documents an inclusive window.
@@ -110,6 +113,7 @@ docstring stating its invariants; that docstring is the contract.
 - `handlers_leisure.py` — CLI handlers: Harbour tours, boat show, jet ski hire and parasailing.
 - `render.py` — Text rendering for CLI results. Formatting only; no derivations.
 - `completions.py` — Shell completion scripts generated from the argument parser.
+- `manpage.py` — The moorwise(1) manual page generated from the argument parser.
 
 ### Core marina
 
@@ -234,6 +238,7 @@ docstring stating its invariants; that docstring is the contract.
 ### Persistence
 
 - `store.py` — SQLite persistence: migrations, transactions, and the audit trail.
+- `audit_chain.py` — SHA-256 hash-chain mechanics and verification for the audit trail.
 - `schema.py` — Database schema: append-only migrations.
 - `schema_migrations_1.py` — Append-only migrations 1-17.
 - `schema_migrations_2.py` — Append-only migrations 18-33.

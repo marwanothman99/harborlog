@@ -19,7 +19,7 @@ import sys
 from collections.abc import Sequence
 from datetime import datetime, timezone
 
-from moorwise import __version__, actors, completions
+from moorwise import __version__, actors, completions, manpage
 from moorwise.cli_admin import add_admin_commands
 from moorwise.cli_core import add_core_commands
 from moorwise.cli_facilities import add_facilities_commands
@@ -258,6 +258,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             print(script, end="")
         return 0
+    if args.command == "man":
+        # Same contract as completions: parser-only, no database.
+        page = manpage.generate(parser)
+        _log_outcome(logger, args, "ok")
+        if args.json:
+            print(render_json({"format": "roff", "page": page}))
+        else:
+            print(page, end="")
+        return 0
     read_only = (
         args.command in {"doctor", "health", "metrics", "export", "report", "audit"}
         or args.action
@@ -440,6 +449,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             args,
             code="partial_error",
             message=f"partial answer: {count} row(s) rejected",
+            exit_status=1,
+        )
+        return 1
+    # A broken audit chain is a negative answer with a full report,
+    # not a crash: the payload above names the first broken entry.
+    if args.command == "audit" and args.action == "verify" and isinstance(payload, dict):
+        if payload.get("status") == "verified":
+            return 0
+        _append_error_log(
+            args.error_log,
+            args,
+            code="audit_chain_broken",
+            message=f"audit chain broken at entry {payload.get('first_broken_id')}",
             exit_status=1,
         )
         return 1
