@@ -169,6 +169,7 @@ def list_resources(
     this replaces. The caller validates limit and filter choices
     first, preserving each module's error precedence.
     """
+    store.require_list_options(limit)
     table = require_name(resource.table, RESOURCE_TABLES, "lister")
     ordering = require_name(order_by, _ORDERINGS, "lister")
     clauses: list[str] = []
@@ -209,6 +210,7 @@ def list_bookings(
     Select, columns, and ordering come from the calling module's own
     literals, never from input.
     """
+    store.require_list_options(limit)
     clauses = []
     params: list[object] = []
     for column, value in filters:

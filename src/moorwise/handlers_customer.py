@@ -61,7 +61,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 daily_cents=args.daily_cents,
             )
         if action == "zones":
-            return parking.list_zones(conn)
+            return parking.list_zones(conn, limit=args.limit)
         if action == "zone-status":
             return parking.set_zone_status(conn, actor, args.id, args.status)
         if action == "issue":
@@ -75,7 +75,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 ends_on=args.ends,
             )
         if action == "permits":
-            return parking.list_permits(conn)
+            return parking.list_permits(conn, limit=args.limit)
         if action == "show":
             return parking.get_permit(conn, args.id)
         if action == "end":
@@ -103,7 +103,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 filed_on=args.filed_on,
             )
         if action == "list":
-            return claims.list_claims(conn)
+            return claims.list_claims(conn, limit=args.limit)
         if action == "show":
             return claims.get_claim(conn, args.id)
         if action == "review":
@@ -121,7 +121,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 paid_on=args.paid_on,
             )
         if action == "payments":
-            return claims.list_claim_payments(conn, args.id)
+            return claims.list_claim_payments(conn, args.id, limit=args.limit)
         if action == "close":
             return claims.close_claim(conn, actor, args.id)
         if action == "report":
@@ -139,7 +139,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 follow_up_on=args.follow_up,
             )
         if action == "list":
-            return comms.list_comms(conn)
+            return comms.list_comms(conn, limit=args.limit)
         if action == "show":
             return comms.get_comm(conn, args.id)
         if action == "done":
@@ -171,7 +171,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 customer_id=args.customer_id or None,
             )
         if action == "list":
-            return quotes.list_quotes(conn)
+            return quotes.list_quotes(conn, limit=args.limit)
         if action == "show":
             return quotes.get_quote(conn, args.id)
         if action == "accept":
@@ -194,7 +194,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 interval_days=args.interval_days,
             )
         if action == "list":
-            return inspections.list_inspections(conn)
+            return inspections.list_inspections(conn, limit=args.limit)
         if action == "show":
             return inspections.get_inspection(conn, args.id)
         if action == "item":
@@ -229,7 +229,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 purchased_by_customer_id=args.customer_id,
             )
         if action == "list":
-            return giftcards.list_gift_cards(conn)
+            return giftcards.list_gift_cards(conn, limit=args.limit)
         if action == "show":
             return giftcards.get_gift_card(conn, args.id)
         if action == "redeem":
@@ -245,7 +245,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
         if action == "expire":
             return giftcards.expire_gift_cards(conn, actor)
         if action == "redemptions":
-            return giftcards.list_redemptions(conn, args.id)
+            return giftcards.list_redemptions(conn, args.id, limit=args.limit)
         if action == "report":
             return giftcards.gift_cards_report(conn)
 
@@ -272,9 +272,9 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
         if action == "account":
             return loyalty.get_account(conn, args.customer_id)
         if action == "accounts":
-            return loyalty.list_accounts(conn)
+            return loyalty.list_accounts(conn, limit=args.limit)
         if action == "events":
-            return loyalty.list_events(conn)
+            return loyalty.list_events(conn, limit=args.limit)
         if action == "report":
             return loyalty.loyalty_report(conn)
 
@@ -292,7 +292,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 visibility_m=args.visibility_m,
             )
         if action == "list":
-            return weather.list_readings(conn)
+            return weather.list_readings(conn, limit=args.limit)
         if action == "daily":
             return weather.daily_summary(conn, date.fromisoformat(args.date))
         if action == "gale-days":
@@ -312,7 +312,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 deposit_cents=args.deposit_cents,
             )
         if action == "equipment":
-            return rentals.list_equipment(conn)
+            return rentals.list_equipment(conn, limit=args.limit)
         if action == "equipment-status":
             return rentals.set_equipment_status(conn, actor, args.id, args.status)
         if action == "book":
@@ -325,7 +325,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 ends_on=args.ends,
             )
         if action == "list":
-            return rentals.list_rentals(conn)
+            return rentals.list_rentals(conn, limit=args.limit)
         if action == "show":
             return rentals.get_rental(conn, args.id)
         if action == "checkout":
@@ -352,11 +352,11 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 starts_on=args.starts,
             )
         if action == "plans":
-            return cleaning.list_plans(conn)
+            return cleaning.list_plans(conn, limit=args.limit)
         if action == "generate":
             return cleaning.generate_jobs(conn, actor, args.horizon)
         if action == "jobs":
-            return cleaning.list_jobs(conn)
+            return cleaning.list_jobs(conn, limit=args.limit)
         if action == "show":
             return cleaning.get_job(conn, args.id)
         if action == "complete":
@@ -382,7 +382,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 checkpoints_count=args.checkpoints,
             )
         if action == "routes":
-            return patrols.list_routes(conn)
+            return patrols.list_routes(conn, limit=args.limit)
         if action == "start":
             return patrols.start_patrol(
                 conn,
@@ -392,7 +392,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 started_at=args.started,
             )
         if action == "list":
-            return patrols.list_patrols(conn)
+            return patrols.list_patrols(conn, limit=args.limit)
         if action == "show":
             return patrols.get_patrol(conn, args.id)
         if action == "checkpoint":
@@ -404,7 +404,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 checked_at=args.checked,
             )
         if action == "checks":
-            return patrols.list_checks(conn, args.id)
+            return patrols.list_checks(conn, args.id, limit=args.limit)
         if action == "complete":
             return patrols.complete_patrol(conn, actor, args.id, ended_at=args.ended)
         if action == "abandon":
@@ -424,7 +424,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 reorder_level=args.reorder_level,
             )
         if action == "products":
-            return chandlery.list_products(conn)
+            return chandlery.list_products(conn, limit=args.limit)
         if action == "restock":
             return chandlery.restock(conn, actor, args.id, args.quantity)
         if action == "low-stock":
@@ -436,7 +436,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 lines.append((int(product), int(quantity)))
             return chandlery.sell(conn, actor, lines=lines, customer_id=args.customer_id)
         if action == "sales":
-            return chandlery.list_sales(conn)
+            return chandlery.list_sales(conn, limit=args.limit)
         if action == "show":
             return chandlery.get_sale(conn, args.id)
         if action == "refund":
@@ -455,7 +455,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 cycle_minutes=args.cycle_minutes,
             )
         if action == "machines":
-            return laundry.list_machines(conn)
+            return laundry.list_machines(conn, limit=args.limit)
         if action == "machine-status":
             return laundry.set_machine_status(conn, actor, args.id, args.status)
         if action == "start":
@@ -467,7 +467,7 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
                 started_at=args.started,
             )
         if action == "cycles":
-            return laundry.list_cycles(conn)
+            return laundry.list_cycles(conn, limit=args.limit)
         if action == "show":
             return laundry.get_cycle(conn, args.id)
         if action == "complete":

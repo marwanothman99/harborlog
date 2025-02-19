@@ -59,7 +59,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 capacity_litres=args.capacity_litres,
             )
         if action == "containers":
-            return waste.list_containers(conn)
+            return waste.list_containers(conn, limit=args.limit)
         if action == "status":
             return waste.waste_status(conn)
         if action == "deposit":
@@ -72,7 +72,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 vessel_id=args.vessel_id,
             )
         if action == "deposits":
-            return waste.list_deposits(conn)
+            return waste.list_deposits(conn, limit=args.limit)
         if action == "collect":
             return waste.record_collection(
                 conn,
@@ -84,7 +84,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 manifest_ref=args.manifest,
             )
         if action == "collections":
-            return waste.list_collections(conn)
+            return waste.list_collections(conn, limit=args.limit)
         if action == "remove":
             return waste.remove_container(conn, actor, args.id)
         if action == "report":
@@ -94,7 +94,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
         if action == "add":
             return keys.create_key(conn, actor, code=args.code, kind=args.kind)
         if action == "list":
-            return keys.list_keys(conn)
+            return keys.list_keys(conn, limit=args.limit)
         if action == "issue":
             return keys.issue_key(
                 conn,
@@ -106,7 +106,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 deposit_cents=args.deposit_cents,
             )
         if action == "issues":
-            return keys.list_issues(conn)
+            return keys.list_issues(conn, limit=args.limit)
         if action == "return":
             return keys.return_key(conn, actor, args.id)
         if action == "lost":
@@ -129,7 +129,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 captain_required=args.captain_required,
             )
         if action == "boats":
-            return charters.list_boats(conn)
+            return charters.list_boats(conn, limit=args.limit)
         if action == "boat-status":
             return charters.set_boat_status(conn, actor, args.id, args.status)
         if action == "book":
@@ -144,7 +144,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 captain_name=args.captain,
             )
         if action == "bookings":
-            return charters.list_bookings(conn)
+            return charters.list_bookings(conn, limit=args.limit)
         if action in ("complete", "cancel"):
             target = "completed" if action == "complete" else "cancelled"
             return charters.transition_booking(conn, actor, args.id, target)
@@ -167,7 +167,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 marina_fee_basis_points=args.marina_fee_basis_points,
             )
         if action == "list":
-            return sublets.list_sublets(conn)
+            return sublets.list_sublets(conn, limit=args.limit)
         if action == "show":
             return sublets.get_sublet(conn, args.id)
         if action == "approve":
@@ -201,14 +201,14 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 category=args.category,
             )
         if action == "events":
-            return storm.list_events(conn)
+            return storm.list_events(conn, limit=args.limit)
         if action in ("warning", "passed", "cancel"):
             target = "cancelled" if action == "cancel" else action
             return storm.transition_event(conn, actor, args.id, target)
         if action == "generate":
             return storm.generate_actions(conn, actor, args.event_id)
         if action == "actions":
-            return storm.list_actions(conn)
+            return storm.list_actions(conn, limit=args.limit)
         if action == "done":
             return storm.complete_action(conn, actor, args.id)
         if action == "skip":
@@ -230,7 +230,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 guest_passes_per_year=args.guest_passes,
             )
         if action == "tiers":
-            return memberships.list_tiers(conn)
+            return memberships.list_tiers(conn, limit=args.limit)
         if action == "join":
             return memberships.join_membership(
                 conn,
@@ -240,7 +240,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 starts_on=args.starts,
             )
         if action == "list":
-            return memberships.list_memberships(conn)
+            return memberships.list_memberships(conn, limit=args.limit)
         if action == "renew":
             return memberships.renew_membership(conn, actor, args.id)
         if action == "cancel":
@@ -275,7 +275,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 ],
             )
         if action == "lines":
-            return reconciliation.list_bank_lines(conn)
+            return reconciliation.list_bank_lines(conn, limit=args.limit)
         if action == "auto-match":
             return reconciliation.auto_match(conn, actor)
         if action == "match":
@@ -297,7 +297,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 vessel_id=args.vessel_id,
             )
         if action == "list":
-            return incidents.list_incidents(conn)
+            return incidents.list_incidents(conn, limit=args.limit)
         if action == "show":
             return incidents.get_incident(conn, args.id)
         if action == "note":
@@ -332,7 +332,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 monthly_cents=args.monthly_cents,
             )
         if action == "spots":
-            return tenders.list_spots(conn)
+            return tenders.list_spots(conn, limit=args.limit)
         if action == "spot-status":
             return tenders.set_spot_status(conn, actor, args.id, args.status)
         if action == "assign":
@@ -347,7 +347,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 ends_on=args.ends,
             )
         if action == "assignments":
-            return tenders.list_assignments(conn)
+            return tenders.list_assignments(conn, limit=args.limit)
         if action == "end":
             return tenders.end_assignment(conn, actor, args.id)
         if action == "cancel":
@@ -378,7 +378,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 nightly_cents=args.nightly_cents,
             )
         if action == "list":
-            return visitors.list_visitors(conn)
+            return visitors.list_visitors(conn, limit=args.limit)
         if action == "show":
             return visitors.get_visitor(conn, args.id)
         if action == "assign":
@@ -406,7 +406,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
         if action == "register":
             return actors.register_actor(conn, actor, name=args.name, role=args.role)
         if action == "list":
-            return actors.list_actors(conn)
+            return actors.list_actors(conn, limit=args.limit)
         if action == "show":
             return actors.get_actor(conn, args.name)
         if action == "role":
@@ -433,7 +433,7 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 overall_rating=args.rating,
             )
         if action == "list":
-            return surveys.list_surveys(conn)
+            return surveys.list_surveys(conn, limit=args.limit)
         if action == "show":
             return surveys.get_survey(conn, args.id)
         if action == "finding":

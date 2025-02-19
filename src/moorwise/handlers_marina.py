@@ -56,7 +56,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 initial_litres=args.initial_litres,
             )
         if action == "tank-list":
-            return fuel.list_tanks(conn)
+            return fuel.list_tanks(conn, limit=args.limit)
         if action == "status":
             return fuel.fuel_status(conn)
         if action == "deliver":
@@ -94,7 +94,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 beam_cm=args.beam_cm,
             )
         if action == "space-list":
-            return yard.list_spaces(conn)
+            return yard.list_spaces(conn, limit=args.limit)
         if action == "space-status":
             return yard.set_space_status(conn, actor, args.id, args.status)
         if action == "schedule":
@@ -108,7 +108,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 daily_cents=args.daily_cents,
             )
         if action == "list":
-            return yard.list_haul_outs(conn)
+            return yard.list_haul_outs(conn, limit=args.limit)
         if action == "show":
             return yard.get_haul_out(conn, args.id)
         targets = {"lift": "in_yard", "launch": "launched", "cancel": "cancelled"}
@@ -132,7 +132,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 hourly_cents=args.hourly_cents,
             )
         if action == "staff-list":
-            return crew.list_staff(conn)
+            return crew.list_staff(conn, limit=args.limit)
         if action == "staff-status":
             return crew.set_staff_status(conn, actor, args.id, args.status)
         if action == "shift":
@@ -144,7 +144,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 ends_at=args.ends,
             )
         if action == "shift-list":
-            return crew.list_shifts(conn)
+            return crew.list_shifts(conn, limit=args.limit)
         if action in ("complete", "cancel-shift"):
             target = "completed" if action == "complete" else "cancelled"
             return crew.transition_shift(conn, actor, args.id, target)
@@ -184,7 +184,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 hourly_cents=args.hourly_cents,
             )
         if action == "venue-list":
-            return events.list_venues(conn)
+            return events.list_venues(conn, limit=args.limit)
         if action == "venue-status":
             return events.set_venue_status(conn, actor, args.id, args.status)
         if action == "book":
@@ -199,7 +199,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 guests=args.guests,
             )
         if action == "list":
-            return events.list_events(conn)
+            return events.list_events(conn, limit=args.limit)
         if action == "show":
             return events.get_event(conn, args.id)
         if action in ("cancel", "complete"):
@@ -223,7 +223,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 valid_to=args.valid_to,
             )
         if action == "list":
-            return passes.list_passes(conn)
+            return passes.list_passes(conn, limit=args.limit)
         if action == "show":
             return passes.get_pass(conn, args.id)
         if action == "revoke":
@@ -244,7 +244,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 multiplier_basis_points=args.multiplier_basis_points,
             )
         if action == "list":
-            return tariffs.list_rates(conn)
+            return tariffs.list_rates(conn, limit=args.limit)
         if action == "delete":
             return tariffs.delete_rate(conn, actor, args.id)
         if action == "quote":
@@ -266,7 +266,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 monthly_cents=args.monthly_cents,
             )
         if action == "list":
-            return lockers.list_lockers(conn)
+            return lockers.list_lockers(conn, limit=args.limit)
         if action == "status":
             return lockers.set_locker_status(conn, actor, args.id, args.status)
         if action == "rent":
@@ -279,7 +279,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 ends_on=args.ends,
             )
         if action == "rentals":
-            return lockers.list_rentals(conn)
+            return lockers.list_rentals(conn, limit=args.limit)
         if action == "end":
             return lockers.end_rental(conn, actor, args.id)
         if action == "cancel":
@@ -308,7 +308,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 unit_cents=args.unit_cents,
             )
         if action == "list":
-            return services.list_services(conn)
+            return services.list_services(conn, limit=args.limit)
         if action == "show":
             return services.get_service(conn, args.id)
         if action in ("done", "cancel"):
@@ -331,7 +331,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 last_inspected_on=args.inspected,
             )
         if action == "list":
-            return moorings.list_moorings(conn)
+            return moorings.list_moorings(conn, limit=args.limit)
         if action == "inspect":
             return moorings.record_inspection(conn, actor, args.id, args.date)
         if action == "status":
@@ -347,7 +347,7 @@ def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespa
                 ends_on=args.ends,
             )
         if action == "stays":
-            return moorings.list_stays(conn)
+            return moorings.list_stays(conn, limit=args.limit)
         if action in ("occupy", "complete", "cancel"):
             targets = {
                 "occupy": "occupied",

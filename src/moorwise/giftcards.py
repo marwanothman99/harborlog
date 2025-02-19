@@ -241,12 +241,15 @@ def expire_gift_cards(
     return [get_gift_card(conn, store.as_int(row["id"])) for row in rows]
 
 
-def list_redemptions(conn: sqlite3.Connection, card_id: int) -> list[dict[str, object]]:
+def list_redemptions(
+    conn: sqlite3.Connection, card_id: int, *, limit: int = 500
+) -> list[dict[str, object]]:
+    store.require_list_options(limit)
     get_gift_card(conn, card_id)
     return store.fetch_all(
         conn,
-        "SELECT * FROM gift_card_redemptions WHERE card_id = ? ORDER BY id",
-        (card_id,),
+        "SELECT * FROM gift_card_redemptions WHERE card_id = ? ORDER BY id LIMIT ?",
+        (card_id, limit),
     )
 
 

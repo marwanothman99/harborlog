@@ -20,6 +20,19 @@ def subcommand(
     return parser
 
 
+def list_action(
+    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    name: str,
+    help_text: str,
+) -> argparse.ArgumentParser:
+    """A list leaf: every one accepts ``--limit`` (default 500 rows)."""
+    parser: argparse.ArgumentParser = parent.add_parser(name, help=help_text)
+    parser.add_argument(
+        "--limit", type=int, default=500, help="maximum rows to return (default 500)"
+    )
+    return parser
+
+
 def id_argument(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("id", type=int)
 

@@ -65,7 +65,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 effective_on=args.effective,
             )
         if action == "list":
-            return fuelprices.list_prices(conn)
+            return fuelprices.list_prices(conn, limit=args.limit)
         if action == "on":
             result = fuelprices.price_on(conn, args.type, date.fromisoformat(args.date))
             return result if result is not None else {"price": None}
@@ -82,7 +82,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 height_cm=args.height_cm,
             )
         if action == "list":
-            return tides.list_events(conn)
+            return tides.list_events(conn, limit=args.limit)
         if action == "next":
             result = tides.next_tide(conn, datetime.fromisoformat(args.after))
             return result if result is not None else {"next": None}
@@ -101,7 +101,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 budgeted_cents=args.budgeted_cents,
             )
         if action == "list":
-            return budgets.list_budgets(conn)
+            return budgets.list_budgets(conn, limit=args.limit)
         if action == "expense":
             return budgets.record_expense(
                 conn,
@@ -112,7 +112,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 description=args.description,
             )
         if action == "expenses":
-            return budgets.list_expenses(conn)
+            return budgets.list_expenses(conn, limit=args.limit)
         if action == "actual":
             return budgets.budget_vs_actual(conn, args.month)
         if action == "overspent":
@@ -134,7 +134,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 salvage_cents=args.salvage_cents,
             )
         if action == "list":
-            return assets.list_assets(conn)
+            return assets.list_assets(conn, limit=args.limit)
         if action == "show":
             return assets.get_asset(conn, args.id)
         if action == "book-value":
@@ -161,7 +161,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 starts_on=args.starts,
             )
         if action == "list":
-            return dredging.list_projects(conn)
+            return dredging.list_projects(conn, limit=args.limit)
         if action == "show":
             return dredging.get_project(conn, args.id)
         if action == "start":
@@ -176,7 +176,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 cost_cents=args.cost_cents,
             )
         if action == "logs":
-            return dredging.list_logs(conn)
+            return dredging.list_logs(conn, limit=args.limit)
         if action == "complete":
             return dredging.complete_project(conn, actor, args.id, force=args.force)
         if action == "cancel":
@@ -198,7 +198,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 temperature_c_x10=args.temp_x10,
             )
         if action == "list":
-            return waterquality.list_samples(conn)
+            return waterquality.list_samples(conn, limit=args.limit)
         if action == "show":
             return waterquality.get_sample(conn, args.id)
         if action == "monthly":
@@ -210,7 +210,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
         if action == "add":
             return carts.create_cart(conn, actor, code=args.code)
         if action == "list":
-            return carts.list_carts(conn)
+            return carts.list_carts(conn, limit=args.limit)
         if action == "show":
             return carts.get_cart(conn, args.id)
         if action == "checkout":
@@ -222,7 +222,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 checked_out_at=args.at,
             )
         if action == "checkouts":
-            return carts.list_checkouts(conn)
+            return carts.list_checkouts(conn, limit=args.limit)
         if action == "return":
             return carts.return_cart(conn, actor, args.id, returned_at=args.at)
         if action == "lost":
@@ -244,7 +244,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 fare_cents=args.fare_cents,
             )
         if action == "routes":
-            return ferries.list_routes(conn)
+            return ferries.list_routes(conn, limit=args.limit)
         if action == "schedule-trip":
             return ferries.schedule_trip(
                 conn,
@@ -253,7 +253,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 departs_at=args.departs,
             )
         if action == "trips":
-            return ferries.list_trips(conn)
+            return ferries.list_trips(conn, limit=args.limit)
         if action == "show":
             return ferries.get_trip(conn, args.id)
         if action == "book":
@@ -265,7 +265,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 seats=args.seats,
             )
         if action == "tickets":
-            return ferries.list_tickets(conn)
+            return ferries.list_tickets(conn, limit=args.limit)
         if action == "board":
             return ferries.board_ticket(conn, actor, args.id)
         if action == "depart":
@@ -289,7 +289,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 price_cents=args.price_cents,
             )
         if action == "list":
-            return diving.list_jobs(conn)
+            return diving.list_jobs(conn, limit=args.limit)
         if action == "show":
             return diving.get_job(conn, args.id)
         if action == "complete":
@@ -313,7 +313,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 quote_cents=args.quote_cents,
             )
         if action == "list":
-            return sailrepair.list_jobs(conn)
+            return sailrepair.list_jobs(conn, limit=args.limit)
         if action == "show":
             return sailrepair.get_job(conn, args.id)
         if action == "start":
@@ -341,7 +341,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 rate_cents_per_km=args.rate_cents,
             )
         if action == "list":
-            return transport.list_jobs(conn)
+            return transport.list_jobs(conn, limit=args.limit)
         if action == "show":
             return transport.get_job(conn, args.id)
         if action == "start":
@@ -364,7 +364,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 data_mb=args.data_mb,
             )
         if action == "plans":
-            return wifi.list_plans(conn)
+            return wifi.list_plans(conn, limit=args.limit)
         if action == "issue":
             return wifi.issue_voucher(
                 conn,
@@ -375,7 +375,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 code=args.code,
             )
         if action == "list":
-            return wifi.list_vouchers(conn)
+            return wifi.list_vouchers(conn, limit=args.limit)
         if action == "show":
             return wifi.get_voucher(conn, args.id)
         if action == "check-voucher":
@@ -409,7 +409,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 parts_cents=args.parts_cents,
             )
         if action == "list":
-            return engines.list_jobs(conn)
+            return engines.list_jobs(conn, limit=args.limit)
         if action == "show":
             return engines.get_job(conn, args.id)
         if action == "complete":
@@ -435,7 +435,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 price_cents=args.price_cents,
             )
         if action == "list":
-            return rigging.list_jobs(conn)
+            return rigging.list_jobs(conn, limit=args.limit)
         if action == "show":
             return rigging.get_job(conn, args.id)
         if action == "add-item":
@@ -448,7 +448,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 unit_cents=args.unit_cents,
             )
         if action == "items":
-            return rigging.list_items(conn, job_id=args.id)
+            return rigging.list_items(conn, job_id=args.id, limit=args.limit)
         if action == "complete":
             return rigging.complete_job(conn, actor, args.id)
         if action == "invoice":
@@ -471,7 +471,7 @@ def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 price_cents=args.price_cents,
             )
         if action == "list":
-            return electronics.list_jobs(conn)
+            return electronics.list_jobs(conn, limit=args.limit)
         if action == "show":
             return electronics.get_job(conn, args.id)
         if action == "complete":

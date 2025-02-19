@@ -58,7 +58,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 invoice_id=args.invoice_id,
             )
         if action == "list":
-            return credits.list_credits(conn)
+            return credits.list_credits(conn, limit=args.limit)
         if action == "show":
             return credits.get_credit(conn, args.id)
         if action == "void":
@@ -89,7 +89,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 indoor=args.indoor,
             )
         if action == "space-list":
-            return winter.list_spaces(conn)
+            return winter.list_spaces(conn, limit=args.limit)
         if action == "space-status":
             return winter.set_space_status(conn, actor, args.id, args.status)
         if action == "book":
@@ -102,7 +102,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 ends_on=args.ends,
             )
         if action == "bookings":
-            return winter.list_bookings(conn)
+            return winter.list_bookings(conn, limit=args.limit)
         if action in ("store", "launch", "cancel"):
             targets = {
                 "store": "stored",
@@ -132,7 +132,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 max_entries=args.max_entries,
             )
         if action == "list":
-            return regattas.list_regattas(conn)
+            return regattas.list_regattas(conn, limit=args.limit)
         if action in ("close", "finish", "cancel"):
             targets = {
                 "close": "closed",
@@ -149,7 +149,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 sail_number=args.sail_number,
             )
         if action == "entries":
-            return regattas.list_entries(conn, regatta_id=args.regatta_id)
+            return regattas.list_entries(conn, regatta_id=args.regatta_id, limit=args.limit)
         if action == "withdraw":
             return regattas.withdraw_entry(conn, actor, args.id)
         if action == "result":
@@ -174,7 +174,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 amount_cents=args.amount_cents,
             )
         if action == "list":
-            return deposits.list_deposits(conn)
+            return deposits.list_deposits(conn, limit=args.limit)
         if action == "show":
             return deposits.get_deposit(conn, args.id)
         if action == "return":
@@ -198,7 +198,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
         if action == "run":
             return dunning.run_dunning(conn, actor, date.today())
         if action == "list":
-            return dunning.list_notices(conn)
+            return dunning.list_notices(conn, limit=args.limit)
         if action == "report":
             return dunning.dunning_report(conn)
 
@@ -214,7 +214,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 monthly_cents=args.monthly_cents,
             )
         if action == "slot-list":
-            return drystack.list_slots(conn)
+            return drystack.list_slots(conn, limit=args.limit)
         if action == "slot-status":
             return drystack.set_slot_status(conn, actor, args.id, args.status)
         if action == "book":
@@ -228,7 +228,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 ends_on=args.ends,
             )
         if action == "bookings":
-            return drystack.list_bookings(conn)
+            return drystack.list_bookings(conn, limit=args.limit)
         if action in ("store", "launch", "cancel"):
             targets = {"store": "stored", "launch": "launched", "cancel": "cancelled"}
             return drystack.transition_booking(conn, actor, args.id, targets[action])
@@ -249,7 +249,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 direction=args.direction,
             )
         if action == "moves":
-            return drystack.list_moves(conn)
+            return drystack.list_moves(conn, limit=args.limit)
         if action == "report":
             return drystack.drystack_report(conn, date.today())
 
@@ -266,7 +266,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 expires_on=args.expires,
             )
         if action == "list":
-            return documents.list_documents(conn)
+            return documents.list_documents(conn, limit=args.limit)
         if action == "show":
             return documents.get_document(conn, args.id)
         if action == "void":
@@ -311,7 +311,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 berth_id=args.berth_id,
             )
         if action == "list":
-            return pedestals.list_pedestals(conn)
+            return pedestals.list_pedestals(conn, limit=args.limit)
         if action == "status":
             return pedestals.set_pedestal_status(conn, actor, args.id, args.status)
         if action == "assign":
@@ -326,7 +326,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 daily_cents=args.daily_cents,
             )
         if action == "assignments":
-            return pedestals.list_assignments(conn)
+            return pedestals.list_assignments(conn, limit=args.limit)
         if action == "end":
             return pedestals.end_assignment(conn, actor, args.id)
         if action == "cancel":
@@ -348,7 +348,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 commission_bp=args.commission_basis_points,
             )
         if action == "listings":
-            return brokerage.list_listings(conn)
+            return brokerage.list_listings(conn, limit=args.limit)
         if action == "show":
             return brokerage.get_listing(conn, args.id)
         if action == "withdraw":
@@ -362,7 +362,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 amount_cents=args.amount_cents,
             )
         if action == "offers":
-            return brokerage.list_offers(conn)
+            return brokerage.list_offers(conn, limit=args.limit)
         if action == "accept":
             return brokerage.accept_offer(conn, actor, args.id)
         if action == "reject":
@@ -392,7 +392,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 starts_on=args.starts,
             )
         if action == "list":
-            return service_plans.list_plans(conn)
+            return service_plans.list_plans(conn, limit=args.limit)
         if action == "pause":
             return service_plans.pause_plan(conn, actor, args.id)
         if action == "resume":
@@ -402,7 +402,7 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
         if action == "generate":
             return service_plans.generate_visits(conn, actor, args.horizon)
         if action == "visits":
-            return service_plans.list_visits(conn)
+            return service_plans.list_visits(conn, limit=args.limit)
         if action == "due":
             return service_plans.due_visits(conn, date.today())
         if action == "complete":

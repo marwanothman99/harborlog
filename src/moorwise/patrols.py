@@ -237,13 +237,16 @@ def check_checkpoint(
     )
 
 
-def list_checks(conn: sqlite3.Connection, patrol_id: int) -> list[dict[str, object]]:
+def list_checks(
+    conn: sqlite3.Connection, patrol_id: int, *, limit: int = 500
+) -> list[dict[str, object]]:
     """Checkpoint checks for one patrol, oldest first."""
+    store.require_list_options(limit)
     get_patrol(conn, patrol_id)
     return store.fetch_all(
         conn,
-        "SELECT * FROM patrol_checks WHERE patrol_id = ? " "ORDER BY checked_at, id",
-        (patrol_id,),
+        "SELECT * FROM patrol_checks WHERE patrol_id = ? ORDER BY checked_at, id LIMIT ?",
+        (patrol_id, limit),
     )
 
 

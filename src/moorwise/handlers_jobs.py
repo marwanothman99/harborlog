@@ -69,7 +69,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 fee_cents=args.fee_cents,
             )
         if action == "list":
-            return pilotage.list_jobs(conn)
+            return pilotage.list_jobs(conn, limit=args.limit)
         if action == "show":
             return pilotage.get_job(conn, args.id)
         if action == "complete":
@@ -94,7 +94,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 rate_cents_per_km=args.rate_cents,
             )
         if action == "list":
-            return towage.list_jobs(conn)
+            return towage.list_jobs(conn, limit=args.limit)
         if action == "show":
             return towage.get_job(conn, args.id)
         if action == "start":
@@ -117,7 +117,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 cents_per_gt_per_day=args.cents,
             )
         if action == "rates":
-            return harbourdues.list_rates(conn)
+            return harbourdues.list_rates(conn, limit=args.limit)
         if action == "open-charge":
             return harbourdues.open_charge(
                 conn,
@@ -129,7 +129,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 arrived_on=args.arrived,
             )
         if action == "list":
-            return harbourdues.list_charges(conn)
+            return harbourdues.list_charges(conn, limit=args.limit)
         if action == "show":
             return harbourdues.get_charge(conn, args.id)
         if action == "close-charge":
@@ -154,7 +154,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 award_bp=args.award_bp,
             )
         if action == "list":
-            return salvage.list_cases(conn)
+            return salvage.list_cases(conn, limit=args.limit)
         if action == "show":
             return salvage.get_case(conn, args.id)
         if action == "award":
@@ -206,7 +206,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 urgent=args.urgent,
             )
         if action == "list":
-            return module.list_jobs(conn)
+            return module.list_jobs(conn, limit=args.limit)
         if action == "show":
             return module.get_job(conn, args.id)
         if action == "complete":
@@ -236,7 +236,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 quote_cents=args.quote_cents,
             )
         if action == "list":
-            return upholstery.list_jobs(conn)
+            return upholstery.list_jobs(conn, limit=args.limit)
         if action == "show":
             return upholstery.get_job(conn, args.id)
         if action == "start":
@@ -260,7 +260,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 capacity=args.capacity,
             )
         if action == "list":
-            return shuttle.list_runs(conn)
+            return shuttle.list_runs(conn, limit=args.limit)
         if action == "show":
             return shuttle.get_run(conn, args.id)
         if action == "book":
@@ -272,7 +272,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 seats=args.seats,
             )
         if action == "bookings":
-            return shuttle.list_bookings(conn)
+            return shuttle.list_bookings(conn, limit=args.limit)
         if action == "board":
             return shuttle.board_booking(conn, actor, args.id)
         if action == "depart":
@@ -290,7 +290,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 hourly_cents=args.hourly_cents,
             )
         if action == "list":
-            return bikehire.list_bikes(conn)
+            return bikehire.list_bikes(conn, limit=args.limit)
         if action == "show":
             return bikehire.get_bike(conn, args.id)
         if action == "hire":
@@ -302,7 +302,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 hired_at=args.at,
             )
         if action == "hires":
-            return bikehire.list_hires(conn)
+            return bikehire.list_hires(conn, limit=args.limit)
         if action == "return":
             return bikehire.return_bike(conn, actor, args.id, returned_at=args.at)
         if action == "status":
@@ -322,7 +322,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 hourly_cents=args.hourly_cents,
             )
         if action == "list":
-            return kayaks.list_kayaks(conn)
+            return kayaks.list_kayaks(conn, limit=args.limit)
         if action == "show":
             return kayaks.get_kayak(conn, args.id)
         if action == "hire":
@@ -335,7 +335,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 hired_at=args.at,
             )
         if action == "hires":
-            return kayaks.list_hires(conn)
+            return kayaks.list_hires(conn, limit=args.limit)
         if action == "return":
             return kayaks.return_kayak(conn, actor, args.id, returned_at=args.at)
         if action == "status":
@@ -353,7 +353,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 starts_on=args.starts,
             )
         if action == "list":
-            return fishing.list_permits(conn)
+            return fishing.list_permits(conn, limit=args.limit)
         if action == "show":
             return fishing.get_permit(conn, args.id)
         if action == "check-permit":
@@ -369,7 +369,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 released=args.released,
             )
         if action == "catches":
-            return fishing.list_catches(conn)
+            return fishing.list_catches(conn, limit=args.limit)
         if action == "revoke":
             return fishing.revoke_permit(conn, actor, args.id)
         if action == "expire":
@@ -386,7 +386,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 hourly_cents=args.hourly_cents,
             )
         if action == "list":
-            return paddleboards.list_boards(conn)
+            return paddleboards.list_boards(conn, limit=args.limit)
         if action == "show":
             return paddleboards.get_board(conn, args.id)
         if action == "hire":
@@ -398,7 +398,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 hired_at=args.at,
             )
         if action == "hires":
-            return paddleboards.list_hires(conn)
+            return paddleboards.list_hires(conn, limit=args.limit)
         if action == "return":
             return paddleboards.return_board(conn, actor, args.id, returned_at=args.at)
         if action == "status":
@@ -418,7 +418,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 daily_cents=args.daily_cents,
             )
         if action == "list":
-            return dinghies.list_dinghies(conn)
+            return dinghies.list_dinghies(conn, limit=args.limit)
         if action == "show":
             return dinghies.get_dinghy(conn, args.id)
         if action == "book":
@@ -431,7 +431,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 ends_on=args.ends,
             )
         if action == "hires":
-            return dinghies.list_hires(conn)
+            return dinghies.list_hires(conn, limit=args.limit)
         if action == "pickup":
             return dinghies.pickup_hire(conn, actor, args.id)
         if action == "return":
@@ -456,7 +456,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 hours_x10=args.hours_x10,
             )
         if action == "packages":
-            return valeting.list_packages(conn)
+            return valeting.list_packages(conn, limit=args.limit)
         if action == "book":
             return valeting.book_job(
                 conn,
@@ -467,7 +467,7 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
                 scheduled_on=args.date,
             )
         if action == "list":
-            return valeting.list_jobs(conn)
+            return valeting.list_jobs(conn, limit=args.limit)
         if action == "show":
             return valeting.get_job(conn, args.id)
         if action == "complete":

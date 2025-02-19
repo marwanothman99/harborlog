@@ -1,6 +1,7 @@
 """Exercise every leaf command once through the real entry point."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -340,7 +341,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
             ),
             0,
         ),
-        (("fuel", "tank-list"), 0),
+        (("fuel", "tank-list", "--limit", "5"), 0),
         (("fuel", "status"), 0),
         (
             (
@@ -565,7 +566,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
             ),
             0,
         ),
-        (("locker", "list"), 0),
+        (("locker", "list", "--limit", "5"), 0),
         (
             (
                 "locker",
@@ -1305,7 +1306,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("claim", "review", "1"), 0),
         (("claim", "approve", "1", "--approved-cents", "400000"), 0),
         (("claim", "pay", "1", "--amount-cents", "375000", "--paid-on", "2027-04-01"), 0),
-        (("claim", "payments", "1"), 0),
+        (("claim", "payments", "1", "--limit", "5"), 0),
         (("claim", "report"), 0),
         (("claim", "close", "1"), 0),
         (
@@ -1392,7 +1393,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("giftcard", "list"), 0),
         (("giftcard", "show", "1"), 0),
         (("giftcard", "report"), 0),
-        (("giftcard", "redemptions", "1"), 0),
+        (("giftcard", "redemptions", "1", "--limit", "5"), 0),
         (
             (
                 "loyalty",
@@ -1517,7 +1518,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("patrol", "list"), 0),
         (("patrol", "checkpoint", "1", "--checkpoint", "gate", "--checked", "2027-03-01T22:10"), 0),
         (("patrol", "checkpoint", "1", "--checkpoint", "fuel", "--checked", "2027-03-01T22:20"), 0),
-        (("patrol", "checks", "1"), 0),
+        (("patrol", "checks", "1", "--limit", "5"), 0),
         (("patrol", "show", "1"), 0),
         (("patrol", "complete", "1", "--ended", "2027-03-01T22:30"), 0),
         (("patrol", "report"), 0),
@@ -2229,7 +2230,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("bike", "list"), 0),
         (("bike", "show", "1"), 0),
         (("bike", "hire", "--bike", "1", "--customer", "1", "--at", "2027-03-01T09:00"), 0),
-        (("bike", "hires"), 0),
+        (("bike", "hires", "--limit", "5"), 0),
         (("bike", "return", "1", "--at", "2027-03-01T10:30"), 0),
         (("bike", "status", "1", "maintenance"), 0),
         (("bike", "overdue"), 0),
@@ -2456,7 +2457,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
             ),
             0,
         ),
-        (("actor", "list"), 0),
+        (("actor", "list", "--limit", "5"), 0),
         (("actor", "show", "--name", "local-owner"), 0),
         (("actor", "strict", "on"), 0),
         (("actor", "report"), 0),
@@ -2474,3 +2475,10 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     backup_file = tmp_path / "backup.db"
     assert run("backup", str(backup_file))[0] == 0
     assert run("restore", str(backup_file), str(tmp_path / "restored.db"))[0] == 0
+    os.environ["MOORWISE_BACKUP_PASSPHRASE"] = "sweep backup passphrase"  # noqa: S105
+    try:
+        encrypted_file = tmp_path / "backup.enc"
+        assert run("backup", "--encrypt", str(encrypted_file))[0] == 0
+        assert run("restore", str(encrypted_file), str(tmp_path / "restored-enc.db"))[0] == 0
+    finally:
+        del os.environ["MOORWISE_BACKUP_PASSPHRASE"]

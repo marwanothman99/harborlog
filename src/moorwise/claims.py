@@ -281,12 +281,15 @@ def record_claim_payment(
     return get_claim(conn, claim_id)
 
 
-def list_claim_payments(conn: sqlite3.Connection, claim_id: int) -> list[dict[str, object]]:
+def list_claim_payments(
+    conn: sqlite3.Connection, claim_id: int, *, limit: int = 500
+) -> list[dict[str, object]]:
+    store.require_list_options(limit)
     get_claim(conn, claim_id)
     return store.fetch_all(
         conn,
-        "SELECT * FROM claim_payments WHERE claim_id = ? ORDER BY paid_on, id",
-        (claim_id,),
+        "SELECT * FROM claim_payments WHERE claim_id = ? ORDER BY paid_on, id LIMIT ?",
+        (claim_id, limit),
     )
 
 
