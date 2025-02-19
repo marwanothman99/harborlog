@@ -29,6 +29,11 @@ def add_admin_commands(
     import_cmd.add_argument("file")
     backup = subcommand(commands, "backup", "back up the database")
     backup.add_argument("destination")
+    backup.add_argument(
+        "--encrypt",
+        action="store_true",
+        help="encrypt with $MOORWISE_BACKUP_PASSPHRASE (never a command-line value)",
+    )
     restore = subcommand(commands, "restore", "restore a backup to a new path")
     restore.add_argument("source")
     restore.add_argument("destination")

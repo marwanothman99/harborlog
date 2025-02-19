@@ -24,6 +24,20 @@ moorwise --db /tmp/restore-check.db doctor
 
 Restore refuses an existing target so a live database is never clobbered.
 
+For backups that leave the building, encrypt them. The passphrase is
+read only from the environment (at least 12 characters), never from a
+command-line flag:
+
+```bash
+MOORWISE_BACKUP_PASSPHRASE='a long example passphrase' moorwise --db marina.db backup --encrypt backups/marina.enc
+MOORWISE_BACKUP_PASSPHRASE='a long example passphrase' moorwise restore backups/marina.enc restored-enc.db
+```
+
+Restore detects the encrypted format itself; a wrong passphrase (or a
+tampered file) is refused before anything is written. There is no
+recovery if the passphrase is lost. The construction is documented in
+[SECURITY.md](../SECURITY.md).
+
 ## Moving data
 
 `export` writes every table as JSON; `import` loads it into an empty

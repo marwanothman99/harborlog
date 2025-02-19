@@ -129,6 +129,7 @@ docstring stating its invariants; that docstring is the contract.
 - `maintenance.py` — Work-order queue planning: urgency, ordering, recurrence, SLAs.
 - `csv_io.py` — CSV import and export for the standing records.
 - `transfer.py` — Export, import, backup, and restore.
+- `encrypted_backup.py` — Passphrase-encrypted backup format (PBKDF2 + HMAC stream, encrypt-then-MAC).
 
 ### Money and customer accounts
 

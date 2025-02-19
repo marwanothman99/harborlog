@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from moorwise.cli_common import actions, id_argument, subcommand
+from moorwise.cli_common import actions, id_argument, list_action, subcommand
 
 
 def add_core_commands(
@@ -211,7 +211,7 @@ def add_core_commands(
     tank.add_argument("--capacity-litres", type=int, required=True)
     tank.add_argument("--reorder-litres", type=int, default=0)
     tank.add_argument("--initial-litres", type=int, default=0)
-    fuel.add_parser("tank-list", help="list fuel tanks")
+    list_action(fuel, "tank-list", "list fuel tanks")
     fuel.add_parser("status", help="tank levels and low-stock flags")
     deliver = fuel.add_parser("deliver", help="record a fuel delivery")
     deliver.add_argument("--tank-id", type=int, required=True)
@@ -235,7 +235,7 @@ def add_core_commands(
     space.add_argument("--code", required=True)
     space.add_argument("--length-cm", type=int, required=True)
     space.add_argument("--beam-cm", type=int, required=True)
-    yard.add_parser("space-list", help="list yard spaces")
+    list_action(yard, "space-list", "list yard spaces")
     space_status = yard.add_parser("space-status", help="set yard space status")
     id_argument(space_status)
     space_status.add_argument("status", choices=["available", "maintenance", "closed"])
@@ -245,7 +245,7 @@ def add_core_commands(
     schedule.add_argument("--lift", required=True)
     schedule.add_argument("--launch", default="")
     schedule.add_argument("--daily-cents", type=int, required=True)
-    yard.add_parser("list", help="list haul-outs")
+    list_action(yard, "list", "list haul-outs")
     show_haul = yard.add_parser("show", help="show one haul-out")
     id_argument(show_haul)
     for name in ("lift", "launch", "cancel"):
@@ -267,7 +267,7 @@ def add_core_commands(
         choices=["dockhand", "mechanic", "fuel_attendant", "manager", "cleaner"],
     )
     staff.add_argument("--hourly-cents", type=int, required=True)
-    crew.add_parser("staff-list", help="list staff")
+    list_action(crew, "staff-list", "list staff")
     staff_status = crew.add_parser("staff-status", help="set staff status")
     id_argument(staff_status)
     staff_status.add_argument("status", choices=["active", "inactive"])
@@ -275,7 +275,7 @@ def add_core_commands(
     shift.add_argument("--staff-id", type=int, required=True)
     shift.add_argument("--starts", required=True, help="YYYY-MM-DDTHH:MM")
     shift.add_argument("--ends", required=True, help="YYYY-MM-DDTHH:MM")
-    crew.add_parser("shift-list", help="list shifts")
+    list_action(crew, "shift-list", "list shifts")
     for name in ("complete", "cancel-shift"):
         item = crew.add_parser(name, help=f"{name} a shift")
         id_argument(item)

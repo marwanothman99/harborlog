@@ -11,8 +11,8 @@ These pin the surfaces that drift silently as commands are added:
   actually runs, in order, against a fresh database;
 - docs/man/moorwise.1 lists every leaf command and is byte-identical
   to the page ``moorwise man`` generates from the parser;
-- list commands cap at 500 rows by default and ``--limit`` lifts the cap
-  where the flag exists, as docs/commands.md states;
+- every list command caps at 500 rows by default and accepts
+  ``--limit`` to lift or lower the cap, as docs/commands.md states;
 - src/ has no function-local imports and no TODO/FIXME markers.
 """
 
@@ -156,9 +156,16 @@ def test_runnable_doc_examples_execute(
     # The runbook operates on an existing marina.db; the README quick
     # start creates its own, so only pre-create where no init is shown.
     blocks = _bash_blocks(path)
-    runnable = [
-        block for block in blocks if block and all(line.startswith("moorwise ") for line in block)
-    ]
+
+    def is_moorwise(line: str) -> bool:
+        # A line may carry leading MOORWISE_* environment assignments,
+        # as the encrypted-backup example does for its passphrase.
+        tokens = shlex.split(line)
+        while tokens and re.fullmatch(r"MOORWISE_[A-Z_]+=.*", tokens[0]):
+            tokens = tokens[1:]
+        return bool(tokens) and tokens[0] == "moorwise"
+
+    runnable = [block for block in blocks if block and all(is_moorwise(line) for line in block)]
     for block in blocks:
         if block in runnable or not any("moorwise" in line for line in block):
             continue
@@ -169,7 +176,12 @@ def test_runnable_doc_examples_execute(
         assert main(["--db", "marina.db", "init"]) == 0
     for block in runnable:
         for line in block:
-            argv = shlex.split(line)[1:]
+            tokens = shlex.split(line)
+            while tokens and re.fullmatch(r"MOORWISE_[A-Z_]+=.*", tokens[0]):
+                name, _, value = tokens[0].partition("=")
+                monkeypatch.setenv(name, value)
+                tokens = tokens[1:]
+            argv = tokens[1:]
             # The runbook's fixed /tmp path is redirected into tmp_path.
             argv = [
                 str(tmp_path / "restore-check.db")
@@ -203,6 +215,44 @@ def test_listing_caps_at_500_by_default_and_limit_lifts_it(
     assert len(json.loads(capsys.readouterr().out)) == 500
     assert main(["--db", str(db), "--json", "customer", "list", "--limit", "505"]) == 0
     assert len(json.loads(capsys.readouterr().out)) == total
+
+
+def test_every_list_leaf_accepts_limit(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """docs/commands.md: every list command accepts --limit (default 500).
+
+    A list leaf is one whose help starts with "list " (``brokerage
+    list-vessel`` is a write, "list a vessel for sale", and excluded).
+    """
+    missing: list[str] = []
+    checked = 0
+
+    def walk(parser: argparse.ArgumentParser, prefix: tuple[str, ...]) -> None:
+        nonlocal checked
+        for action in parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                helps = {choice.dest: choice.help or "" for choice in action._choices_actions}
+                for name, sub in action.choices.items():
+                    help_text = helps.get(name, "")
+                    if help_text.startswith("list ") and not help_text.startswith("list a "):
+                        checked += 1
+                        limits = [opt for opt in sub._actions if "--limit" in opt.option_strings]
+                        if not limits or limits[0].default != 500:
+                            missing.append(" ".join((*prefix, name)))
+                    walk(sub, (*prefix, name))
+
+    walk(build_parser(), ())
+    assert checked >= 130
+    assert missing == []
+    # The flag reaches the domain and is validated there: a limit
+    # below 1 is exit 2, never SQLite's "negative means unlimited".
+    db = tmp_path / "marina.db"
+    assert main(["--db", str(db), "init"]) == 0
+    capsys.readouterr()
+    assert main(["--db", str(db), "--json", "fuel", "tank-list", "--limit", "1"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    assert main(["--db", str(db), "fuel", "tank-list", "--limit", "0"]) == 2
+    assert main(["--db", str(db), "locker", "list", "--limit", "-1"]) == 2
+    assert main(["--db", str(db), "engine", "list", "--limit", "0"]) == 2
 
 
 def test_source_has_no_local_imports_or_markers() -> None:

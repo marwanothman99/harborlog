@@ -47,7 +47,7 @@ free for the next vessel.
 | Harbour | Ferry and shuttle seats, harbour tours, tides, weather log, dredging, water quality, pilotage, towage, harbour dues, salvage, regattas, events and venues, fishing permits |
 | Workshop | Engine service, rigging, marine electronics, valeting, diving, sail repair, boat transport, antifouling, carpentry, plumbing, upholstery, cleaning plans, service plans, work orders |
 | Leisure hire | Bikes, kayaks, paddleboards, dinghies, jet skis, parasailing, boat-show stands, charters, brokerage |
-| Data and admin | CSV and JSON import/export, verified backup/restore, audit trail, actor registry with roles and tokens, health probe, shell completions, generated man page, occupancy/arrears/revenue reports |
+| Data and admin | CSV and JSON import/export, verified backup/restore (optionally passphrase-encrypted), audit trail, actor registry with roles and tokens, health probe, shell completions, generated man page, occupancy/arrears/revenue reports |
 
 ## Install
 
@@ -189,7 +189,9 @@ are cancelled automatically and every job has a timeout.
 
 The security model in one paragraph: Moorwise is a single-operator tool
 whose database file is the trust boundary. The database, backups, restores,
-and exports are created mode `0600`; there is no network access and no
+and exports are created mode `0600`, backups can be passphrase-encrypted
+(`backup --encrypt`, passphrase from the environment only); there is no
+network access and no
 telemetry. Every mutation is audited under a required actor name — by
 itself that name is attribution, not authentication. Offices that need
 segregation of duties can register actors with roles (`admin`, `operator`,

@@ -185,6 +185,8 @@ def list_filtered(
     means "no filter", matching the CLI's optional flags. Columns
     come from the calling module's own literals, never from input.
     """
+    if limit is not None:
+        store.require_list_options(limit)
     clauses = []
     params: list[object] = []
     for column, value in filters:

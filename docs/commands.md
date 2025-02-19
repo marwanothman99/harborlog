@@ -23,11 +23,10 @@ overrides config `json = true`. Unknown keys, wrong types, malformed
 TOML, and a named-but-missing file are typed exit-2 errors. The actor
 token is never read from the config file.
 
-List commands return at most 500 rows by default. The registry, booking,
-and billing lists (`customer`, `vessel`, `berth`, `reservation`,
-`contract`, `invoice`), `report customers`, and `audit list`
-accept `--limit N` to lift or lower that cap; other lists are capped
-at 500.
+List commands return at most 500 rows by default. Every list command
+accepts `--limit N` to lift or lower that cap (`report customers` and
+`audit list` keep their smaller defaults of 5 and 100). A limit below
+1 is refused as unusable input (exit 2), never treated as unlimited.
 
 Exit codes: `0` answered, `1` negative/partial answer (not found, conflict,
 wrong state), `2` unusable input or environment.
@@ -107,7 +106,10 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 ## Data
 
 - `export [--out FILE]`, `import FILE` (empty database only),
-  `backup DESTINATION`, `restore SOURCE DESTINATION` (target must not exist),
+  `backup [--encrypt] DESTINATION`, `restore SOURCE DESTINATION`
+  (target must not exist; `--encrypt` and restoring an encrypted
+  backup read the passphrase from `$MOORWISE_BACKUP_PASSPHRASE` only,
+  never from the command line),
   `audit list [--entity NAME] [--limit N]`, `audit verify`
   (recomputes the audit hash chain; exit 1 naming the first broken
   entry, pre-chain legacy entries counted separately)

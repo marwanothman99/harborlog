@@ -35,7 +35,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 price_cents=args.price_cents,
             )
         if action == "list":
-            return tours.list_tours(conn)
+            return tours.list_tours(conn, limit=args.limit)
         if action == "show":
             return tours.get_tour(conn, args.id)
         if action == "schedule":
@@ -46,7 +46,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 departs_at=args.departs,
             )
         if action == "departures":
-            return tours.list_departures(conn)
+            return tours.list_departures(conn, limit=args.limit)
         if action == "book":
             return tours.book_ticket(
                 conn,
@@ -56,7 +56,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 seats=args.seats,
             )
         if action == "tickets":
-            return tours.list_tickets(conn)
+            return tours.list_tickets(conn, limit=args.limit)
         if action == "board":
             return tours.board_ticket(conn, actor, args.id)
         if action == "depart":
@@ -74,7 +74,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 ends_on=args.ends,
             )
         if action == "list":
-            return boatshow.list_shows(conn)
+            return boatshow.list_shows(conn, limit=args.limit)
         if action == "show":
             return boatshow.get_show(conn, args.id)
         if action == "reserve":
@@ -89,7 +89,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 customer_id=args.customer,
             )
         if action == "stands":
-            return boatshow.list_stands(conn)
+            return boatshow.list_stands(conn, limit=args.limit)
         if action == "confirm":
             return boatshow.confirm_stand(conn, actor, args.id)
         if action == "invoice":
@@ -109,7 +109,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 fuel_percent=args.fuel_percent,
             )
         if action == "list":
-            return jetski.list_jetskis(conn)
+            return jetski.list_jetskis(conn, limit=args.limit)
         if action == "show":
             return jetski.get_jetski(conn, args.id)
         if action == "hire":
@@ -121,7 +121,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 hired_at=args.at,
             )
         if action == "hires":
-            return jetski.list_hires(conn)
+            return jetski.list_hires(conn, limit=args.limit)
         if action == "return":
             return jetski.return_jetski(
                 conn,
@@ -149,7 +149,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 price_cents=args.price_cents,
             )
         if action == "list":
-            return parasailing.list_slots(conn)
+            return parasailing.list_slots(conn, limit=args.limit)
         if action == "show":
             return parasailing.get_slot(conn, args.id)
         if action == "book":
@@ -161,7 +161,7 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
                 seats=args.seats,
             )
         if action == "bookings":
-            return parasailing.list_bookings(conn)
+            return parasailing.list_bookings(conn, limit=args.limit)
         if action == "board":
             return parasailing.board_booking(conn, actor, args.id)
         if action == "depart":

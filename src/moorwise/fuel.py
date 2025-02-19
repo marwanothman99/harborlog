@@ -63,8 +63,9 @@ def get_tank(conn: sqlite3.Connection, tank_id: int) -> dict[str, object]:
     )
 
 
-def list_tanks(conn: sqlite3.Connection) -> list[dict[str, object]]:
-    return store.fetch_all(conn, "SELECT * FROM fuel_tanks ORDER BY code, id")
+def list_tanks(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:
+    store.require_list_options(limit)
+    return store.fetch_all(conn, "SELECT * FROM fuel_tanks ORDER BY code, id LIMIT ?", (limit,))
 
 
 def record_delivery(

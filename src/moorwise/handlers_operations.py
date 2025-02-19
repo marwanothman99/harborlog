@@ -215,9 +215,16 @@ def dispatch_operations(conn: sqlite3.Connection, actor: str, args: argparse.Nam
         text = import_path.read_text(encoding="utf-8")
         return {"imported": transfer.import_json(conn, actor, text)}
     if key == "backup":
-        return transfer.backup_database(conn, args.destination)
+        # The passphrase is read from the environment only: argv would
+        # expose it in shell history and the process list.
+        passphrase = os.environ.get("MOORWISE_BACKUP_PASSPHRASE") if args.encrypt else None
+        if args.encrypt and passphrase is None:
+            passphrase = ""
+        return transfer.backup_database(conn, args.destination, passphrase)
     if key == "restore":
-        return transfer.restore_database(args.source, args.destination)
+        return transfer.restore_database(
+            args.source, args.destination, os.environ.get("MOORWISE_BACKUP_PASSPHRASE")
+        )
     if command == "audit" and action == "list":
         return transfer.list_audit(conn, entity=args.entity, limit=args.limit)
     if command == "audit" and action == "verify":
