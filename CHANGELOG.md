@@ -5,6 +5,14 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-22
+
+### Added
+
+- Encrypted backups (`backup --encrypt`, passphrase from the
+  environment only) with authenticated restore.
+- `--limit` on every list command.
+
 ## [0.32.1] - 2026-12-22
 
 ### Fixed
