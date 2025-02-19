@@ -22,8 +22,22 @@ Do not open a public issue for an unpatched vulnerability.
   trusted, and tail truncation is only detectable against a
   `chain_head` value recorded outside the database. The chain makes
   tampering evident, not impossible: file and host controls still apply.
-- No network access and no telemetry. The only environment variables read
-  are `MOORWISE_DB`, `MOORWISE_ACTOR`, and `MOORWISE_ACTOR_TOKEN`.
+- No network access and no telemetry. Environment variables read are
+  `MOORWISE_DB`, `MOORWISE_ACTOR`, `MOORWISE_ACTOR_TOKEN`,
+  `MOORWISE_CONFIG`, `MOORWISE_ERROR_LOG`, and
+  `MOORWISE_BACKUP_PASSPHRASE`.
+- `backup --encrypt` encrypts the verified backup with a passphrase
+  taken only from `$MOORWISE_BACKUP_PASSPHRASE` (never argv, never
+  stored or audited; minimum 12 characters). The runtime is
+  standard-library only, so there is no AES-GCM/ChaCha20-Poly1305:
+  the format is PBKDF2-HMAC-SHA256 (600,000 iterations, random salt)
+  deriving separate encryption and MAC keys, an HMAC-SHA256
+  counter-mode keystream, and encrypt-then-MAC verified before any
+  plaintext is written. That is a sound construction from a reviewed
+  primitive, but it is not a standard AEAD and has had no external
+  audit; the header is versioned so it can be replaced. A wrong
+  passphrase and a tampered file are refused identically, and a lost
+  passphrase means a lost backup.
 - All SQL values are bound parameters. Table and column names in import and
   export come from a closed allowlist in `transfer.py`, never from input.
 - Search terms escape LIKE wildcards, so `%` and `_` match literally.
