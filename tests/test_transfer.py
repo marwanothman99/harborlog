@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from moorwise.actors import get_actor, register_actor, set_actor_token
 from moorwise.bookings import book_reservation
 from moorwise.errors import EnvironmentProblem, ValidationError
 from moorwise.registry import list_customers
@@ -93,6 +94,21 @@ def test_backup_and_restore(tmp_path: Path) -> None:
     assert list_customers(check)[0]["name"] == "Ada"
     with pytest.raises(EnvironmentProblem):
         restore_database(backup, restored)
+
+
+def test_pre_expiry_export_imports_as_non_expiring(seeded: sqlite3.Connection) -> None:
+    register_actor(seeded, ACTOR, name="oliver", role="operator")
+    set_actor_token(seeded, ACTOR, "oliver", "correct horse battery", expires_on="2999-01-01")
+    payload = export_data(seeded)
+    # An export from before migration 89 has no expiry column; the
+    # token imports as non-expiring instead of failing the import.
+    for row in payload["tables"]["actors"]:
+        del row["token_expires_on"]
+    fresh = connect(":memory:")
+    import_data(fresh, ACTOR, payload)
+    actor = get_actor(fresh, "oliver")
+    assert actor["token_set"] is True
+    assert actor["token_expires_on"] is None
 
 
 def test_import_refuses_text_in_integer_column(seeded: sqlite3.Connection) -> None:

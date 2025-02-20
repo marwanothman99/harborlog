@@ -23,9 +23,7 @@ from moorwise import (
     waste,
 )
 from moorwise.errors import ValidationError
-
-MAX_CSV_BYTES = 64 * 1024 * 1024
-
+from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
     {
@@ -45,263 +43,282 @@ COMMANDS = frozenset(
 )
 
 
+_ROUTES = {
+    ("waste", "container-add"): route(
+        waste.create_container,
+        "@actor",
+        code="code",
+        waste_kind="kind",
+        capacity_litres="capacity_litres",
+    ),
+    ("waste", "containers"): route(waste.list_containers, limit="limit"),
+    ("waste", "status"): route(waste.waste_status),
+    ("waste", "deposit"): route(
+        waste.record_deposit,
+        "@actor",
+        container_id="container_id",
+        litres="litres",
+        deposited_on="date",
+        vessel_id="vessel_id",
+    ),
+    ("waste", "deposits"): route(waste.list_deposits, limit="limit"),
+    ("waste", "collect"): route(
+        waste.record_collection,
+        "@actor",
+        container_id="container_id",
+        litres="litres",
+        collector="collector",
+        collected_on="date",
+        manifest_ref="manifest",
+    ),
+    ("waste", "collections"): route(waste.list_collections, limit="limit"),
+    ("waste", "remove"): route(waste.remove_container, "@actor", "id"),
+    ("waste", "report"): route(waste.waste_report),
+    ("key", "add"): route(keys.create_key, "@actor", code="code", kind="kind"),
+    ("key", "list"): route(keys.list_keys, limit="limit"),
+    ("key", "issue"): route(
+        keys.issue_key,
+        "@actor",
+        key_id="key_id",
+        customer_id="customer_id",
+        issued_on="issued",
+        due_on="due",
+        deposit_cents="deposit_cents",
+    ),
+    ("key", "issues"): route(keys.list_issues, limit="limit"),
+    ("key", "return"): route(keys.return_key, "@actor", "id"),
+    ("key", "lost"): route(keys.mark_lost, "@actor", "id"),
+    ("key", "retire"): route(keys.retire_key, "@actor", "id"),
+    ("key", "overdue"): route(keys.overdue_issues, "@today"),
+    ("key", "report"): route(keys.keys_report, "@today"),
+    ("charter", "boat-add"): route(
+        charters.create_boat,
+        "@actor",
+        vessel_id="vessel_id",
+        hourly_cents="hourly_cents",
+        max_guests="max_guests",
+        captain_required="captain_required",
+    ),
+    ("charter", "boats"): route(charters.list_boats, limit="limit"),
+    ("charter", "boat-status"): route(charters.set_boat_status, "@actor", "id", "status"),
+    ("charter", "book"): route(
+        charters.book_charter,
+        "@actor",
+        boat_id="boat_id",
+        customer_id="customer_id",
+        starts_at="starts",
+        ends_at="ends",
+        guests="guests",
+        captain_name="captain",
+    ),
+    ("charter", "bookings"): route(charters.list_bookings, limit="limit"),
+    ("charter", "invoice"): route(
+        charters.invoice_booking, "@actor", booking_id="id", due_date="due"
+    ),
+    ("charter", "report"): route(charters.charters_report),
+    ("sublet", "request"): route(
+        sublets.request_sublet,
+        "@actor",
+        contract_id="contract_id",
+        subtenant_customer_id="subtenant_id",
+        vessel_id="vessel_id",
+        starts_on="starts",
+        ends_on="ends",
+        monthly_cents="monthly_cents",
+        marina_fee_basis_points="marina_fee_basis_points",
+    ),
+    ("sublet", "list"): route(sublets.list_sublets, limit="limit"),
+    ("sublet", "show"): route(sublets.get_sublet, "id"),
+    ("sublet", "approve"): route(sublets.approve_sublet, "@actor", "id"),
+    ("sublet", "reject"): route(sublets.reject_sublet, "@actor", "id"),
+    ("sublet", "activate"): route(sublets.activate_sublet, "@actor", "id"),
+    ("sublet", "end"): route(sublets.end_sublet, "@actor", "id"),
+    ("sublet", "cancel"): route(sublets.cancel_sublet, "@actor", "id"),
+    ("sublet", "invoice"): route(
+        sublets.invoice_sublet_months, "@actor", sublet_id="id", months="months", due_date="due"
+    ),
+    ("sublet", "report"): route(sublets.sublets_report),
+    ("storm", "event"): route(
+        storm.create_event, "@actor", name="name", forecast_landfall="landfall", category="category"
+    ),
+    ("storm", "events"): route(storm.list_events, limit="limit"),
+    ("storm", "generate"): route(storm.generate_actions, "@actor", "event_id"),
+    ("storm", "actions"): route(storm.list_actions, limit="limit"),
+    ("storm", "done"): route(storm.complete_action, "@actor", "id"),
+    ("storm", "skip"): route(storm.skip_action, "@actor", "id"),
+    ("storm", "readiness"): route(storm.storm_readiness, "event_id"),
+    ("storm", "report"): route(storm.storm_report),
+    ("membership", "tier-add"): route(
+        memberships.create_tier,
+        "@actor",
+        code="code",
+        name="name",
+        annual_cents="annual_cents",
+        discount_bp="discount_basis_points",
+        guest_passes_per_year="guest_passes",
+    ),
+    ("membership", "tiers"): route(memberships.list_tiers, limit="limit"),
+    ("membership", "join"): route(
+        memberships.join_membership,
+        "@actor",
+        customer_id="customer_id",
+        tier_id="tier_id",
+        starts_on="starts",
+    ),
+    ("membership", "list"): route(memberships.list_memberships, limit="limit"),
+    ("membership", "renew"): route(memberships.renew_membership, "@actor", "id"),
+    ("membership", "cancel"): route(memberships.cancel_membership, "@actor", "id"),
+    ("membership", "guest-pass"): route(memberships.use_guest_pass, "@actor", "id"),
+    ("membership", "expire"): route(memberships.expire_memberships, "@actor", "@today"),
+    ("membership", "report"): route(memberships.memberships_report),
+    ("bank", "lines"): route(reconciliation.list_bank_lines, limit="limit"),
+    ("bank", "auto-match"): route(reconciliation.auto_match, "@actor"),
+    ("bank", "match"): route(reconciliation.manual_match, "@actor", "id", "payment_id"),
+    ("bank", "ignore"): route(reconciliation.ignore_line, "@actor", "id"),
+    ("bank", "report"): route(reconciliation.reconciliation_report),
+    ("incident", "report-new"): route(
+        incidents.report_incident,
+        "@actor",
+        kind="kind",
+        severity="severity",
+        title="title",
+        berth_id="berth_id",
+        vessel_id="vessel_id",
+    ),
+    ("incident", "list"): route(incidents.list_incidents, limit="limit"),
+    ("incident", "show"): route(incidents.get_incident, "id"),
+    ("incident", "note"): route(incidents.add_note, "@actor", "id", "text"),
+    ("incident", "open"): route(incidents.open_incidents_by_severity),
+    ("incident", "report"): route(incidents.incidents_report),
+    ("tender", "spot-add"): route(
+        tenders.create_spot,
+        "@actor",
+        code="code",
+        max_length_cm="max_length_cm",
+        monthly_cents="monthly_cents",
+    ),
+    ("tender", "spots"): route(tenders.list_spots, limit="limit"),
+    ("tender", "spot-status"): route(tenders.set_spot_status, "@actor", "id", "status"),
+    ("tender", "assign"): route(
+        tenders.assign_tender,
+        "@actor",
+        spot_id="spot_id",
+        customer_id="customer_id",
+        tender_name="name",
+        length_cm="length_cm",
+        starts_on="starts",
+        ends_on="ends",
+    ),
+    ("tender", "assignments"): route(tenders.list_assignments, limit="limit"),
+    ("tender", "end"): route(tenders.end_assignment, "@actor", "id"),
+    ("tender", "cancel"): route(tenders.cancel_assignment, "@actor", "id"),
+    ("tender", "invoice"): route(
+        tenders.invoice_assignment_months,
+        "@actor",
+        assignment_id="id",
+        months="months",
+        due_date="due",
+    ),
+    ("tender", "report"): route(tenders.tenders_report, "@today"),
+    ("visitor", "register"): route(
+        visitors.register_visitor,
+        "@actor",
+        vessel_name="vessel_name",
+        registration="registration",
+        owner_name="owner_name",
+        length_cm="length_cm",
+        beam_cm="beam_cm",
+        draft_cm="draft_cm",
+        arrived_on="arrived",
+        nightly_cents="nightly_cents",
+    ),
+    ("visitor", "list"): route(visitors.list_visitors, limit="limit"),
+    ("visitor", "show"): route(visitors.get_visitor, "id"),
+    ("visitor", "assign"): route(
+        visitors.assign_berth, "@actor", "id", "berth_id", departs_on="departs"
+    ),
+    ("visitor", "arrive"): route(visitors.arrive, "@actor", "id"),
+    ("visitor", "depart"): route(visitors.depart, "@actor", "id", "date"),
+    ("visitor", "cancel"): route(visitors.cancel_visitor, "@actor", "id"),
+    ("visitor", "invoice"): route(
+        visitors.invoice_visitor, "@actor", "id", customer_id="customer_id", due_date="due"
+    ),
+    ("visitor", "report"): route(visitors.visitors_report),
+    ("actor", "register"): route(actors.register_actor, "@actor", name="name", role="role"),
+    ("actor", "list"): route(actors.list_actors, limit="limit"),
+    ("actor", "show"): route(actors.get_actor, "name"),
+    ("actor", "role"): route(actors.set_actor_role, "@actor", "name", "role"),
+    ("actor", "deactivate"): route(actors.deactivate_actor, "@actor", "name"),
+    ("actor", "reactivate"): route(actors.reactivate_actor, "@actor", "name"),
+    ("actor", "set-token"): route(
+        actors.set_actor_token, "@actor", "name", "token", expires_on="expires_on"
+    ),
+    ("actor", "clear-token"): route(actors.clear_actor_token, "@actor", "name"),
+    ("actor", "report"): route(actors.actors_report),
+    ("survey", "add"): route(
+        surveys.create_survey,
+        "@actor",
+        vessel_id="vessel_id",
+        surveyor="surveyor",
+        surveyed_on="date",
+        overall_rating="rating",
+    ),
+    ("survey", "list"): route(surveys.list_surveys, limit="limit"),
+    ("survey", "show"): route(surveys.get_survey, "id"),
+    ("survey", "finding"): route(
+        surveys.add_finding,
+        "@actor",
+        "id",
+        area="area",
+        severity="severity",
+        note="note",
+        estimated_cents="estimated_cents",
+    ),
+    ("survey", "finalize"): route(surveys.finalize_survey, "@actor", "id"),
+    ("survey", "summary"): route(surveys.survey_summary, "id"),
+    ("survey", "report"): route(surveys.surveys_report),
+}
+
+
 def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
     command = args.command
     action = args.action
+    routed, payload = dispatch_route(_ROUTES, conn, actor, args)
+    if routed:
+        return payload
 
-    if command == "waste":
-        if action == "container-add":
-            return waste.create_container(
-                conn,
-                actor,
-                code=args.code,
-                waste_kind=args.kind,
-                capacity_litres=args.capacity_litres,
-            )
-        if action == "containers":
-            return waste.list_containers(conn, limit=args.limit)
-        if action == "status":
-            return waste.waste_status(conn)
-        if action == "deposit":
-            return waste.record_deposit(
-                conn,
-                actor,
-                container_id=args.container_id,
-                litres=args.litres,
-                deposited_on=args.date,
-                vessel_id=args.vessel_id,
-            )
-        if action == "deposits":
-            return waste.list_deposits(conn, limit=args.limit)
-        if action == "collect":
-            return waste.record_collection(
-                conn,
-                actor,
-                container_id=args.container_id,
-                litres=args.litres,
-                collector=args.collector,
-                collected_on=args.date,
-                manifest_ref=args.manifest,
-            )
-        if action == "collections":
-            return waste.list_collections(conn, limit=args.limit)
-        if action == "remove":
-            return waste.remove_container(conn, actor, args.id)
-        if action == "report":
-            return waste.waste_report(conn)
+    if command == "charter" and action in ("complete", "cancel"):
+        target = "completed" if action == "complete" else "cancelled"
+        return charters.transition_booking(conn, actor, args.id, target)
 
-    if command == "key":
-        if action == "add":
-            return keys.create_key(conn, actor, code=args.code, kind=args.kind)
-        if action == "list":
-            return keys.list_keys(conn, limit=args.limit)
-        if action == "issue":
-            return keys.issue_key(
-                conn,
-                actor,
-                key_id=args.key_id,
-                customer_id=args.customer_id,
-                issued_on=args.issued,
-                due_on=args.due,
-                deposit_cents=args.deposit_cents,
-            )
-        if action == "issues":
-            return keys.list_issues(conn, limit=args.limit)
-        if action == "return":
-            return keys.return_key(conn, actor, args.id)
-        if action == "lost":
-            return keys.mark_lost(conn, actor, args.id)
-        if action == "retire":
-            return keys.retire_key(conn, actor, args.id)
-        if action == "overdue":
-            return keys.overdue_issues(conn, date.today())
-        if action == "report":
-            return keys.keys_report(conn, date.today())
+    if command == "storm" and action in ("warning", "passed", "cancel"):
+        target = "cancelled" if action == "cancel" else action
+        return storm.transition_event(conn, actor, args.id, target)
 
-    if command == "charter":
-        if action == "boat-add":
-            return charters.create_boat(
-                conn,
-                actor,
-                vessel_id=args.vessel_id,
-                hourly_cents=args.hourly_cents,
-                max_guests=args.max_guests,
-                captain_required=args.captain_required,
-            )
-        if action == "boats":
-            return charters.list_boats(conn, limit=args.limit)
-        if action == "boat-status":
-            return charters.set_boat_status(conn, actor, args.id, args.status)
-        if action == "book":
-            return charters.book_charter(
-                conn,
-                actor,
-                boat_id=args.boat_id,
-                customer_id=args.customer_id,
-                starts_at=args.starts,
-                ends_at=args.ends,
-                guests=args.guests,
-                captain_name=args.captain,
-            )
-        if action == "bookings":
-            return charters.list_bookings(conn, limit=args.limit)
-        if action in ("complete", "cancel"):
-            target = "completed" if action == "complete" else "cancelled"
-            return charters.transition_booking(conn, actor, args.id, target)
-        if action == "invoice":
-            return charters.invoice_booking(conn, actor, booking_id=args.id, due_date=args.due)
-        if action == "report":
-            return charters.charters_report(conn)
+    if command == "membership" and action == "discount":
+        return {
+            "customer_id": args.customer_id,
+            "amount_cents": args.amount_cents,
+            "discount_cents": memberships.member_discount(
+                conn, args.customer_id, args.amount_cents, date.today()
+            ),
+        }
 
-    if command == "sublet":
-        if action == "request":
-            return sublets.request_sublet(
-                conn,
-                actor,
-                contract_id=args.contract_id,
-                subtenant_customer_id=args.subtenant_id,
-                vessel_id=args.vessel_id,
-                starts_on=args.starts,
-                ends_on=args.ends,
-                monthly_cents=args.monthly_cents,
-                marina_fee_basis_points=args.marina_fee_basis_points,
-            )
-        if action == "list":
-            return sublets.list_sublets(conn, limit=args.limit)
-        if action == "show":
-            return sublets.get_sublet(conn, args.id)
-        if action == "approve":
-            return sublets.approve_sublet(conn, actor, args.id)
-        if action == "reject":
-            return sublets.reject_sublet(conn, actor, args.id)
-        if action == "activate":
-            return sublets.activate_sublet(conn, actor, args.id)
-        if action == "end":
-            return sublets.end_sublet(conn, actor, args.id)
-        if action == "cancel":
-            return sublets.cancel_sublet(conn, actor, args.id)
-        if action == "invoice":
-            return sublets.invoice_sublet_months(
-                conn,
-                actor,
-                sublet_id=args.id,
-                months=args.months,
-                due_date=args.due,
-            )
-        if action == "report":
-            return sublets.sublets_report(conn)
-
-    if command == "storm":
-        if action == "event":
-            return storm.create_event(
-                conn,
-                actor,
-                name=args.name,
-                forecast_landfall=args.landfall,
-                category=args.category,
-            )
-        if action == "events":
-            return storm.list_events(conn, limit=args.limit)
-        if action in ("warning", "passed", "cancel"):
-            target = "cancelled" if action == "cancel" else action
-            return storm.transition_event(conn, actor, args.id, target)
-        if action == "generate":
-            return storm.generate_actions(conn, actor, args.event_id)
-        if action == "actions":
-            return storm.list_actions(conn, limit=args.limit)
-        if action == "done":
-            return storm.complete_action(conn, actor, args.id)
-        if action == "skip":
-            return storm.skip_action(conn, actor, args.id)
-        if action == "readiness":
-            return storm.storm_readiness(conn, args.event_id)
-        if action == "report":
-            return storm.storm_report(conn)
-
-    if command == "membership":
-        if action == "tier-add":
-            return memberships.create_tier(
-                conn,
-                actor,
-                code=args.code,
-                name=args.name,
-                annual_cents=args.annual_cents,
-                discount_bp=args.discount_basis_points,
-                guest_passes_per_year=args.guest_passes,
-            )
-        if action == "tiers":
-            return memberships.list_tiers(conn, limit=args.limit)
-        if action == "join":
-            return memberships.join_membership(
-                conn,
-                actor,
-                customer_id=args.customer_id,
-                tier_id=args.tier_id,
-                starts_on=args.starts,
-            )
-        if action == "list":
-            return memberships.list_memberships(conn, limit=args.limit)
-        if action == "renew":
-            return memberships.renew_membership(conn, actor, args.id)
-        if action == "cancel":
-            return memberships.cancel_membership(conn, actor, args.id)
-        if action == "guest-pass":
-            return memberships.use_guest_pass(conn, actor, args.id)
-        if action == "expire":
-            return memberships.expire_memberships(conn, actor, date.today())
-        if action == "discount":
-            return {
-                "customer_id": args.customer_id,
-                "amount_cents": args.amount_cents,
-                "discount_cents": memberships.member_discount(
-                    conn, args.customer_id, args.amount_cents, date.today()
-                ),
-            }
-        if action == "report":
-            return memberships.memberships_report(conn)
-
-    if command == "bank":
-        if action == "add-line":
-            return reconciliation.import_bank_lines(
-                conn,
-                actor,
-                [
-                    {
-                        "statement_date": args.date,
-                        "description": args.description,
-                        "amount_cents": args.amount_cents,
-                        "reference": args.reference,
-                    }
-                ],
-            )
-        if action == "lines":
-            return reconciliation.list_bank_lines(conn, limit=args.limit)
-        if action == "auto-match":
-            return reconciliation.auto_match(conn, actor)
-        if action == "match":
-            return reconciliation.manual_match(conn, actor, args.id, args.payment_id)
-        if action == "ignore":
-            return reconciliation.ignore_line(conn, actor, args.id)
-        if action == "report":
-            return reconciliation.reconciliation_report(conn)
+    if command == "bank" and action == "add-line":
+        return reconciliation.import_bank_lines(
+            conn,
+            actor,
+            [
+                {
+                    "statement_date": args.date,
+                    "description": args.description,
+                    "amount_cents": args.amount_cents,
+                    "reference": args.reference,
+                }
+            ],
+        )
 
     if command == "incident":
-        if action == "report-new":
-            return incidents.report_incident(
-                conn,
-                actor,
-                kind=args.kind,
-                severity=args.severity,
-                title=args.title,
-                berth_id=args.berth_id,
-                vessel_id=args.vessel_id,
-            )
-        if action == "list":
-            return incidents.list_incidents(conn, limit=args.limit)
-        if action == "show":
-            return incidents.get_incident(conn, args.id)
-        if action == "note":
-            return incidents.add_note(conn, actor, args.id, args.text)
         if action == "investigate":
             return incidents.transition_incident(conn, actor, args.id, "investigating")
         if action == "resolve":
@@ -314,146 +331,15 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             )
         if action == "close":
             return incidents.transition_incident(conn, actor, args.id, "closed")
-        if action == "open":
-            return incidents.open_incidents_by_severity(conn)
         if action == "overdue":
             now = datetime.now(timezone.utc).replace(tzinfo=None)
             return incidents.overdue_critical(conn, now)
-        if action == "report":
-            return incidents.incidents_report(conn)
 
-    if command == "tender":
-        if action == "spot-add":
-            return tenders.create_spot(
-                conn,
-                actor,
-                code=args.code,
-                max_length_cm=args.max_length_cm,
-                monthly_cents=args.monthly_cents,
-            )
-        if action == "spots":
-            return tenders.list_spots(conn, limit=args.limit)
-        if action == "spot-status":
-            return tenders.set_spot_status(conn, actor, args.id, args.status)
-        if action == "assign":
-            return tenders.assign_tender(
-                conn,
-                actor,
-                spot_id=args.spot_id,
-                customer_id=args.customer_id,
-                tender_name=args.name,
-                length_cm=args.length_cm,
-                starts_on=args.starts,
-                ends_on=args.ends,
-            )
-        if action == "assignments":
-            return tenders.list_assignments(conn, limit=args.limit)
-        if action == "end":
-            return tenders.end_assignment(conn, actor, args.id)
-        if action == "cancel":
-            return tenders.cancel_assignment(conn, actor, args.id)
-        if action == "invoice":
-            return tenders.invoice_assignment_months(
-                conn,
-                actor,
-                assignment_id=args.id,
-                months=args.months,
-                due_date=args.due,
-            )
-        if action == "report":
-            return tenders.tenders_report(conn, date.today())
+    if command == "actor" and action == "strict":
+        return actors.set_strict_mode(conn, actor, args.state == "on")
 
-    if command == "visitor":
-        if action == "register":
-            return visitors.register_visitor(
-                conn,
-                actor,
-                vessel_name=args.vessel_name,
-                registration=args.registration,
-                owner_name=args.owner_name,
-                length_cm=args.length_cm,
-                beam_cm=args.beam_cm,
-                draft_cm=args.draft_cm,
-                arrived_on=args.arrived,
-                nightly_cents=args.nightly_cents,
-            )
-        if action == "list":
-            return visitors.list_visitors(conn, limit=args.limit)
-        if action == "show":
-            return visitors.get_visitor(conn, args.id)
-        if action == "assign":
-            return visitors.assign_berth(
-                conn, actor, args.id, args.berth_id, departs_on=args.departs
-            )
-        if action == "arrive":
-            return visitors.arrive(conn, actor, args.id)
-        if action == "depart":
-            return visitors.depart(conn, actor, args.id, args.date)
-        if action == "cancel":
-            return visitors.cancel_visitor(conn, actor, args.id)
-        if action == "invoice":
-            return visitors.invoice_visitor(
-                conn,
-                actor,
-                args.id,
-                customer_id=args.customer_id,
-                due_date=args.due,
-            )
-        if action == "report":
-            return visitors.visitors_report(conn)
-
-    if command == "actor":
-        if action == "register":
-            return actors.register_actor(conn, actor, name=args.name, role=args.role)
-        if action == "list":
-            return actors.list_actors(conn, limit=args.limit)
-        if action == "show":
-            return actors.get_actor(conn, args.name)
-        if action == "role":
-            return actors.set_actor_role(conn, actor, args.name, args.role)
-        if action == "deactivate":
-            return actors.deactivate_actor(conn, actor, args.name)
-        if action == "reactivate":
-            return actors.reactivate_actor(conn, actor, args.name)
-        if action == "set-token":
-            return actors.set_actor_token(conn, actor, args.name, args.token)
-        if action == "strict":
-            return actors.set_strict_mode(conn, actor, args.state == "on")
-        if action == "report":
-            return actors.actors_report(conn)
-
-    if command == "survey":
-        if action == "add":
-            return surveys.create_survey(
-                conn,
-                actor,
-                vessel_id=args.vessel_id,
-                surveyor=args.surveyor,
-                surveyed_on=args.date,
-                overall_rating=args.rating,
-            )
-        if action == "list":
-            return surveys.list_surveys(conn, limit=args.limit)
-        if action == "show":
-            return surveys.get_survey(conn, args.id)
-        if action == "finding":
-            return surveys.add_finding(
-                conn,
-                actor,
-                args.id,
-                area=args.area,
-                severity=args.severity,
-                note=args.note,
-                estimated_cents=args.estimated_cents,
-            )
-        if action == "finalize":
-            return surveys.finalize_survey(conn, actor, args.id)
-        if action == "summary":
-            return surveys.survey_summary(conn, args.id)
-        if action == "latest":
-            result = surveys.latest_survey(conn, args.vessel_id)
-            return result if result is not None else {"latest": None}
-        if action == "report":
-            return surveys.surveys_report(conn)
+    if command == "survey" and action == "latest":
+        result = surveys.latest_survey(conn, args.vessel_id)
+        return result if result is not None else {"latest": None}
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

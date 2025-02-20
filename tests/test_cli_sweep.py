@@ -2454,6 +2454,8 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
                 "token-user",
                 "--token",
                 "sweep-token-passphrase",
+                "--expires-on",
+                "2999-01-01",
             ),
             0,
         ),
@@ -2461,6 +2463,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         (("actor", "show", "--name", "local-owner"), 0),
         (("actor", "strict", "on"), 0),
         (("actor", "report"), 0),
+        (("actor", "clear-token", "--name", "token-user"), 0),
         (("audit", "list"), 0),
         (("audit", "verify"), 0),
     ]

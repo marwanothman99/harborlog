@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import argparse
 import sqlite3
-from datetime import date
 
 from moorwise import (
     antifouling,
@@ -26,9 +25,7 @@ from moorwise import (
     valeting,
 )
 from moorwise.errors import ValidationError
-
-MAX_CSV_BYTES = 64 * 1024 * 1024
-
+from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
     {
@@ -51,120 +48,230 @@ COMMANDS = frozenset(
 )
 
 
+_ROUTES = {
+    ("pilotage", "book"): route(
+        pilotage.book_job,
+        "@actor",
+        vessel_id="vessel",
+        customer_id="customer",
+        pilot_name="pilot",
+        from_location="from_location",
+        to_location="to_location",
+        scheduled_at="at",
+        fee_cents="fee_cents",
+    ),
+    ("pilotage", "list"): route(pilotage.list_jobs, limit="limit"),
+    ("pilotage", "show"): route(pilotage.get_job, "id"),
+    ("pilotage", "complete"): route(pilotage.complete_job, "@actor", "id"),
+    ("pilotage", "invoice"): route(pilotage.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("pilotage", "report"): route(pilotage.pilotage_report),
+    ("towage", "book"): route(
+        towage.book_job,
+        "@actor",
+        vessel_id="vessel",
+        customer_id="customer",
+        tug_name="tug",
+        origin="origin",
+        destination="destination",
+        distance_km="distance_km",
+        scheduled_on="date",
+        rate_cents_per_km="rate_cents",
+    ),
+    ("towage", "list"): route(towage.list_jobs, limit="limit"),
+    ("towage", "show"): route(towage.get_job, "id"),
+    ("towage", "start"): route(towage.start_job, "@actor", "id"),
+    ("towage", "deliver"): route(towage.deliver_job, "@actor", "id"),
+    ("towage", "invoice"): route(towage.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("towage", "overdue"): route(towage.overdue_jobs),
+    ("towage", "report"): route(towage.towage_report),
+    ("harbour-dues", "rate-set"): route(
+        harbourdues.set_rate, "@actor", vessel_class="vessel_class", cents_per_gt_per_day="cents"
+    ),
+    ("harbour-dues", "rates"): route(harbourdues.list_rates, limit="limit"),
+    ("harbour-dues", "open-charge"): route(
+        harbourdues.open_charge,
+        "@actor",
+        vessel_id="vessel",
+        customer_id="customer",
+        vessel_class="vessel_class",
+        gross_tonnage="gt",
+        arrived_on="arrived",
+    ),
+    ("harbour-dues", "list"): route(harbourdues.list_charges, limit="limit"),
+    ("harbour-dues", "show"): route(harbourdues.get_charge, "id"),
+    ("harbour-dues", "close-charge"): route(
+        harbourdues.close_charge, "@actor", "id", departed_on="departed"
+    ),
+    ("harbour-dues", "invoice"): route(
+        harbourdues.invoice_charge, "@actor", charge_id="id", due_date="due"
+    ),
+    ("harbour-dues", "open-charges"): route(harbourdues.open_charges),
+    ("harbour-dues", "report"): route(harbourdues.dues_report),
+    ("salvage", "open-case"): route(
+        salvage.open_case,
+        "@actor",
+        vessel_id="vessel",
+        customer_id="customer",
+        incident_on="date",
+        description="description",
+        vessel_value_cents="value_cents",
+        award_bp="award_bp",
+    ),
+    ("salvage", "list"): route(salvage.list_cases, limit="limit"),
+    ("salvage", "show"): route(salvage.get_case, "id"),
+    ("salvage", "award"): route(salvage.case_award, "id"),
+    ("salvage", "settle"): route(
+        salvage.settle_case, "@actor", "id", settled_cents="settled_cents"
+    ),
+    ("salvage", "invoice"): route(salvage.invoice_case, "@actor", case_id="id", due_date="due"),
+    ("salvage", "report"): route(salvage.salvage_report),
+    ("upholstery", "receive"): route(
+        upholstery.create_job,
+        "@actor",
+        customer_id="customer",
+        vessel_id="vessel",
+        item="item",
+        fabric="fabric",
+        received_on="date",
+        quote_cents="quote_cents",
+    ),
+    ("upholstery", "list"): route(upholstery.list_jobs, limit="limit"),
+    ("upholstery", "show"): route(upholstery.get_job, "id"),
+    ("upholstery", "start"): route(upholstery.start_job, "@actor", "id"),
+    ("upholstery", "ready"): route(
+        upholstery.complete_job, "@actor", "id", final_cents="final_cents"
+    ),
+    ("upholstery", "collect"): route(upholstery.collect_job, "@actor", "id"),
+    ("upholstery", "invoice"): route(upholstery.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("upholstery", "report"): route(upholstery.upholstery_report, "@today"),
+    ("shuttle", "schedule-run"): route(
+        shuttle.schedule_run, "@actor", route="route", departs_at="departs", capacity="capacity"
+    ),
+    ("shuttle", "list"): route(shuttle.list_runs, limit="limit"),
+    ("shuttle", "show"): route(shuttle.get_run, "id"),
+    ("shuttle", "book"): route(
+        shuttle.book_seats, "@actor", run_id="run", passenger_name="passenger", seats="seats"
+    ),
+    ("shuttle", "bookings"): route(shuttle.list_bookings, limit="limit"),
+    ("shuttle", "board"): route(shuttle.board_booking, "@actor", "id"),
+    ("shuttle", "depart"): route(shuttle.depart_run, "@actor", "id"),
+    ("shuttle", "report"): route(shuttle.shuttle_report),
+    ("bike", "add"): route(
+        bikehire.create_bike, "@actor", code="code", kind="kind", hourly_cents="hourly_cents"
+    ),
+    ("bike", "list"): route(bikehire.list_bikes, limit="limit"),
+    ("bike", "show"): route(bikehire.get_bike, "id"),
+    ("bike", "hire"): route(
+        bikehire.hire_bike, "@actor", bike_id="bike", customer_id="customer", hired_at="at"
+    ),
+    ("bike", "hires"): route(bikehire.list_hires, limit="limit"),
+    ("bike", "return"): route(bikehire.return_bike, "@actor", "id", returned_at="at"),
+    ("bike", "status"): route(bikehire.set_bike_status, "@actor", "id", "status"),
+    ("bike", "overdue"): route(bikehire.overdue_hires),
+    ("bike", "report"): route(bikehire.bikehire_report),
+    ("kayak", "add"): route(
+        kayaks.create_kayak, "@actor", code="code", seats="seats", hourly_cents="hourly_cents"
+    ),
+    ("kayak", "list"): route(kayaks.list_kayaks, limit="limit"),
+    ("kayak", "show"): route(kayaks.get_kayak, "id"),
+    ("kayak", "hire"): route(
+        kayaks.hire_kayak,
+        "@actor",
+        kayak_id="kayak",
+        customer_id="customer",
+        lifejackets="lifejackets",
+        hired_at="at",
+    ),
+    ("kayak", "hires"): route(kayaks.list_hires, limit="limit"),
+    ("kayak", "return"): route(kayaks.return_kayak, "@actor", "id", returned_at="at"),
+    ("kayak", "status"): route(kayaks.set_kayak_status, "@actor", "id", "status"),
+    ("kayak", "report"): route(kayaks.kayaks_report),
+    ("fishing", "issue"): route(
+        fishing.issue_permit,
+        "@actor",
+        customer_id="customer",
+        permit_type="type",
+        starts_on="starts",
+    ),
+    ("fishing", "list"): route(fishing.list_permits, limit="limit"),
+    ("fishing", "show"): route(fishing.get_permit, "id"),
+    ("fishing", "log-catch"): route(
+        fishing.log_catch,
+        "@actor",
+        permit_id="permit",
+        species="species",
+        weight_grams="weight_grams",
+        caught_on="date",
+        released="released",
+    ),
+    ("fishing", "catches"): route(fishing.list_catches, limit="limit"),
+    ("fishing", "revoke"): route(fishing.revoke_permit, "@actor", "id"),
+    ("fishing", "report"): route(fishing.fishing_report),
+    ("paddleboard", "add"): route(
+        paddleboards.create_board, "@actor", code="code", hourly_cents="hourly_cents"
+    ),
+    ("paddleboard", "list"): route(paddleboards.list_boards, limit="limit"),
+    ("paddleboard", "show"): route(paddleboards.get_board, "id"),
+    ("paddleboard", "hire"): route(
+        paddleboards.hire_board, "@actor", board_id="board", customer_id="customer", hired_at="at"
+    ),
+    ("paddleboard", "hires"): route(paddleboards.list_hires, limit="limit"),
+    ("paddleboard", "return"): route(paddleboards.return_board, "@actor", "id", returned_at="at"),
+    ("paddleboard", "status"): route(paddleboards.set_board_status, "@actor", "id", "status"),
+    ("paddleboard", "overdue"): route(paddleboards.overdue_hires),
+    ("paddleboard", "report"): route(paddleboards.paddleboards_report),
+    ("dinghy", "add"): route(
+        dinghies.create_dinghy, "@actor", code="code", seats="seats", daily_cents="daily_cents"
+    ),
+    ("dinghy", "list"): route(dinghies.list_dinghies, limit="limit"),
+    ("dinghy", "show"): route(dinghies.get_dinghy, "id"),
+    ("dinghy", "book"): route(
+        dinghies.book_hire,
+        "@actor",
+        dinghy_id="dinghy",
+        customer_id="customer",
+        starts_on="starts",
+        ends_on="ends",
+    ),
+    ("dinghy", "hires"): route(dinghies.list_hires, limit="limit"),
+    ("dinghy", "pickup"): route(dinghies.pickup_hire, "@actor", "id"),
+    ("dinghy", "return"): route(dinghies.return_hire, "@actor", "id"),
+    ("dinghy", "cancel-hire"): route(dinghies.cancel_hire, "@actor", "id"),
+    ("dinghy", "status"): route(dinghies.set_dinghy_status, "@actor", "id", "status"),
+    ("dinghy", "overdue"): route(dinghies.overdue_hires, "@today"),
+    ("dinghy", "report"): route(dinghies.dinghies_report, "@today"),
+    ("valeting", "package-add"): route(
+        valeting.create_package,
+        "@actor",
+        code="code",
+        name="name",
+        price_cents="price_cents",
+        hours_x10="hours_x10",
+    ),
+    ("valeting", "packages"): route(valeting.list_packages, limit="limit"),
+    ("valeting", "book"): route(
+        valeting.book_job,
+        "@actor",
+        package_id="package",
+        vessel_id="vessel",
+        customer_id="customer",
+        scheduled_on="date",
+    ),
+    ("valeting", "list"): route(valeting.list_jobs, limit="limit"),
+    ("valeting", "show"): route(valeting.get_job, "id"),
+    ("valeting", "complete"): route(valeting.complete_job, "@actor", "id"),
+    ("valeting", "invoice"): route(valeting.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("valeting", "overdue"): route(valeting.overdue_jobs),
+    ("valeting", "report"): route(valeting.valeting_report),
+}
+
+
 def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
     command = args.command
     action = args.action
-
-    if command == "pilotage":
-        if action == "book":
-            return pilotage.book_job(
-                conn,
-                actor,
-                vessel_id=args.vessel,
-                customer_id=args.customer,
-                pilot_name=args.pilot,
-                from_location=args.from_location,
-                to_location=args.to_location,
-                scheduled_at=args.at,
-                fee_cents=args.fee_cents,
-            )
-        if action == "list":
-            return pilotage.list_jobs(conn, limit=args.limit)
-        if action == "show":
-            return pilotage.get_job(conn, args.id)
-        if action == "complete":
-            return pilotage.complete_job(conn, actor, args.id)
-        if action == "invoice":
-            return pilotage.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
-        if action == "report":
-            return pilotage.pilotage_report(conn)
-
-    if command == "towage":
-        if action == "book":
-            return towage.book_job(
-                conn,
-                actor,
-                vessel_id=args.vessel,
-                customer_id=args.customer,
-                tug_name=args.tug,
-                origin=args.origin,
-                destination=args.destination,
-                distance_km=args.distance_km,
-                scheduled_on=args.date,
-                rate_cents_per_km=args.rate_cents,
-            )
-        if action == "list":
-            return towage.list_jobs(conn, limit=args.limit)
-        if action == "show":
-            return towage.get_job(conn, args.id)
-        if action == "start":
-            return towage.start_job(conn, actor, args.id)
-        if action == "deliver":
-            return towage.deliver_job(conn, actor, args.id)
-        if action == "invoice":
-            return towage.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
-        if action == "overdue":
-            return towage.overdue_jobs(conn)
-        if action == "report":
-            return towage.towage_report(conn)
-
-    if command == "harbour-dues":
-        if action == "rate-set":
-            return harbourdues.set_rate(
-                conn,
-                actor,
-                vessel_class=args.vessel_class,
-                cents_per_gt_per_day=args.cents,
-            )
-        if action == "rates":
-            return harbourdues.list_rates(conn, limit=args.limit)
-        if action == "open-charge":
-            return harbourdues.open_charge(
-                conn,
-                actor,
-                vessel_id=args.vessel,
-                customer_id=args.customer,
-                vessel_class=args.vessel_class,
-                gross_tonnage=args.gt,
-                arrived_on=args.arrived,
-            )
-        if action == "list":
-            return harbourdues.list_charges(conn, limit=args.limit)
-        if action == "show":
-            return harbourdues.get_charge(conn, args.id)
-        if action == "close-charge":
-            return harbourdues.close_charge(conn, actor, args.id, departed_on=args.departed)
-        if action == "invoice":
-            return harbourdues.invoice_charge(conn, actor, charge_id=args.id, due_date=args.due)
-        if action == "open-charges":
-            return harbourdues.open_charges(conn)
-        if action == "report":
-            return harbourdues.dues_report(conn)
-
-    if command == "salvage":
-        if action == "open-case":
-            return salvage.open_case(
-                conn,
-                actor,
-                vessel_id=args.vessel,
-                customer_id=args.customer,
-                incident_on=args.date,
-                description=args.description,
-                vessel_value_cents=args.value_cents,
-                award_bp=args.award_bp,
-            )
-        if action == "list":
-            return salvage.list_cases(conn, limit=args.limit)
-        if action == "show":
-            return salvage.get_case(conn, args.id)
-        if action == "award":
-            return salvage.case_award(conn, args.id)
-        if action == "settle":
-            return salvage.settle_case(conn, actor, args.id, settled_cents=args.settled_cents)
-        if action == "invoice":
-            return salvage.invoice_case(conn, actor, case_id=args.id, due_date=args.due)
-        if action == "report":
-            return salvage.salvage_report(conn)
+    routed, payload = dispatch_route(_ROUTES, conn, actor, args)
+    if routed:
+        return payload
 
     if command in ("antifouling", "carpentry", "plumbing"):
         module = {
@@ -223,260 +330,10 @@ def dispatch_jobs(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
             }[command]
             return report(conn)
 
-    if command == "upholstery":
-        if action == "receive":
-            return upholstery.create_job(
-                conn,
-                actor,
-                customer_id=args.customer,
-                vessel_id=args.vessel,
-                item=args.item,
-                fabric=args.fabric,
-                received_on=args.date,
-                quote_cents=args.quote_cents,
-            )
-        if action == "list":
-            return upholstery.list_jobs(conn, limit=args.limit)
-        if action == "show":
-            return upholstery.get_job(conn, args.id)
-        if action == "start":
-            return upholstery.start_job(conn, actor, args.id)
-        if action == "ready":
-            return upholstery.complete_job(conn, actor, args.id, final_cents=args.final_cents)
-        if action == "collect":
-            return upholstery.collect_job(conn, actor, args.id)
-        if action == "invoice":
-            return upholstery.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
-        if action == "report":
-            return upholstery.upholstery_report(conn, date.today())
-
-    if command == "shuttle":
-        if action == "schedule-run":
-            return shuttle.schedule_run(
-                conn,
-                actor,
-                route=args.route,
-                departs_at=args.departs,
-                capacity=args.capacity,
-            )
-        if action == "list":
-            return shuttle.list_runs(conn, limit=args.limit)
-        if action == "show":
-            return shuttle.get_run(conn, args.id)
-        if action == "book":
-            return shuttle.book_seats(
-                conn,
-                actor,
-                run_id=args.run,
-                passenger_name=args.passenger,
-                seats=args.seats,
-            )
-        if action == "bookings":
-            return shuttle.list_bookings(conn, limit=args.limit)
-        if action == "board":
-            return shuttle.board_booking(conn, actor, args.id)
-        if action == "depart":
-            return shuttle.depart_run(conn, actor, args.id)
-        if action == "report":
-            return shuttle.shuttle_report(conn)
-
-    if command == "bike":
-        if action == "add":
-            return bikehire.create_bike(
-                conn,
-                actor,
-                code=args.code,
-                kind=args.kind,
-                hourly_cents=args.hourly_cents,
-            )
-        if action == "list":
-            return bikehire.list_bikes(conn, limit=args.limit)
-        if action == "show":
-            return bikehire.get_bike(conn, args.id)
-        if action == "hire":
-            return bikehire.hire_bike(
-                conn,
-                actor,
-                bike_id=args.bike,
-                customer_id=args.customer,
-                hired_at=args.at,
-            )
-        if action == "hires":
-            return bikehire.list_hires(conn, limit=args.limit)
-        if action == "return":
-            return bikehire.return_bike(conn, actor, args.id, returned_at=args.at)
-        if action == "status":
-            return bikehire.set_bike_status(conn, actor, args.id, args.status)
-        if action == "overdue":
-            return bikehire.overdue_hires(conn)
-        if action == "report":
-            return bikehire.bikehire_report(conn)
-
-    if command == "kayak":
-        if action == "add":
-            return kayaks.create_kayak(
-                conn,
-                actor,
-                code=args.code,
-                seats=args.seats,
-                hourly_cents=args.hourly_cents,
-            )
-        if action == "list":
-            return kayaks.list_kayaks(conn, limit=args.limit)
-        if action == "show":
-            return kayaks.get_kayak(conn, args.id)
-        if action == "hire":
-            return kayaks.hire_kayak(
-                conn,
-                actor,
-                kayak_id=args.kayak,
-                customer_id=args.customer,
-                lifejackets=args.lifejackets,
-                hired_at=args.at,
-            )
-        if action == "hires":
-            return kayaks.list_hires(conn, limit=args.limit)
-        if action == "return":
-            return kayaks.return_kayak(conn, actor, args.id, returned_at=args.at)
-        if action == "status":
-            return kayaks.set_kayak_status(conn, actor, args.id, args.status)
-        if action == "report":
-            return kayaks.kayaks_report(conn)
-
     if command == "fishing":
-        if action == "issue":
-            return fishing.issue_permit(
-                conn,
-                actor,
-                customer_id=args.customer,
-                permit_type=args.type,
-                starts_on=args.starts,
-            )
-        if action == "list":
-            return fishing.list_permits(conn, limit=args.limit)
-        if action == "show":
-            return fishing.get_permit(conn, args.id)
         if action == "check-permit":
             return fishing.check_permit(conn, args.id, args.date or None)
-        if action == "log-catch":
-            return fishing.log_catch(
-                conn,
-                actor,
-                permit_id=args.permit,
-                species=args.species,
-                weight_grams=args.weight_grams,
-                caught_on=args.date,
-                released=args.released,
-            )
-        if action == "catches":
-            return fishing.list_catches(conn, limit=args.limit)
-        if action == "revoke":
-            return fishing.revoke_permit(conn, actor, args.id)
         if action == "expire":
             return fishing.expire_permits(conn, actor, args.date or None)
-        if action == "report":
-            return fishing.fishing_report(conn)
-
-    if command == "paddleboard":
-        if action == "add":
-            return paddleboards.create_board(
-                conn,
-                actor,
-                code=args.code,
-                hourly_cents=args.hourly_cents,
-            )
-        if action == "list":
-            return paddleboards.list_boards(conn, limit=args.limit)
-        if action == "show":
-            return paddleboards.get_board(conn, args.id)
-        if action == "hire":
-            return paddleboards.hire_board(
-                conn,
-                actor,
-                board_id=args.board,
-                customer_id=args.customer,
-                hired_at=args.at,
-            )
-        if action == "hires":
-            return paddleboards.list_hires(conn, limit=args.limit)
-        if action == "return":
-            return paddleboards.return_board(conn, actor, args.id, returned_at=args.at)
-        if action == "status":
-            return paddleboards.set_board_status(conn, actor, args.id, args.status)
-        if action == "overdue":
-            return paddleboards.overdue_hires(conn)
-        if action == "report":
-            return paddleboards.paddleboards_report(conn)
-
-    if command == "dinghy":
-        if action == "add":
-            return dinghies.create_dinghy(
-                conn,
-                actor,
-                code=args.code,
-                seats=args.seats,
-                daily_cents=args.daily_cents,
-            )
-        if action == "list":
-            return dinghies.list_dinghies(conn, limit=args.limit)
-        if action == "show":
-            return dinghies.get_dinghy(conn, args.id)
-        if action == "book":
-            return dinghies.book_hire(
-                conn,
-                actor,
-                dinghy_id=args.dinghy,
-                customer_id=args.customer,
-                starts_on=args.starts,
-                ends_on=args.ends,
-            )
-        if action == "hires":
-            return dinghies.list_hires(conn, limit=args.limit)
-        if action == "pickup":
-            return dinghies.pickup_hire(conn, actor, args.id)
-        if action == "return":
-            return dinghies.return_hire(conn, actor, args.id)
-        if action == "cancel-hire":
-            return dinghies.cancel_hire(conn, actor, args.id)
-        if action == "status":
-            return dinghies.set_dinghy_status(conn, actor, args.id, args.status)
-        if action == "overdue":
-            return dinghies.overdue_hires(conn, date.today())
-        if action == "report":
-            return dinghies.dinghies_report(conn, date.today())
-
-    if command == "valeting":
-        if action == "package-add":
-            return valeting.create_package(
-                conn,
-                actor,
-                code=args.code,
-                name=args.name,
-                price_cents=args.price_cents,
-                hours_x10=args.hours_x10,
-            )
-        if action == "packages":
-            return valeting.list_packages(conn, limit=args.limit)
-        if action == "book":
-            return valeting.book_job(
-                conn,
-                actor,
-                package_id=args.package,
-                vessel_id=args.vessel,
-                customer_id=args.customer,
-                scheduled_on=args.date,
-            )
-        if action == "list":
-            return valeting.list_jobs(conn, limit=args.limit)
-        if action == "show":
-            return valeting.get_job(conn, args.id)
-        if action == "complete":
-            return valeting.complete_job(conn, actor, args.id)
-        if action == "invoice":
-            return valeting.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
-        if action == "overdue":
-            return valeting.overdue_jobs(conn)
-        if action == "report":
-            return valeting.valeting_report(conn)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

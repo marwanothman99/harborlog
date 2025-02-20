@@ -24,9 +24,7 @@ from moorwise import (
     weather,
 )
 from moorwise.errors import ValidationError
-
-MAX_CSV_BYTES = 64 * 1024 * 1024
-
+from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
     {
@@ -47,440 +45,296 @@ COMMANDS = frozenset(
 )
 
 
+_ROUTES = {
+    ("parking", "zone-add"): route(
+        parking.create_zone, "@actor", code="code", capacity="capacity", daily_cents="daily_cents"
+    ),
+    ("parking", "zones"): route(parking.list_zones, limit="limit"),
+    ("parking", "zone-status"): route(parking.set_zone_status, "@actor", "id", "status"),
+    ("parking", "issue"): route(
+        parking.issue_permit,
+        "@actor",
+        zone_id="zone_id",
+        customer_id="customer_id",
+        plate="plate",
+        starts_on="starts",
+        ends_on="ends",
+    ),
+    ("parking", "permits"): route(parking.list_permits, limit="limit"),
+    ("parking", "show"): route(parking.get_permit, "id"),
+    ("parking", "end"): route(parking.end_permit, "@actor", "id"),
+    ("parking", "cancel"): route(parking.cancel_permit, "@actor", "id"),
+    ("parking", "invoice"): route(parking.invoice_permit, "@actor", permit_id="id", due_date="due"),
+    ("parking", "report"): route(parking.parking_report, "@today"),
+    ("claim", "file"): route(
+        claims.file_claim,
+        "@actor",
+        vessel_id="vessel_id",
+        policy_number="policy",
+        incident_on="incident_on",
+        description="description",
+        claimed_cents="claimed_cents",
+        deductible_cents="deductible_cents",
+        filed_on="filed_on",
+    ),
+    ("claim", "list"): route(claims.list_claims, limit="limit"),
+    ("claim", "show"): route(claims.get_claim, "id"),
+    ("claim", "review"): route(claims.start_review, "@actor", "id"),
+    ("claim", "approve"): route(claims.approve_claim, "@actor", "id", "approved_cents"),
+    ("claim", "deny"): route(claims.deny_claim, "@actor", "id", "reason"),
+    ("claim", "pay"): route(
+        claims.record_claim_payment,
+        "@actor",
+        claim_id="id",
+        amount_cents="amount_cents",
+        paid_on="paid_on",
+    ),
+    ("claim", "payments"): route(claims.list_claim_payments, "id", limit="limit"),
+    ("claim", "close"): route(claims.close_claim, "@actor", "id"),
+    ("claim", "report"): route(claims.claims_report),
+    ("comm", "log"): route(
+        comms.log_comm,
+        "@actor",
+        customer_id="customer_id",
+        channel="channel",
+        direction="direction",
+        subject="subject",
+        follow_up_on="follow_up",
+    ),
+    ("comm", "list"): route(comms.list_comms, limit="limit"),
+    ("comm", "show"): route(comms.get_comm, "id"),
+    ("comm", "done"): route(comms.mark_done, "@actor", "id"),
+    ("comm", "due"): route(comms.due_follow_ups, "@today"),
+    ("comm", "preference"): route(comms.get_preference, "customer_id"),
+    ("comm", "set-preference"): route(
+        comms.set_preference,
+        "@actor",
+        "customer_id",
+        preferred_channel="channel",
+        marketing_opt_in="marketing_opt_in",
+    ),
+    ("comm", "report"): route(comms.comms_report),
+    ("quote", "list"): route(quotes.list_quotes, limit="limit"),
+    ("quote", "show"): route(quotes.get_quote, "id"),
+    ("quote", "accept"): route(quotes.accept_quote, "@actor", "id"),
+    ("quote", "expire"): route(quotes.expire_quotes, "@actor"),
+    ("quote", "convert"): route(quotes.convert_quote, "@actor", "id", vessel_id="vessel_id"),
+    ("quote", "report"): route(quotes.quotes_report),
+    ("inspection", "schedule"): route(
+        inspections.schedule_inspection,
+        "@actor",
+        area="area",
+        inspector="inspector",
+        inspected_on="date",
+        interval_days="interval_days",
+    ),
+    ("inspection", "list"): route(inspections.list_inspections, limit="limit"),
+    ("inspection", "show"): route(inspections.get_inspection, "id"),
+    ("inspection", "item"): route(
+        inspections.record_item,
+        "@actor",
+        "id",
+        item="name",
+        result="result",
+        corrective_action="corrective_action",
+        due_on="due",
+    ),
+    ("inspection", "complete"): route(inspections.complete_inspection, "@actor", "id"),
+    ("inspection", "resolve-item"): route(inspections.resolve_item, "@actor", "id"),
+    ("inspection", "overdue"): route(inspections.overdue_corrective_actions, "@today"),
+    ("inspection", "due"): route(inspections.due_inspections, "@today"),
+    ("inspection", "report"): route(inspections.inspections_report, "@today"),
+    ("giftcard", "issue"): route(
+        giftcards.issue_gift_card,
+        "@actor",
+        amount_cents="amount_cents",
+        expires_on="expires",
+        code="code",
+        purchased_by_customer_id="customer_id",
+    ),
+    ("giftcard", "list"): route(giftcards.list_gift_cards, limit="limit"),
+    ("giftcard", "show"): route(giftcards.get_gift_card, "id"),
+    ("giftcard", "redeem"): route(
+        giftcards.redeem_gift_card,
+        "@actor",
+        card_id="id",
+        invoice_id="invoice_id",
+        amount_cents="amount_cents",
+    ),
+    ("giftcard", "cancel"): route(giftcards.cancel_gift_card, "@actor", "id"),
+    ("giftcard", "expire"): route(giftcards.expire_gift_cards, "@actor"),
+    ("giftcard", "redemptions"): route(giftcards.list_redemptions, "id", limit="limit"),
+    ("giftcard", "report"): route(giftcards.gift_cards_report),
+    ("loyalty", "earn"): route(
+        loyalty.earn_points, "@actor", customer_id="customer_id", invoice_id="invoice_id"
+    ),
+    ("loyalty", "redeem"): route(
+        loyalty.redeem_points, "@actor", customer_id="customer_id", points="points"
+    ),
+    ("loyalty", "adjust"): route(
+        loyalty.adjust_points,
+        "@actor",
+        customer_id="customer_id",
+        points="points",
+        reference="reference",
+    ),
+    ("loyalty", "account"): route(loyalty.get_account, "customer_id"),
+    ("loyalty", "accounts"): route(loyalty.list_accounts, limit="limit"),
+    ("loyalty", "events"): route(loyalty.list_events, limit="limit"),
+    ("loyalty", "report"): route(loyalty.loyalty_report),
+    ("weather", "record"): route(
+        weather.record_reading,
+        "@actor",
+        observed_at="observed",
+        wind_knots="wind_knots",
+        gust_knots="gust_knots",
+        direction_deg="direction_deg",
+        pressure_hpa_x10="pressure_x10",
+        temperature_c_x10="temperature_x10",
+        visibility_m="visibility_m",
+    ),
+    ("weather", "list"): route(weather.list_readings, limit="limit"),
+    ("weather", "gale-days"): route(weather.gale_days, "month"),
+    ("weather", "report"): route(weather.weather_report),
+    ("rental", "equipment-add"): route(
+        rentals.create_equipment,
+        "@actor",
+        code="code",
+        name="name",
+        kind="kind",
+        daily_cents="daily_cents",
+        deposit_cents="deposit_cents",
+    ),
+    ("rental", "equipment"): route(rentals.list_equipment, limit="limit"),
+    ("rental", "equipment-status"): route(rentals.set_equipment_status, "@actor", "id", "status"),
+    ("rental", "book"): route(
+        rentals.book_rental,
+        "@actor",
+        equipment_id="equipment_id",
+        customer_id="customer_id",
+        starts_on="starts",
+        ends_on="ends",
+    ),
+    ("rental", "list"): route(rentals.list_rentals, limit="limit"),
+    ("rental", "show"): route(rentals.get_rental, "id"),
+    ("rental", "checkout"): route(rentals.checkout_rental, "@actor", "id"),
+    ("rental", "return"): route(rentals.return_rental, "@actor", "id"),
+    ("rental", "cancel"): route(rentals.cancel_rental, "@actor", "id"),
+    ("rental", "invoice"): route(rentals.invoice_rental, "@actor", rental_id="id", due_date="due"),
+    ("rental", "overdue"): route(rentals.overdue_rentals, "@today"),
+    ("rental", "report"): route(rentals.rentals_report, "@today"),
+    ("cleaning", "plan-add"): route(
+        cleaning.create_plan,
+        "@actor",
+        vessel_id="vessel_id",
+        frequency_days="frequency_days",
+        price_cents="price_cents",
+        starts_on="starts",
+    ),
+    ("cleaning", "plans"): route(cleaning.list_plans, limit="limit"),
+    ("cleaning", "generate"): route(cleaning.generate_jobs, "@actor", "horizon"),
+    ("cleaning", "jobs"): route(cleaning.list_jobs, limit="limit"),
+    ("cleaning", "show"): route(cleaning.get_job, "id"),
+    ("cleaning", "complete"): route(cleaning.complete_job, "@actor", "id"),
+    ("cleaning", "skip"): route(cleaning.skip_job, "@actor", "id"),
+    ("cleaning", "cancel"): route(cleaning.cancel_job, "@actor", "id"),
+    ("cleaning", "invoice"): route(cleaning.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("cleaning", "overdue"): route(cleaning.overdue_jobs, "@today"),
+    ("cleaning", "report"): route(cleaning.cleaning_report, "@today"),
+    ("patrol", "route-add"): route(
+        patrols.create_route, "@actor", code="code", name="name", checkpoints_count="checkpoints"
+    ),
+    ("patrol", "routes"): route(patrols.list_routes, limit="limit"),
+    ("patrol", "start"): route(
+        patrols.start_patrol,
+        "@actor",
+        route_id="route_id",
+        staff_id="staff_id",
+        started_at="started",
+    ),
+    ("patrol", "list"): route(patrols.list_patrols, limit="limit"),
+    ("patrol", "show"): route(patrols.get_patrol, "id"),
+    ("patrol", "checkpoint"): route(
+        patrols.check_checkpoint, "@actor", "id", checkpoint="checkpoint", checked_at="checked"
+    ),
+    ("patrol", "checks"): route(patrols.list_checks, "id", limit="limit"),
+    ("patrol", "complete"): route(patrols.complete_patrol, "@actor", "id", ended_at="ended"),
+    ("patrol", "abandon"): route(patrols.abandon_patrol, "@actor", "id"),
+    ("patrol", "report"): route(patrols.patrols_report),
+    ("shop", "product-add"): route(
+        chandlery.create_product,
+        "@actor",
+        sku="sku",
+        name="name",
+        price_cents="price_cents",
+        stock="stock",
+        reorder_level="reorder_level",
+    ),
+    ("shop", "products"): route(chandlery.list_products, limit="limit"),
+    ("shop", "restock"): route(chandlery.restock, "@actor", "id", "quantity"),
+    ("shop", "low-stock"): route(chandlery.low_stock),
+    ("shop", "sales"): route(chandlery.list_sales, limit="limit"),
+    ("shop", "show"): route(chandlery.get_sale, "id"),
+    ("shop", "refund"): route(chandlery.refund_sale, "@actor", "id"),
+    ("shop", "report"): route(chandlery.sales_report),
+    ("laundry", "machine-add"): route(
+        laundry.create_machine,
+        "@actor",
+        code="code",
+        kind="kind",
+        price_cents="price_cents",
+        cycle_minutes="cycle_minutes",
+    ),
+    ("laundry", "machines"): route(laundry.list_machines, limit="limit"),
+    ("laundry", "machine-status"): route(laundry.set_machine_status, "@actor", "id", "status"),
+    ("laundry", "start"): route(
+        laundry.start_cycle,
+        "@actor",
+        machine_id="machine_id",
+        customer_id="customer_id",
+        started_at="started",
+    ),
+    ("laundry", "cycles"): route(laundry.list_cycles, limit="limit"),
+    ("laundry", "show"): route(laundry.get_cycle, "id"),
+    ("laundry", "complete"): route(laundry.complete_cycle, "@actor", "id"),
+    ("laundry", "cancel"): route(laundry.cancel_cycle, "@actor", "id"),
+    ("laundry", "complete-due"): route(laundry.complete_due_cycles, "@actor"),
+    ("laundry", "invoice"): route(
+        laundry.invoice_cycles, "@actor", customer_id="customer_id", due_date="due"
+    ),
+    ("laundry", "report"): route(laundry.laundry_report),
+}
+
+
 def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
     command = args.command
     action = args.action
+    routed, payload = dispatch_route(_ROUTES, conn, actor, args)
+    if routed:
+        return payload
 
-    if command == "parking":
-        if action == "zone-add":
-            return parking.create_zone(
-                conn,
-                actor,
-                code=args.code,
-                capacity=args.capacity,
-                daily_cents=args.daily_cents,
-            )
-        if action == "zones":
-            return parking.list_zones(conn, limit=args.limit)
-        if action == "zone-status":
-            return parking.set_zone_status(conn, actor, args.id, args.status)
-        if action == "issue":
-            return parking.issue_permit(
-                conn,
-                actor,
-                zone_id=args.zone_id,
-                customer_id=args.customer_id,
-                plate=args.plate,
-                starts_on=args.starts,
-                ends_on=args.ends,
-            )
-        if action == "permits":
-            return parking.list_permits(conn, limit=args.limit)
-        if action == "show":
-            return parking.get_permit(conn, args.id)
-        if action == "end":
-            return parking.end_permit(conn, actor, args.id)
-        if action == "cancel":
-            return parking.cancel_permit(conn, actor, args.id)
-        if action == "invoice":
-            return parking.invoice_permit(conn, actor, permit_id=args.id, due_date=args.due)
-        if action == "occupancy":
-            return parking.zone_occupancy(conn, args.zone_id, date.fromisoformat(args.date))
-        if action == "report":
-            return parking.parking_report(conn, date.today())
+    if command == "parking" and action == "occupancy":
+        return parking.zone_occupancy(conn, args.zone_id, date.fromisoformat(args.date))
 
-    if command == "claim":
-        if action == "file":
-            return claims.file_claim(
-                conn,
-                actor,
-                vessel_id=args.vessel_id,
-                policy_number=args.policy,
-                incident_on=args.incident_on,
-                description=args.description,
-                claimed_cents=args.claimed_cents,
-                deductible_cents=args.deductible_cents,
-                filed_on=args.filed_on,
-            )
-        if action == "list":
-            return claims.list_claims(conn, limit=args.limit)
-        if action == "show":
-            return claims.get_claim(conn, args.id)
-        if action == "review":
-            return claims.start_review(conn, actor, args.id)
-        if action == "approve":
-            return claims.approve_claim(conn, actor, args.id, args.approved_cents)
-        if action == "deny":
-            return claims.deny_claim(conn, actor, args.id, args.reason)
-        if action == "pay":
-            return claims.record_claim_payment(
-                conn,
-                actor,
-                claim_id=args.id,
-                amount_cents=args.amount_cents,
-                paid_on=args.paid_on,
-            )
-        if action == "payments":
-            return claims.list_claim_payments(conn, args.id, limit=args.limit)
-        if action == "close":
-            return claims.close_claim(conn, actor, args.id)
-        if action == "report":
-            return claims.claims_report(conn)
+    if command == "quote" and action == "create":
+        return quotes.create_quote(
+            conn,
+            actor,
+            berth_id=args.berth_id,
+            vessel_length_cm=args.vessel_length_cm,
+            starts_on=args.starts,
+            ends_on=args.ends,
+            customer_id=args.customer_id or None,
+        )
 
-    if command == "comm":
-        if action == "log":
-            return comms.log_comm(
-                conn,
-                actor,
-                customer_id=args.customer_id,
-                channel=args.channel,
-                direction=args.direction,
-                subject=args.subject,
-                follow_up_on=args.follow_up,
-            )
-        if action == "list":
-            return comms.list_comms(conn, limit=args.limit)
-        if action == "show":
-            return comms.get_comm(conn, args.id)
-        if action == "done":
-            return comms.mark_done(conn, actor, args.id)
-        if action == "due":
-            return comms.due_follow_ups(conn, date.today())
-        if action == "preference":
-            return comms.get_preference(conn, args.customer_id)
-        if action == "set-preference":
-            return comms.set_preference(
-                conn,
-                actor,
-                args.customer_id,
-                preferred_channel=args.channel,
-                marketing_opt_in=args.marketing_opt_in,
-            )
-        if action == "report":
-            return comms.comms_report(conn)
+    if command == "weather" and action == "daily":
+        return weather.daily_summary(conn, date.fromisoformat(args.date))
 
-    if command == "quote":
-        if action == "create":
-            return quotes.create_quote(
-                conn,
-                actor,
-                berth_id=args.berth_id,
-                vessel_length_cm=args.vessel_length_cm,
-                starts_on=args.starts,
-                ends_on=args.ends,
-                customer_id=args.customer_id or None,
-            )
-        if action == "list":
-            return quotes.list_quotes(conn, limit=args.limit)
-        if action == "show":
-            return quotes.get_quote(conn, args.id)
-        if action == "accept":
-            return quotes.accept_quote(conn, actor, args.id)
-        if action == "expire":
-            return quotes.expire_quotes(conn, actor)
-        if action == "convert":
-            return quotes.convert_quote(conn, actor, args.id, vessel_id=args.vessel_id)
-        if action == "report":
-            return quotes.quotes_report(conn)
-
-    if command == "inspection":
-        if action == "schedule":
-            return inspections.schedule_inspection(
-                conn,
-                actor,
-                area=args.area,
-                inspector=args.inspector,
-                inspected_on=args.date,
-                interval_days=args.interval_days,
-            )
-        if action == "list":
-            return inspections.list_inspections(conn, limit=args.limit)
-        if action == "show":
-            return inspections.get_inspection(conn, args.id)
-        if action == "item":
-            return inspections.record_item(
-                conn,
-                actor,
-                args.id,
-                item=args.name,
-                result=args.result,
-                corrective_action=args.corrective_action,
-                due_on=args.due,
-            )
-        if action == "complete":
-            return inspections.complete_inspection(conn, actor, args.id)
-        if action == "resolve-item":
-            return inspections.resolve_item(conn, actor, args.id)
-        if action == "overdue":
-            return inspections.overdue_corrective_actions(conn, date.today())
-        if action == "due":
-            return inspections.due_inspections(conn, date.today())
-        if action == "report":
-            return inspections.inspections_report(conn, date.today())
-
-    if command == "giftcard":
-        if action == "issue":
-            return giftcards.issue_gift_card(
-                conn,
-                actor,
-                amount_cents=args.amount_cents,
-                expires_on=args.expires,
-                code=args.code,
-                purchased_by_customer_id=args.customer_id,
-            )
-        if action == "list":
-            return giftcards.list_gift_cards(conn, limit=args.limit)
-        if action == "show":
-            return giftcards.get_gift_card(conn, args.id)
-        if action == "redeem":
-            return giftcards.redeem_gift_card(
-                conn,
-                actor,
-                card_id=args.id,
-                invoice_id=args.invoice_id,
-                amount_cents=args.amount_cents,
-            )
-        if action == "cancel":
-            return giftcards.cancel_gift_card(conn, actor, args.id)
-        if action == "expire":
-            return giftcards.expire_gift_cards(conn, actor)
-        if action == "redemptions":
-            return giftcards.list_redemptions(conn, args.id, limit=args.limit)
-        if action == "report":
-            return giftcards.gift_cards_report(conn)
-
-    if command == "loyalty":
-        if action == "earn":
-            return loyalty.earn_points(
-                conn,
-                actor,
-                customer_id=args.customer_id,
-                invoice_id=args.invoice_id,
-            )
-        if action == "redeem":
-            return loyalty.redeem_points(
-                conn, actor, customer_id=args.customer_id, points=args.points
-            )
-        if action == "adjust":
-            return loyalty.adjust_points(
-                conn,
-                actor,
-                customer_id=args.customer_id,
-                points=args.points,
-                reference=args.reference,
-            )
-        if action == "account":
-            return loyalty.get_account(conn, args.customer_id)
-        if action == "accounts":
-            return loyalty.list_accounts(conn, limit=args.limit)
-        if action == "events":
-            return loyalty.list_events(conn, limit=args.limit)
-        if action == "report":
-            return loyalty.loyalty_report(conn)
-
-    if command == "weather":
-        if action == "record":
-            return weather.record_reading(
-                conn,
-                actor,
-                observed_at=args.observed,
-                wind_knots=args.wind_knots,
-                gust_knots=args.gust_knots,
-                direction_deg=args.direction_deg,
-                pressure_hpa_x10=args.pressure_x10,
-                temperature_c_x10=args.temperature_x10,
-                visibility_m=args.visibility_m,
-            )
-        if action == "list":
-            return weather.list_readings(conn, limit=args.limit)
-        if action == "daily":
-            return weather.daily_summary(conn, date.fromisoformat(args.date))
-        if action == "gale-days":
-            return weather.gale_days(conn, args.month)
-        if action == "report":
-            return weather.weather_report(conn)
-
-    if command == "rental":
-        if action == "equipment-add":
-            return rentals.create_equipment(
-                conn,
-                actor,
-                code=args.code,
-                name=args.name,
-                kind=args.kind,
-                daily_cents=args.daily_cents,
-                deposit_cents=args.deposit_cents,
-            )
-        if action == "equipment":
-            return rentals.list_equipment(conn, limit=args.limit)
-        if action == "equipment-status":
-            return rentals.set_equipment_status(conn, actor, args.id, args.status)
-        if action == "book":
-            return rentals.book_rental(
-                conn,
-                actor,
-                equipment_id=args.equipment_id,
-                customer_id=args.customer_id,
-                starts_on=args.starts,
-                ends_on=args.ends,
-            )
-        if action == "list":
-            return rentals.list_rentals(conn, limit=args.limit)
-        if action == "show":
-            return rentals.get_rental(conn, args.id)
-        if action == "checkout":
-            return rentals.checkout_rental(conn, actor, args.id)
-        if action == "return":
-            return rentals.return_rental(conn, actor, args.id)
-        if action == "cancel":
-            return rentals.cancel_rental(conn, actor, args.id)
-        if action == "invoice":
-            return rentals.invoice_rental(conn, actor, rental_id=args.id, due_date=args.due)
-        if action == "overdue":
-            return rentals.overdue_rentals(conn, date.today())
-        if action == "report":
-            return rentals.rentals_report(conn, date.today())
-
-    if command == "cleaning":
-        if action == "plan-add":
-            return cleaning.create_plan(
-                conn,
-                actor,
-                vessel_id=args.vessel_id,
-                frequency_days=args.frequency_days,
-                price_cents=args.price_cents,
-                starts_on=args.starts,
-            )
-        if action == "plans":
-            return cleaning.list_plans(conn, limit=args.limit)
-        if action == "generate":
-            return cleaning.generate_jobs(conn, actor, args.horizon)
-        if action == "jobs":
-            return cleaning.list_jobs(conn, limit=args.limit)
-        if action == "show":
-            return cleaning.get_job(conn, args.id)
-        if action == "complete":
-            return cleaning.complete_job(conn, actor, args.id)
-        if action == "skip":
-            return cleaning.skip_job(conn, actor, args.id)
-        if action == "cancel":
-            return cleaning.cancel_job(conn, actor, args.id)
-        if action == "invoice":
-            return cleaning.invoice_job(conn, actor, job_id=args.id, due_date=args.due)
-        if action == "overdue":
-            return cleaning.overdue_jobs(conn, date.today())
-        if action == "report":
-            return cleaning.cleaning_report(conn, date.today())
-
-    if command == "patrol":
-        if action == "route-add":
-            return patrols.create_route(
-                conn,
-                actor,
-                code=args.code,
-                name=args.name,
-                checkpoints_count=args.checkpoints,
-            )
-        if action == "routes":
-            return patrols.list_routes(conn, limit=args.limit)
-        if action == "start":
-            return patrols.start_patrol(
-                conn,
-                actor,
-                route_id=args.route_id,
-                staff_id=args.staff_id,
-                started_at=args.started,
-            )
-        if action == "list":
-            return patrols.list_patrols(conn, limit=args.limit)
-        if action == "show":
-            return patrols.get_patrol(conn, args.id)
-        if action == "checkpoint":
-            return patrols.check_checkpoint(
-                conn,
-                actor,
-                args.id,
-                checkpoint=args.checkpoint,
-                checked_at=args.checked,
-            )
-        if action == "checks":
-            return patrols.list_checks(conn, args.id, limit=args.limit)
-        if action == "complete":
-            return patrols.complete_patrol(conn, actor, args.id, ended_at=args.ended)
-        if action == "abandon":
-            return patrols.abandon_patrol(conn, actor, args.id)
-        if action == "report":
-            return patrols.patrols_report(conn)
-
-    if command == "shop":
-        if action == "product-add":
-            return chandlery.create_product(
-                conn,
-                actor,
-                sku=args.sku,
-                name=args.name,
-                price_cents=args.price_cents,
-                stock=args.stock,
-                reorder_level=args.reorder_level,
-            )
-        if action == "products":
-            return chandlery.list_products(conn, limit=args.limit)
-        if action == "restock":
-            return chandlery.restock(conn, actor, args.id, args.quantity)
-        if action == "low-stock":
-            return chandlery.low_stock(conn)
-        if action == "sell":
-            lines = []
-            for raw in args.line:
-                product, _, quantity = raw.partition(":")
-                lines.append((int(product), int(quantity)))
-            return chandlery.sell(conn, actor, lines=lines, customer_id=args.customer_id)
-        if action == "sales":
-            return chandlery.list_sales(conn, limit=args.limit)
-        if action == "show":
-            return chandlery.get_sale(conn, args.id)
-        if action == "refund":
-            return chandlery.refund_sale(conn, actor, args.id)
-        if action == "report":
-            return chandlery.sales_report(conn)
-
-    if command == "laundry":
-        if action == "machine-add":
-            return laundry.create_machine(
-                conn,
-                actor,
-                code=args.code,
-                kind=args.kind,
-                price_cents=args.price_cents,
-                cycle_minutes=args.cycle_minutes,
-            )
-        if action == "machines":
-            return laundry.list_machines(conn, limit=args.limit)
-        if action == "machine-status":
-            return laundry.set_machine_status(conn, actor, args.id, args.status)
-        if action == "start":
-            return laundry.start_cycle(
-                conn,
-                actor,
-                machine_id=args.machine_id,
-                customer_id=args.customer_id,
-                started_at=args.started,
-            )
-        if action == "cycles":
-            return laundry.list_cycles(conn, limit=args.limit)
-        if action == "show":
-            return laundry.get_cycle(conn, args.id)
-        if action == "complete":
-            return laundry.complete_cycle(conn, actor, args.id)
-        if action == "cancel":
-            return laundry.cancel_cycle(conn, actor, args.id)
-        if action == "complete-due":
-            return laundry.complete_due_cycles(conn, actor)
-        if action == "invoice":
-            return laundry.invoice_cycles(
-                conn, actor, customer_id=args.customer_id, due_date=args.due
-            )
-        if action == "report":
-            return laundry.laundry_report(conn)
+    if command == "shop" and action == "sell":
+        lines = []
+        for raw in args.line:
+            product, _, quantity = raw.partition(":")
+            lines.append((int(product), int(quantity)))
+        return chandlery.sell(conn, actor, lines=lines, customer_id=args.customer_id)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

@@ -196,8 +196,8 @@ telemetry. Every mutation is audited under a required actor name — by
 itself that name is attribution, not authentication. Offices that need
 segregation of duties can register actors with roles (`admin`, `operator`,
 `viewer`), enable strict mode so every command is authorized, and give
-actors tokens (only SHA-256 hashes are stored) that must be presented on
-each command. All SQL values are bound parameters, imports are
+actors tokens (only SHA-256 hashes are stored, optionally with an
+expiry date) that must be presented on each command. All SQL values are bound parameters, imports are
 size-bounded and transactional, and read-only commands physically cannot
 write (`mode=ro`). Protect the host and the database file regardless; the
 full reasoning and limits are in [SECURITY.md](SECURITY.md).

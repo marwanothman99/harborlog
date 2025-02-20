@@ -104,6 +104,7 @@ docstring stating its invariants; that docstring is the contract.
 - `handlers.py` — CLI handlers: parse-shaped arguments in, domain call, payload out.
 - `handlers_operations.py` — CLI handlers for billing, operations, reports, and data transfer.
 - `handlers_depth.py` — Thin dispatcher over the grouped depth command handlers.
+- `handlers_common.py` — Table-driven dispatch for the depth command handlers.
 - `handlers_marina.py` — CLI handlers: Fuel dock, yard, crew, events, passes, tariffs, lockers, services and moorings.
 - `handlers_finance.py` — CLI handlers: Credits, winter storage, regattas, deposits, dunning, dry stack, documents, credit.
 - `handlers_site.py` — CLI handlers: Waste, keys, charters, sublets, storm preparation, memberships, bank.
