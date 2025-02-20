@@ -1,4 +1,4 @@
-"""Append-only migrations 80-87.
+"""Append-only migrations 80-89.
 
 Never edit a shipped migration; add the next one to the last chunk
 module (or a new chunk) and keep versions contiguous from 1.
@@ -272,6 +272,20 @@ ALTER TABLE audit_log ADD COLUMN prev_hash TEXT
     CHECK (prev_hash IS NULL OR length(prev_hash) = 64);
 ALTER TABLE audit_log ADD COLUMN entry_hash TEXT
     CHECK (entry_hash IS NULL OR length(entry_hash) = 64);
+        """,
+    ),
+    (
+        89,
+        """
+ALTER TABLE actors ADD COLUMN token_expires_on TEXT
+    CHECK (
+        token_expires_on IS NULL
+        OR (
+            token_hash IS NOT NULL
+            AND length(token_expires_on) = 10
+            AND date(token_expires_on) = token_expires_on
+        )
+    );
         """,
     ),
 )

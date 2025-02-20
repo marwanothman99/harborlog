@@ -1,5 +1,6 @@
 import sqlite3
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from moorwise.actors import (
     actors_report,
     authorize,
+    clear_actor_token,
     deactivate_actor,
     get_actor,
     list_actors,
@@ -192,6 +194,7 @@ def test_actors_report(conn: sqlite3.Connection) -> None:
         "active": 3,
         "inactive": 1,
         "tokens_set": 0,
+        "tokens_expired": 0,
         "by_role": {
             "admin": {"active": 2, "inactive": 0, "total": 2},
             "operator": {"active": 1, "inactive": 0, "total": 1},
@@ -309,6 +312,178 @@ def test_set_token_refusals_and_audit(conn: sqlite3.Connection) -> None:
     ]
 
 
+def test_token_expiry_boundary_and_report(conn: sqlite3.Connection) -> None:
+    phrase = "correct horse battery"
+    expiry = "2027-01-31"
+    _staff(conn)
+    updated = set_actor_token(
+        conn,
+        "ada-admin",
+        "oliver-operator",
+        phrase,
+        expires_on=expiry,
+        today=date(2027, 1, 1),
+    )
+    assert updated["token_set"] is True
+    assert updated["token_expires_on"] == expiry
+    assert get_actor(conn, "ada-admin")["token_expires_on"] is None
+    set_strict_mode(conn, "ada-admin", True)
+    # Valid through the expiry date itself, expired the day after --
+    # with its own code whether the right token is presented or not.
+    decision = authorize(conn, "oliver-operator", "write", token=phrase, today=date(2027, 1, 31))
+    assert decision["authenticated"] is True
+    for presented in (phrase, None):
+        with pytest.raises(StateError) as expired:
+            authorize(conn, "oliver-operator", "write", token=presented, today=date(2027, 2, 1))
+        assert expired.value.code == "actor_token_expired"
+        assert expired.value.exit_status == 1
+    assert actors_report(conn, today=date(2027, 1, 31))["tokens_expired"] == 0
+    report = actors_report(conn, today=date(2027, 2, 1))
+    assert report["tokens_set"] == 1
+    assert report["tokens_expired"] == 1
+
+
+def test_token_rotation_replaces_and_clears_expiry(conn: sqlite3.Connection) -> None:
+    old_phrase = "correct horse battery"
+    new_phrase = "a brand new phrase"
+    _staff(conn)
+    set_actor_token(
+        conn,
+        "ada-admin",
+        "oliver-operator",
+        "correct horse battery",
+        expires_on="2027-01-31",
+        today=date(2027, 1, 1),
+    )
+    # Rotating without an expiry clears the old deadline instead of
+    # inheriting it; the old token stops working at once.
+    rotated = set_actor_token(
+        conn, "ada-admin", "oliver-operator", "a brand new phrase", today=date(2027, 1, 15)
+    )
+    assert rotated["token_expires_on"] is None
+    set_strict_mode(conn, "ada-admin", True)
+    with pytest.raises(StateError) as old:
+        authorize(
+            conn,
+            "oliver-operator",
+            "write",
+            token=old_phrase,
+            today=date(2027, 3, 1),
+        )
+    assert old.value.code == "actor_token_invalid"
+    assert (
+        authorize(
+            conn,
+            "oliver-operator",
+            "write",
+            token=new_phrase,
+            today=date(2027, 3, 1),
+        )["authenticated"]
+        is True
+    )
+    # Rotating with a new expiry replaces it and audits the date only.
+    set_actor_token(
+        conn,
+        "ada-admin",
+        "oliver-operator",
+        "third phrase here",
+        expires_on="2027-06-30",
+        today=date(2027, 3, 1),
+    )
+    rows = conn.execute(
+        "SELECT detail FROM audit_log WHERE action = 'set_token' ORDER BY id"
+    ).fetchall()
+    assert [row[0] for row in rows] == [
+        "oliver-operator expires_on=2027-01-31",
+        "oliver-operator",
+        "oliver-operator expires_on=2027-06-30",
+    ]
+
+
+def test_clear_token_and_refusals(conn: sqlite3.Connection) -> None:
+    _staff(conn)
+    with pytest.raises(StateError) as unset:
+        clear_actor_token(conn, "ada-admin", "oliver-operator")
+    assert unset.value.code == "actor_token_not_set"
+    with pytest.raises(NotFoundError) as missing:
+        clear_actor_token(conn, "ada-admin", "nobody")
+    assert missing.value.code == "actor_not_found"
+    set_actor_token(
+        conn,
+        "ada-admin",
+        "oliver-operator",
+        "correct horse battery",
+        expires_on="2027-01-31",
+        today=date(2027, 1, 1),
+    )
+    cleared = clear_actor_token(conn, "ada-admin", "oliver-operator")
+    assert cleared["token_set"] is False
+    assert cleared["token_expires_on"] is None
+    stored = conn.execute(
+        "SELECT token_hash, token_expires_on FROM actors WHERE name = 'oliver-operator'"
+    ).fetchone()
+    assert tuple(stored) == (None, None)
+    # Back to claimed-name behaviour in strict mode, unauthenticated.
+    set_strict_mode(conn, "ada-admin", True)
+    decision = authorize(conn, "oliver-operator", "write", today=date(2027, 2, 1))
+    assert decision["allowed"] is True
+    assert decision["authenticated"] is False
+    assert actors_report(conn, today=date(2027, 2, 1))["tokens_set"] == 0
+    rows = conn.execute(
+        "SELECT actor, action, entity, detail FROM audit_log WHERE action = 'clear_token'"
+    ).fetchall()
+    assert [(row[0], row[1], row[2], row[3]) for row in rows] == [
+        ("ada-admin", "clear_token", "actor", "oliver-operator")
+    ]
+
+
+def test_set_token_expiry_refusals(conn: sqlite3.Connection) -> None:
+    _staff(conn)
+    with pytest.raises(ValidationError) as past:
+        set_actor_token(
+            conn,
+            "ada-admin",
+            "oliver-operator",
+            "correct horse battery",
+            expires_on="2026-12-31",
+            today=date(2027, 1, 1),
+        )
+    assert past.value.code == "invalid_token_expiry"
+    assert past.value.exit_status == 2
+    with pytest.raises(ValidationError) as malformed:
+        set_actor_token(
+            conn,
+            "ada-admin",
+            "oliver-operator",
+            "correct horse battery",
+            expires_on="31/01/2027",
+            today=date(2027, 1, 1),
+        )
+    assert malformed.value.code == "invalid_date"
+    # Expiring today is allowed: the token is valid through today.
+    expiry = "2027-01-01"
+    updated = set_actor_token(
+        conn,
+        "ada-admin",
+        "oliver-operator",
+        "correct horse battery",
+        expires_on=expiry,
+        today=date(2027, 1, 1),
+    )
+    assert updated["token_expires_on"] == expiry
+    # A refused rotation leaves the previous token and expiry intact.
+    with pytest.raises(ValidationError):
+        set_actor_token(
+            conn,
+            "ada-admin",
+            "oliver-operator",
+            "a brand new phrase",
+            expires_on="2026-01-01",
+            today=date(2027, 1, 1),
+        )
+    assert get_actor(conn, "oliver-operator")["token_expires_on"] == expiry
+
+
 def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     db = str(tmp_path / "marina.db")
     monkeypatch.delenv("MOORWISE_ACTOR_TOKEN", raising=False)
@@ -357,3 +532,55 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         )
         == 1
     )
+    # Rotation with an expiry: the old token dies at once, the new one
+    # works; a past expiry is unusable input (exit 2).
+    assert (
+        run(
+            "--actor",
+            "ada-admin",
+            "actor",
+            "set-token",
+            "--name",
+            "oliver",
+            "--token",
+            "a brand new phrase",
+            "--expires-on",
+            "2999-01-01",
+        )
+        == 0
+    )
+    assert run("--actor", "oliver", "--actor-token", "correct horse battery", "actor", "list") == 1
+    assert run("--actor", "oliver", "--actor-token", "a brand new phrase", "actor", "list") == 0
+    assert (
+        run(
+            "--actor",
+            "ada-admin",
+            "actor",
+            "set-token",
+            "--name",
+            "oliver",
+            "--token",
+            "third phrase here",
+            "--expires-on",
+            "2000-01-01",
+        )
+        == 2
+    )
+    # clear-token is admin-only too; afterwards the claimed name works
+    # again, and clearing a second time is a state refusal (exit 1).
+    assert (
+        run(
+            "--actor",
+            "oliver",
+            "--actor-token",
+            "a brand new phrase",
+            "actor",
+            "clear-token",
+            "--name",
+            "oliver",
+        )
+        == 1
+    )
+    assert run("--actor", "ada-admin", "actor", "clear-token", "--name", "oliver") == 0
+    assert run("--actor", "oliver", "actor", "list") == 0
+    assert run("--actor", "ada-admin", "actor", "clear-token", "--name", "oliver") == 1

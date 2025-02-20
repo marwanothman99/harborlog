@@ -174,6 +174,15 @@ TABLES = (
     "parasail_bookings",
 )
 
+# Columns added after exports already existed. A missing one imports as
+# NULL (legacy audit rows without hashes, actors without a token or
+# without an expiry) instead of failing the whole import; any other
+# missing column is still refused.
+_LEGACY_COLUMNS: dict[str, set[str]] = {
+    "audit_log": {"prev_hash", "entry_hash"},
+    "actors": {"token_hash", "token_expires_on"},
+}
+
 
 def _columns(conn: sqlite3.Connection, table: str) -> list[str]:
     return [str(row[1]) for row in conn.execute(f"PRAGMA table_info({table})")]
@@ -258,11 +267,7 @@ def import_data(conn: sqlite3.Connection, actor: str, payload: object) -> dict[s
                     )
                 extra = sorted(set(row) - set(columns))
                 missing = sorted(set(columns) - set(row))
-                if table == "audit_log" and set(missing) <= {"prev_hash", "entry_hash"}:
-                    # Exports from before the hash chain (migration 88)
-                    # have no hashes to preserve; the rows import as
-                    # legacy entries rather than failing or being
-                    # retroactively hashed.
+                if set(missing) <= _LEGACY_COLUMNS.get(table, set()):
                     for column in missing:
                         row[column] = None
                     missing = []

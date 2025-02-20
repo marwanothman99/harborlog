@@ -21,10 +21,13 @@ different actors. Authorization over a claimed name alone is not
 authentication, so an actor may also be given a token
 (``set_actor_token``): only its SHA-256 hash is stored, and while strict
 mode is on an actor with a token must present it (``--actor-token`` or
-``$MOORWISE_ACTOR_TOKEN``) before any command runs. Actors without a
-token keep the claimed-name behaviour, so tokens can be rolled out one
-person at a time; ``SECURITY.md`` spells out the limits (a token is a
-shared secret, not a signature, and the database file still rules).
+``$MOORWISE_ACTOR_TOKEN``) before any command runs. A token may carry an
+expiry date (valid through that date); setting a token again rotates it
+and replaces the expiry, while ``clear_actor_token`` removes both.
+Actors without a token keep the claimed-name behaviour, so tokens can be
+rolled out one person at a time; ``SECURITY.md`` spells out the limits
+(a token is a shared secret, not a signature, and the database file
+still rules).
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import sqlite3
+from datetime import date
 
 from moorwise import store, validate
 from moorwise.errors import (
@@ -78,6 +82,7 @@ def _public(row: dict[str, object]) -> dict[str, object]:
         "role": row["role"],
         "active": bool(store.as_int(row["active"])),
         "token_set": bool(row.get("token_hash")),
+        "token_expires_on": row.get("token_expires_on"),
         "created_at": row["created_at"],
     }
 
@@ -186,27 +191,76 @@ def reactivate_actor(conn: sqlite3.Connection, actor: str, name: str) -> dict[st
 
 
 def set_actor_token(
-    conn: sqlite3.Connection, actor: str, name: str, token: str
+    conn: sqlite3.Connection,
+    actor: str,
+    name: str,
+    token: str,
+    *,
+    expires_on: str | None = None,
+    today: date | None = None,
 ) -> dict[str, object]:
     """Set or rotate an actor's token; only the SHA-256 hash is stored.
 
     The token itself is never audited, returned, or logged. Setting a
     token takes effect for the next command once strict mode is on; with
-    strict mode off it is recorded but not yet required.
+    strict mode off it is recorded but not yet required. ``expires_on``
+    is the last date the token is valid (inclusive); rotating without
+    one clears any previous expiry, so the new token does not silently
+    inherit the old token's deadline. An expiry in the past is refused
+    rather than storing a token that is already dead.
     """
     if not isinstance(token, str) or not _MIN_TOKEN_LENGTH <= len(token) <= _MAX_TOKEN_LENGTH:
         raise ValidationError(
             "invalid_token",
             f"token must be {_MIN_TOKEN_LENGTH}-{_MAX_TOKEN_LENGTH} characters",
         )
+    expiry: date | None = None
+    if expires_on is not None:
+        expiry = validate.parse_date(expires_on, "expires_on")
+        if expiry < (today or date.today()):
+            raise ValidationError(
+                "invalid_token_expiry",
+                "expires_on must not be in the past",
+            )
     with store.write_transaction(conn):
         row = _require_actor_row(conn, name)
         conn.execute(
-            "UPDATE actors SET token_hash = ? WHERE name = ?",
-            (_token_hash(token), row["name"]),
+            "UPDATE actors SET token_hash = ?, token_expires_on = ? WHERE name = ?",
+            (
+                _token_hash(token),
+                expiry.isoformat() if expiry is not None else None,
+                row["name"],
+            ),
+        )
+        detail = str(row["name"])
+        if expiry is not None:
+            detail = f"{detail} expires_on={expiry.isoformat()}"
+        store.audit(conn, actor, "set_token", "actor", store.as_int(row["row_id"]), detail)
+        updated = _require_actor_row(conn, str(row["name"]))
+    return _public(updated)
+
+
+def clear_actor_token(conn: sqlite3.Connection, actor: str, name: str) -> dict[str, object]:
+    """Remove an actor's token and expiry, returning to claimed-name mode.
+
+    Clearing is refused when no token is set, so a mistyped name or a
+    repeated clear is reported instead of silently succeeding. The
+    actor can authenticate by claimed name again (in strict mode) as
+    soon as this commits, so it is an admin action like ``set-token``.
+    """
+    with store.write_transaction(conn):
+        row = _require_actor_row(conn, name)
+        if not row.get("token_hash"):
+            raise StateError(
+                "actor_token_not_set",
+                f"actor {row['name']} has no token to clear",
+            )
+        conn.execute(
+            "UPDATE actors SET token_hash = NULL, token_expires_on = NULL WHERE name = ?",
+            (row["name"],),
         )
         store.audit(
-            conn, actor, "set_token", "actor", store.as_int(row["row_id"]), str(row["name"])
+            conn, actor, "clear_token", "actor", store.as_int(row["row_id"]), str(row["name"])
         )
         updated = _require_actor_row(conn, str(row["name"]))
     return _public(updated)
@@ -265,7 +319,12 @@ def set_strict_mode(conn: sqlite3.Connection, actor: str, enabled: bool) -> dict
 
 
 def authorize(
-    conn: sqlite3.Connection, actor: str, action: str, token: str | None = None
+    conn: sqlite3.Connection,
+    actor: str,
+    action: str,
+    token: str | None = None,
+    *,
+    today: date | None = None,
 ) -> dict[str, object]:
     """Return the authorization decision, or raise if it is refused.
 
@@ -273,8 +332,10 @@ def authorize(
     (if any) is reported for information. With it on, the actor must be
     registered and active, present their token if one is set (actors
     without a token keep the claimed-name behaviour), and their role
-    must cover the action. ``authenticated`` in the decision is True
-    only when a token was actually verified.
+    must cover the action. An expired token is refused with its own
+    code, distinct from a missing or wrong token, so the operator knows
+    to rotate it rather than retry. ``authenticated`` in the decision
+    is True only when a token was actually verified.
     """
     caller = validate.require_actor(actor)
     clean_action = validate.require_choice(action, "action", ACTIONS)
@@ -313,6 +374,21 @@ def authorize(
     stored_hash = row.get("token_hash")
     authenticated = False
     if stored_hash:
+        expires_on = row.get("token_expires_on")
+        if expires_on is not None:
+            try:
+                expiry = validate.parse_date(str(expires_on), "token_expires_on")
+            except ValidationError:
+                raise EnvironmentProblem(
+                    "corrupt_token_expiry",
+                    f"actor {caller} has a malformed token expiry: {expires_on!r}",
+                ) from None
+            if expiry < (today or date.today()):
+                raise StateError(
+                    "actor_token_expired",
+                    f"token for actor {caller} expired on {expiry.isoformat()}; "
+                    "an admin must rotate or clear it",
+                )
         if not token:
             raise StateError(
                 "actor_token_required",
@@ -339,7 +415,7 @@ def authorize(
     }
 
 
-def actors_report(conn: sqlite3.Connection) -> dict[str, object]:
+def actors_report(conn: sqlite3.Connection, *, today: date | None = None) -> dict[str, object]:
     rows = store.fetch_all(
         conn, "SELECT role, active, COUNT(*) AS total FROM actors GROUP BY role, active"
     )
@@ -353,20 +429,31 @@ def actors_report(conn: sqlite3.Connection) -> dict[str, object]:
         bucket["total"] += count
     total = sum(bucket["total"] for bucket in by_role.values())
     active = sum(bucket["active"] for bucket in by_role.values())
+    # A read-only pre-token database has no token columns yet; report
+    # zeroes there instead of erroring, like the other probes.
+    columns = {str(column[1]) for column in conn.execute("PRAGMA table_info(actors)")}
+    tokens_set = (
+        store.fetch_count(conn, "SELECT COUNT(*) FROM actors WHERE token_hash IS NOT NULL")
+        if "token_hash" in columns
+        else 0
+    )
+    tokens_expired = (
+        store.fetch_count(
+            conn,
+            "SELECT COUNT(*) FROM actors "
+            "WHERE token_hash IS NOT NULL AND token_expires_on IS NOT NULL "
+            "AND token_expires_on < ?",
+            ((today or date.today()).isoformat(),),
+        )
+        if "token_expires_on" in columns
+        else 0
+    )
     return {
         "strict_mode": strict_mode(conn),
         "total": total,
         "active": active,
         "inactive": total - active,
-        # A read-only pre-token database has no token_hash column yet.
-        "tokens_set": store.fetch_count(
-            conn,
-            "SELECT COUNT(*) FROM actors WHERE token_hash IS NOT NULL"
-            if any(
-                str(column[1]) == "token_hash"
-                for column in conn.execute("PRAGMA table_info(actors)")
-            )
-            else "SELECT 0",
-        ),
+        "tokens_set": tokens_set,
+        "tokens_expired": tokens_expired,
         "by_role": by_role,
     }
