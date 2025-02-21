@@ -47,7 +47,7 @@ free for the next vessel.
 | Harbour | Ferry and shuttle seats, harbour tours, tides, weather log, dredging, water quality, pilotage, towage, harbour dues, salvage, regattas, events and venues, fishing permits |
 | Workshop | Engine service, rigging, marine electronics, valeting, diving, sail repair, boat transport, antifouling, carpentry, plumbing, upholstery, cleaning plans, service plans, work orders |
 | Leisure hire | Bikes, kayaks, paddleboards, dinghies, jet skis, parasailing, boat-show stands, charters, brokerage |
-| Data and admin | CSV and JSON import/export, verified backup/restore (optionally passphrase-encrypted), audit trail, actor registry with roles and tokens, health probe, shell completions, generated man page, occupancy/arrears/revenue reports |
+| Data and admin | CSV and JSON import/export, verified backup/restore (optionally passphrase-encrypted), audit trail, actor registry with roles and tokens, health probe, deep `doctor` checks, shell completions, generated man page, occupancy/arrears/revenue reports |
 
 ## Install
 
@@ -181,9 +181,12 @@ The workflow that keeps the codebase honest:
    containers respectively.
 
 CI runs lint, format, strict type checking, a duplication gate, and a
-dependency audit (`pip-audit`), plus the test suite with a coverage floor
-across Python 3.10/3.11/3.12 on Linux, macOS, and Windows. Superseded runs
-are cancelled automatically and every job has a timeout.
+dependency audit (`pip-audit`) in a quality job, plus the test suite with
+a 98% branch-coverage floor across Python 3.10/3.11/3.12 on Linux, macOS,
+and Windows (nine combinations, none allowed to fail silently).
+Superseded runs are cancelled automatically and every job has a timeout.
+Tagged releases rerun the suite, build the sdist and wheel with SHA-256
+checksums, and smoke-test the container image.
 
 ## Security and dependency policy
 

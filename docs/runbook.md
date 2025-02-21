@@ -46,7 +46,15 @@ to inspect data; use backup/restore for disaster recovery.
 
 ## When something looks wrong
 
-- `doctor` reports integrity. A failure means restore from backup.
+- `doctor` runs the deep checks: integrity, foreign keys, migration
+  state, audit hash chain, expired actor tokens, strict mode's
+  active-admin invariant, and database-file permissions. It exits 1
+  naming every problem it found; warnings (for example legacy audit
+  entries) do not fail it. Add `--backup-dir backups/` (and
+  `--max-backup-age-days N`, default 7) to also fail when the newest
+  backup file there is overdue; without a directory it reports the
+  backup check as not checked rather than guessing. An integrity or
+  foreign-key failure means restore from backup.
 - `health` is the read-only probe for container healthchecks and
   monitors: exit 0 healthy, 1 unhealthy (schema behind or integrity
   failed), 2 database missing. It never creates or migrates anything,

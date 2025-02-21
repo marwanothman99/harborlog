@@ -34,7 +34,18 @@ wrong state), `2` unusable input or environment.
 ## Setup
 
 - `init` — create or migrate the database.
-- `doctor` — integrity check and table count.
+- `doctor [--backup-dir DIR] [--max-backup-age-days N]` — deep
+  read-only checks: full integrity, foreign keys, migration state,
+  audit hash chain, expired/malformed actor tokens (counts only),
+  strict mode's active-admin invariant, and database-file permissions.
+  Exit `0` when no problem is found, `1` with the full report when one
+  is, `2` if the database is missing or the age limit is not positive.
+  Backup recency is only checked when `--backup-dir` names where
+  backups live (newest file there, default limit 7 days); Moorwise
+  keeps no backup registry, so without it the check honestly reports
+  `not_checked` as a warning instead of claiming a pass. Warnings
+  (legacy audit entries, unchecked backup/permissions) never change
+  the exit status.
 - `health` — read-only probe for healthchecks/monitors: database
   reachable, schema version vs expected, `quick_check` integrity.
   Exit `0` healthy, `1` unhealthy (uninitialised or schema behind),

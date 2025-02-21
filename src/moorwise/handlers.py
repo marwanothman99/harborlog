@@ -11,6 +11,7 @@ import sqlite3
 
 from moorwise import bookings, contract_billing, contracts, registry
 from moorwise.billing import get_invoice
+from moorwise.doctor import doctor
 from moorwise.errors import ValidationError
 from moorwise.handlers_depth import dispatch_depth
 from moorwise.handlers_operations import dispatch_operations
@@ -99,14 +100,12 @@ def dispatch(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> 
     if key == "metrics":
         return metrics(conn)
     if key == "doctor":
-        try:
-            tables = conn.execute(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
-            ).fetchone()[0]
-        except sqlite3.Error:
-            # Corrupt file: report failed integrity instead of crashing.
-            return {"integrity": "failed", "tables": 0}
-        return {"integrity": "ok" if integrity_ok(conn) else "failed", "tables": tables}
+        return doctor(
+            conn,
+            database_path=args.db,
+            backup_dir=args.backup_dir or None,
+            max_backup_age_days=args.max_backup_age_days,
+        )
 
     if command == "customer":
         if action == "add":

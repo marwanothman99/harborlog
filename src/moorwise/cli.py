@@ -466,6 +466,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             exit_status=1,
         )
         return 1
+    # Doctor is a deep check: problems are a negative answer (exit 1)
+    # with the full report above, not a crash. Warnings alone stay 0.
+    if args.command == "doctor" and isinstance(payload, dict):
+        if payload.get("status") == "ok":
+            return 0
+        problems = payload.get("problems")
+        count = len(problems) if isinstance(problems, list) else 1
+        _append_error_log(
+            args.error_log,
+            args,
+            code="doctor_problems",
+            message=f"doctor found {count} problem(s)",
+            exit_status=1,
+        )
+        return 1
     # Health is a probe: unhealthy is a negative answer, not a crash.
     if args.command == "health" and isinstance(payload, dict):
         if payload.get("status") == "healthy":

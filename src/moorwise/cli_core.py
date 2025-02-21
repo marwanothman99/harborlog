@@ -25,7 +25,9 @@ def add_core_commands(
     commands: argparse._SubParsersAction,  # type: ignore[type-arg]
 ) -> None:
     subcommand(commands, "init", "create or migrate the database")
-    subcommand(commands, "doctor", "check database integrity")
+    doctor = subcommand(commands, "doctor", "run deep database and operational checks")
+    optional(doctor, "--backup-dir")
+    optional_int(doctor, "--max-backup-age-days", default=7)
     subcommand(commands, "health", "read-only health probe")
     subcommand(commands, "metrics", "read-only operational metrics snapshot")
     completions = subcommand(commands, "completions", "print a shell completion script")
