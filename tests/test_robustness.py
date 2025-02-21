@@ -68,8 +68,13 @@ def test_health_and_doctor_cli_on_corrupt_database(
     # though the actor registry cannot be read from a corrupt file.
     assert main(["--db", str(db), "--json", "health"]) == 1
     assert json.loads(capsys.readouterr().out)["status"] == "unhealthy"
-    assert main(["--db", str(db), "--json", "doctor"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"integrity": "failed", "tables": 0}
+    # Doctor reports the full problem list as a negative answer.
+    assert main(["--db", str(db), "--json", "doctor"]) == 1
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "problems"
+    assert payload["integrity"] == "failed"
+    assert payload["tables"] == 0
+    assert "integrity_failed" in payload["problems"]
     # A real command on the same file is unusable input: exit 2, typed.
     assert main(["--db", str(db), "--json", "customer", "list"]) == 2
     assert json.loads(capsys.readouterr().err)["error"] == "db_error"
