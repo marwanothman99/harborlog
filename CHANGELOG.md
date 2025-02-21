@@ -5,6 +5,17 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-22
+
+### Added
+
+- Actor token expiry and `actor clear-token` rotation support.
+
+### Changed
+
+- Table-driven handler routing and grouped CLI option helpers;
+  duplication 35.11% to 34.27%, ceiling 34.3.
+
 ## [0.33.0] - 2026-12-22
 
 ### Added

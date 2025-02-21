@@ -400,6 +400,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "reactivate",
                 "strict",
                 "set-token",
+                "clear-token",
             }:
                 access = "admin"
             # health/doctor are read-only probes reporting counts and

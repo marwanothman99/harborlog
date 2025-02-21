@@ -74,7 +74,13 @@ wrong token is refused before the command runs. Actors without a token
 keep the claimed-name behaviour, so tokens can be rolled out one person
 at a time -- but until every actor has one, anyone who can run the CLI
 can still claim a tokenless actor's name. Setting a token again rotates
-it; the old token stops working immediately.
+it; the old token stops working immediately. `--expires-on YYYY-MM-DD`
+bounds a token's life: it is valid through that date and refused
+afterwards (`actor_token_expired`) until an admin rotates or clears it
+(`actor clear-token --name NAME`, which returns the actor to
+claimed-name behaviour). Rotating without `--expires-on` clears the
+previous expiry rather than inheriting it, and `actor report` counts
+expired tokens so they can be chased before they lock someone out.
 
 Limits, plainly: a token is a bearer secret, not a signature. Passing it
 with `--actor-token` exposes it in shell history and the process list,
