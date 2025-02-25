@@ -5,6 +5,17 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-22
+
+### Added
+
+- Deep `doctor` checks: integrity, foreign keys, migrations,
+  audit chain, expired tokens, permissions and backup recency.
+
+### Changed
+
+- Branch-coverage floor raised to 98%.
+
 ## [0.34.0] - 2026-12-22
 
 ### Added

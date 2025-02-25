@@ -2477,6 +2477,7 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert run("export")[0] == 0
     backup_file = tmp_path / "backup.db"
     assert run("backup", str(backup_file))[0] == 0
+    assert run("doctor", "--backup-dir", str(tmp_path))[0] == 0
     assert run("restore", str(backup_file), str(tmp_path / "restored.db"))[0] == 0
     os.environ["MOORWISE_BACKUP_PASSPHRASE"] = "sweep backup passphrase"  # noqa: S105
     try:

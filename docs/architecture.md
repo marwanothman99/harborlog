@@ -115,6 +115,7 @@ docstring stating its invariants; that docstring is the contract.
 - `render.py` — Text rendering for CLI results. Formatting only; no derivations.
 - `completions.py` — Shell completion scripts generated from the argument parser.
 - `manpage.py` — The moorwise(1) manual page generated from the argument parser.
+- `doctor.py` — Deep read-only operational checks behind `doctor`.
 
 ### Core marina
 

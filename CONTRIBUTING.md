@@ -29,3 +29,7 @@ uv run mypy
 uv run coverage run -m pytest && uv run coverage report
 uv run python scripts/duplication.py --max-duplicate-percent 34.3
 ```
+
+The coverage report enforces a 98% branch-coverage floor
+(`fail_under` in `pyproject.toml`), measured on the full suite; CI runs
+the same gate on Python 3.10/3.11/3.12 across Linux, macOS, and Windows.
