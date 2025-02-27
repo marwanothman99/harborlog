@@ -10,10 +10,15 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Marwan Othman", email = "othmanmarwan472@gmail.com" }]
+maintainers = [{ name = "Marwan Othman", email = "othmanmarwan472@gmail.com" }]
 dependencies = []
 
 [project.scripts]
 moorwise = "moorwise.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/marwanothman99"
+Repository = "https://github.com/marwanothman99"
 
 [dependency-groups]
 dev = [
