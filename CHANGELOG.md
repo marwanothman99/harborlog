@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-22
+
+### Changed
+
+- Author, maintainer and project links updated to Marwan Othman.
+
 ## [0.35.0] - 2026-12-22
 
 ### Added

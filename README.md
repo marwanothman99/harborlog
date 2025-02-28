@@ -220,3 +220,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are recorded in
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Author
+
+Marwan Othman — [github.com/marwanothman99](https://github.com/marwanothman99) · othmanmarwan472@gmail.com
