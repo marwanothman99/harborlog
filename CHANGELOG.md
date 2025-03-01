@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-22
+
+### Added
+
+- Boat ramp launch permits, ice and bait sales, harbour crane
+  lifts and picnic area bookings.
+
 ## [0.35.1] - 2026-12-22
 
 ### Changed
