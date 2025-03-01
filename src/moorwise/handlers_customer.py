@@ -14,6 +14,8 @@ from moorwise import (
     cleaning,
     comms,
     giftcards,
+    icebait,
+    icebait_sales,
     inspections,
     laundry,
     loyalty,
@@ -40,6 +42,7 @@ COMMANDS = frozenset(
         "cleaning",
         "patrol",
         "shop",
+        "ice-bait",
         "laundry",
     }
 )
@@ -277,6 +280,36 @@ _ROUTES = {
     ("shop", "show"): route(chandlery.get_sale, "id"),
     ("shop", "refund"): route(chandlery.refund_sale, "@actor", "id"),
     ("shop", "report"): route(chandlery.sales_report),
+    ("ice-bait", "item-add"): route(
+        icebait.create_item,
+        "@actor",
+        code="code",
+        name="name",
+        kind="kind",
+        unit="unit",
+        price_cents="price_cents",
+        reorder_level="reorder_level",
+    ),
+    ("ice-bait", "items"): route(icebait.list_items, limit="limit"),
+    ("ice-bait", "item-status"): route(icebait.set_item_status, "@actor", "id", "status"),
+    ("ice-bait", "price"): route(icebait.set_price, "@actor", "id", "price_cents"),
+    ("ice-bait", "receive"): route(
+        icebait.receive_batch,
+        "@actor",
+        item_id="item_id",
+        batch_code="batch_code",
+        quantity="quantity",
+        received_on="received",
+        expires_on="expires",
+        cost_cents="cost_cents",
+    ),
+    ("ice-bait", "batches"): route(icebait.list_batches, limit="limit"),
+    ("ice-bait", "discard"): route(icebait.discard_batch, "@actor", "id", reason="reason"),
+    ("ice-bait", "sales"): route(icebait_sales.list_sales, limit="limit"),
+    ("ice-bait", "show"): route(icebait_sales.get_sale, "id"),
+    ("ice-bait", "refund"): route(icebait_sales.refund_sale, "@actor", "id"),
+    ("ice-bait", "invoice"): route(icebait_sales.invoice_sale, "@actor", "id", due_date="due"),
+    ("ice-bait", "report"): route(icebait_sales.bait_report),
     ("laundry", "machine-add"): route(
         laundry.create_machine,
         "@actor",
@@ -336,5 +369,18 @@ def dispatch_customer(conn: sqlite3.Connection, actor: str, args: argparse.Names
             product, _, quantity = raw.partition(":")
             lines.append((int(product), int(quantity)))
         return chandlery.sell(conn, actor, lines=lines, customer_id=args.customer_id)
+
+    if command == "ice-bait" and action == "sell":
+        lines = []
+        for raw in args.line:
+            item, _, quantity = raw.partition(":")
+            lines.append((int(item), int(quantity)))
+        return icebait_sales.sell(
+            conn, actor, lines=lines, customer_id=args.customer_id, sold_on=args.sold_on
+        )
+
+    if command == "ice-bait" and action == "expire":
+        as_of = date.fromisoformat(args.as_of) if args.as_of else None
+        return icebait.expire_batches(conn, actor, as_of=as_of)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

@@ -12,6 +12,7 @@ from moorwise.cli_common import (
     list_action,
     optional_int,
     required,
+    required_choice,
     required_int,
     subcommand,
 )
@@ -206,3 +207,27 @@ def add_jobs_commands(
     invoice_upholstery = id_leaf(upholstery, "invoice", "invoice")
     required(invoice_upholstery, "--due")
     upholstery.add_parser("report", help="report")
+
+    crane = actions(subcommand(commands, "crane", "harbour crane lifts"))
+    add_crane = crane.add_parser("add", help="add a crane")
+    required(add_crane, "--code", "--name")
+    required_int(add_crane, "--capacity-tonnes", "--base-fee-cents", "--per-tonne-cents")
+    list_action(crane, "list", "list cranes")
+    id_leaf(crane, "show", "show one crane")
+    crane_status = id_leaf(crane, "status", "set crane status")
+    required_choice(crane_status, "--status", ["available", "maintenance", "retired"])
+    book_crane = crane.add_parser("book", help="book a lift")
+    required_int(book_crane, "--crane", "--vessel", "--customer")
+    required_int(book_crane, "--weight-kg")
+    required(book_crane, "--at")
+    required_int(book_crane, "--duration-minutes")
+    list_action(crane, "lifts", "list lifts")
+    id_leaf(crane, "show-lift", "show one lift")
+    id_leaf(crane, "quote", "lift quote")
+    id_leaf(crane, "start", "start lift")
+    id_leaf(crane, "complete", "complete lift")
+    id_leaf(crane, "cancel", "cancel lift")
+    invoice_crane = id_leaf(crane, "invoice", "invoice")
+    required(invoice_crane, "--due")
+    crane.add_parser("overdue", help="overdue lifts")
+    crane.add_parser("report", help="crane report")

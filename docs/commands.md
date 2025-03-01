@@ -212,6 +212,7 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `cleaning plan-add|plans|generate|jobs|show|complete|skip|cancel|invoice|overdue|report`
 - `patrol route-add|routes|start|list|show|checkpoint|checks|complete|abandon|report`
 - `shop product-add|products|restock|low-stock|sell|sales|show|refund|report`
+- `ice-bait item-add|items|item-status|price|receive|batches|expire|discard|sell|sales|show|refund|invoice|report`
 - `laundry machine-add|machines|machine-status|start|cycles|show|complete|cancel|complete-due|invoice|report`
 
 - `fuel-price set|list|on|report`
@@ -236,6 +237,12 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 
 - `pilotage book|list|show|complete|invoice|report`
 - `towage book|list|show|start|deliver|invoice|overdue|report`
+- `crane add|list|show|status|book|lifts|show-lift|quote|start|complete|cancel|invoice|overdue|report`
+
+  Harbour crane lifts: cranes are rated in tonnes, a lift books a
+  half-open time slot for a vessel of declared weight in kilograms
+  (over capacity refused), priced as a frozen base fee plus billed
+  tonnes, invoiced once when completed.
 - `harbour-dues rate-set|rates|open-charge|list|show|close-charge|invoice|open-charges|report`
 - `salvage open-case|list|show|award|settle|invoice|report`
 
@@ -256,3 +263,5 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 
 - `jetski add|list|show|hire|hires|return|refuel|status|overdue|report`
 - `parasail schedule|list|show|book|bookings|board|depart|report`
+- `ramp add|list|show|status|schedule|slots|book|permits|check-in|launch|cancel|cancel-slot|invoice|report`
+- `picnic add-area|areas|show-area|area-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report`
