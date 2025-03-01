@@ -1,4 +1,4 @@
-"""CLI handlers: Harbour tours, boat show, jet ski hire and parasailing."""
+"""CLI handlers: tours, boat show, jet ski, parasailing and picnic areas."""
 
 from __future__ import annotations
 
@@ -9,12 +9,14 @@ from moorwise import (
     boatshow,
     jetski,
     parasailing,
+    picnic,
+    ramp,
     tours,
 )
 from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
-COMMANDS = frozenset({"tour", "boat-show", "jetski", "parasail"})
+COMMANDS = frozenset({"tour", "boat-show", "jetski", "parasail", "picnic", "ramp"})
 
 
 _ROUTES = {
@@ -102,6 +104,67 @@ _ROUTES = {
     ("parasail", "board"): route(parasailing.board_booking, "@actor", "id"),
     ("parasail", "depart"): route(parasailing.depart_slot, "@actor", "id"),
     ("parasail", "report"): route(parasailing.parasailing_report),
+    ("picnic", "add-area"): route(
+        picnic.create_area,
+        "@actor",
+        code="code",
+        name="name",
+        capacity="capacity",
+        grills="grills",
+        hourly_cents="hourly_cents",
+        deposit_cents="deposit_cents",
+    ),
+    ("picnic", "areas"): route(picnic.list_areas, limit="limit"),
+    ("picnic", "show-area"): route(picnic.get_area, "id"),
+    ("picnic", "area-status"): route(picnic.set_area_status, "@actor", "id", "status"),
+    ("picnic", "book"): route(
+        picnic.book_area,
+        "@actor",
+        area_id="area",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        guests="guests",
+    ),
+    ("picnic", "list"): route(picnic.list_bookings, limit="limit"),
+    ("picnic", "show"): route(picnic.get_booking, "id"),
+    ("picnic", "invoice"): route(picnic.invoice_booking, "@actor", booking_id="id", due_date="due"),
+    ("picnic", "report"): route(picnic.picnic_report),
+    ("ramp", "add"): route(
+        ramp.create_lane,
+        "@actor",
+        code="code",
+        name="name",
+        max_length_cm="max_length_cm",
+        fee_cents="fee_cents",
+    ),
+    ("ramp", "list"): route(ramp.list_lanes, limit="limit"),
+    ("ramp", "show"): route(ramp.get_lane, "id"),
+    ("ramp", "status"): route(ramp.set_lane_status, "@actor", "id", "status"),
+    ("ramp", "schedule"): route(
+        ramp.schedule_slot,
+        "@actor",
+        lane_id="lane",
+        starts_at="starts",
+        ends_at="ends",
+        capacity="capacity",
+    ),
+    ("ramp", "slots"): route(ramp.list_slots, limit="limit"),
+    ("ramp", "book"): route(
+        ramp.book_permit,
+        "@actor",
+        slot_id="slot",
+        customer_id="customer",
+        plate="plate",
+        boat_length_cm="boat_length_cm",
+    ),
+    ("ramp", "permits"): route(ramp.list_permits, limit="limit"),
+    ("ramp", "check-in"): route(ramp.check_in_permit, "@actor", "id"),
+    ("ramp", "launch"): route(ramp.launch_permit, "@actor", "id"),
+    ("ramp", "cancel"): route(ramp.cancel_permit, "@actor", "id"),
+    ("ramp", "cancel-slot"): route(ramp.cancel_slot, "@actor", "id"),
+    ("ramp", "invoice"): route(ramp.invoice_permit, "@actor", permit_id="id", due_date="due"),
+    ("ramp", "report"): route(ramp.ramp_report),
 }
 
 
@@ -111,5 +174,11 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
     routed, payload = dispatch_route(_ROUTES, conn, actor, args)
     if routed:
         return payload
+    if command == "picnic" and action in {"cancel", "complete"}:
+        target = "completed" if action == "complete" else "cancelled"
+        return picnic.transition_booking(conn, actor, args.id, target)
+    if command == "picnic" and action in {"return-deposit", "forfeit-deposit"}:
+        outcome = "returned" if action == "return-deposit" else "forfeited"
+        return picnic.settle_deposit(conn, actor, args.id, outcome)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

@@ -42,11 +42,11 @@ free for the next vessel.
 |---|---|
 | Berths and stays | Registry, reservations, long-term contracts, waitlist, seasonal tariffs, berth quotes, slip subletting, visiting vessels, swing moorings |
 | Money | Invoices and payments, contract billing periods, utility metering, credit notes and allocation, credit limits and holds, security deposits, dunning, bank reconciliation, gift cards, loyalty points, memberships, budgets and expenses, fixed assets |
-| Site operations | Fuel dock and price history, yard haul-outs, dry-stack and winter storage, lockers, tender dock, parking permits, dock carts, laundry, chandlery shop, equipment rentals, WiFi vouchers, shore-power pedestals, waste log |
+| Site operations | Fuel dock and price history, yard haul-outs, dry-stack and winter storage, lockers, tender dock, parking permits, dock carts, laundry, chandlery shop, ice and bait sales, equipment rentals, WiFi vouchers, shore-power pedestals, waste log |
 | People and safety | Crew shifts and payroll, access passes, key/fob management, dock patrols, security incidents, safety inspections, condition surveys, storm preparation, documents and compliance, insurance claims, communications log |
-| Harbour | Ferry and shuttle seats, harbour tours, tides, weather log, dredging, water quality, pilotage, towage, harbour dues, salvage, regattas, events and venues, fishing permits |
+| Harbour | Ferry and shuttle seats, harbour tours, tides, weather log, dredging, water quality, pilotage, towage, crane lifts, harbour dues, salvage, regattas, events and venues, fishing permits |
 | Workshop | Engine service, rigging, marine electronics, valeting, diving, sail repair, boat transport, antifouling, carpentry, plumbing, upholstery, cleaning plans, service plans, work orders |
-| Leisure hire | Bikes, kayaks, paddleboards, dinghies, jet skis, parasailing, boat-show stands, charters, brokerage |
+| Leisure hire | Bikes, kayaks, paddleboards, dinghies, jet skis, parasailing, picnic areas, boat-show stands, charters, brokerage |
 | Data and admin | CSV and JSON import/export, verified backup/restore (optionally passphrase-encrypted), audit trail, actor registry with roles and tokens, health probe, deep `doctor` checks, shell completions, generated man page, occupancy/arrears/revenue reports |
 
 ## Install

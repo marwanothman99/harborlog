@@ -169,6 +169,8 @@ docstring stating its invariants; that docstring is the contract.
 - `carts.py` — Dock carts: the hand carts customers borrow to move gear along the dock.
 - `laundry.py` — Laundry room: washers, dryers, and per-cycle billing.
 - `chandlery.py` — Chandlery shop: stocked products, basket sales, and refunds.
+- `icebait.py` — Ice and bait items and dated batches with expiry sweep.
+- `icebait_sales.py` — Ice and bait FIFO sales, refunds, invoicing, and reports.
 - `rentals.py` — Equipment rentals: bookable kit, deposits, and day-rate billing.
 - `wifi.py` — WiFi vouchers: prepaid marina internet access by days and data.
 - `keys.py` — Access key and fob management.
@@ -207,6 +209,7 @@ docstring stating its invariants; that docstring is the contract.
 - `transport.py` — Boat transport: moving a vessel between places by road or water.
 - `pilotage.py` — Pilotage: harbour pilots guiding vessels between locations.
 - `towage.py` — Towage: moving a vessel under tow behind a named tug.
+- `cranes.py` — Harbour crane lifts: rated cranes, timed lift slots, vessel weight checks.
 - `harbourdues.py` — Harbour dues: tonnage-based charges for time spent in the harbour.
 - `salvage.py` — Salvage cases: recovering a vessel and charging the salvage award.
 - `antifouling.py` — Antifouling: hull paint jobs, completion, invoicing, paint usage.
@@ -223,6 +226,8 @@ docstring stating its invariants; that docstring is the contract.
 - `jetski.py` — Jet ski hire: powered craft let out by the hour, fuel included.
 - `tours.py` — Harbour tours: guided trips, scheduled departures, and seat tickets.
 - `parasailing.py` — Parasailing: timed flight slots and passenger seat bookings.
+- `ramp.py` — Boat ramp launch permits: lanes, timed slots and vehicle permits.
+- `picnic.py` — Barbecue and picnic areas: capacity-checked bookings with held deposits.
 - `fishing.py` — Fishing permits and catch logs for the marina's fishing water.
 - `boatshow.py` — Boat shows and exhibitor stands.
 

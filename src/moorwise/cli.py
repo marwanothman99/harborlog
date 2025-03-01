@@ -283,6 +283,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "staff-list",
             "shift-list",
             "venue-list",
+            "areas",
+            "show-area",
             "rentals",
             "bookings",
             "entries",
@@ -330,6 +332,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "routes",
             "checks",
             "products",
+            "batches",
             "low-stock",
             "sales",
             "machines",
@@ -360,6 +363,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "check-permit",
             "departures",
             "stands",
+            "slots",
             "stays",
             "weekly",
             "payroll",
@@ -369,6 +373,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "export-berths",
             "check",
             "quote",
+            "lifts",
+            "show-lift",
         }
         or (args.command in {"fuel", "yard", "waste"} and args.action in {"status", "report"})
         or (
@@ -385,6 +391,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "regatta",
                 "deposit",
                 "dunning",
+                "ramp",
+                "ice-bait",
             }
             and args.action in {"report", "list"}
         )

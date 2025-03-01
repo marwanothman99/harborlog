@@ -1,4 +1,4 @@
-"""Append-only migrations 80-89.
+"""Append-only migrations 80-90.
 
 Never edit a shipped migration; add the next one to the last chunk
 module (or a new chunk) and keep versions contiguous from 1.
@@ -286,6 +286,195 @@ ALTER TABLE actors ADD COLUMN token_expires_on TEXT
             AND date(token_expires_on) = token_expires_on
         )
     );
+        """,
+    ),
+    (
+        90,
+        """
+CREATE TABLE picnic_areas (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    grills INTEGER NOT NULL DEFAULT 0 CHECK (grills >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE picnic_bookings (
+    id INTEGER PRIMARY KEY,
+    area_id INTEGER NOT NULL REFERENCES picnic_areas(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL,
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX picnic_bookings_area_window
+    ON picnic_bookings (area_id, status, starts_at, ends_at);
+CREATE INDEX picnic_bookings_customer
+    ON picnic_bookings (customer_id, status);
+        """,
+    ),
+    (
+        91,
+        """
+CREATE TABLE ramp_lanes (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
+    fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX ramp_lanes_status ON ramp_lanes (status, code);
+CREATE TABLE ramp_slots (
+    id INTEGER PRIMARY KEY,
+    lane_id INTEGER NOT NULL REFERENCES ramp_lanes(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX ramp_slots_lane_window
+    ON ramp_slots (lane_id, status, starts_at, ends_at);
+CREATE TABLE ramp_permits (
+    id INTEGER PRIMARY KEY,
+    slot_id INTEGER NOT NULL REFERENCES ramp_slots(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    plate TEXT NOT NULL,
+    boat_length_cm INTEGER NOT NULL CHECK (boat_length_cm > 0),
+    fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'checked_in', 'launched', 'cancelled')),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR status = 'launched')
+);
+CREATE UNIQUE INDEX ramp_permits_live_plate
+    ON ramp_permits (slot_id, plate)
+    WHERE status IN ('booked', 'checked_in', 'launched');
+CREATE INDEX ramp_permits_slot_status ON ramp_permits (slot_id, status);
+CREATE INDEX ramp_permits_customer ON ramp_permits (customer_id, status);
+CREATE INDEX ramp_permits_plate ON ramp_permits (plate, status);
+        """,
+    ),
+    (
+        92,
+        """
+CREATE TABLE cranes (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity_tonnes INTEGER NOT NULL CHECK (capacity_tonnes > 0),
+    base_fee_cents INTEGER NOT NULL CHECK (base_fee_cents >= 0),
+    per_tonne_cents INTEGER NOT NULL CHECK (per_tonne_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX cranes_status ON cranes (status, code);
+CREATE TABLE crane_lifts (
+    id INTEGER PRIMARY KEY,
+    crane_id INTEGER NOT NULL REFERENCES cranes(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    vessel_weight_kg INTEGER NOT NULL CHECK (vessel_weight_kg > 0),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    duration_minutes INTEGER NOT NULL
+        CHECK (duration_minutes > 0 AND duration_minutes <= 720),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),
+    base_fee_cents INTEGER NOT NULL CHECK (base_fee_cents >= 0),
+    per_tonne_cents INTEGER NOT NULL CHECK (per_tonne_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX crane_lifts_crane_slot
+    ON crane_lifts (crane_id, status, starts_at, ends_at);
+CREATE INDEX crane_lifts_vessel_slot
+    ON crane_lifts (vessel_id, status, starts_at, ends_at);
+CREATE INDEX crane_lifts_customer ON crane_lifts (customer_id, status);
+        """,
+    ),
+    (
+        93,
+        """
+CREATE TABLE bait_items (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('ice', 'bait')),
+    unit TEXT NOT NULL,
+    price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    reorder_level INTEGER NOT NULL DEFAULT 0 CHECK (reorder_level >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'discontinued')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX bait_items_kind_status ON bait_items (kind, status, code);
+CREATE TABLE bait_batches (
+    id INTEGER PRIMARY KEY,
+    item_id INTEGER NOT NULL REFERENCES bait_items(id),
+    batch_code TEXT NOT NULL,
+    quantity_received INTEGER NOT NULL CHECK (quantity_received > 0),
+    quantity_remaining INTEGER NOT NULL
+        CHECK (quantity_remaining >= 0
+               AND quantity_remaining <= quantity_received),
+    received_on TEXT NOT NULL
+        CHECK (length(received_on) = 10 AND date(received_on) = received_on),
+    expires_on TEXT NOT NULL
+        CHECK (length(expires_on) = 10 AND date(expires_on) = expires_on
+               AND expires_on >= received_on),
+    cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'expired', 'discarded')),
+    created_at TEXT NOT NULL,
+    UNIQUE (item_id, batch_code)
+);
+CREATE INDEX bait_batches_fifo
+    ON bait_batches (item_id, status, expires_on, received_on, id);
+CREATE INDEX bait_batches_expiry ON bait_batches (status, expires_on);
+CREATE TABLE bait_sales (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER REFERENCES customers(id),
+    sold_on TEXT NOT NULL
+        CHECK (length(sold_on) = 10 AND date(sold_on) = sold_on),
+    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'completed'
+        CHECK (status IN ('completed', 'refunded')),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (invoice_id IS NULL OR customer_id IS NOT NULL)
+);
+CREATE INDEX bait_sales_customer ON bait_sales (customer_id, status, sold_on);
+CREATE INDEX bait_sales_day ON bait_sales (sold_on, status);
+CREATE TABLE bait_sale_lines (
+    id INTEGER PRIMARY KEY,
+    sale_id INTEGER NOT NULL REFERENCES bait_sales(id),
+    item_id INTEGER NOT NULL REFERENCES bait_items(id),
+    batch_id INTEGER NOT NULL REFERENCES bait_batches(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX bait_sale_lines_sale ON bait_sale_lines (sale_id, id);
+CREATE INDEX bait_sale_lines_batch ON bait_sale_lines (batch_id);
+CREATE INDEX bait_sale_lines_item ON bait_sale_lines (item_id);
         """,
     ),
 )

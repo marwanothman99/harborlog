@@ -11,6 +11,7 @@ from moorwise import (
     antifouling,
     bikehire,
     carpentry,
+    cranes,
     dinghies,
     fishing,
     harbourdues,
@@ -44,6 +45,7 @@ COMMANDS = frozenset(
         "dinghy",
         "valeting",
         "plumbing",
+        "crane",
     }
 )
 
@@ -84,6 +86,37 @@ _ROUTES = {
     ("towage", "invoice"): route(towage.invoice_job, "@actor", job_id="id", due_date="due"),
     ("towage", "overdue"): route(towage.overdue_jobs),
     ("towage", "report"): route(towage.towage_report),
+    ("crane", "add"): route(
+        cranes.add_crane,
+        "@actor",
+        code="code",
+        name="name",
+        capacity_tonnes="capacity_tonnes",
+        base_fee_cents="base_fee_cents",
+        per_tonne_cents="per_tonne_cents",
+    ),
+    ("crane", "list"): route(cranes.list_cranes, limit="limit"),
+    ("crane", "show"): route(cranes.get_crane, "id"),
+    ("crane", "status"): route(cranes.set_crane_status, "@actor", "id", status="status"),
+    ("crane", "book"): route(
+        cranes.book_lift,
+        "@actor",
+        crane_id="crane",
+        vessel_id="vessel",
+        customer_id="customer",
+        vessel_weight_kg="weight_kg",
+        starts_at="at",
+        duration_minutes="duration_minutes",
+    ),
+    ("crane", "lifts"): route(cranes.list_lifts, limit="limit"),
+    ("crane", "show-lift"): route(cranes.get_lift, "id"),
+    ("crane", "quote"): route(cranes.lift_quote, "id"),
+    ("crane", "start"): route(cranes.start_lift, "@actor", "id"),
+    ("crane", "complete"): route(cranes.complete_lift, "@actor", "id"),
+    ("crane", "cancel"): route(cranes.cancel_lift, "@actor", "id"),
+    ("crane", "invoice"): route(cranes.invoice_lift, "@actor", lift_id="id", due_date="due"),
+    ("crane", "overdue"): route(cranes.overdue_lifts),
+    ("crane", "report"): route(cranes.crane_report),
     ("harbour-dues", "rate-set"): route(
         harbourdues.set_rate, "@actor", vessel_class="vessel_class", cents_per_gt_per_day="cents"
     ),

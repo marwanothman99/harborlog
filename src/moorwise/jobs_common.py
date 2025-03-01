@@ -51,6 +51,7 @@ __all__ = [
 _JOB_TABLES = {
     "antifouling_jobs",
     "carpentry_jobs",
+    "crane_lifts",
     "dive_jobs",
     "dues_charges",
     "electronics_jobs",

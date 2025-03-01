@@ -172,6 +172,17 @@ TABLES = (
     "jetski_hires",
     "parasail_slots",
     "parasail_bookings",
+    "bait_items",
+    "bait_batches",
+    "bait_sales",
+    "bait_sale_lines",
+    "ramp_lanes",
+    "ramp_slots",
+    "ramp_permits",
+    "picnic_areas",
+    "picnic_bookings",
+    "cranes",
+    "crane_lifts",
 )
 
 # Columns added after exports already existed. A missing one imports as

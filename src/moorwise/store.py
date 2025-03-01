@@ -327,6 +327,7 @@ _UNIQUE_TABLES = {
     "seasonal_rates",
     "stack_slots",
     "venues",
+    "picnic_areas",
     "winter_spaces",
     "yard_spaces",
     "access_keys",
@@ -353,6 +354,8 @@ _STATUS_TABLES = {
     "stack_bookings",
     "stack_slots",
     "venues",
+    "picnic_areas",
+    "picnic_bookings",
     "winter_bookings",
     "winter_spaces",
     "yard_spaces",
@@ -384,6 +387,7 @@ _STATUS_TABLES = {
 }
 _INVOICED_TABLES = {
     "event_bookings",
+    "picnic_bookings",
     "fuel_sales",
     "haul_outs",
     "pedestal_assignments",

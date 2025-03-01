@@ -4371,6 +4371,159 @@ Argument \fIid\fR.
 \fBmoorwise shop report\fR
 sales report.
 .TP
+\fBmoorwise ice-bait item-add\fR
+add an ice or bait item.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--unit\fR \fIUNIT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: ice, bait. Required.
+.RE
+.RS
+.TP
+\fB--price-cents\fR \fIPRICE_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--reorder-level\fR \fIREORDER_LEVEL\fR
+.RE
+.TP
+\fBmoorwise ice-bait items\fR
+list ice and bait items.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise ice-bait item-status\fR
+set item status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of active, discontinued.
+.TP
+\fBmoorwise ice-bait price\fR
+set item price.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--price-cents\fR \fIPRICE_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise ice-bait receive\fR
+receive a batch.
+.RS
+.TP
+\fB--item-id\fR \fIITEM_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--quantity\fR \fIQUANTITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--batch-code\fR \fIBATCH_CODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--received\fR \fIRECEIVED\fR
+Required.
+.RE
+.RS
+.TP
+\fB--expires\fR \fIEXPIRES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--cost-cents\fR \fICOST_CENTS\fR
+.RE
+.TP
+\fBmoorwise ice-bait batches\fR
+list batches.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise ice-bait expire\fR
+expire stale batches.
+.RS
+.TP
+\fB--as-of\fR \fIAS_OF\fR
+.RE
+.TP
+\fBmoorwise ice-bait discard\fR
+discard a batch.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--reason\fR \fIREASON\fR
+.RE
+.TP
+\fBmoorwise ice-bait sell\fR
+sell ice and bait.
+.RS
+.TP
+\fB--customer-id\fR \fICUSTOMER_ID\fR
+.RE
+.RS
+.TP
+\fB--sold-on\fR \fISOLD_ON\fR
+.RE
+.RS
+.TP
+\fB--line\fR \fILINE\fR
+item_id:quantity Required.
+.RE
+.TP
+\fBmoorwise ice-bait sales\fR
+list ice and bait sales.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise ice-bait show\fR
+show one ice and bait sale.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-bait refund\fR
+refund an ice and bait sale.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-bait invoice\fR
+invoice an ice and bait sale.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise ice-bait report\fR
+ice and bait report.
+.TP
 \fBmoorwise laundry machine-add\fR
 add a machine.
 .RS
@@ -6198,6 +6351,131 @@ Required.
 \fBmoorwise upholstery report\fR
 report.
 .TP
+\fBmoorwise crane add\fR
+add a crane.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--capacity-tonnes\fR \fICAPACITY_TONNES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--base-fee-cents\fR \fIBASE_FEE_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--per-tonne-cents\fR \fIPER_TONNE_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise crane list\fR
+list cranes.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise crane show\fR
+show one crane.
+Argument \fIid\fR.
+.TP
+\fBmoorwise crane status\fR
+set crane status.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+One of: available, maintenance, retired. Required.
+.RE
+.TP
+\fBmoorwise crane book\fR
+book a lift.
+.RS
+.TP
+\fB--crane\fR \fICRANE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--vessel\fR \fIVESSEL\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--weight-kg\fR \fIWEIGHT_KG\fR
+Required.
+.RE
+.RS
+.TP
+\fB--at\fR \fIAT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--duration-minutes\fR \fIDURATION_MINUTES\fR
+Required.
+.RE
+.TP
+\fBmoorwise crane lifts\fR
+list lifts.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise crane show-lift\fR
+show one lift.
+Argument \fIid\fR.
+.TP
+\fBmoorwise crane quote\fR
+lift quote.
+Argument \fIid\fR.
+.TP
+\fBmoorwise crane start\fR
+start lift.
+Argument \fIid\fR.
+.TP
+\fBmoorwise crane complete\fR
+complete lift.
+Argument \fIid\fR.
+.TP
+\fBmoorwise crane cancel\fR
+cancel lift.
+Argument \fIid\fR.
+.TP
+\fBmoorwise crane invoice\fR
+invoice.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise crane overdue\fR
+overdue lifts.
+.TP
+\fBmoorwise crane report\fR
+crane report.
+.TP
 \fBmoorwise shuttle schedule-run\fR
 schedule.
 .RS
@@ -6991,6 +7269,253 @@ Argument \fIid\fR.
 .TP
 \fBmoorwise parasail report\fR
 parasailing report.
+.TP
+\fBmoorwise picnic add-area\fR
+add a picnic area.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--grills\fR \fIGRILLS\fR
+.RE
+.TP
+\fBmoorwise picnic areas\fR
+list picnic areas.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise picnic show-area\fR
+show one picnic area.
+Argument \fIid\fR.
+.TP
+\fBmoorwise picnic area-status\fR
+set picnic area status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise picnic book\fR
+book a picnic area.
+.RS
+.TP
+\fB--area\fR \fIAREA\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--guests\fR \fIGUESTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.TP
+\fBmoorwise picnic list\fR
+list picnic bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise picnic show\fR
+show one picnic booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise picnic cancel\fR
+cancel a picnic booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise picnic complete\fR
+complete a picnic booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise picnic return-deposit\fR
+return a picnic deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise picnic forfeit-deposit\fR
+forfeit a picnic deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise picnic invoice\fR
+invoice a picnic booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise picnic report\fR
+picnic report.
+.TP
+\fBmoorwise ramp add\fR
+add a ramp lane.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-length-cm\fR \fIMAX_LENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--fee-cents\fR \fIFEE_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise ramp list\fR
+list ramp lanes.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise ramp show\fR
+show one ramp lane.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ramp status\fR
+set ramp lane status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise ramp schedule\fR
+schedule a launch slot.
+.RS
+.TP
+\fB--lane\fR \fILANE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.TP
+\fBmoorwise ramp slots\fR
+list launch slots.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise ramp book\fR
+book a launch permit.
+.RS
+.TP
+\fB--slot\fR \fISLOT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--boat-length-cm\fR \fIBOAT_LENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--plate\fR \fIPLATE\fR
+Required.
+.RE
+.TP
+\fBmoorwise ramp permits\fR
+list launch permits.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise ramp check-in\fR
+check in a permit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ramp launch\fR
+record a launch.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ramp cancel\fR
+cancel a booked permit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ramp cancel-slot\fR
+cancel a launch slot.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ramp invoice\fR
+invoice a launched permit.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise ramp report\fR
+boat ramp report.
 .TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.
