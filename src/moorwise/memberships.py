@@ -352,6 +352,19 @@ def use_guest_pass(
     return get_membership(conn, membership_id)
 
 
+def has_active_membership(conn: sqlite3.Connection, customer_id: int, on_day: date) -> bool:
+    """Whether an active membership covers ``on_day`` (half-open term)."""
+    if not isinstance(on_day, date):
+        raise ValidationError("invalid_date", "on_day must be a date")
+    row = store.fetch_first(
+        conn,
+        "SELECT id FROM memberships WHERE customer_id = ? "
+        "AND status = 'active' AND starts_on <= ? AND ends_on > ? LIMIT 1",
+        (customer_id, on_day.isoformat(), on_day.isoformat()),
+    )
+    return row is not None
+
+
 def member_discount(
     conn: sqlite3.Connection, customer_id: int, amount_cents: int, today: date
 ) -> int:

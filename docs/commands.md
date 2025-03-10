@@ -222,6 +222,12 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 
 - `dredging project-add|list|show|start|log|logs|complete|cancel|report`
 - `water record|list|show|monthly|alerts`
+- `buoy add|list|show|status|inspect|inspections|defect|defects|resolve|schedule-work|work-jobs|start-work|complete-work|cancel-work|overdue|report`
+
+  Navigation buoys: inspections fix the next due date from each
+  buoy's interval and can raise a defect; completing repair work
+  linked to a defect resolves it; a buoy with open defects or
+  pending work cannot be removed.
 - `cart add|list|show|checkout|checkouts|return|lost|overdue|report`
 - `ferry route-add|routes|schedule-trip|trips|show|book|tickets|board|depart|complete|cancel|report`
 
@@ -265,3 +271,6 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `parasail schedule|list|show|book|bookings|board|depart|report`
 - `ramp add|list|show|status|schedule|slots|book|permits|check-in|launch|cancel|cancel-slot|invoice|report`
 - `picnic add-area|areas|show-area|area-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report`
+- `gym add-room|rooms|show-room|room-status|add-equipment|equipment|show-equipment|equipment-status|book|list|show|cancel|complete|invoice|report` — shared-capacity fitness rooms; `--members-only` rooms require an active membership covering the booking date, and `book --equipment CODE:QUANTITY` (repeatable) reserves equipment units for the window.
+- `clubhouse add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|add-catering-item|catering-items|show-catering-item|catering-status|reprice-catering|add-catering|remove-catering|catering-lines|invoice|report`
+- `courtesy add|list|show|status|refuel|book|bookings|show-booking|check-out|return|cancel|invoice|overdue|report`

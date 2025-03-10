@@ -5007,6 +5007,222 @@ Required.
 \fBmoorwise water alerts\fR
 noncompliant alerts.
 .TP
+\fBmoorwise buoy add\fR
+add a buoy.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: channel, port, starboard, cardinal, special, wreck. Required.
+.RE
+.RS
+.TP
+\fB--latitude-e6\fR \fILATITUDE_E6\fR
+Required.
+.RE
+.RS
+.TP
+\fB--longitude-e6\fR \fILONGITUDE_E6\fR
+Required.
+.RE
+.RS
+.TP
+\fB--light\fR \fILIGHT\fR
+.RE
+.RS
+.TP
+\fB--installed\fR \fIINSTALLED\fR
+.RE
+.RS
+.TP
+\fB--interval-days\fR \fIINTERVAL_DAYS\fR
+.RE
+.TP
+\fBmoorwise buoy list\fR
+list buoys.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise buoy show\fR
+show one buoy.
+Argument \fIid\fR.
+.TP
+\fBmoorwise buoy status\fR
+set buoy status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of active, maintenance, removed.
+.TP
+\fBmoorwise buoy inspect\fR
+record an inspection.
+.RS
+.TP
+\fB--buoy\fR \fIBUOY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--date\fR \fIDATE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--inspector\fR \fIINSPECTOR\fR
+Required.
+.RE
+.RS
+.TP
+\fB--condition\fR \fICONDITION\fR
+One of: good, fair, poor, critical. Required.
+.RE
+.RS
+.TP
+\fB--light-out\fR
+.RE
+.RS
+.TP
+\fB--off-position\fR
+.RE
+.RS
+.TP
+\fB--notes\fR \fINOTES\fR
+.RE
+.RS
+.TP
+\fB--defect\fR \fIDEFECT\fR
+.RE
+.RS
+.TP
+\fB--defect-severity\fR \fIDEFECT_SEVERITY\fR
+One of: low, medium, high, critical.
+.RE
+.TP
+\fBmoorwise buoy inspections\fR
+list inspections.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise buoy defect\fR
+report a defect.
+.RS
+.TP
+\fB--buoy\fR \fIBUOY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--date\fR \fIDATE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--description\fR \fIDESCRIPTION\fR
+Required.
+.RE
+.RS
+.TP
+\fB--severity\fR \fISEVERITY\fR
+One of: low, medium, high, critical. Required.
+.RE
+.TP
+\fBmoorwise buoy defects\fR
+list defects.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise buoy resolve\fR
+resolve a defect.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--date\fR \fIDATE\fR
+.RE
+.RS
+.TP
+\fB--resolution\fR \fIRESOLUTION\fR
+.RE
+.TP
+\fBmoorwise buoy schedule-work\fR
+schedule servicing work.
+.RS
+.TP
+\fB--buoy\fR \fIBUOY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: inspection, repair, replacement, cleaning, battery. Required.
+.RE
+.RS
+.TP
+\fB--date\fR \fIDATE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--defect\fR \fIDEFECT\fR
+.RE
+.RS
+.TP
+\fB--estimated-cents\fR \fIESTIMATED_CENTS\fR
+.RE
+.RS
+.TP
+\fB--notes\fR \fINOTES\fR
+.RE
+.TP
+\fBmoorwise buoy work-jobs\fR
+list work jobs.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise buoy start-work\fR
+start work.
+Argument \fIid\fR.
+.TP
+\fBmoorwise buoy complete-work\fR
+complete work.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--date\fR \fIDATE\fR
+.RE
+.RS
+.TP
+\fB--actual-cents\fR \fIACTUAL_CENTS\fR
+.RE
+.TP
+\fBmoorwise buoy cancel-work\fR
+cancel work.
+Argument \fIid\fR.
+.TP
+\fBmoorwise buoy overdue\fR
+overdue inspections and work.
+.TP
+\fBmoorwise buoy report\fR
+buoy report.
+.TP
 \fBmoorwise cart add\fR
 add a cart.
 .RS
@@ -7516,6 +7732,517 @@ Required.
 .TP
 \fBmoorwise ramp report\fR
 boat ramp report.
+.TP
+\fBmoorwise gym add-room\fR
+add a gym room.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--members-only\fR
+.RE
+.TP
+\fBmoorwise gym rooms\fR
+list gym rooms.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise gym show-room\fR
+show one gym room.
+Argument \fIid\fR.
+.TP
+\fBmoorwise gym room-status\fR
+set gym room status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise gym add-equipment\fR
+add gym equipment.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--quantity\fR \fIQUANTITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+Required.
+.RE
+.TP
+\fBmoorwise gym equipment\fR
+list gym equipment.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+.RE
+.TP
+\fBmoorwise gym show-equipment\fR
+show one gym equipment item.
+Argument \fIid\fR.
+.TP
+\fBmoorwise gym equipment-status\fR
+set gym equipment status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, retired.
+.TP
+\fBmoorwise gym book\fR
+book a gym room.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--people\fR \fIPEOPLE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--equipment\fR \fICODE:QUANTITY\fR
+reserve equipment units, repeatable
+.RE
+.TP
+\fBmoorwise gym list\fR
+list gym bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise gym show\fR
+show one gym booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise gym cancel\fR
+cancel a gym booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise gym complete\fR
+complete a gym booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise gym invoice\fR
+invoice a gym booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise gym report\fR
+gym report.
+.TP
+\fBmoorwise courtesy add\fR
+add a courtesy car.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--plate\fR \fIPLATE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--seats\fR \fISEATS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--fuel-percent\fR \fIFUEL_PERCENT\fR
+.RE
+.RS
+.TP
+\fB--odometer-km\fR \fIODOMETER_KM\fR
+.RE
+.TP
+\fBmoorwise courtesy list\fR
+list courtesy cars.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise courtesy show\fR
+show one courtesy car.
+Argument \fIid\fR.
+.TP
+\fBmoorwise courtesy status\fR
+set courtesy car status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, retired.
+.TP
+\fBmoorwise courtesy refuel\fR
+record refuelling.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--fuel-percent\fR \fIFUEL_PERCENT\fR
+Required.
+.RE
+.TP
+\fBmoorwise courtesy book\fR
+book a courtesy car.
+.RS
+.TP
+\fB--car\fR \fICAR\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--licence\fR \fILICENCE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--licence-expires\fR \fILICENCE_EXPIRES\fR
+Required.
+.RE
+.TP
+\fBmoorwise courtesy bookings\fR
+list courtesy car bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise courtesy show-booking\fR
+show one courtesy car booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise courtesy check-out\fR
+check out a courtesy car.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--at\fR \fIAT\fR
+.RE
+.TP
+\fBmoorwise courtesy return\fR
+return a courtesy car.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--fuel-in-percent\fR \fIFUEL_IN_PERCENT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--odometer-km\fR \fIODOMETER_KM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--at\fR \fIAT\fR
+.RE
+.TP
+\fBmoorwise courtesy cancel\fR
+cancel a courtesy car booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise courtesy invoice\fR
+invoice a courtesy car booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise courtesy overdue\fR
+overdue courtesy car bookings.
+.TP
+\fBmoorwise courtesy report\fR
+courtesy car report.
+.TP
+\fBmoorwise clubhouse add-room\fR
+add a clubhouse room.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse rooms\fR
+list clubhouse rooms.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise clubhouse show-room\fR
+show one clubhouse room.
+Argument \fIid\fR.
+.TP
+\fBmoorwise clubhouse room-status\fR
+set clubhouse room status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise clubhouse book\fR
+book a clubhouse room.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--guests\fR \fIGUESTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse list\fR
+list clubhouse bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise clubhouse show\fR
+show one clubhouse booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise clubhouse cancel\fR
+cancel a clubhouse booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise clubhouse complete\fR
+complete a clubhouse booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise clubhouse return-deposit\fR
+return a clubhouse deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise clubhouse forfeit-deposit\fR
+forfeit a clubhouse deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise clubhouse add-catering-item\fR
+add a catering item.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--unit\fR \fIUNIT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--unit-cents\fR \fIUNIT_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse catering-items\fR
+list catering items.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise clubhouse show-catering-item\fR
+show one catering item.
+Argument \fIid\fR.
+.TP
+\fBmoorwise clubhouse catering-status\fR
+set catering item status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of active, discontinued.
+.TP
+\fBmoorwise clubhouse reprice-catering\fR
+reprice a catering item.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--unit-cents\fR \fIUNIT_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse add-catering\fR
+add catering to a booking.
+.RS
+.TP
+\fB--booking\fR \fIBOOKING\fR
+Required.
+.RE
+.RS
+.TP
+\fB--item\fR \fIITEM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--quantity\fR \fIQUANTITY\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse remove-catering\fR
+remove catering from a booking.
+.RS
+.TP
+\fB--booking\fR \fIBOOKING\fR
+Required.
+.RE
+.RS
+.TP
+\fB--item\fR \fIITEM\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse catering-lines\fR
+list booking catering lines.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--booking\fR \fIBOOKING\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse invoice\fR
+invoice a clubhouse booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise clubhouse report\fR
+clubhouse report.
 .TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.

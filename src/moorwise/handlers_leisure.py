@@ -1,4 +1,4 @@
-"""CLI handlers: tours, boat show, jet ski, parasailing and picnic areas."""
+"""CLI handlers: tours, boat show, jet ski, parasailing, picnic and gym."""
 
 from __future__ import annotations
 
@@ -7,6 +7,11 @@ import sqlite3
 
 from moorwise import (
     boatshow,
+    catering,
+    clubhouse,
+    courtesy,
+    courtesy_reports,
+    gym,
     jetski,
     parasailing,
     picnic,
@@ -16,7 +21,9 @@ from moorwise import (
 from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
-COMMANDS = frozenset({"tour", "boat-show", "jetski", "parasail", "picnic", "ramp"})
+COMMANDS = frozenset(
+    {"courtesy", "tour", "boat-show", "jetski", "parasail", "picnic", "ramp", "gym", "clubhouse"}
+)
 
 
 _ROUTES = {
@@ -165,6 +172,139 @@ _ROUTES = {
     ("ramp", "cancel-slot"): route(ramp.cancel_slot, "@actor", "id"),
     ("ramp", "invoice"): route(ramp.invoice_permit, "@actor", permit_id="id", due_date="due"),
     ("ramp", "report"): route(ramp.ramp_report),
+    ("gym", "add-room"): route(
+        gym.create_room,
+        "@actor",
+        code="code",
+        name="name",
+        capacity="capacity",
+        hourly_cents="hourly_cents",
+        members_only="members_only",
+    ),
+    ("gym", "rooms"): route(gym.list_rooms, limit="limit"),
+    ("gym", "show-room"): route(gym.get_room, "id"),
+    ("gym", "room-status"): route(gym.set_room_status, "@actor", "id", "status"),
+    ("gym", "add-equipment"): route(
+        gym.add_equipment,
+        "@actor",
+        room_id="room",
+        code="code",
+        name="name",
+        kind="kind",
+        quantity="quantity",
+    ),
+    ("gym", "equipment"): route(gym.list_equipment, room_id="room", limit="limit"),
+    ("gym", "show-equipment"): route(gym.get_equipment, "id"),
+    ("gym", "equipment-status"): route(gym.set_equipment_status, "@actor", "id", "status"),
+    ("gym", "book"): route(
+        gym.book_room,
+        "@actor",
+        room_id="room",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        people="people",
+        equipment="equipment",
+    ),
+    ("gym", "list"): route(gym.list_bookings, limit="limit"),
+    ("gym", "show"): route(gym.get_booking, "id"),
+    ("gym", "invoice"): route(gym.invoice_booking, "@actor", booking_id="id", due_date="due"),
+    ("gym", "report"): route(gym.gym_report),
+    ("courtesy", "add"): route(
+        courtesy.create_car,
+        "@actor",
+        code="code",
+        plate="plate",
+        seats="seats",
+        hourly_cents="hourly_cents",
+        fuel_percent="fuel_percent",
+        odometer_km="odometer_km",
+    ),
+    ("courtesy", "list"): route(courtesy.list_cars, limit="limit"),
+    ("courtesy", "show"): route(courtesy.get_car, "id"),
+    ("courtesy", "status"): route(courtesy.set_car_status, "@actor", "id", "status"),
+    ("courtesy", "refuel"): route(courtesy.refuel_car, "@actor", "id", "fuel_percent"),
+    ("courtesy", "book"): route(
+        courtesy.book_car,
+        "@actor",
+        car_id="car",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        licence="licence",
+        licence_expires_on="licence_expires",
+    ),
+    ("courtesy", "bookings"): route(courtesy.list_bookings, limit="limit"),
+    ("courtesy", "show-booking"): route(courtesy.get_booking, "id"),
+    ("courtesy", "check-out"): route(courtesy.check_out, "@actor", "id", at="at"),
+    ("courtesy", "return"): route(
+        courtesy.return_car,
+        "@actor",
+        "id",
+        fuel_in_percent="fuel_in_percent",
+        odometer_km="odometer_km",
+        at="at",
+    ),
+    ("courtesy", "cancel"): route(courtesy.cancel_booking, "@actor", "id"),
+    ("courtesy", "invoice"): route(
+        courtesy.invoice_booking, "@actor", booking_id="id", due_date="due"
+    ),
+    ("courtesy", "overdue"): route(courtesy_reports.overdue_bookings),
+    ("courtesy", "report"): route(courtesy_reports.courtesy_report),
+    ("clubhouse", "add-room"): route(
+        clubhouse.create_room,
+        "@actor",
+        code="code",
+        name="name",
+        capacity="capacity",
+        hourly_cents="hourly_cents",
+        deposit_cents="deposit_cents",
+    ),
+    ("clubhouse", "rooms"): route(clubhouse.list_rooms, limit="limit"),
+    ("clubhouse", "show-room"): route(clubhouse.get_room, "id"),
+    ("clubhouse", "room-status"): route(clubhouse.set_room_status, "@actor", "id", "status"),
+    ("clubhouse", "book"): route(
+        clubhouse.book_room,
+        "@actor",
+        room_id="room",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        guests="guests",
+    ),
+    ("clubhouse", "list"): route(clubhouse.list_bookings, limit="limit"),
+    ("clubhouse", "show"): route(clubhouse.get_booking, "id"),
+    ("clubhouse", "add-catering-item"): route(
+        catering.create_catering_item,
+        "@actor",
+        code="code",
+        name="name",
+        unit="unit",
+        unit_cents="unit_cents",
+    ),
+    ("clubhouse", "catering-items"): route(catering.list_catering_items, limit="limit"),
+    ("clubhouse", "show-catering-item"): route(catering.get_catering_item, "id"),
+    ("clubhouse", "catering-status"): route(catering.set_catering_status, "@actor", "id", "status"),
+    ("clubhouse", "reprice-catering"): route(
+        catering.reprice_catering_item, "@actor", "id", "unit_cents"
+    ),
+    ("clubhouse", "add-catering"): route(
+        catering.add_catering,
+        "@actor",
+        booking_id="booking",
+        item_id="item",
+        quantity="quantity",
+    ),
+    ("clubhouse", "remove-catering"): route(
+        catering.remove_catering, "@actor", booking_id="booking", item_id="item"
+    ),
+    ("clubhouse", "catering-lines"): route(
+        clubhouse.list_catering_lines, booking_id="booking", limit="limit"
+    ),
+    ("clubhouse", "invoice"): route(
+        clubhouse.invoice_booking, "@actor", booking_id="id", due_date="due"
+    ),
+    ("clubhouse", "report"): route(clubhouse.clubhouse_report),
 }
 
 
@@ -177,8 +317,17 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
     if command == "picnic" and action in {"cancel", "complete"}:
         target = "completed" if action == "complete" else "cancelled"
         return picnic.transition_booking(conn, actor, args.id, target)
+    if command == "gym" and action in {"cancel", "complete"}:
+        target = "completed" if action == "complete" else "cancelled"
+        return gym.transition_booking(conn, actor, args.id, target)
     if command == "picnic" and action in {"return-deposit", "forfeit-deposit"}:
         outcome = "returned" if action == "return-deposit" else "forfeited"
         return picnic.settle_deposit(conn, actor, args.id, outcome)
+    if command == "clubhouse" and action in {"cancel", "complete"}:
+        target = "completed" if action == "complete" else "cancelled"
+        return clubhouse.transition_booking(conn, actor, args.id, target)
+    if command == "clubhouse" and action in {"return-deposit", "forfeit-deposit"}:
+        outcome = "returned" if action == "return-deposit" else "forfeited"
+        return clubhouse.settle_deposit(conn, actor, args.id, outcome)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")
