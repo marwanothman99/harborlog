@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-22
+
+### Added
+
+- Gym bookings, courtesy cars, navigation buoy servicing and
+  clubhouse hire with catering.
+
 ## [0.36.1] - 2026-12-22
 
 ### Changed
