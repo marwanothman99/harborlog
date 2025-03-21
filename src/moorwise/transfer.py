@@ -183,6 +183,18 @@ TABLES = (
     "picnic_bookings",
     "cranes",
     "crane_lifts",
+    "buoys",
+    "buoy_inspections",
+    "buoy_defects",
+    "buoy_work",
+    "gym_rooms",
+    "gym_equipment",
+    "gym_bookings",
+    "gym_booking_equipment",
+    "clubhouse_rooms",
+    "clubhouse_bookings",
+    "catering_items",
+    "clubhouse_catering_lines",
 )
 
 # Columns added after exports already existed. A missing one imports as

@@ -184,6 +184,8 @@ docstring stating its invariants; that docstring is the contract.
 - `weather.py` — Harbour weather log: observations, daily summaries, and gale days.
 - `dredging.py` — Dredging projects: planned volumes, daily logs, and budget variance.
 - `waterquality.py` — Harbour water quality samples and compliance reporting.
+- `buoys.py` — Navigation buoys: inspections and defects.
+- `buoy_work.py` — Buoy servicing work, overdue checks, and reports.
 - `storm.py` — Storm preparation: forecast events and per-vessel readiness actions.
 - `incidents.py` — Security and safety incidents around the marina.
 - `patrols.py` — Dock patrols: routes, checkpoint checks, and completion reporting.
@@ -228,6 +230,9 @@ docstring stating its invariants; that docstring is the contract.
 - `parasailing.py` — Parasailing: timed flight slots and passenger seat bookings.
 - `ramp.py` — Boat ramp launch permits: lanes, timed slots and vehicle permits.
 - `picnic.py` — Barbecue and picnic areas: capacity-checked bookings with held deposits.
+- `gym.py` — Gym and fitness rooms: shared-capacity bookings, equipment reservations, members-only gate.
+- `clubhouse.py` — Clubhouse room hire: capacity-checked bookings with held deposits.
+- `catering.py` — Catering catalog and add-on lines for clubhouse bookings.
 - `fishing.py` — Fishing permits and catch logs for the marina's fishing water.
 - `boatshow.py` — Boat shows and exhibitor stands.
 
@@ -256,3 +261,4 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_6.py` — Append-only migrations 80-87.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
+- `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

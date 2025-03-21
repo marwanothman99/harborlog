@@ -61,6 +61,8 @@ _COUNT_TABLES = {
     "charter_bookings",
     "event_bookings",
     "picnic_bookings",
+    "gym_bookings",
+    "clubhouse_bookings",
 }
 _PRICE_COLUMNS = {
     ("ferry_routes", "fare_cents"): "ferry_route",
@@ -72,6 +74,8 @@ _WINDOW_TABLES = {
     ("charter_bookings", "boat_id"),
     ("event_bookings", "venue_id"),
     ("picnic_bookings", "area_id"),
+    ("gym_bookings", "room_id"),
+    ("clubhouse_bookings", "room_id"),
 }
 
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
@@ -481,7 +485,13 @@ def monthly_revenue(
     conn: sqlite3.Connection, table: str, *, coalesce: bool
 ) -> list[dict[str, object]]:
     """Invoiced revenue by booking month for a window-booking table."""
-    if table not in {"charter_bookings", "event_bookings", "picnic_bookings"}:
+    if table not in {
+        "charter_bookings",
+        "event_bookings",
+        "picnic_bookings",
+        "gym_bookings",
+        "clubhouse_bookings",
+    }:
         raise ValidationError("unknown_table", f"no monthly revenue for {table}")
     total = (
         "COALESCE(SUM(l.quantity * l.unit_cents), 0)"
