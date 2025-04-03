@@ -1,0 +1,165 @@
+"""Direct tests for the shared CLI parser and handler-route helpers.
+
+These helpers are exercised indirectly by every leaf command, but their
+own contracts (defaults, argument shapes, route argument mapping) are
+worth pinning directly so a helper change fails here first.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sqlite3
+from dataclasses import FrozenInstanceError
+from datetime import date
+
+import pytest
+
+from moorwise import cli_common, handlers_common
+
+
+def _parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:  # type: ignore[type-arg]
+    parser = argparse.ArgumentParser()
+    return parser, parser.add_subparsers(dest="command", required=True)
+
+
+def test_subcommand_sets_command_and_blank_action() -> None:
+    parser, subs = _parser()
+    leaf = cli_common.subcommand(subs, "thing", "a thing")
+    cli_common.actions(leaf).add_parser("go")
+    args = parser.parse_args(["thing", "go"])
+    assert args.command == "thing"
+    assert args.action == "go"
+
+    parser, subs = _parser()
+    cli_common.subcommand(subs, "bare", "no actions")
+    args = parser.parse_args(["bare"])
+    assert (args.command, args.action) == ("bare", "")
+
+
+def test_list_action_defaults_limit_and_accepts_override() -> None:
+    parser, subs = _parser()
+    cli_common.list_action(subs, "list", "list things")
+    assert parser.parse_args(["list"]).limit == 500
+    assert parser.parse_args(["list", "--limit", "7"]).limit == 7
+
+
+def test_id_leaf_and_id_argument_parse_integer_id() -> None:
+    parser, subs = _parser()
+    cli_common.id_leaf(subs, "show", "show one")
+    assert parser.parse_args(["show", "42"]).id == 42
+
+    leaf = argparse.ArgumentParser()
+    cli_common.id_argument(leaf)
+    assert leaf.parse_args(["3"]).id == 3
+    with pytest.raises(SystemExit):
+        leaf.parse_args(["not-an-int"])
+
+
+def test_required_and_required_int_are_mandatory() -> None:
+    leaf = argparse.ArgumentParser()
+    cli_common.required(leaf, "--name", "--code")
+    cli_common.required_int(leaf, "--count")
+    args = leaf.parse_args(["--name", "Ada", "--code", "A1", "--count", "2"])
+    assert (args.name, args.code, args.count) == ("Ada", "A1", 2)
+    with pytest.raises(SystemExit):
+        leaf.parse_args(["--name", "Ada"])
+
+
+def test_optional_defaults_are_empty_text_and_zero_int() -> None:
+    leaf = argparse.ArgumentParser()
+    cli_common.optional(leaf, "--note", "--reference")
+    cli_common.optional_int(leaf, "--offset")
+    cli_common.optional_int(leaf, "--limit", default=25)
+    args = leaf.parse_args([])
+    assert (args.note, args.reference, args.offset, args.limit) == ("", "", 0, 25)
+    args = leaf.parse_args(["--note", "hi", "--offset", "-1"])
+    assert (args.note, args.offset) == ("hi", -1)
+
+
+def test_flag_is_store_true() -> None:
+    leaf = argparse.ArgumentParser()
+    cli_common.flag(leaf, "--verbose", "--force")
+    args = leaf.parse_args([])
+    assert (args.verbose, args.force) == (False, False)
+    args = leaf.parse_args(["--force"])
+    assert (args.verbose, args.force) == (False, True)
+
+
+def test_choice_with_and_without_default() -> None:
+    leaf = argparse.ArgumentParser()
+    cli_common.choice(leaf, "--status", ["open", "closed"])
+    cli_common.choice(leaf, "--format", ("text", "json"), default="text")
+    args = leaf.parse_args([])
+    assert args.status is None
+    assert args.format == "text"
+    args = leaf.parse_args(["--status", "closed", "--format", "json"])
+    assert (args.status, args.format) == ("closed", "json")
+    with pytest.raises(SystemExit):
+        leaf.parse_args(["--status", "pending"])
+
+
+def test_required_choice_and_positional() -> None:
+    leaf = argparse.ArgumentParser()
+    cli_common.positional(leaf, "path")
+    cli_common.required_choice(leaf, "--kind", ["ice", "bait"])
+    args = leaf.parse_args(["data.csv", "--kind", "ice"])
+    assert (args.path, args.kind) == ("data.csv", "ice")
+    with pytest.raises(SystemExit):
+        leaf.parse_args(["data.csv"])
+
+
+def test_actions_requires_an_action() -> None:
+    leaf = argparse.ArgumentParser()
+    cli_common.actions(leaf).add_parser("go")
+    assert leaf.parse_args(["go"]).action == "go"
+    with pytest.raises(SystemExit):
+        leaf.parse_args([])
+
+
+def test_route_records_positional_and_keyword_maps_in_order() -> None:
+    def handler(conn: sqlite3.Connection) -> None:
+        return None
+
+    built = handlers_common.route(handler, "@actor", "id", limit="limit", status="state")
+    assert built.handler is handler
+    assert built.positional == ("@actor", "id")
+    assert built.keywords == (("limit", "limit"), ("status", "state"))
+    with pytest.raises(FrozenInstanceError):
+        built.positional = ()  # type: ignore[misc]
+
+
+def test_dispatch_route_maps_actor_today_and_namespace_values(
+    conn: sqlite3.Connection,
+) -> None:
+    seen: dict[str, object] = {}
+
+    def handler(
+        connection: sqlite3.Connection,
+        actor: str,
+        today: date,
+        item_id: int,
+        *,
+        limit: int,
+    ) -> dict[str, object]:
+        seen.update(actor=actor, today=today, item_id=item_id, limit=limit)
+        assert connection is conn
+        return {"ok": True}
+
+    routes = {
+        ("thing", "show"): handlers_common.route(handler, "@actor", "@today", "id", limit="limit")
+    }
+    args = argparse.Namespace(command="thing", action="show", id=9, limit=3)
+    matched, payload = handlers_common.dispatch_route(routes, conn, "ada", args)
+    assert matched is True
+    assert payload == {"ok": True}
+    assert seen == {"actor": "ada", "today": date.today(), "item_id": 9, "limit": 3}
+
+
+def test_dispatch_route_falls_through_when_no_route_matches(
+    conn: sqlite3.Connection,
+) -> None:
+    routes = {("thing", "show"): handlers_common.route(lambda c: {"ok": True})}
+    for command, action in [("thing", "list"), ("other", "show")]:
+        args = argparse.Namespace(command=command, action=action)
+        assert handlers_common.dispatch_route(routes, conn, "ada", args) == (False, None)
+    assert handlers_common.dispatch_route({}, conn, "ada", args) == (False, None)
