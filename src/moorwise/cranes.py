@@ -25,7 +25,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import jobs_common, store, validate
+from moorwise import jobs_common, store, validate, window_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import StateError, ValidationError
 
@@ -77,10 +77,11 @@ def add_crane(
     jobs_common.require_cents(base_fee_cents, "base_fee_cents")
     jobs_common.require_cents(per_tonne_cents, "per_tonne_cents")
     with store.write_transaction(conn):
-        store.require_no_clash(
+        window_common.require_code_free(
             conn,
-            "SELECT id FROM cranes WHERE code = ?",
-            (clean_code,),
+            "cranes",
+            "code",
+            clean_code,
             "duplicate_crane_code",
             f"crane code {clean_code} already exists",
         )
@@ -116,12 +117,7 @@ def get_crane(conn: sqlite3.Connection, crane_id: int) -> dict[str, object]:
 def list_cranes(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", CRANE_STATUSES))
-    return store.fetch_all(
-        conn,
-        _CRANE_SELECT + " WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?",
-        (status, status, limit),
-    )
+    return window_common.list_by_status(conn, "cranes", CRANE_STATUSES, status=status, limit=limit)
 
 
 def set_crane_status(
@@ -149,8 +145,7 @@ def set_crane_status(
                 "crane_has_live_lifts",
                 f"crane {crane['code']} still has live lift {{clash}}",
             )
-        conn.execute("UPDATE cranes SET status = ? WHERE id = ?", (status, crane_id))
-        store.audit(conn, actor, "status", "crane", crane_id, status)
+        window_common.update_status(conn, actor, "cranes", crane_id, status)
     return get_crane(conn, crane_id)
 
 
@@ -194,23 +189,27 @@ def book_lift(
         # Half-open overlap: a lift ending at 10:00 and the next
         # starting at 10:00 share the hook without clashing. Both
         # probes run inside the write transaction.
-        store.require_no_clash(
+        window_common.require_no_overlap(
             conn,
-            "SELECT id FROM crane_lifts WHERE crane_id = ? "
-            "AND status IN ('scheduled', 'in_progress') "
-            "AND starts_at < ? AND ? < ends_at",
-            (crane_id, end_text, start_text),
-            "crane_slot_taken",
-            f"crane {crane['code']} already has lift {{clash}} in that slot",
+            table="crane_lifts",
+            parent_key="crane_id",
+            parent_id=crane_id,
+            starts_at=start_text,
+            ends_at=end_text,
+            statuses=("scheduled", "in_progress"),
+            code="crane_slot_taken",
+            message=f"crane {crane['code']} already has lift {{clash}} in that slot",
         )
-        store.require_no_clash(
+        window_common.require_no_overlap(
             conn,
-            "SELECT id FROM crane_lifts WHERE vessel_id = ? "
-            "AND status IN ('scheduled', 'in_progress') "
-            "AND starts_at < ? AND ? < ends_at",
-            (vessel_id, end_text, start_text),
-            "vessel_already_booked_lift",
-            f"vessel {vessel_id} already has lift {{clash}} in that slot",
+            table="crane_lifts",
+            parent_key="vessel_id",
+            parent_id=vessel_id,
+            starts_at=start_text,
+            ends_at=end_text,
+            statuses=("scheduled", "in_progress"),
+            code="vessel_already_booked_lift",
+            message=f"vessel {vessel_id} already has lift {{clash}} in that slot",
         )
         lift_id = store.insert_row(
             conn,

@@ -21,7 +21,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime
 
-from moorwise import billing, store, validate
+from moorwise import booking_common, store, validate, window_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer
@@ -59,11 +59,14 @@ def create_lane(
     validate.require_positive(max_length_cm, "max_length_cm")
     validate.require_non_negative(fee_cents, "fee_cents")
     with store.write_transaction(conn):
-        clash = store.fetch_first(conn, "SELECT id FROM ramp_lanes WHERE code = ?", (clean_code,))
-        if clash is not None:
-            raise ConflictError(
-                "duplicate_ramp_lane", f"ramp lane {clash[0]} already uses code {clean_code}"
-            )
+        window_common.require_code_free(
+            conn,
+            "ramp_lanes",
+            "code",
+            clean_code,
+            "duplicate_ramp_lane",
+            f"ramp lane {{clash}} already uses code {clean_code}",
+        )
         lane_id = store.insert_row(
             conn,
             "INSERT INTO ramp_lanes (code, name, max_length_cm, fee_cents, status, created_at) "
@@ -83,11 +86,8 @@ def get_lane(conn: sqlite3.Connection, lane_id: int) -> dict[str, object]:
 def list_lanes(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", LANE_STATUSES))
-    return store.fetch_all(
-        conn,
-        "SELECT * FROM ramp_lanes WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?",
-        (status, status, limit),
+    return window_common.list_by_status(
+        conn, "ramp_lanes", LANE_STATUSES, status=status, limit=limit
     )
 
 
@@ -121,8 +121,7 @@ def set_lane_status(
                     f"ramp lane {lane_id} has {future} future slot(s); "
                     "cancel them before taking it out of service",
                 )
-        conn.execute("UPDATE ramp_lanes SET status = ? WHERE id = ?", (status, lane_id))
-        store.audit(conn, actor, "status", "ramp_lane", lane_id, status)
+        window_common.update_status(conn, actor, "ramp_lanes", lane_id, status)
     return get_lane(conn, lane_id)
 
 
@@ -150,17 +149,17 @@ def schedule_slot(
     with store.write_transaction(conn):
         lane = get_lane(conn, lane_id)
         store.require_state(lane, "available", "ramp_lane_not_available", "ramp lane", lane_id)
-        clash = store.fetch_first(
+        window_common.require_no_overlap(
             conn,
-            "SELECT id FROM ramp_slots WHERE lane_id = ? AND status = 'scheduled' "
-            "AND starts_at < ? AND ? < ends_at",
-            (lane_id, ends, starts),
+            table="ramp_slots",
+            parent_key="lane_id",
+            parent_id=lane_id,
+            starts_at=starts,
+            ends_at=ends,
+            statuses=("scheduled",),
+            code="ramp_slot_overlap",
+            message=f"slot {{clash}} already covers part of {starts} to {ends} on lane {lane_id}",
         )
-        if clash is not None:
-            raise ConflictError(
-                "ramp_slot_overlap",
-                f"slot {clash[0]} already covers part of {starts} to {ends} on lane {lane_id}",
-            )
         slot_id = store.insert_row(
             conn,
             "INSERT INTO ramp_slots (lane_id, starts_at, ends_at, capacity, status, created_at) "
@@ -188,14 +187,12 @@ def _with_places(slot: dict[str, object]) -> dict[str, object]:
     capacity = store.as_int(slot["capacity"])
     booked = store.as_int(slot["permits_booked"])
     slot["places_available"] = capacity - booked
-    slot["occupancy_basis_points"] = booked * 10000 // capacity if capacity else None
+    slot["occupancy_basis_points"] = booking_common.occupancy_basis_points(booked, capacity)
     return slot
 
 
 def get_slot(conn: sqlite3.Connection, slot_id: int) -> dict[str, object]:
-    slot = store.fetch_by_id(
-        conn, _SLOT_SELECT + " WHERE s.id = ?", slot_id, "slot_id", "ramp_slot"
-    )
+    slot = window_common.get_record(conn, _SLOT_SELECT, slot_id, "slot_id", "ramp_slot", alias="s")
     return _with_places(slot)
 
 
@@ -207,11 +204,12 @@ def list_slots(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", SLOT_STATUSES))
-    slots = store.fetch_all(
+    slots = window_common.list_filtered(
         conn,
-        _SLOT_SELECT + " WHERE (? = 0 OR s.lane_id = ?) AND (? = '' OR s.status = ?) "
-        "ORDER BY s.starts_at, s.id LIMIT ?",
-        (lane_id, lane_id, status, status, limit),
+        _SLOT_SELECT,
+        [("s.lane_id", lane_id), ("s.status", status)],
+        "s.starts_at, s.id",
+        limit,
     )
     return [_with_places(slot) for slot in slots]
 
@@ -242,8 +240,9 @@ def cancel_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str,
             store.audit(
                 conn, actor, "cancel", "ramp_permit", store.as_int(permit["id"]), "slot cancelled"
             )
-        conn.execute("UPDATE ramp_slots SET status = 'cancelled' WHERE id = ?", (slot_id,))
-        store.audit(conn, actor, "cancel", "ramp_slot", slot_id, "cancelled")
+        window_common.update_status(
+            conn, actor, "ramp_slots", slot_id, "cancelled", action="cancel"
+        )
     return get_slot(conn, slot_id)
 
 
@@ -333,8 +332,8 @@ _PERMIT_SELECT = (
 
 
 def get_permit(conn: sqlite3.Connection, permit_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, _PERMIT_SELECT + " WHERE p.id = ?", permit_id, "permit_id", "ramp_permit"
+    return window_common.get_record(
+        conn, _PERMIT_SELECT, permit_id, "permit_id", "ramp_permit", alias="p"
     )
 
 
@@ -349,22 +348,17 @@ def list_permits(
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", PERMIT_STATUSES))
     clean_plate = _normalise_plate(plate) if plate else ""
-    return store.fetch_all(
+    return window_common.list_filtered(
         conn,
-        _PERMIT_SELECT + " WHERE (? = 0 OR p.slot_id = ?) "
-        "AND (? = 0 OR p.customer_id = ?) AND (? = '' OR p.plate = ?) "
-        "AND (? = '' OR p.status = ?) ORDER BY s.starts_at, p.id LIMIT ?",
-        (
-            slot_id,
-            slot_id,
-            customer_id,
-            customer_id,
-            clean_plate,
-            clean_plate,
-            status,
-            status,
-            limit,
-        ),
+        _PERMIT_SELECT,
+        [
+            ("p.slot_id", slot_id),
+            ("p.customer_id", customer_id),
+            ("p.plate", clean_plate),
+            ("p.status", status),
+        ],
+        "s.starts_at, p.id",
+        limit,
     )
 
 
@@ -377,14 +371,18 @@ def _transition_permit(
     target: str,
     action: str,
 ) -> dict[str, object]:
-    with store.write_transaction(conn):
-        permit = get_permit(conn, permit_id)
-        store.require_state(
-            permit, allowed, "invalid_ramp_permit_transition", "ramp permit", permit_id, target
-        )
-        conn.execute("UPDATE ramp_permits SET status = ? WHERE id = ?", (target, permit_id))
-        store.audit(conn, actor, action, "ramp_permit", permit_id, target)
-    return get_permit(conn, permit_id)
+    return window_common.transition_record(
+        conn,
+        actor,
+        table="ramp_permits",
+        record_id=permit_id,
+        get=get_permit,
+        allowed=allowed,
+        target=target,
+        action=action,
+        code="invalid_ramp_permit_transition",
+        label="ramp permit",
+    )
 
 
 def check_in_permit(conn: sqlite3.Connection, actor: str, permit_id: int) -> dict[str, object]:
@@ -416,38 +414,33 @@ def invoice_permit(
     conn: sqlite3.Connection, actor: str, *, permit_id: int, due_date: str
 ) -> dict[str, object]:
     """Invoice a launched permit once, at its snapshotted fee."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        permit = get_permit(conn, permit_id)
-        store.require_state(
-            permit, "launched", "ramp_permit_not_launched", "ramp_permit", permit_id
-        )
-        if permit["invoice_id"] is not None:
-            raise StateError(
-                "ramp_permit_already_invoiced",
-                f"ramp_permit {permit_id} was already invoiced as invoice {permit['invoice_id']}",
-            )
-        fee = store.as_int(permit["fee_cents"])
-        if fee == 0:
-            raise StateError("no_launch_fee", f"ramp_permit {permit_id} has a zero fee")
-        invoice = billing.create_invoice(
-            conn,
-            actor,
-            customer_id=store.as_int(permit["customer_id"]),
-            due_date=due_date,
-            lines=[
-                (
-                    f"Boat ramp launch {permit['lane_code']} {permit['starts_at']} "
-                    f"plate {permit['plate']}",
-                    1,
-                    fee,
-                )
-            ],
-        )
-        invoice_id = store.as_int(invoice["id"])
-        conn.execute("UPDATE ramp_permits SET invoice_id = ? WHERE id = ?", (invoice_id, permit_id))
-        store.audit(conn, actor, "invoice", "ramp_permit", permit_id, f"invoice {invoice_id}")
-    return get_permit(conn, permit_id)
+    return window_common.invoice_fixed_charge(
+        conn,
+        actor,
+        table="ramp_permits",
+        entity="ramp_permit",
+        record_id=permit_id,
+        get=get_permit,
+        due_date=due_date,
+        ready_status="launched",
+        not_ready_code="ramp_permit_not_launched",
+        label="ramp_permit",
+        invoice_column="invoice_id",
+        already_invoiced_code="ramp_permit_already_invoiced",
+        already_invoiced_message=(
+            f"ramp_permit {permit_id} was already invoiced as invoice {{invoice_id}}"
+        ),
+        charge_of=lambda permit: store.as_int(permit["fee_cents"]),
+        describe=lambda permit: (
+            f"Boat ramp launch {permit['lane_code']} {permit['starts_at']} "
+            f"plate {permit['plate']}"
+        ),
+        zero_code="no_launch_fee",
+        zero_message=f"ramp_permit {permit_id} has a zero fee",
+        zero_error=StateError,
+        audit_detail=lambda _permit, invoice_id, _charge: f"invoice {invoice_id}",
+        return_record=True,
+    )
 
 
 def ramp_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -460,12 +453,11 @@ def ramp_report(conn: sqlite3.Connection) -> dict[str, object]:
     """
 
     def counts(table: str, statuses: tuple[str, ...]) -> dict[str, int]:
-        rows = store.fetch_all(
+        return store.grouped_counts(
             conn,
-            f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status",  # noqa: S608
+            f"SELECT status, COUNT(*) FROM {table} GROUP BY status",  # noqa: S608
+            statuses,
         )
-        found = {str(row["status"]): store.as_int(row["n"]) for row in rows}
-        return {status: found.get(status, 0) for status in statuses}
 
     capacity_offered = store.fetch_count(
         conn, "SELECT COALESCE(SUM(capacity), 0) FROM ramp_slots WHERE status = 'scheduled'"
@@ -491,8 +483,8 @@ def ramp_report(conn: sqlite3.Connection) -> dict[str, object]:
         "permits_by_status": counts("ramp_permits", PERMIT_STATUSES),
         "capacity_offered": capacity_offered,
         "permits_booked": permits_booked,
-        "occupancy_basis_points": (
-            permits_booked * 10000 // capacity_offered if capacity_offered else None
+        "occupancy_basis_points": booking_common.occupancy_basis_points(
+            permits_booked, capacity_offered
         ),
         "revenue_cents": revenue_cents,
         "invoiced_cents": invoiced_cents,

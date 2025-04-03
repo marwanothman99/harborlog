@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import clubhouse, store, validate
+from moorwise import clubhouse, store, validate, window_common
 from moorwise.errors import StateError, ValidationError
 
 CATERING_STATUSES = clubhouse.CATERING_STATUSES
@@ -50,9 +50,9 @@ def get_catering_item(conn: sqlite3.Connection, item_id: int) -> dict[str, objec
 def list_catering_items(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", CATERING_STATUSES))
-    query = "SELECT * FROM catering_items WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?"
-    return store.fetch_all(conn, query, (status, status, limit))
+    return window_common.list_by_status(
+        conn, "catering_items", CATERING_STATUSES, status=status, limit=limit
+    )
 
 
 def set_catering_status(

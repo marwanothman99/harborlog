@@ -24,6 +24,7 @@ from datetime import date, datetime
 from moorwise import billing, store, validate
 from moorwise.errors import ConflictError, EnvironmentProblem, StateError, ValidationError
 from moorwise.registry import get_customer, get_vessel
+from moorwise.window_common import get_record, list_filtered
 
 __all__ = [
     "aggregate",
@@ -158,47 +159,6 @@ def require_customer_and_optional_vessel(
                 "vessel_not_owned_by_customer",
                 f"vessel {vessel_id} does not belong to customer {customer_id}",
             )
-
-
-def get_record(
-    conn: sqlite3.Connection,
-    select: str,
-    record_id: int,
-    field: str,
-    entity: str,
-    *,
-    alias: str = "j",
-) -> Record:
-    """Fetch one job row by id through the module's joined select."""
-    return store.fetch_by_id(conn, select + f" WHERE {alias}.id = ?", record_id, field, entity)
-
-
-def list_filtered(
-    conn: sqlite3.Connection,
-    select: str,
-    filters: Sequence[tuple[str, int | str]],
-    order_by: str,
-    limit: int | None,
-) -> list[Record]:
-    """List job rows with the sentinel-filter shape every module uses.
-
-    Each filter is ``(column, value)``; a zero id or empty string
-    means "no filter", matching the CLI's optional flags. Columns
-    come from the calling module's own literals, never from input.
-    """
-    if limit is not None:
-        store.require_list_options(limit)
-    clauses = []
-    params: list[object] = []
-    for column, value in filters:
-        sentinel = 0 if isinstance(value, int) else ""
-        clauses.append(f"(? = {sentinel!r} OR {column} = ?)")
-        params.extend((value, value))
-    where = " AND ".join(clauses)
-    query = f"{select} WHERE {where} ORDER BY {order_by}"
-    if limit is None:
-        return store.fetch_all(conn, query, tuple(params))
-    return store.fetch_all(conn, query + " LIMIT ?", (*params, limit))
 
 
 def update_status(

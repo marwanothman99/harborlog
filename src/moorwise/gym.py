@@ -15,16 +15,36 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from moorwise import booking_common, memberships, store, validate
-from moorwise.billing import create_invoice
-from moorwise.crew import parse_datetime
+from moorwise import booking_common, memberships, store, validate, venue_common, window_common
 from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import get_customer
 
-ROOM_STATUSES = ("available", "maintenance", "closed")
+ROOM_STATUSES = venue_common.VENUE_STATUSES
 EQUIPMENT_STATUSES = ("available", "maintenance", "retired")
-BOOKING_STATUSES = ("booked", "cancelled", "completed")
+BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 MAX_BOOKING = timedelta(hours=4)
+
+_SPEC = venue_common.VenueSpec(
+    venue_table="gym_rooms",
+    booking_table="gym_bookings",
+    parent_key="room_id",
+    venue_entity="gym_room",
+    booking_entity="gym_booking",
+    id_field="room_id",
+    code_alias="room_code",
+    label="gym room",
+    booking_label="gym booking",
+    duplicate_code="duplicate_gym_room_code",
+    not_available_code="gym_room_not_available",
+    occupied_code="gym_room_full",
+    has_future_code="gym_room_has_future_bookings",
+    invalid_transition_code="invalid_gym_transition",
+    interval_code="invalid_gym_interval",
+    too_long_code="gym_booking_too_long",
+    max_booking=MAX_BOOKING,
+    invoice_label="Gym room",
+    not_completed_code="gym_booking_not_completed",
+    already_invoiced_code="gym_booking_already_invoiced",
+)
 
 
 def create_room(
@@ -37,36 +57,27 @@ def create_room(
     hourly_cents: int,
     members_only: bool = False,
 ) -> dict[str, object]:
-    clean_code = validate.require_code(code, "code")
-    clean_name = validate.require_text(name, "name")
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(hourly_cents, "hourly_cents")
-    with store.write_transaction(conn):
-        store.require_unique(conn, "gym_rooms", "code", clean_code, "duplicate_gym_room_code")
-        room_id = store.insert_row(
-            conn,
-            "INSERT INTO gym_rooms (code, name, capacity, hourly_cents, members_only, "
-            "status, created_at) VALUES (?, ?, ?, ?, ?, 'available', ?)",
-            (clean_code, clean_name, capacity, hourly_cents, int(members_only), store.utc_now()),
-        )
-        store.audit(conn, actor, "create", "gym_room", room_id, clean_code)
-    return get_room(conn, room_id)
+    return venue_common.create_venue(
+        conn,
+        actor,
+        _SPEC,
+        code=code,
+        name=name,
+        capacity=capacity,
+        hourly_cents=hourly_cents,
+        extra=(("members_only", int(members_only), "flag"),),
+    )
 
 
 def get_room(conn: sqlite3.Connection, room_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM gym_rooms WHERE id = ?", room_id, "room_id", "gym_room"
-    )
+    return venue_common.get_venue(conn, _SPEC, room_id)
 
 
 def list_rooms(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", ROOM_STATUSES))
-    return store.fetch_all(
-        conn,
-        "SELECT * FROM gym_rooms WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?",
-        (status, status, limit),
+    return window_common.list_by_status(
+        conn, "gym_rooms", ROOM_STATUSES, status=status, limit=limit
     )
 
 
@@ -77,21 +88,7 @@ def set_room_status(
     status: str,
     now: datetime | None = None,
 ) -> dict[str, object]:
-    validate.require_choice(status, "status", ROOM_STATUSES)
-    with store.write_transaction(conn):
-        get_room(conn, room_id)
-        if status != "available":
-            booking_common.require_no_future_bookings(
-                conn,
-                table="gym_bookings",
-                parent_key="room_id",
-                parent_id=room_id,
-                now=now,
-                code="gym_room_has_future_bookings",
-                message=f"gym room {room_id} has {{count}} current/future booking(s)",
-            )
-        store.set_status(conn, actor, "gym_rooms", room_id, status)
-    return get_room(conn, room_id)
+    return venue_common.set_venue_status(conn, actor, _SPEC, room_id, status, now)
 
 
 def add_equipment(
@@ -124,13 +121,14 @@ def add_equipment(
 
 
 def get_equipment(conn: sqlite3.Connection, equipment_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
+    return window_common.get_record(
         conn,
         "SELECT e.*, r.code AS room_code FROM gym_equipment e "
-        "JOIN gym_rooms r ON r.id = e.room_id WHERE e.id = ?",
+        "JOIN gym_rooms r ON r.id = e.room_id",
         equipment_id,
         "equipment_id",
         "gym_equipment",
+        alias="e",
     )
 
 
@@ -139,13 +137,13 @@ def list_equipment(
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", EQUIPMENT_STATUSES))
     validate.require_non_negative(room_id, "room_id")
-    return store.fetch_all(
+    return window_common.list_filtered(
         conn,
         "SELECT e.*, r.code AS room_code FROM gym_equipment e "
-        "JOIN gym_rooms r ON r.id = e.room_id "
-        "WHERE (? = 0 OR e.room_id = ?) AND (? = '' OR e.status = ?) "
-        "ORDER BY r.code, e.code LIMIT ?",
-        (room_id, room_id, status, status, limit),
+        "JOIN gym_rooms r ON r.id = e.room_id",
+        [("e.room_id", room_id), ("e.status", status)],
+        "r.code, e.code",
+        limit,
     )
 
 
@@ -214,21 +212,10 @@ def book_room(
     equipment: list[str] | tuple[str, ...] = (),
 ) -> dict[str, object]:
     validate.require_positive(people, "people")
-    booking_common.parse_window(
-        starts_at,
-        ends_at,
-        maximum=MAX_BOOKING,
-        interval_code="invalid_gym_interval",
-        interval_message="ends_at must be after starts_at",
-        too_long_code="gym_booking_too_long",
-        too_long_message="gym bookings are at most 4 hours",
-    )
+    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     requests = _parse_equipment_requests(equipment)
     with store.write_transaction(conn):
-        room = get_room(conn, room_id)
-        customer = get_customer(conn, customer_id)
-        store.require_state(room, "available", "gym_room_not_available", "gym room", room["code"])
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
         if store.as_int(room["members_only"]):
             start_day = date.fromisoformat(starts_at[:10])
             if not memberships.has_active_membership(conn, customer_id, start_day):
@@ -308,15 +295,7 @@ def book_room(
 
 
 def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    booking = store.fetch_by_id(
-        conn,
-        "SELECT b.*, r.code AS room_code, c.name AS customer_name "
-        "FROM gym_bookings b JOIN gym_rooms r ON r.id = b.room_id "
-        "JOIN customers c ON c.id = b.customer_id WHERE b.id = ?",
-        booking_id,
-        "booking_id",
-        "gym_booking",
-    )
+    booking = venue_common.get_booking_row(conn, _SPEC, booking_id)
     booking["equipment"] = store.fetch_all(
         conn,
         "SELECT e.code AS code, e.name AS name, be.quantity AS quantity "
@@ -330,72 +309,30 @@ def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
 def list_bookings(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return store.fetch_all(
-        conn,
-        "SELECT b.*, r.code AS room_code, c.name AS customer_name "
-        "FROM gym_bookings b JOIN gym_rooms r ON r.id = b.room_id "
-        "JOIN customers c ON c.id = b.customer_id "
-        "WHERE (? = '' OR b.status = ?) ORDER BY b.starts_at, b.id LIMIT ?",
-        (status, status, limit),
-    )
+    return venue_common.list_booking_rows(conn, _SPEC, status=status, limit=limit)
 
 
 def transition_booking(
     conn: sqlite3.Connection, actor: str, booking_id: int, target: str
 ) -> dict[str, object]:
-    validate.require_choice(target, "status", ("cancelled", "completed"))
-    with store.write_transaction(conn):
-        current = get_booking(conn, booking_id)
-        store.require_state(
-            current, "booked", "invalid_gym_transition", "gym booking", booking_id, target
-        )
-        store.set_status(conn, actor, "gym_bookings", booking_id, target, action=target, detail="")
-    return get_booking(conn, booking_id)
+    return venue_common.transition_booking(conn, actor, _SPEC, booking_id, target, get_booking)
 
 
 def invoice_booking(
     conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
 ) -> dict[str, object]:
     """Draft invoice per started hour at the snapshotted rate, once."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        booking = get_booking(conn, booking_id)
-        store.require_state(
-            booking, "completed", "gym_booking_not_completed", "gym booking", booking_id
-        )
-        store.require_not_invoiced(
-            booking, "gym_booking_already_invoiced", "gym booking", booking_id
-        )
-        start = parse_datetime(str(booking["starts_at"]), "starts_at")
-        end = parse_datetime(str(booking["ends_at"]), "ends_at")
-        invoice = create_invoice(
-            conn,
-            actor,
-            customer_id=store.as_int(booking["customer_id"]),
-            due_date=due_date,
-            lines=[
-                (
-                    f"Gym room {booking['room_code']} "
-                    f"{booking['starts_at']}..{booking['ends_at']}",
-                    booking_common.billable_hours(start, end),
-                    store.as_int(booking["hourly_cents"]),
-                )
-            ],
-        )
-        store.mark_invoiced(conn, actor, "gym_bookings", booking_id, store.as_int(invoice["id"]))
-    return invoice
+    return venue_common.invoice_hourly(conn, actor, _SPEC, booking_id, due_date, get_booking)
 
 
 def gym_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = booking_common.status_counts(conn, "gym_bookings", BOOKING_STATUSES)
+    counts = venue_common.booking_counts(conn, _SPEC)
     equipment = store.fetch_first(
         conn,
         "SELECT COUNT(*) AS items, COALESCE(SUM(quantity), 0) AS units, "
         "COALESCE(SUM(CASE WHEN status = 'available' THEN quantity END), 0) "
         "AS available_units FROM gym_equipment",
     )
-    revenue_rows = booking_common.monthly_revenue(conn, "gym_bookings", coalesce=False)
     return {
         "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM gym_rooms"),
         "members_only_rooms": store.fetch_count(
@@ -409,8 +346,5 @@ def gym_report(conn: sqlite3.Connection) -> dict[str, object]:
         "booked": counts["booked"],
         "completed": counts["completed"],
         "cancelled": counts["cancelled"],
-        "revenue_by_month": [
-            {"month": str(row["month"]), "revenue_cents": store.as_int(row["revenue_cents"] or 0)}
-            for row in revenue_rows
-        ],
+        "revenue_by_month": venue_common.revenue_by_month(conn, _SPEC),
     }
