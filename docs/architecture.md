@@ -241,6 +241,8 @@ docstring stating its invariants; that docstring is the contract.
 - `jobs_common.py` — Shared mechanics for the vessel job modules.
 - `hire_common.py` — Shared mechanics for the hire fleets (bikes, kayaks, boards, ...).
 - `booking_common.py` — Shared mechanics for seat and window bookings.
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym).
+- `window_common.py` — Shared mechanics for timed window bookings and coded fleets.
 - `pricing.py` — Money and pricing arithmetic.
 - `scheduling.py` — Berth scheduling: half-open reservation intervals and physical fit.
 - `reporting.py` — Pure invoice reporting aggregations.

@@ -1,0 +1,134 @@
+"""Direct tests for the shared venue/window helpers.
+
+The picnic, clubhouse, gym, ramp, crane and courtesy suites cover
+the happy paths through their own modules; these pin the allowlist
+guards and the generic writers' refusal behaviour.
+"""
+
+import sqlite3
+from datetime import timedelta
+
+import pytest
+
+from moorwise import picnic, venue_common, window_common
+from moorwise.errors import MoorwiseError
+from tests.conftest import ACTOR
+
+
+def test_unknown_tables_are_refused(seeded: sqlite3.Connection) -> None:
+    calls = [
+        lambda: window_common.list_by_status(seeded, "customers", ("active",)),
+        lambda: window_common.require_code_free(
+            seeded, "customers", "code", "X", "dup", "dup {clash}"
+        ),
+        lambda: window_common.require_no_overlap(
+            seeded,
+            table="customers",
+            parent_key="id",
+            parent_id=1,
+            starts_at="2027-01-01T10:00",
+            ends_at="2027-01-01T11:00",
+            statuses=("booked",),
+            code="clash",
+            message="clash {clash}",
+        ),
+        lambda: window_common.require_no_overlap(
+            seeded,
+            table="ramp_slots",
+            parent_key="lane_id",
+            parent_id=1,
+            starts_at="2027-01-01T10:00",
+            ends_at="2027-01-01T11:00",
+            statuses=("cancelled",),
+            code="clash",
+            message="clash {clash}",
+        ),
+        lambda: window_common.update_status(seeded, ACTOR, "customers", 1, "active"),
+        lambda: window_common.invoice_fixed_charge(
+            seeded,
+            ACTOR,
+            table="customers",
+            entity="customer",
+            record_id=1,
+            get=lambda conn, record_id: {},
+            due_date="2027-01-01",
+            ready_status="active",
+            not_ready_code="not_ready",
+            label="customer",
+            invoice_column="invoice_id",
+            already_invoiced_code="already",
+            already_invoiced_message="already {invoice_id}",
+            charge_of=lambda record: 100,
+            describe=lambda record: "charge",
+            zero_code="zero",
+            zero_message="zero",
+            zero_error=MoorwiseError,
+            audit_detail=lambda record, invoice_id, charge: "invoice",
+            return_record=True,
+        ),
+    ]
+    for call in calls:
+        with pytest.raises(MoorwiseError) as exc:
+            call()
+        assert exc.value.code == "unknown_table"
+
+
+def test_create_venue_rejects_unknown_extra(seeded: sqlite3.Connection) -> None:
+    spec = venue_common.VenueSpec(
+        venue_table="picnic_areas",
+        booking_table="picnic_bookings",
+        parent_key="area_id",
+        venue_entity="picnic_area",
+        booking_entity="picnic_booking",
+        id_field="area_id",
+        code_alias="area_code",
+        label="picnic area",
+        booking_label="picnic booking",
+        duplicate_code="duplicate_picnic_code",
+        not_available_code="picnic_area_not_available",
+        occupied_code="picnic_area_occupied",
+        has_future_code="picnic_area_has_future_bookings",
+        invalid_transition_code="invalid_picnic_transition",
+        interval_code="invalid_picnic_interval",
+        too_long_code="picnic_booking_too_long",
+        max_booking=timedelta(hours=8),
+        invoice_label="Picnic area",
+    )
+    for extra in ((("sauna", 1, "flag"),), (("grills", 1, "positive"),)):
+        with pytest.raises(MoorwiseError) as exc:
+            venue_common.create_venue(
+                seeded,
+                ACTOR,
+                spec,
+                code="BBQ9",
+                name="Far lawn",
+                capacity=10,
+                hourly_cents=1000,
+                deposit_cents=1000,
+                extra=extra,
+            )
+        assert exc.value.code == "unknown_table"
+
+
+def test_deposit_totals_start_at_zero(seeded: sqlite3.Connection) -> None:
+    picnic.create_area(
+        seeded,
+        ACTOR,
+        code="BBQ1",
+        name="North lawn",
+        capacity=20,
+        grills=2,
+        hourly_cents=1500,
+        deposit_cents=5000,
+    )
+    assert picnic.picnic_report(seeded)["deposits_held_cents"] == 0
+    picnic.book_area(
+        seeded,
+        ACTOR,
+        area_id=1,
+        customer_id=1,
+        starts_at="2027-03-01T10:00",
+        ends_at="2027-03-01T12:00",
+        guests=5,
+    )
+    assert picnic.picnic_report(seeded)["deposits_held_cents"] == 5000

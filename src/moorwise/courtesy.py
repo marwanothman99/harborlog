@@ -24,9 +24,9 @@ import re
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import billing, hire_common, store, validate
+from moorwise import hire_common, store, validate, window_common
 from moorwise.crew import parse_datetime
-from moorwise.errors import ConflictError, StateError, ValidationError
+from moorwise.errors import StateError, ValidationError
 from moorwise.registry import get_customer
 
 CAR_STATUSES = ("available", "out", "maintenance", "retired")
@@ -97,16 +97,22 @@ def create_car(
     _require_fuel_percent(fuel_percent, "fuel_percent")
     validate.require_non_negative(odometer_km, "odometer_km")
     with store.write_transaction(conn):
-        if (
-            store.fetch_first(conn, "SELECT id FROM courtesy_cars WHERE code = ?", (clean_code,))
-            is not None
-        ):
-            raise ConflictError("duplicate_car_code", f"code {clean_code} already exists")
-        if (
-            store.fetch_first(conn, "SELECT id FROM courtesy_cars WHERE plate = ?", (clean_plate,))
-            is not None
-        ):
-            raise ConflictError("duplicate_car_plate", f"plate {clean_plate} already exists")
+        window_common.require_code_free(
+            conn,
+            "courtesy_cars",
+            "code",
+            clean_code,
+            "duplicate_car_code",
+            f"code {clean_code} already exists",
+        )
+        window_common.require_code_free(
+            conn,
+            "courtesy_cars",
+            "plate",
+            clean_plate,
+            "duplicate_car_plate",
+            f"plate {clean_plate} already exists",
+        )
         car_id = store.insert_row(
             conn,
             "INSERT INTO courtesy_cars (code, plate, seats, hourly_cents, fuel_percent, "
@@ -141,14 +147,9 @@ def get_car(conn: sqlite3.Connection, car_id: int) -> dict[str, object]:
 def list_cars(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", CAR_STATUSES))
-    if status:
-        return store.fetch_all(
-            conn,
-            "SELECT * FROM courtesy_cars WHERE status = ? ORDER BY code LIMIT ?",
-            (status, limit),
-        )
-    return store.fetch_all(conn, "SELECT * FROM courtesy_cars ORDER BY code LIMIT ?", (limit,))
+    return window_common.list_by_status(
+        conn, "courtesy_cars", CAR_STATUSES, status=status, limit=limit
+    )
 
 
 def set_car_status(
@@ -163,8 +164,7 @@ def set_car_status(
                 "car_out",
                 f"courtesy car {car['code']} is out with a customer; " "return the booking first",
             )
-        conn.execute("UPDATE courtesy_cars SET status = ? WHERE id = ?", (status, car_id))
-        store.audit(conn, actor, "status", "courtesy_car", car_id, status)
+        window_common.update_status(conn, actor, "courtesy_cars", car_id, status)
     return get_car(conn, car_id)
 
 
@@ -231,17 +231,17 @@ def book_car(
         customer = get_customer(conn, customer_id)
         store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
         store.require_state(car, "available", "car_not_available", "courtesy car", car["code"])
-        clash = store.fetch_first(
+        window_common.require_no_overlap(
             conn,
-            "SELECT id FROM courtesy_bookings WHERE car_id = ? "
-            "AND status IN ('booked', 'out') AND starts_at < ? AND ? < ends_at LIMIT 1",
-            (car_id, ends_at, starts_at),
+            table="courtesy_bookings",
+            parent_key="car_id",
+            parent_id=car_id,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            statuses=("booked", "out"),
+            code="car_occupied",
+            message=f"courtesy car {car['code']} is already booked over that window",
         )
-        if clash is not None:
-            raise ConflictError(
-                "car_occupied",
-                f"courtesy car {car['code']} is already booked over that window",
-            )
         booking_id = store.insert_row(
             conn,
             "INSERT INTO courtesy_bookings (car_id, customer_id, starts_at, ends_at, "
@@ -286,8 +286,8 @@ def _with_charge(booking: dict[str, object]) -> dict[str, object]:
 
 
 def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    row = store.fetch_by_id(
-        conn, _BOOKING_SELECT + "WHERE b.id = ?", booking_id, "booking_id", "courtesy_booking"
+    row = window_common.get_record(
+        conn, _BOOKING_SELECT, booking_id, "booking_id", "courtesy_booking", alias="b"
     )
     return _with_charge(row)
 
@@ -301,22 +301,12 @@ def list_bookings(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    clauses: list[str] = []
-    params: list[object] = []
-    if car_id:
-        clauses.append("b.car_id = ?")
-        params.append(car_id)
-    if customer_id:
-        clauses.append("b.customer_id = ?")
-        params.append(customer_id)
-    if status:
-        clauses.append("b.status = ?")
-        params.append(status)
-    where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
-    rows = store.fetch_all(
+    rows = window_common.list_filtered(
         conn,
-        _BOOKING_SELECT + where + "ORDER BY b.starts_at, b.id LIMIT ?",
-        (*params, limit),
+        _BOOKING_SELECT,
+        [("b.car_id", car_id), ("b.customer_id", customer_id), ("b.status", status)],
+        "b.starts_at, b.id",
+        limit,
     )
     return [_with_charge(row) for row in rows]
 
@@ -428,67 +418,49 @@ def return_car(
 
 def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
     """Cancel a booking that has not been checked out yet."""
-    with store.write_transaction(conn):
-        booking = get_booking(conn, booking_id)
-        store.require_state(
-            booking,
-            "booked",
-            "invalid_booking_transition",
-            "courtesy booking",
-            booking_id,
-            "cancelled",
-        )
-        conn.execute(
-            "UPDATE courtesy_bookings SET status = 'cancelled' WHERE id = ?", (booking_id,)
-        )
-        store.audit(
-            conn, actor, "cancel", "courtesy_booking", booking_id, f"car {booking['car_code']}"
-        )
-    return get_booking(conn, booking_id)
+    return window_common.transition_record(
+        conn,
+        actor,
+        table="courtesy_bookings",
+        record_id=booking_id,
+        get=get_booking,
+        allowed="booked",
+        target="cancelled",
+        action="cancel",
+        code="invalid_booking_transition",
+        label="courtesy booking",
+        detail=lambda booking: f"car {booking['car_code']}",
+    )
 
 
 def invoice_booking(
     conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
 ) -> dict[str, object]:
     """Draft invoice for the fixed charge of a returned booking, once."""
-    validate.parse_date(due_date, "due_date")
-    with store.write_transaction(conn):
-        booking = get_booking(conn, booking_id)
-        store.require_state(
-            booking, "returned", "courtesy_booking_not_returned", "courtesy booking", booking_id
-        )
-        store.require_not_invoiced(
-            booking, "courtesy_booking_already_invoiced", "courtesy booking", booking_id
-        )
-        charge = store.as_int(booking["charge_cents"])
-        if charge <= 0:
-            raise ValidationError(
-                "nothing_to_invoice", f"courtesy booking {booking_id} has no charge"
-            )
-        invoice = billing.create_invoice(
-            conn,
-            actor,
-            customer_id=store.as_int(booking["customer_id"]),
-            due_date=due_date,
-            lines=[
-                (
-                    f"Courtesy car {booking['car_code']} "
-                    f"{booking['starts_at']}..{booking['returned_at']}",
-                    1,
-                    charge,
-                )
-            ],
-        )
-        conn.execute(
-            "UPDATE courtesy_bookings SET invoiced_invoice_id = ? WHERE id = ?",
-            (store.as_int(invoice["id"]), booking_id),
-        )
-        store.audit(
-            conn,
-            actor,
-            "invoice",
-            "courtesy_booking",
-            booking_id,
-            f"invoice {invoice['id']} {charge} cents",
-        )
-    return invoice
+    return window_common.invoice_fixed_charge(
+        conn,
+        actor,
+        table="courtesy_bookings",
+        entity="courtesy_booking",
+        record_id=booking_id,
+        get=get_booking,
+        due_date=due_date,
+        ready_status="returned",
+        not_ready_code="courtesy_booking_not_returned",
+        label="courtesy booking",
+        invoice_column="invoiced_invoice_id",
+        already_invoiced_code="courtesy_booking_already_invoiced",
+        already_invoiced_message=(
+            f"courtesy booking {booking_id} was already invoiced as invoice {{invoice_id}}"
+        ),
+        charge_of=lambda booking: store.as_int(booking["charge_cents"]),
+        describe=lambda booking: (
+            f"Courtesy car {booking['car_code']} "
+            f"{booking['starts_at']}..{booking['returned_at']}"
+        ),
+        zero_code="nothing_to_invoice",
+        zero_message=f"courtesy booking {booking_id} has no charge",
+        zero_error=ValidationError,
+        audit_detail=lambda _booking, invoice_id, charge: f"invoice {invoice_id} {charge} cents",
+        return_record=False,
+    )

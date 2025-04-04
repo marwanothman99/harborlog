@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-22
+
+### Changed
+
+- Shared venue and window helpers; duplication down to 34.99%
+  and the CI ceiling ratcheted to 35.0.
+
 ## [0.37.1] - 2026-12-22
 
 ### Changed
