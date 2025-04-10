@@ -1673,6 +1673,161 @@ Required.
 \fBmoorwise winter report\fR
 winter occupancy and revenue.
 .TP
+\fBmoorwise trailer bay-add\fR
+add a trailer bay.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-length-cm\fR \fIMAX_LENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-axles\fR \fIMAX_AXLES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--base-monthly-cents\fR \fIBASE_MONTHLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--per-axle-monthly-cents\fR \fIPER_AXLE_MONTHLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--per-metre-monthly-cents\fR \fIPER_METRE_MONTHLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--covered\fR
+.RE
+.TP
+\fBmoorwise trailer bays\fR
+list trailer bays.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise trailer show-bay\fR
+show one trailer bay.
+Argument \fIid\fR.
+.TP
+\fBmoorwise trailer bay-status\fR
+set bay status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise trailer quote\fR
+quote trailer storage.
+.RS
+.TP
+\fB--bay-id\fR \fIBAY_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--axles\fR \fIAXLES\fR
+Required.
+.RE
+.TP
+\fBmoorwise trailer book\fR
+book trailer storage.
+.RS
+.TP
+\fB--bay-id\fR \fIBAY_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer-id\fR \fICUSTOMER_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--axles\fR \fIAXLES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--plate\fR \fIPLATE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--vessel-id\fR \fIVESSEL_ID\fR
+.RE
+.TP
+\fBmoorwise trailer bookings\fR
+list trailer bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise trailer show\fR
+show one trailer booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise trailer store\fR
+store a trailer booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise trailer collect\fR
+collect a trailer booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise trailer cancel\fR
+cancel a trailer booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise trailer invoice\fR
+invoice booking months.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--months\fR \fIMONTHS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise trailer report\fR
+trailer storage occupancy and revenue.
+.TP
 \fBmoorwise regatta create\fR
 create a regatta.
 .RS
@@ -6692,6 +6847,193 @@ overdue lifts.
 \fBmoorwise crane report\fR
 crane report.
 .TP
+\fBmoorwise helipad add\fR
+add a helipad.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-weight-kg\fR \fIMAX_WEIGHT_KG\fR
+Required.
+.RE
+.RS
+.TP
+\fB--landing-cents\fR \fILANDING_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-wind-knots\fR \fIMAX_WIND_KNOTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-gust-knots\fR \fIMAX_GUST_KNOTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--min-visibility-m\fR \fIMIN_VISIBILITY_M\fR
+Required.
+.RE
+.TP
+\fBmoorwise helipad list\fR
+list helipads.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise helipad show\fR
+show one helipad.
+Argument \fIid\fR.
+.TP
+\fBmoorwise helipad status\fR
+set helipad status.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+One of: available, maintenance, closed. Required.
+.RE
+.TP
+\fBmoorwise helipad book\fR
+book a helipad slot.
+.RS
+.TP
+\fB--pad\fR \fIPAD\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--registration\fR \fIREGISTRATION\fR
+Required.
+.RE
+.RS
+.TP
+\fB--weight-kg\fR \fIWEIGHT_KG\fR
+Required.
+.RE
+.RS
+.TP
+\fB--passengers\fR \fIPASSENGERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--at\fR \fIAT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--duration-minutes\fR \fIDURATION_MINUTES\fR
+Required.
+.RE
+.TP
+\fBmoorwise helipad bookings\fR
+list helipad bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise helipad show-booking\fR
+show one helipad booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise helipad quote\fR
+helipad booking quote.
+Argument \fIid\fR.
+.TP
+\fBmoorwise helipad weather-check\fR
+check landing weather.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--gust-knots\fR \fIGUST_KNOTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--visibility-m\fR \fIVISIBILITY_M\fR
+Required.
+.RE
+.TP
+\fBmoorwise helipad land\fR
+land a booked aircraft.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--gust-knots\fR \fIGUST_KNOTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--visibility-m\fR \fIVISIBILITY_M\fR
+Required.
+.RE
+.RS
+.TP
+\fB--at\fR \fIAT\fR
+.RE
+.TP
+\fBmoorwise helipad depart\fR
+depart a landed aircraft.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--at\fR \fIAT\fR
+.RE
+.TP
+\fBmoorwise helipad cancel\fR
+cancel a helipad booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise helipad invoice\fR
+invoice a helipad booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise helipad overdue\fR
+overdue helipad bookings.
+.TP
+\fBmoorwise helipad report\fR
+helipad report.
+.TP
 \fBmoorwise shuttle schedule-run\fR
 schedule.
 .RS
@@ -8243,6 +8585,272 @@ Required.
 .TP
 \fBmoorwise clubhouse report\fR
 clubhouse report.
+.TP
+\fBmoorwise observatory add-deck\fR
+add an observatory deck.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--guide-hourly-cents\fR \fIGUIDE_HOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--telescopes\fR \fITELESCOPES\fR
+.RE
+.TP
+\fBmoorwise observatory decks\fR
+list observatory decks.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise observatory show-deck\fR
+show one observatory deck.
+Argument \fIid\fR.
+.TP
+\fBmoorwise observatory deck-status\fR
+set observatory deck status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise observatory book\fR
+book an observatory deck.
+.RS
+.TP
+\fB--deck\fR \fIDECK\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--guests\fR \fIGUESTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: stargazing, event, photography, private.
+.RE
+.RS
+.TP
+\fB--telescopes\fR \fITELESCOPES\fR
+.RE
+.RS
+.TP
+\fB--guide\fR
+.RE
+.TP
+\fBmoorwise observatory list\fR
+list observatory bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise observatory show\fR
+show one observatory booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise observatory cancel\fR
+cancel an observatory booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise observatory complete\fR
+complete an observatory booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise observatory return-deposit\fR
+return an observatory deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise observatory forfeit-deposit\fR
+forfeit an observatory deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise observatory invoice\fR
+invoice an observatory booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise observatory report\fR
+observatory report.
+.TP
+\fBmoorwise sauna add-room\fR
+add a sauna or steam room.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: sauna, steam.
+.RE
+.RS
+.TP
+\fB--temperature-c\fR \fITEMPERATURE_C\fR
+Required.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise sauna rooms\fR
+list sauna and steam rooms.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise sauna show-room\fR
+show one sauna or steam room.
+Argument \fIid\fR.
+.TP
+\fBmoorwise sauna room-status\fR
+set sauna room status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise sauna book\fR
+book a sauna or steam room.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--guests\fR \fIGUESTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.TP
+\fBmoorwise sauna list\fR
+list sauna bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise sauna show\fR
+show one sauna booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise sauna cancel\fR
+cancel a sauna booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise sauna complete\fR
+complete a sauna booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise sauna return-deposit\fR
+return a sauna deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise sauna forfeit-deposit\fR
+forfeit a sauna deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise sauna invoice\fR
+invoice a sauna booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise sauna report\fR
+sauna report.
 .TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.

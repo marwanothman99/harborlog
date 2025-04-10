@@ -66,6 +66,7 @@ _JOB_TABLES = {
     "transport_jobs",
     "upholstery_jobs",
     "valeting_jobs",
+    "helipad_bookings",
 }
 
 Record = dict[str, object]

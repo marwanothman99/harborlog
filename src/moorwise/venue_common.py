@@ -37,7 +37,14 @@ BOOKING_STATUSES = ("booked", "cancelled", "completed")
 DEPOSIT_STATUSES = ("held", "returned", "forfeited")
 
 # Extra venue columns a create may set, beyond the shared shell.
-_EXTRA_COLUMNS = {"grills", "members_only"}
+_EXTRA_COLUMNS = {
+    "grills",
+    "members_only",
+    "telescopes",
+    "guide_hourly_cents",
+    "kind",
+    "temperature_c",
+}
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
 
 
@@ -85,14 +92,16 @@ def create_venue(
     capacity: int,
     hourly_cents: int,
     deposit_cents: int | None = None,
-    extra: tuple[tuple[str, int, str], ...] = (),
+    extra: tuple[tuple[str, object, str], ...] = (),
 ) -> dict[str, object]:
     """Add one venue; codes are unique, stored as validated.
 
     ``extra`` carries venue-specific columns as ``(column, value,
-    validation)`` where validation is ``non_negative`` or ``flag``
-    (stored unvalidated, e.g. a boolean). Validation order matches
-    the modules: code, name, capacity, extras, hourly rate, deposit.
+    validation)`` where validation is ``non_negative``, ``flag``
+    (stored unvalidated, e.g. a boolean) or ``checked`` (the caller
+    has already validated the value, e.g. a kind-dependent range).
+    Validation order matches the modules: code, name, capacity,
+    extras, hourly rate, deposit.
     """
     clean_code = validate.require_code(code, "code")
     clean_name = validate.require_text(name, "name")
@@ -101,8 +110,8 @@ def create_venue(
         if column not in _EXTRA_COLUMNS:
             raise _unknown(column)
         if validation == "non_negative":
-            validate.require_non_negative(value, column)
-        elif validation != "flag":
+            validate.require_non_negative(value, column)  # type: ignore[arg-type]
+        elif validation not in ("flag", "checked"):
             raise _unknown(f"{column} validation {validation}")
     validate.require_non_negative(hourly_cents, "hourly_cents")
     if deposit_cents is not None:

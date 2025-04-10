@@ -25,11 +25,13 @@ from moorwise.errors import MoorwiseError, StateError, ValidationError
 _LIST_TABLES = {
     "picnic_areas",
     "clubhouse_rooms",
+    "observatory_decks",
     "gym_rooms",
     "ramp_lanes",
     "cranes",
     "courtesy_cars",
     "catering_items",
+    "helipads",
 }
 # (table, parent key) pairs whose live rows occupy a time window.
 _WINDOW_TABLES = {
@@ -37,15 +39,17 @@ _WINDOW_TABLES = {
     ("courtesy_bookings", "car_id"),
     ("crane_lifts", "crane_id"),
     ("crane_lifts", "vessel_id"),
+    ("helipad_bookings", "pad_id"),
 }
 # Statuses a window row may hold while still occupying its window.
-_LIVE_STATUSES = {"scheduled", "in_progress", "booked", "out"}
+_LIVE_STATUSES = {"scheduled", "in_progress", "booked", "out", "landed"}
 # (table, column) pairs checked for a duplicate code or plate.
 _UNIQUE_COLUMNS = {
     ("ramp_lanes", "code"),
     ("cranes", "code"),
     ("courtesy_cars", "code"),
     ("courtesy_cars", "plate"),
+    ("helipads", "code"),
 }
 # Tables whose status column the generic writer may move, with the
 # audit entity each table's rows are recorded under.
@@ -56,6 +60,8 @@ _STATUS_ENTITIES = {
     "cranes": "crane",
     "courtesy_cars": "courtesy_car",
     "courtesy_bookings": "courtesy_booking",
+    "helipads": "helipad",
+    "helipad_bookings": "helipad_booking",
 }
 # (table, invoice column) pairs the fixed-fee invoicer may link.
 _INVOICE_COLUMNS = {

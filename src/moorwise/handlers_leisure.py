@@ -13,16 +13,30 @@ from moorwise import (
     courtesy_reports,
     gym,
     jetski,
+    observatory,
     parasailing,
     picnic,
     ramp,
+    sauna,
     tours,
 )
 from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
-    {"courtesy", "tour", "boat-show", "jetski", "parasail", "picnic", "ramp", "gym", "clubhouse"}
+    {
+        "courtesy",
+        "tour",
+        "boat-show",
+        "jetski",
+        "parasail",
+        "picnic",
+        "ramp",
+        "gym",
+        "clubhouse",
+        "observatory",
+        "sauna",
+    }
 )
 
 
@@ -305,6 +319,82 @@ _ROUTES = {
         clubhouse.invoice_booking, "@actor", booking_id="id", due_date="due"
     ),
     ("clubhouse", "report"): route(clubhouse.clubhouse_report),
+    ("observatory", "add-deck"): route(
+        observatory.create_deck,
+        "@actor",
+        code="code",
+        name="name",
+        capacity="capacity",
+        telescopes="telescopes",
+        hourly_cents="hourly_cents",
+        guide_hourly_cents="guide_hourly_cents",
+        deposit_cents="deposit_cents",
+    ),
+    ("observatory", "decks"): route(observatory.list_decks, limit="limit"),
+    ("observatory", "show-deck"): route(observatory.get_deck, "id"),
+    ("observatory", "deck-status"): route(observatory.set_deck_status, "@actor", "id", "status"),
+    ("observatory", "book"): route(
+        observatory.book_deck,
+        "@actor",
+        deck_id="deck",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        guests="guests",
+        purpose="purpose",
+        telescopes="telescopes",
+        guide="guide",
+    ),
+    ("observatory", "list"): route(observatory.list_bookings, limit="limit"),
+    ("observatory", "show"): route(observatory.get_booking, "id"),
+    ("observatory", "invoice"): route(
+        observatory.invoice_booking, "@actor", booking_id="id", due_date="due"
+    ),
+    ("observatory", "report"): route(observatory.observatory_report),
+    ("sauna", "add-room"): route(
+        sauna.create_room,
+        "@actor",
+        code="code",
+        name="name",
+        kind="kind",
+        temperature_c="temperature_c",
+        capacity="capacity",
+        hourly_cents="hourly_cents",
+        deposit_cents="deposit_cents",
+    ),
+    ("sauna", "rooms"): route(sauna.list_rooms, status="status", kind="kind", limit="limit"),
+    ("sauna", "show-room"): route(sauna.get_room, "id"),
+    ("sauna", "room-status"): route(sauna.set_room_status, "@actor", "id", "status"),
+    ("sauna", "book"): route(
+        sauna.book_room,
+        "@actor",
+        room_id="room",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        guests="guests",
+    ),
+    ("sauna", "list"): route(sauna.list_bookings, limit="limit"),
+    ("sauna", "show"): route(sauna.get_booking, "id"),
+    ("sauna", "invoice"): route(sauna.invoice_booking, "@actor", booking_id="id", due_date="due"),
+    ("sauna", "report"): route(sauna.sauna_report),
+}
+
+
+# Venue families whose cancel/complete and deposit leaves share the
+# same shape; gym has transitions but no deposit.
+_TRANSITIONS = {
+    "picnic": picnic,
+    "gym": gym,
+    "clubhouse": clubhouse,
+    "observatory": observatory,
+    "sauna": sauna,
+}
+_DEPOSITS = {
+    "picnic": picnic,
+    "clubhouse": clubhouse,
+    "observatory": observatory,
+    "sauna": sauna,
 }
 
 
@@ -314,20 +404,11 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
     routed, payload = dispatch_route(_ROUTES, conn, actor, args)
     if routed:
         return payload
-    if command == "picnic" and action in {"cancel", "complete"}:
+    if action in {"cancel", "complete"} and command in _TRANSITIONS:
         target = "completed" if action == "complete" else "cancelled"
-        return picnic.transition_booking(conn, actor, args.id, target)
-    if command == "gym" and action in {"cancel", "complete"}:
-        target = "completed" if action == "complete" else "cancelled"
-        return gym.transition_booking(conn, actor, args.id, target)
-    if command == "picnic" and action in {"return-deposit", "forfeit-deposit"}:
+        return _TRANSITIONS[command].transition_booking(conn, actor, args.id, target)
+    if action in {"return-deposit", "forfeit-deposit"} and command in _DEPOSITS:
         outcome = "returned" if action == "return-deposit" else "forfeited"
-        return picnic.settle_deposit(conn, actor, args.id, outcome)
-    if command == "clubhouse" and action in {"cancel", "complete"}:
-        target = "completed" if action == "complete" else "cancelled"
-        return clubhouse.transition_booking(conn, actor, args.id, target)
-    if command == "clubhouse" and action in {"return-deposit", "forfeit-deposit"}:
-        outcome = "returned" if action == "return-deposit" else "forfeited"
-        return clubhouse.settle_deposit(conn, actor, args.id, outcome)
+        return _DEPOSITS[command].settle_deposit(conn, actor, args.id, outcome)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

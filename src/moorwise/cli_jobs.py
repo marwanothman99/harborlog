@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     id_argument,
     id_leaf,
     list_action,
+    optional,
     optional_int,
     required,
     required_choice,
@@ -231,3 +232,34 @@ def add_jobs_commands(
     required(invoice_crane, "--due")
     crane.add_parser("overdue", help="overdue lifts")
     crane.add_parser("report", help="crane report")
+
+    helipad = actions(subcommand(commands, "helipad", "marina helipad bookings"))
+    add_pad = helipad.add_parser("add", help="add a helipad")
+    required(add_pad, "--code", "--name")
+    required_int(add_pad, "--max-weight-kg", "--landing-cents", "--hourly-cents")
+    required_int(add_pad, "--max-wind-knots", "--max-gust-knots", "--min-visibility-m")
+    list_action(helipad, "list", "list helipads")
+    id_leaf(helipad, "show", "show one helipad")
+    pad_status = id_leaf(helipad, "status", "set helipad status")
+    required_choice(pad_status, "--status", ["available", "maintenance", "closed"])
+    book_pad = helipad.add_parser("book", help="book a helipad slot")
+    required_int(book_pad, "--pad", "--customer")
+    required(book_pad, "--registration")
+    required_int(book_pad, "--weight-kg", "--passengers")
+    required(book_pad, "--at")
+    required_int(book_pad, "--duration-minutes")
+    list_action(helipad, "bookings", "list helipad bookings")
+    id_leaf(helipad, "show-booking", "show one helipad booking")
+    id_leaf(helipad, "quote", "helipad booking quote")
+    weather_pad = id_leaf(helipad, "weather-check", "check landing weather")
+    required_int(weather_pad, "--wind-knots", "--gust-knots", "--visibility-m")
+    land_pad = id_leaf(helipad, "land", "land a booked aircraft")
+    required_int(land_pad, "--wind-knots", "--gust-knots", "--visibility-m")
+    optional(land_pad, "--at")
+    depart_pad = id_leaf(helipad, "depart", "depart a landed aircraft")
+    optional(depart_pad, "--at")
+    id_leaf(helipad, "cancel", "cancel a helipad booking")
+    invoice_pad = id_leaf(helipad, "invoice", "invoice a helipad booking")
+    required(invoice_pad, "--due")
+    helipad.add_parser("overdue", help="overdue helipad bookings")
+    helipad.add_parser("report", help="helipad report")

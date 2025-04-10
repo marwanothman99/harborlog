@@ -195,6 +195,14 @@ TABLES = (
     "clubhouse_bookings",
     "catering_items",
     "clubhouse_catering_lines",
+    "observatory_decks",
+    "observatory_bookings",
+    "sauna_rooms",
+    "sauna_bookings",
+    "helipads",
+    "helipad_bookings",
+    "trailer_bays",
+    "trailer_bookings",
 )
 
 # Columns added after exports already existed. A missing one imports as

@@ -84,8 +84,13 @@ _CREATE_COLUMNS = {
     "daily_cents",
     "berth_id",
     "amps",
+    "max_axles",
+    "base_monthly_cents",
+    "per_axle_monthly_cents",
+    "per_metre_monthly_cents",
+    "covered",
 }
-_FILTER_COLUMNS = {"kind", "status", "indoor", "level", "amps"}
+_FILTER_COLUMNS = {"kind", "status", "indoor", "level", "amps", "covered"}
 _ORDERINGS = {"code", "level, code"}
 
 

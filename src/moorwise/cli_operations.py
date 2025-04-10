@@ -163,6 +163,38 @@ def add_operations_commands(
     required(bill_winter, "--due")
     winter.add_parser("report", help="winter occupancy and revenue")
 
+    trailer = actions(subcommand(commands, "trailer", "boat trailer storage"))
+    add_bay = trailer.add_parser("bay-add", help="add a trailer bay")
+    required(add_bay, "--code")
+    required_int(
+        add_bay,
+        "--max-length-cm",
+        "--max-axles",
+        "--base-monthly-cents",
+        "--per-axle-monthly-cents",
+        "--per-metre-monthly-cents",
+    )
+    flag(add_bay, "--covered")
+    list_action(trailer, "bays", "list trailer bays")
+    id_leaf(trailer, "show-bay", "show one trailer bay")
+    bay_status = id_leaf(trailer, "bay-status", "set bay status")
+    choice(bay_status, "status", ["available", "maintenance", "closed"])
+    quote_trailer = trailer.add_parser("quote", help="quote trailer storage")
+    required_int(quote_trailer, "--bay-id", "--length-cm", "--axles")
+    book_trailer = trailer.add_parser("book", help="book trailer storage")
+    required_int(book_trailer, "--bay-id", "--customer-id", "--length-cm", "--axles")
+    required(book_trailer, "--plate", "--starts", "--ends")
+    optional_int(book_trailer, "--vessel-id")
+    list_action(trailer, "bookings", "list trailer bookings")
+    id_leaf(trailer, "show", "show one trailer booking")
+    for name in ("store", "collect", "cancel"):
+        item = trailer.add_parser(name, help=f"{name} a trailer booking")
+        id_argument(item)
+    bill_trailer = id_leaf(trailer, "invoice", "invoice booking months")
+    required_int(bill_trailer, "--months")
+    required(bill_trailer, "--due")
+    trailer.add_parser("report", help="trailer storage occupancy and revenue")
+
     regatta = actions(subcommand(commands, "regatta", "regattas"))
     add_regatta = regatta.add_parser("create", help="create a regatta")
     required(add_regatta, "--name", "--date")
