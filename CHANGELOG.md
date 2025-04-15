@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-22
+
+### Added
+
+- Sauna bookings, observatory deck hire, trailer storage and
+  helipad bookings.
+
 ## [0.38.0] - 2026-12-22
 
 ### Changed
