@@ -341,3 +341,60 @@ def add_leisure_commands(
     invoice_clubhouse = id_leaf(clubhouse, "invoice", "invoice a clubhouse booking")
     required(invoice_clubhouse, "--due")
     clubhouse.add_parser("report", help="clubhouse report")
+
+    observatory = actions(subcommand(commands, "observatory", "observatory deck hire"))
+    add_deck = observatory.add_parser("add-deck", help="add an observatory deck")
+    required(add_deck, "--code", "--name")
+    required_int(
+        add_deck, "--capacity", "--hourly-cents", "--guide-hourly-cents", "--deposit-cents"
+    )
+    optional_int(add_deck, "--telescopes", default=0)
+    list_action(observatory, "decks", "list observatory decks")
+    id_leaf(observatory, "show-deck", "show one observatory deck")
+    deck_status = id_leaf(observatory, "deck-status", "set observatory deck status")
+    choice(deck_status, "status", ["available", "maintenance", "closed"])
+    book_deck = observatory.add_parser("book", help="book an observatory deck")
+    required_int(book_deck, "--deck", "--customer", "--guests")
+    required(book_deck, "--starts", "--ends")
+    choice(
+        book_deck,
+        "--purpose",
+        ["stargazing", "event", "photography", "private"],
+        default="stargazing",
+    )
+    optional_int(book_deck, "--telescopes", default=0)
+    flag(book_deck, "--guide")
+    list_action(observatory, "list", "list observatory bookings")
+    id_leaf(observatory, "show", "show one observatory booking")
+    id_leaf(observatory, "cancel", "cancel an observatory booking")
+    id_leaf(observatory, "complete", "complete an observatory booking")
+    id_leaf(observatory, "return-deposit", "return an observatory deposit")
+    id_leaf(observatory, "forfeit-deposit", "forfeit an observatory deposit")
+    invoice_deck = id_leaf(observatory, "invoice", "invoice an observatory booking")
+    required(invoice_deck, "--due")
+    observatory.add_parser("report", help="observatory report")
+
+    sauna = actions(subcommand(commands, "sauna", "sauna and steam rooms"))
+    add_sauna_room = sauna.add_parser("add-room", help="add a sauna or steam room")
+    required(add_sauna_room, "--code", "--name")
+    choice(add_sauna_room, "--kind", ["sauna", "steam"], default="sauna")
+    required_int(
+        add_sauna_room, "--temperature-c", "--capacity", "--hourly-cents", "--deposit-cents"
+    )
+    sauna_rooms = list_action(sauna, "rooms", "list sauna and steam rooms")
+    optional(sauna_rooms, "--status", "--kind")
+    id_leaf(sauna, "show-room", "show one sauna or steam room")
+    sauna_room_status = id_leaf(sauna, "room-status", "set sauna room status")
+    choice(sauna_room_status, "status", ["available", "maintenance", "closed"])
+    book_sauna = sauna.add_parser("book", help="book a sauna or steam room")
+    required_int(book_sauna, "--room", "--customer", "--guests")
+    required(book_sauna, "--starts", "--ends")
+    list_action(sauna, "list", "list sauna bookings")
+    id_leaf(sauna, "show", "show one sauna booking")
+    id_leaf(sauna, "cancel", "cancel a sauna booking")
+    id_leaf(sauna, "complete", "complete a sauna booking")
+    id_leaf(sauna, "return-deposit", "return a sauna deposit")
+    id_leaf(sauna, "forfeit-deposit", "forfeit a sauna deposit")
+    invoice_sauna = id_leaf(sauna, "invoice", "invoice a sauna booking")
+    required(invoice_sauna, "--due")
+    sauna.add_parser("report", help="sauna report")

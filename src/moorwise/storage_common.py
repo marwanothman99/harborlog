@@ -113,6 +113,15 @@ PARKING_ZONES = _resource(
     blocked=("closed",),
     statuses=("open", "closed"),
 )
+TRAILER_BAYS = _resource(
+    "trailer_bays",
+    "trailer_bookings",
+    "bay_id",
+    ("booked", "stored"),
+    "trailer_bay_has_future_bookings",
+    "trailer bay",
+    "booking",
+)
 PEDESTALS = _resource(
     "pedestals",
     "pedestal_assignments",
@@ -123,7 +132,16 @@ PEDESTALS = _resource(
     "assignment",
 )
 
-_RESOURCES = (LOCKERS, WINTER_SPACES, STACK_SLOTS, MOORINGS, TENDER_SPOTS, PARKING_ZONES, PEDESTALS)
+_RESOURCES = (
+    LOCKERS,
+    WINTER_SPACES,
+    STACK_SLOTS,
+    MOORINGS,
+    TENDER_SPOTS,
+    PARKING_ZONES,
+    PEDESTALS,
+    TRAILER_BAYS,
+)
 RESOURCE_TABLES = {resource.table for resource in _RESOURCES}
 BOOKING_TABLES = {resource.booking_table for resource in _RESOURCES} | {"sublets"}
 BOOKING_FKS = {resource.booking_fk for resource in _RESOURCES}
@@ -152,6 +170,9 @@ TENDER_ASSIGNMENT_BILLING = MonthlyBilling(
     "tender_assignments", "tender_assignment", "assignment_months_exceeded", "assignment"
 )
 SUBLET_BILLING = MonthlyBilling("sublets", "sublet", "sublet_months_exceeded", "sublet")
+TRAILER_BOOKING_BILLING = MonthlyBilling(
+    "trailer_bookings", "trailer_booking", "trailer_months_exceeded", "booking"
+)
 
 
 def require_name(name: str, allowed: set[str], what: str) -> str:

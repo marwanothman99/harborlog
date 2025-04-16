@@ -164,6 +164,9 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
   with the unallocated remainder reported.
 
 - `winter space-add|space-list|space-status|book|bookings|store|launch|cancel|invoice|report`
+- `trailer bay-add|bays|show-bay|bay-status|quote|book|bookings|show|store|collect|cancel|invoice|report`
+  Boat trailer storage priced by base, axles and started metres, billed
+  by whole months with the price components as separate invoice lines.
 - `regatta create|list|close|finish|cancel|enter|entries|withdraw|result|dnf|invoice|results|report`
 - `deposit hold|list|show|return|forfeit|apply|report`
 - `dunning candidates|run|list|report` — staged overdue reminders at 7/30/60 days.
@@ -249,6 +252,14 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
   half-open time slot for a vessel of declared weight in kilograms
   (over capacity refused), priced as a frozen base fee plus billed
   tonnes, invoiced once when completed.
+- `helipad add|list|show|status|book|bookings|show-booking|quote|weather-check|land|depart|cancel|invoice|overdue|report`
+
+  Marina helipad bookings: pads are rated by maximum aircraft
+  weight with wind, gust and visibility limits; a booking holds a
+  half-open slot at a frozen landing fee plus hourly parking rate,
+  landing is refused while the recorded weather is outside the pad
+  limits, and departure prices the actual stay, overstay included,
+  invoiced once.
 - `harbour-dues rate-set|rates|open-charge|list|show|close-charge|invoice|open-charges|report`
 - `salvage open-case|list|show|award|settle|invoice|report`
 
@@ -274,3 +285,5 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `gym add-room|rooms|show-room|room-status|add-equipment|equipment|show-equipment|equipment-status|book|list|show|cancel|complete|invoice|report` — shared-capacity fitness rooms; `--members-only` rooms require an active membership covering the booking date, and `book --equipment CODE:QUANTITY` (repeatable) reserves equipment units for the window.
 - `clubhouse add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|add-catering-item|catering-items|show-catering-item|catering-status|reprice-catering|add-catering|remove-catering|catering-lines|invoice|report`
 - `courtesy add|list|show|status|refuel|book|bookings|show-booking|check-out|return|cancel|invoice|overdue|report`
+- `sauna add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive sauna/steam room hire (max 3 hours); `--kind sauna|steam` with `--temperature-c` held to that kind's operating range, held deposits.
+- `observatory add-deck|decks|show-deck|deck-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive deck hire (max 6 hours) with telescope reservations, an optional per-started-hour guide line, and held deposits.

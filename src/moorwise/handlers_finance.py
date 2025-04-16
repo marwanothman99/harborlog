@@ -1,5 +1,6 @@
-"""CLI handlers: Credits, winter storage, regattas, deposits, dunning, dry stack, documents, credit
-limits, pedestals, brokerage and service plans.
+"""CLI handlers: Credits, winter and trailer storage, regattas, deposits,
+dunning, dry stack, documents, credit limits, pedestals, brokerage and
+service plans.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from moorwise import (
     pedestals,
     regattas,
     service_plans,
+    trailers,
     winter,
 )
 from moorwise.errors import ValidationError
@@ -27,6 +29,7 @@ COMMANDS = frozenset(
     {
         "credit",
         "winter",
+        "trailer",
         "regatta",
         "deposit",
         "dunning",
@@ -88,6 +91,45 @@ _ROUTES = {
         winter.invoice_booking_months, "@actor", booking_id="id", months="months", due_date="due"
     ),
     ("winter", "report"): route(winter.winter_report, "@today"),
+    ("trailer", "bay-add"): route(
+        trailers.create_bay,
+        "@actor",
+        code="code",
+        max_length_cm="max_length_cm",
+        max_axles="max_axles",
+        base_monthly_cents="base_monthly_cents",
+        per_axle_monthly_cents="per_axle_monthly_cents",
+        per_metre_monthly_cents="per_metre_monthly_cents",
+        covered="covered",
+    ),
+    ("trailer", "bays"): route(trailers.list_bays, limit="limit"),
+    ("trailer", "show-bay"): route(trailers.get_bay, "id"),
+    ("trailer", "bay-status"): route(trailers.set_bay_status, "@actor", "id", "status"),
+    ("trailer", "quote"): route(
+        trailers.quote_trailer, bay_id="bay_id", length_cm="length_cm", axles="axles"
+    ),
+    ("trailer", "book"): route(
+        trailers.book_trailer,
+        "@actor",
+        bay_id="bay_id",
+        customer_id="customer_id",
+        plate="plate",
+        length_cm="length_cm",
+        axles="axles",
+        starts_on="starts",
+        ends_on="ends",
+        vessel_id="vessel_id",
+    ),
+    ("trailer", "bookings"): route(trailers.list_bookings, limit="limit"),
+    ("trailer", "show"): route(trailers.get_booking, "id"),
+    ("trailer", "invoice"): route(
+        trailers.invoice_booking_months,
+        "@actor",
+        booking_id="id",
+        months="months",
+        due_date="due",
+    ),
+    ("trailer", "report"): route(trailers.trailer_report, "@today"),
     ("regatta", "create"): route(
         regattas.create_regatta,
         "@actor",
@@ -290,6 +332,14 @@ def dispatch_finance(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
             "cancel": "cancelled",
         }
         return winter.transition_booking(conn, actor, args.id, targets[action])
+
+    if command == "trailer" and action in ("store", "collect", "cancel"):
+        targets = {
+            "store": "stored",
+            "collect": "collected",
+            "cancel": "cancelled",
+        }
+        return trailers.transition_booking(conn, actor, args.id, targets[action])
 
     if command == "regatta" and action in ("close", "finish", "cancel"):
         targets = {

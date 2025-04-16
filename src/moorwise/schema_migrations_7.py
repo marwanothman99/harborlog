@@ -260,4 +260,193 @@ CREATE INDEX courtesy_bookings_customer
     ON courtesy_bookings (customer_id, status, starts_at);
         """,
     ),
+    (
+        98,
+        """
+CREATE TABLE observatory_decks (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    telescopes INTEGER NOT NULL DEFAULT 0 CHECK (telescopes >= 0),
+    guide_hourly_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (guide_hourly_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE observatory_bookings (
+    id INTEGER PRIMARY KEY,
+    deck_id INTEGER NOT NULL REFERENCES observatory_decks(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    purpose TEXT NOT NULL DEFAULT 'stargazing'
+        CHECK (purpose IN ('stargazing', 'event', 'photography', 'private')),
+    telescopes INTEGER NOT NULL DEFAULT 0 CHECK (telescopes >= 0),
+    guide_requested INTEGER NOT NULL DEFAULT 0
+        CHECK (guide_requested IN (0, 1)),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    guide_hourly_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (guide_hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX observatory_bookings_deck_window
+    ON observatory_bookings (deck_id, status, starts_at, ends_at);
+CREATE INDEX observatory_bookings_customer
+    ON observatory_bookings (customer_id, status);
+        """,
+    ),
+    (
+        99,
+        """
+CREATE TABLE trailer_bays (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    max_length_cm INTEGER NOT NULL CHECK (max_length_cm > 0),
+    max_axles INTEGER NOT NULL CHECK (max_axles > 0),
+    base_monthly_cents INTEGER NOT NULL CHECK (base_monthly_cents >= 0),
+    per_axle_monthly_cents INTEGER NOT NULL
+        CHECK (per_axle_monthly_cents >= 0),
+    per_metre_monthly_cents INTEGER NOT NULL
+        CHECK (per_metre_monthly_cents >= 0),
+    covered INTEGER NOT NULL DEFAULT 0 CHECK (covered IN (0, 1)),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX trailer_bays_status ON trailer_bays (status, covered, code);
+CREATE TABLE trailer_bookings (
+    id INTEGER PRIMARY KEY,
+    bay_id INTEGER NOT NULL REFERENCES trailer_bays(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    vessel_id INTEGER REFERENCES vessels(id),
+    plate TEXT NOT NULL,
+    length_cm INTEGER NOT NULL CHECK (length_cm > 0),
+    axles INTEGER NOT NULL CHECK (axles > 0),
+    starts_on TEXT NOT NULL
+        CHECK (length(starts_on) = 10 AND date(starts_on) = starts_on),
+    ends_on TEXT NOT NULL
+        CHECK (length(ends_on) = 10 AND date(ends_on) = ends_on
+               AND ends_on > starts_on),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'stored', 'collected', 'cancelled')),
+    base_cents INTEGER NOT NULL CHECK (base_cents >= 0),
+    axle_cents INTEGER NOT NULL CHECK (axle_cents >= 0),
+    length_cents INTEGER NOT NULL CHECK (length_cents >= 0),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
+    created_at TEXT NOT NULL,
+    CHECK (monthly_cents = base_cents + axle_cents + length_cents)
+);
+CREATE INDEX trailer_bookings_bay_window
+    ON trailer_bookings (bay_id, status, starts_on, ends_on);
+CREATE INDEX trailer_bookings_customer
+    ON trailer_bookings (customer_id, status, starts_on);
+CREATE INDEX trailer_bookings_plate
+    ON trailer_bookings (plate, status, starts_on, ends_on);
+        """,
+    ),
+    (
+        100,
+        """
+CREATE TABLE sauna_rooms (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('sauna', 'steam')),
+    temperature_c INTEGER NOT NULL CHECK (
+        (kind = 'sauna' AND temperature_c BETWEEN 60 AND 110)
+        OR (kind = 'steam' AND temperature_c BETWEEN 35 AND 55)
+    ),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX sauna_rooms_kind_status ON sauna_rooms (kind, status, code);
+CREATE TABLE sauna_bookings (
+    id INTEGER PRIMARY KEY,
+    room_id INTEGER NOT NULL REFERENCES sauna_rooms(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX sauna_bookings_room_window
+    ON sauna_bookings (room_id, status, starts_at, ends_at);
+CREATE INDEX sauna_bookings_customer
+    ON sauna_bookings (customer_id, status);
+        """,
+    ),
+    (
+        101,
+        """
+CREATE TABLE helipads (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    max_weight_kg INTEGER NOT NULL CHECK (max_weight_kg > 0),
+    landing_cents INTEGER NOT NULL CHECK (landing_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    max_wind_knots INTEGER NOT NULL CHECK (max_wind_knots >= 0),
+    max_gust_knots INTEGER NOT NULL CHECK (max_gust_knots >= max_wind_knots),
+    min_visibility_m INTEGER NOT NULL CHECK (min_visibility_m >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX helipads_status ON helipads (status, code);
+CREATE TABLE helipad_bookings (
+    id INTEGER PRIMARY KEY,
+    pad_id INTEGER NOT NULL REFERENCES helipads(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    aircraft_registration TEXT NOT NULL,
+    aircraft_weight_kg INTEGER NOT NULL CHECK (aircraft_weight_kg > 0),
+    passengers INTEGER NOT NULL CHECK (passengers BETWEEN 1 AND 30),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'landed', 'departed', 'cancelled')),
+    landing_cents INTEGER NOT NULL CHECK (landing_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    landed_at TEXT,
+    departed_at TEXT CHECK (departed_at >= landed_at),
+    wind_knots INTEGER CHECK (wind_knots >= 0),
+    gust_knots INTEGER CHECK (gust_knots >= wind_knots),
+    visibility_m INTEGER CHECK (visibility_m >= 0),
+    parked_hours INTEGER CHECK (parked_hours > 0),
+    overstay_minutes INTEGER CHECK (overstay_minutes >= 0),
+    charge_cents INTEGER CHECK (charge_cents >= 0),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX helipad_bookings_pad_window
+    ON helipad_bookings (pad_id, status, starts_at, ends_at);
+CREATE INDEX helipad_bookings_aircraft
+    ON helipad_bookings (aircraft_registration, status, starts_at);
+CREATE INDEX helipad_bookings_customer
+    ON helipad_bookings (customer_id, status, starts_at);
+        """,
+    ),
 )
