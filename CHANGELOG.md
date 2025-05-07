@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-22
+
+### Added
+
+- Pool lanes, court bookings, water taxi and outboard servicing.
+
 ## [0.39.1] - 2026-12-22
 
 ### Changed
