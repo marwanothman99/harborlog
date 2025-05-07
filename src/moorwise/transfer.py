@@ -203,6 +203,15 @@ TABLES = (
     "helipad_bookings",
     "trailer_bays",
     "trailer_bookings",
+    "pool_lanes",
+    "pool_bookings",
+    "taxi_boats",
+    "taxi_trips",
+    "taxi_bookings",
+    "courts",
+    "court_bookings",
+    "outboard_motors",
+    "outboard_jobs",
 )
 
 # Columns added after exports already existed. A missing one imports as

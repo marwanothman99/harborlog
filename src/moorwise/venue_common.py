@@ -1,6 +1,6 @@
 """Shared mechanics for bookable venues and timed window bookings.
 
-Picnic areas and clubhouse rooms are the same shape: a coded venue
+Picnic areas, clubhouse rooms and pool lanes are the same shape: a coded venue
 with a capacity, an hourly rate and a refundable deposit, hired
 exclusively for a half-open window ``[starts_at, ends_at)``, with the
 rate and deposit snapshotted at booking time and the deposit held
@@ -44,6 +44,12 @@ _EXTRA_COLUMNS = {
     "guide_hourly_cents",
     "kind",
     "temperature_c",
+    "length_m",
+    "depth_cm",
+    "surface",
+    "floodlit",
+    "racket_cents",
+    "ball_cents",
 }
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
 

@@ -263,3 +263,58 @@ def add_jobs_commands(
     required(invoice_pad, "--due")
     helipad.add_parser("overdue", help="overdue helipad bookings")
     helipad.add_parser("report", help="helipad report")
+
+    outboard = actions(subcommand(commands, "outboard", "outboard motor servicing"))
+    add_motor = outboard.add_parser("add-motor", help="register an outboard motor")
+    required_int(add_motor, "--customer")
+    required(add_motor, "--serial", "--make", "--model")
+    required_int(add_motor, "--year", "--horsepower-x10", "--shaft-cm")
+    required_choice(
+        add_motor,
+        "--fuel",
+        ["petrol_two_stroke", "petrol_four_stroke", "diesel", "electric"],
+    )
+    list_action(outboard, "motors", "list outboard motors")
+    id_leaf(outboard, "show-motor", "show one outboard motor")
+    motor_status = id_leaf(outboard, "motor-status", "set outboard motor status")
+    required_choice(motor_status, "--status", ["active", "retired"])
+    schedule_outboard = outboard.add_parser("schedule-job", help="schedule a service job")
+    required_int(schedule_outboard, "--motor", "--customer")
+    required_choice(
+        schedule_outboard,
+        "--kind",
+        [
+            "annual_service",
+            "diagnostic",
+            "impeller",
+            "gear_oil",
+            "spark_plugs",
+            "winterisation",
+            "repair",
+        ],
+    )
+    required(schedule_outboard, "--date", "--promised")
+    required_int(
+        schedule_outboard,
+        "--hours",
+        "--labour-cents",
+        "--parts-cents",
+        "--consumables-cents",
+        "--disposal-cents",
+    )
+    list_action(outboard, "list", "list outboard jobs")
+    id_leaf(outboard, "show", "show one outboard job")
+    for leaf, help_text in (
+        ("receive", "receive a motor on the bench"),
+        ("start", "start an outboard job"),
+        ("ready", "mark an outboard job ready"),
+        ("collect", "collect a ready motor"),
+    ):
+        dated = id_leaf(outboard, leaf, help_text)
+        optional(dated, "--date")
+    id_leaf(outboard, "cancel", "cancel an outboard job")
+    invoice_outboard = id_leaf(outboard, "invoice", "invoice an outboard job")
+    required(invoice_outboard, "--due")
+    outboard.add_parser("overdue", help="overdue outboard jobs")
+    outboard.add_parser("due", help="service due report")
+    outboard.add_parser("report", help="outboard report")

@@ -240,6 +240,14 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `wifi plan-add|plans|issue|list|show|check-voucher|usage|revoke|expire|report`
 
 - `engine schedule-job|list|show|complete|invoice|overdue|due|report`
+- `outboard add-motor|motors|show-motor|motor-status|schedule-job|list|show|receive|start|ready|collect|cancel|invoice|overdue|due|report`
+
+  Outboard motor servicing: motors are registered by normalised
+  serial number to their owner, one bench job may be open per
+  motor, custody moves scheduled to received to in progress to
+  ready to collected, labour/parts/consumables/disposal invoice
+  as separate lines once, and a completed annual service resets
+  the 100-hour / twelve-month service clock.
 - `rigging schedule-job|list|show|add-item|items|complete|invoice|overdue|report`
 - `electronics schedule-job|list|show|complete|warranty|invoice|overdue|report`
 - `valeting package-add|packages|book|list|show|complete|invoice|overdue|report`
@@ -269,6 +277,7 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `upholstery receive|list|show|start|ready|collect|invoice|report`
 
 - `shuttle schedule-run|list|show|book|bookings|board|depart|report`
+- `water-taxi add-boat|boats|show-boat|boat-status|reprice|schedule|trips|show-trip|book|bookings|show-booking|board|cancel-booking|depart|complete|cancel-trip|invoice|report` — pier-to-pier seat bookings at a snapshotted fare per seat; named bookings invoice once, walk-ups pay at the pier.
 - `bike add|list|show|hire|hires|return|status|overdue|report`
 - `kayak add|list|show|hire|hires|return|status|report`
 - `fishing issue|list|show|check-permit|log-catch|catches|revoke|expire|report`
@@ -286,4 +295,6 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `clubhouse add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|add-catering-item|catering-items|show-catering-item|catering-status|reprice-catering|add-catering|remove-catering|catering-lines|invoice|report`
 - `courtesy add|list|show|status|refuel|book|bookings|show-booking|check-out|return|cancel|invoice|overdue|report`
 - `sauna add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive sauna/steam room hire (max 3 hours); `--kind sauna|steam` with `--temperature-c` held to that kind's operating range, held deposits.
+- `pool add-lane|lanes|show-lane|lane-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive swimming pool lane hire (max 4 hours); `--length-m`, `--depth-cm` and `--temperature-c` held to plausible lane ranges, held deposits.
+- `court add-court|courts|show-court|court-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive tennis/padel court hire (max 4 hours); `--kind tennis|padel` with kind-checked `--surface`, padel doubles only, unlit courts close at 19:00 unless `--floodlit`, racket and ball-tube hire lines, held deposits.
 - `observatory add-deck|decks|show-deck|deck-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive deck hire (max 6 hours) with telescope reservations, an optional per-started-hour guide line, and held deposits.

@@ -390,6 +390,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             "show-bay",
             "decks",
             "show-deck",
+            "show-boat",
+            "show-trip",
+            "lanes",
+            "show-lane",
+            "courts",
+            "show-court",
+            "motors",
+            "show-motor",
         }
         or (args.command in {"fuel", "yard", "waste"} and args.action in {"status", "report"})
         or (
@@ -414,6 +422,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "buoy",
                 "helipad",
                 "observatory",
+                "pool",
+                "court",
+                "water-taxi",
+                "outboard",
             }
             and args.action in {"report", "list"}
         )

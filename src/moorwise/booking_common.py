@@ -41,6 +41,8 @@ _STATUS_ENTITIES = {
     "tour_tickets": "tour_ticket",
     "parasail_slots": "parasail_slot",
     "parasail_bookings": "parasail_booking",
+    "taxi_trips": "taxi_trip",
+    "taxi_bookings": "taxi_booking",
 }
 # Booking table -> foreign key naming its departure.
 _BOOKING_PARENTS = {
@@ -48,6 +50,7 @@ _BOOKING_PARENTS = {
     "ferry_tickets": "trip_id",
     "tour_tickets": "departure_id",
     "parasail_bookings": "slot_id",
+    "taxi_bookings": "trip_id",
 }
 _COUNT_TABLES = {
     "shuttle_runs",
@@ -65,6 +68,10 @@ _COUNT_TABLES = {
     "clubhouse_bookings",
     "observatory_bookings",
     "sauna_bookings",
+    "pool_bookings",
+    "taxi_trips",
+    "taxi_bookings",
+    "court_bookings",
 }
 _PRICE_COLUMNS = {
     ("ferry_routes", "fare_cents"): "ferry_route",
@@ -80,6 +87,8 @@ _WINDOW_TABLES = {
     ("clubhouse_bookings", "room_id"),
     ("observatory_bookings", "deck_id"),
     ("sauna_bookings", "room_id"),
+    ("pool_bookings", "lane_id"),
+    ("court_bookings", "court_id"),
 }
 
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
@@ -497,6 +506,8 @@ def monthly_revenue(
         "clubhouse_bookings",
         "observatory_bookings",
         "sauna_bookings",
+        "pool_bookings",
+        "court_bookings",
     }:
         raise ValidationError("unknown_table", f"no monthly revenue for {table}")
     total = (
