@@ -181,6 +181,7 @@ docstring stating its invariants; that docstring is the contract.
 
 - `ferries.py` — Harbour ferry: routes, scheduled trips, and seat tickets.
 - `shuttle.py` — Marina shuttle: scheduled runs and passenger seat bookings.
+- `watertaxi.py` — Marina water taxi: boats, pier-to-pier trips and seat bookings.
 - `tides.py` — Tide tables: high and low water events, ranges, and the next tide.
 - `weather.py` — Harbour weather log: observations, daily summaries, and gale days.
 - `dredging.py` — Dredging projects: planned volumes, daily logs, and budget variance.
@@ -204,6 +205,9 @@ docstring stating its invariants; that docstring is the contract.
 ### Workshop and vessel jobs
 
 - `engines.py` — Engine service: scheduled work, completion, invoicing, service dues.
+- `outboard_motors.py` — Outboard motor registry: serial-numbered motors owned by customers.
+- `outboards.py` — Outboard bench jobs: custody lifecycle, component pricing, invoicing.
+- `outboard_reports.py` — Outboard service dues and reporting.
 - `rigging.py` — Rigging work: standing and running rigging, tuning, inspection.
 - `electronics.py` — Marine electronics: installs, repairs, and calibrations.
 - `valeting.py` — Boat valeting: wash, polish, and detailing packages booked per vessel.
@@ -236,6 +240,8 @@ docstring stating its invariants; that docstring is the contract.
 - `gym.py` — Gym and fitness rooms: shared-capacity bookings, equipment reservations, members-only gate.
 - `clubhouse.py` — Clubhouse room hire: capacity-checked bookings with held deposits.
 - `sauna.py` — Sauna and steam rooms: kind-checked operating temperatures, exclusive bookings with held deposits.
+- `pool.py` — Swimming pool lanes: dimension-checked lanes, exclusive bookings with held deposits.
+- `courts.py` — Tennis and padel courts: kind-checked surfaces, player-count and floodlight gates, equipment hire, exclusive bookings with held deposits.
 - `observatory.py` — Observatory deck hire: exclusive bookings, telescope reservations, optional guide, held deposits.
 - `catering.py` — Catering catalog and add-on lines for clubhouse bookings.
 - `fishing.py` — Fishing permits and catch logs for the marina's fishing water.
@@ -246,7 +252,7 @@ docstring stating its invariants; that docstring is the contract.
 - `jobs_common.py` — Shared mechanics for the vessel job modules.
 - `hire_common.py` — Shared mechanics for the hire fleets (bikes, kayaks, boards, ...).
 - `booking_common.py` — Shared mechanics for seat and window bookings.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts).
 - `window_common.py` — Shared mechanics for timed window bookings and coded fleets.
 - `pricing.py` — Money and pricing arithmetic.
 - `scheduling.py` — Berth scheduling: half-open reservation intervals and physical fit.

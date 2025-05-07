@@ -11,11 +11,13 @@ from moorwise import (
     clubhouse,
     courtesy,
     courtesy_reports,
+    courts,
     gym,
     jetski,
     observatory,
     parasailing,
     picnic,
+    pool,
     ramp,
     sauna,
     tours,
@@ -36,6 +38,8 @@ COMMANDS = frozenset(
         "clubhouse",
         "observatory",
         "sauna",
+        "pool",
+        "court",
     }
 )
 
@@ -378,6 +382,67 @@ _ROUTES = {
     ("sauna", "show"): route(sauna.get_booking, "id"),
     ("sauna", "invoice"): route(sauna.invoice_booking, "@actor", booking_id="id", due_date="due"),
     ("sauna", "report"): route(sauna.sauna_report),
+    ("pool", "add-lane"): route(
+        pool.create_lane,
+        "@actor",
+        code="code",
+        name="name",
+        length_m="length_m",
+        depth_cm="depth_cm",
+        temperature_c="temperature_c",
+        capacity="capacity",
+        hourly_cents="hourly_cents",
+        deposit_cents="deposit_cents",
+    ),
+    ("pool", "lanes"): route(pool.list_lanes, status="status", limit="limit"),
+    ("pool", "show-lane"): route(pool.get_lane, "id"),
+    ("pool", "lane-status"): route(pool.set_lane_status, "@actor", "id", "status"),
+    ("pool", "book"): route(
+        pool.book_lane,
+        "@actor",
+        lane_id="lane",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        guests="guests",
+    ),
+    ("pool", "list"): route(pool.list_bookings, limit="limit"),
+    ("pool", "show"): route(pool.get_booking, "id"),
+    ("pool", "invoice"): route(pool.invoice_booking, "@actor", booking_id="id", due_date="due"),
+    ("pool", "report"): route(pool.pool_report),
+    ("court", "add-court"): route(
+        courts.create_court,
+        "@actor",
+        code="code",
+        name="name",
+        kind="kind",
+        surface="surface",
+        floodlit="floodlit",
+        hourly_cents="hourly_cents",
+        deposit_cents="deposit_cents",
+        racket_cents="racket_cents",
+        ball_cents="ball_cents",
+    ),
+    ("court", "courts"): route(
+        courts.list_courts, status="status", kind="kind", surface="surface", limit="limit"
+    ),
+    ("court", "show-court"): route(courts.get_court, "id"),
+    ("court", "court-status"): route(courts.set_court_status, "@actor", "id", "status"),
+    ("court", "book"): route(
+        courts.book_court,
+        "@actor",
+        court_id="court",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        players="players",
+        rackets="rackets",
+        ball_tubes="ball_tubes",
+    ),
+    ("court", "list"): route(courts.list_bookings, limit="limit"),
+    ("court", "show"): route(courts.get_booking, "id"),
+    ("court", "invoice"): route(courts.invoice_booking, "@actor", booking_id="id", due_date="due"),
+    ("court", "report"): route(courts.court_report),
 }
 
 
@@ -389,12 +454,16 @@ _TRANSITIONS = {
     "clubhouse": clubhouse,
     "observatory": observatory,
     "sauna": sauna,
+    "pool": pool,
+    "court": courts,
 }
 _DEPOSITS = {
     "picnic": picnic,
     "clubhouse": clubhouse,
     "observatory": observatory,
     "sauna": sauna,
+    "pool": pool,
+    "court": courts,
 }
 
 
