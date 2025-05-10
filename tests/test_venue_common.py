@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 
-from moorwise import picnic, venue_common, window_common
+from moorwise import picnic, venue_bookings, venue_common, window_common
 from moorwise.errors import MoorwiseError
 from tests.conftest import ACTOR
 
@@ -132,3 +132,40 @@ def test_deposit_totals_start_at_zero(seeded: sqlite3.Connection) -> None:
         guests=5,
     )
     assert picnic.picnic_report(seeded)["deposits_held_cents"] == 5000
+
+
+def test_bound_venue_refuses_unknown_table_and_shapes_report(
+    seeded: sqlite3.Connection,
+) -> None:
+    spec = venue_common.VenueSpec(
+        venue_table="customers",
+        booking_table="picnic_bookings",
+        parent_key="area_id",
+        venue_entity="picnic_area",
+        booking_entity="picnic_booking",
+        id_field="area_id",
+        code_alias="area_code",
+        label="picnic area",
+        booking_label="picnic booking",
+        duplicate_code="duplicate_picnic_code",
+        not_available_code="picnic_area_not_available",
+        occupied_code="picnic_area_occupied",
+        has_future_code="picnic_area_has_future_bookings",
+        invalid_transition_code="invalid_picnic_transition",
+        interval_code="invalid_picnic_interval",
+        too_long_code="picnic_booking_too_long",
+        max_booking=timedelta(hours=8),
+        invoice_label="Picnic area",
+    )
+    bound = venue_bookings.VenueBookings(spec)
+    with pytest.raises(MoorwiseError) as exc:
+        bound.list_venues(seeded)
+    assert exc.value.code == "unknown_table"
+    report = bound.report(seeded, {"areas": 0}, deposits=False)
+    assert report == {
+        "areas": 0,
+        "booked": 0,
+        "completed": 0,
+        "cancelled": 0,
+        "revenue_by_month": [],
+    }

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import booking_common, store, validate
+from moorwise import booking_common, seat_bookings, store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError
 
@@ -179,36 +179,6 @@ def depart_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str,
     return get_slot(conn, slot_id)
 
 
-def complete_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_slot,
-        table="parasail_slots",
-        record_id=slot_id,
-        allowed="departed",
-        target="completed",
-        action="complete",
-        code="invalid_parasail_slot_transition",
-        label="parasail slot",
-    )
-
-
-def cancel_slot(conn: sqlite3.Connection, actor: str, slot_id: int) -> dict[str, object]:
-    """Cancel a scheduled slot and every booking still holding seats."""
-    return booking_common.cancel_departure(
-        conn,
-        actor,
-        get=get_slot,
-        table="parasail_slots",
-        booking_table="parasail_bookings",
-        record_id=slot_id,
-        code="invalid_parasail_slot_transition",
-        label="parasail slot",
-        booking_detail="slot cancelled",
-    )
-
-
 def book_seats(
     conn: sqlite3.Connection,
     actor: str,
@@ -296,37 +266,28 @@ def list_bookings(
     )
 
 
-def board_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
-    """Board a booked passenger; boarding closes once the slot departs."""
-    return booking_common.board_booking(
-        conn,
-        actor,
-        get=get_booking,
-        table="parasail_bookings",
-        booking_id=booking_id,
-        code="invalid_parasail_booking_transition",
-        label="parasail booking",
+_SEATS = seat_bookings.SeatBookings(
+    seat_bookings.SeatSpec(
+        departure_table="parasail_slots",
+        booking_table="parasail_bookings",
+        departure_code="invalid_parasail_slot_transition",
+        departure_label="parasail slot",
+        booking_code="invalid_parasail_booking_transition",
+        booking_label="parasail booking",
+        booking_detail="slot cancelled",
         parent_status_key="slot_status",
         parent_id_key="slot_id",
         not_boarding_code="parasail_not_boarding",
         not_boarding_message="slot {parent_id} is {parent_status}; boarding is closed",
-    )
+    ),
+    get_departure=get_slot,
+    get_booking=get_booking,
+)
 
-
-def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
-    """Cancel a booked booking, freeing its seats for resale.
-
-    A boarded passenger is already on the boat and cannot cancel.
-    """
-    return booking_common.cancel_booking(
-        conn,
-        actor,
-        get=get_booking,
-        table="parasail_bookings",
-        booking_id=booking_id,
-        code="invalid_parasail_booking_transition",
-        label="parasail booking",
-    )
+complete_slot = _SEATS.complete
+cancel_slot = _SEATS.cancel_departure
+board_booking = _SEATS.board
+cancel_booking = _SEATS.cancel_booking
 
 
 def parasailing_report(conn: sqlite3.Connection) -> dict[str, object]:

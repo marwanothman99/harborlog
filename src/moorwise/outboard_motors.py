@@ -27,11 +27,8 @@ _MOTOR_SELECT = (
 
 
 def _require_range(value: int, field: str, low: int, high: int) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
-        raise ValidationError(
-            "out_of_range", f"{field} must be an integer between {low} and {high}"
-        )
-    return value
+    message = f"{field} must be an integer between {low} and {high}"
+    return validate.require_int_range(value, low, high, "out_of_range", message, message)
 
 
 def _normalise_serial(serial_number: str) -> str:

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import booking_common, store, validate
+from moorwise import booking_common, seat_bookings, store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, ValidationError
 
@@ -164,51 +164,6 @@ def list_trips(
     return [booking_common.with_seats_available(trip, "seats_sold") for trip in trips]
 
 
-def depart_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_trip,
-        table="ferry_trips",
-        record_id=trip_id,
-        allowed="scheduled",
-        target="departed",
-        action="depart",
-        code="invalid_ferry_trip_transition",
-        label="ferry trip",
-    )
-
-
-def complete_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_trip,
-        table="ferry_trips",
-        record_id=trip_id,
-        allowed="departed",
-        target="completed",
-        action="complete",
-        code="invalid_ferry_trip_transition",
-        label="ferry trip",
-    )
-
-
-def cancel_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    """Cancel a scheduled trip and every ticket still holding seats."""
-    return booking_common.cancel_departure(
-        conn,
-        actor,
-        get=get_trip,
-        table="ferry_trips",
-        booking_table="ferry_tickets",
-        record_id=trip_id,
-        code="invalid_ferry_trip_transition",
-        label="ferry trip",
-        booking_detail="trip cancelled",
-    )
-
-
 def book_ticket(
     conn: sqlite3.Connection,
     actor: str,
@@ -306,36 +261,30 @@ def list_tickets(
     )
 
 
-def board_ticket(conn: sqlite3.Connection, actor: str, ticket_id: int) -> dict[str, object]:
-    """Board a booked passenger; boarding closes once the trip departs."""
-    return booking_common.board_booking(
-        conn,
-        actor,
-        get=get_ticket,
-        table="ferry_tickets",
-        booking_id=ticket_id,
-        code="invalid_ferry_ticket_transition",
-        label="ferry ticket",
+_SEATS = seat_bookings.SeatBookings(
+    seat_bookings.SeatSpec(
+        departure_table="ferry_trips",
+        booking_table="ferry_tickets",
+        departure_code="invalid_ferry_trip_transition",
+        departure_label="ferry trip",
+        booking_code="invalid_ferry_ticket_transition",
+        booking_label="ferry ticket",
+        booking_detail="trip cancelled",
         parent_status_key="trip_status",
         parent_id_key="trip_id",
         not_boarding_code="ferry_trip_not_boarding",
         not_boarding_message=(
-            "trip {{ticket['trip_id']}} is {{ticket['trip_status']}}; " "boarding is closed"
+            "trip {{ticket['trip_id']}} is {{ticket['trip_status']}}; boarding is closed"
         ),
-    )
-
-
-def cancel_ticket(conn: sqlite3.Connection, actor: str, ticket_id: int) -> dict[str, object]:
-    """Cancel a booked ticket, freeing its seats for resale."""
-    return booking_common.cancel_booking(
-        conn,
-        actor,
-        get=get_ticket,
-        table="ferry_tickets",
-        booking_id=ticket_id,
-        code="invalid_ferry_ticket_transition",
-        label="ferry ticket",
-    )
+    ),
+    get_departure=get_trip,
+    get_booking=get_ticket,
+)
+depart_trip = _SEATS.depart
+complete_trip = _SEATS.complete
+cancel_trip = _SEATS.cancel_departure
+board_ticket = _SEATS.board
+cancel_ticket = _SEATS.cancel_booking
 
 
 def ferry_report(conn: sqlite3.Connection) -> dict[str, object]:

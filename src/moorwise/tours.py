@@ -18,7 +18,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import booking_common, store, validate
+from moorwise import booking_common, seat_bookings, store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError
 
@@ -200,53 +200,6 @@ def list_departures(
     return [_decorate_departure(departure) for departure in departures]
 
 
-def depart_departure(conn: sqlite3.Connection, actor: str, departure_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_departure,
-        table="tour_departures",
-        record_id=departure_id,
-        allowed="scheduled",
-        target="departed",
-        action="depart",
-        code="invalid_tour_departure_transition",
-        label="tour departure",
-    )
-
-
-def complete_departure(
-    conn: sqlite3.Connection, actor: str, departure_id: int
-) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_departure,
-        table="tour_departures",
-        record_id=departure_id,
-        allowed="departed",
-        target="completed",
-        action="complete",
-        code="invalid_tour_departure_transition",
-        label="tour departure",
-    )
-
-
-def cancel_departure(conn: sqlite3.Connection, actor: str, departure_id: int) -> dict[str, object]:
-    """Cancel a scheduled departure and every ticket holding seats."""
-    return booking_common.cancel_departure(
-        conn,
-        actor,
-        get=get_departure,
-        table="tour_departures",
-        booking_table="tour_tickets",
-        record_id=departure_id,
-        code="invalid_tour_departure_transition",
-        label="tour departure",
-        booking_detail="departure cancelled",
-    )
-
-
 def book_ticket(
     conn: sqlite3.Connection,
     actor: str,
@@ -344,34 +297,28 @@ def list_tickets(
     )
 
 
-def board_ticket(conn: sqlite3.Connection, actor: str, ticket_id: int) -> dict[str, object]:
-    """Board a booked passenger; boarding closes once the tour sails."""
-    return booking_common.board_booking(
-        conn,
-        actor,
-        get=get_ticket,
-        table="tour_tickets",
-        booking_id=ticket_id,
-        code="invalid_tour_ticket_transition",
-        label="tour ticket",
+_SEATS = seat_bookings.SeatBookings(
+    seat_bookings.SeatSpec(
+        departure_table="tour_departures",
+        booking_table="tour_tickets",
+        departure_code="invalid_tour_departure_transition",
+        departure_label="tour departure",
+        booking_code="invalid_tour_ticket_transition",
+        booking_label="tour ticket",
+        booking_detail="departure cancelled",
         parent_status_key="departure_status",
         parent_id_key="departure_id",
         not_boarding_code="tour_departure_not_boarding",
         not_boarding_message="departure {parent_id} is {parent_status}; boarding is closed",
-    )
-
-
-def cancel_ticket(conn: sqlite3.Connection, actor: str, ticket_id: int) -> dict[str, object]:
-    """Cancel a booked ticket, freeing its seats for resale."""
-    return booking_common.cancel_booking(
-        conn,
-        actor,
-        get=get_ticket,
-        table="tour_tickets",
-        booking_id=ticket_id,
-        code="invalid_tour_ticket_transition",
-        label="tour ticket",
-    )
+    ),
+    get_departure=get_departure,
+    get_booking=get_ticket,
+)
+depart_departure = _SEATS.depart
+complete_departure = _SEATS.complete
+cancel_departure = _SEATS.cancel_departure
+board_ticket = _SEATS.board
+cancel_ticket = _SEATS.cancel_booking
 
 
 def tour_report(conn: sqlite3.Connection) -> dict[str, object]:

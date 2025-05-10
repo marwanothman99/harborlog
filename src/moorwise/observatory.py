@@ -16,9 +16,9 @@ names, codes, telescope/guide rules and report shape.
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_common, window_common
+from moorwise import booking_common, store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -55,6 +55,28 @@ _SPEC = venue_common.VenueSpec(
 )
 
 
+def _guide_lines(
+    conn: sqlite3.Connection, booking: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """Guide line per started hour, only when a guide was booked."""
+    del conn  # the snapshotted booking row carries everything needed
+    if not store.as_int(booking["guide_requested"]):
+        return []
+    start = parse_datetime(str(booking["starts_at"]), "starts_at")
+    end = parse_datetime(str(booking["ends_at"]), "ends_at")
+    return [
+        (
+            f"Observatory guide {booking['deck_code']} "
+            f"{booking['starts_at']}..{booking['ends_at']}",
+            booking_common.billable_hours(start, end),
+            store.as_int(booking["guide_hourly_cents"]),
+        )
+    ]
+
+
+_VENUE = venue_bookings.VenueBookings(_SPEC, invoice_extra_lines=_guide_lines)
+
+
 def create_deck(
     conn: sqlite3.Connection,
     actor: str,
@@ -67,10 +89,9 @@ def create_deck(
     guide_hourly_cents: int,
     deposit_cents: int,
 ) -> dict[str, object]:
-    return venue_common.create_venue(
+    return _VENUE.create(
         conn,
         actor,
-        _SPEC,
         code=code,
         name=name,
         capacity=capacity,
@@ -83,26 +104,9 @@ def create_deck(
     )
 
 
-def get_deck(conn: sqlite3.Connection, deck_id: int) -> dict[str, object]:
-    return venue_common.get_venue(conn, _SPEC, deck_id)
-
-
-def list_decks(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return window_common.list_by_status(
-        conn, "observatory_decks", DECK_STATUSES, status=status, limit=limit
-    )
-
-
-def set_deck_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    deck_id: int,
-    status: str,
-    now: datetime | None = None,
-) -> dict[str, object]:
-    return venue_common.set_venue_status(conn, actor, _SPEC, deck_id, status, now)
+get_deck = _VENUE.get_venue
+list_decks = _VENUE.list_venues
+set_deck_status = _VENUE.set_venue_status
 
 
 def book_deck(
@@ -179,86 +183,28 @@ def book_deck(
     return get_booking(conn, booking_id)
 
 
-def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    return venue_common.get_booking_row(conn, _SPEC, booking_id)
-
-
-def list_bookings(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return venue_common.list_booking_rows(conn, _SPEC, status=status, limit=limit)
-
-
-def transition_booking(
-    conn: sqlite3.Connection, actor: str, booking_id: int, target: str
-) -> dict[str, object]:
-    return venue_common.transition_booking(conn, actor, _SPEC, booking_id, target, get_booking)
-
-
-def settle_deposit(
-    conn: sqlite3.Connection, actor: str, booking_id: int, outcome: str
-) -> dict[str, object]:
-    """Return or forfeit a held deposit once the booking is finished.
-
-    A cancelled booking's deposit can only be returned; forfeiting
-    is for damage or mess left by a party that actually used the
-    deck. Double settlement is refused, never silently repeated.
-    """
-    return venue_common.settle_deposit(conn, actor, _SPEC, booking_id, outcome, get_booking)
-
-
-def _guide_lines(
-    conn: sqlite3.Connection, booking: dict[str, object]
-) -> list[tuple[str, int, int]]:
-    """Guide line per started hour, only when a guide was booked."""
-    del conn  # the snapshotted booking row carries everything needed
-    if not store.as_int(booking["guide_requested"]):
-        return []
-    start = parse_datetime(str(booking["starts_at"]), "starts_at")
-    end = parse_datetime(str(booking["ends_at"]), "ends_at")
-    return [
-        (
-            f"Observatory guide {booking['deck_code']} "
-            f"{booking['starts_at']}..{booking['ends_at']}",
-            booking_common.billable_hours(start, end),
-            store.as_int(booking["guide_hourly_cents"]),
-        )
-    ]
-
-
-def invoice_booking(
-    conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
-) -> dict[str, object]:
-    """Draft invoice per started hour at the snapshotted rates, once.
-
-    The deck line always bills; a requested guide adds a second
-    line at its own snapshotted hourly rate.
-    """
-    return venue_common.invoice_hourly(
-        conn, actor, _SPEC, booking_id, due_date, get_booking, extra_lines=_guide_lines
-    )
+get_booking = _VENUE.get_booking
+list_bookings = _VENUE.list_bookings
+transition_booking = _VENUE.transition_booking
+settle_deposit = _VENUE.settle_deposit
+invoice_booking = _VENUE.invoice_booking
 
 
 def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = venue_common.booking_counts(conn, _SPEC)
-    held, forfeited = venue_common.deposit_totals(conn, _SPEC)
     totals = store.fetch_all(
         conn,
         "SELECT COALESCE(SUM(telescopes), 0) AS telescopes_reserved, "
         "COALESCE(SUM(guide_requested), 0) AS guided_bookings "
         "FROM observatory_bookings WHERE status != 'cancelled'",
     )[0]
-    return {
-        "decks": store.fetch_count(conn, "SELECT COUNT(*) FROM observatory_decks"),
-        "telescopes": store.fetch_count(
-            conn, "SELECT COALESCE(SUM(telescopes), 0) FROM observatory_decks"
-        ),
-        "booked": counts["booked"],
-        "completed": counts["completed"],
-        "cancelled": counts["cancelled"],
-        "telescopes_reserved": store.as_int(totals["telescopes_reserved"]),
-        "guided_bookings": store.as_int(totals["guided_bookings"]),
-        "deposits_held_cents": held,
-        "deposits_forfeited_cents": forfeited,
-        "revenue_by_month": venue_common.revenue_by_month(conn, _SPEC),
-    }
+    return _VENUE.report(
+        conn,
+        {
+            "decks": store.fetch_count(conn, "SELECT COUNT(*) FROM observatory_decks"),
+            "telescopes": store.fetch_count(
+                conn, "SELECT COALESCE(SUM(telescopes), 0) FROM observatory_decks"
+            ),
+            "telescopes_reserved": store.as_int(totals["telescopes_reserved"]),
+            "guided_bookings": store.as_int(totals["guided_bookings"]),
+        },
+    )

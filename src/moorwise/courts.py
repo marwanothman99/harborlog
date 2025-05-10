@@ -21,9 +21,9 @@ player/surface/floodlight gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, time, timedelta
+from datetime import time, timedelta
 
-from moorwise import booking_common, store, validate, venue_common
+from moorwise import booking_common, store, validate, venue_bookings, venue_common, window_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -72,6 +72,23 @@ _SPEC = venue_common.VenueSpec(
 )
 
 
+def _equipment_lines(
+    conn: sqlite3.Connection, booking: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    del conn  # quantities and unit prices ride on the booking row
+    lines: list[tuple[str, int, int]] = []
+    rackets = store.as_int(booking["rackets"])
+    if rackets:
+        lines.append(("Racket hire", rackets, store.as_int(booking["racket_cents"])))
+    ball_tubes = store.as_int(booking["ball_tubes"])
+    if ball_tubes:
+        lines.append(("Balls (tube)", ball_tubes, store.as_int(booking["ball_cents"])))
+    return lines
+
+
+_VENUE = venue_bookings.VenueBookings(_SPEC, invoice_extra_lines=_equipment_lines)
+
+
 def _require_surface(kind: str, surface: str) -> str:
     clean = validate.require_choice(surface, "surface", SURFACES)
     if clean not in _KIND_SURFACES[kind]:
@@ -100,10 +117,9 @@ def create_court(
     clean_surface = _require_surface(clean_kind, surface)
     if not isinstance(floodlit, bool):
         raise ValidationError("invalid_court_floodlit", "floodlit must be true or false")
-    return venue_common.create_venue(
+    return _VENUE.create(
         conn,
         actor,
-        _SPEC,
         code=code,
         name=name,
         capacity=MAX_PLAYERS,
@@ -119,8 +135,7 @@ def create_court(
     )
 
 
-def get_court(conn: sqlite3.Connection, court_id: int) -> dict[str, object]:
-    return venue_common.get_venue(conn, _SPEC, court_id)
+get_court = _VENUE.get_venue
 
 
 def list_courts(
@@ -137,28 +152,22 @@ def list_courts(
         (kind, "kind", COURT_KINDS),
         (surface, "surface", SURFACES),
     )
-    return store.fetch_all(
+    return window_common.list_filtered(
         conn,
-        "SELECT * FROM courts WHERE (? = '' OR status = ?) "
-        "AND (? = '' OR kind = ?) AND (? = '' OR surface = ?) "
-        "ORDER BY code LIMIT ?",
-        (status, status, kind, kind, surface, surface, limit),
+        "SELECT * FROM courts",
+        [("status", status), ("kind", kind), ("surface", surface)],
+        "code",
+        limit,
     )
 
 
-def set_court_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    court_id: int,
-    status: str,
-    now: datetime | None = None,
-) -> dict[str, object]:
-    return venue_common.set_venue_status(conn, actor, _SPEC, court_id, status, now)
+set_court_status = _VENUE.set_venue_status
 
 
 def _require_players(kind: str, players: int) -> None:
-    if isinstance(players, bool) or not isinstance(players, int):
-        raise ValidationError("invalid_court_players", "players must be a whole number")
+    validate.require_whole_number(
+        players, "invalid_court_players", "players must be a whole number"
+    )
     if kind == "padel" and players != MAX_PLAYERS:
         raise ValidationError(
             "invalid_court_players",
@@ -248,60 +257,14 @@ def book_court(
     return get_booking(conn, booking_id)
 
 
-def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    return venue_common.get_booking_row(conn, _SPEC, booking_id)
-
-
-def list_bookings(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return venue_common.list_booking_rows(conn, _SPEC, status=status, limit=limit)
-
-
-def transition_booking(
-    conn: sqlite3.Connection, actor: str, booking_id: int, target: str
-) -> dict[str, object]:
-    return venue_common.transition_booking(conn, actor, _SPEC, booking_id, target, get_booking)
-
-
-def settle_deposit(
-    conn: sqlite3.Connection, actor: str, booking_id: int, outcome: str
-) -> dict[str, object]:
-    """Return or forfeit a held deposit once the booking is finished.
-
-    A cancelled booking's deposit can only be returned; forfeiting
-    is for damage left by a party that actually played. Double
-    settlement is refused, never silently repeated.
-    """
-    return venue_common.settle_deposit(conn, actor, _SPEC, booking_id, outcome, get_booking)
-
-
-def _equipment_lines(
-    conn: sqlite3.Connection, booking: dict[str, object]
-) -> list[tuple[str, int, int]]:
-    del conn  # quantities and unit prices ride on the booking row
-    lines: list[tuple[str, int, int]] = []
-    rackets = store.as_int(booking["rackets"])
-    if rackets:
-        lines.append(("Racket hire", rackets, store.as_int(booking["racket_cents"])))
-    ball_tubes = store.as_int(booking["ball_tubes"])
-    if ball_tubes:
-        lines.append(("Balls (tube)", ball_tubes, store.as_int(booking["ball_cents"])))
-    return lines
-
-
-def invoice_booking(
-    conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
-) -> dict[str, object]:
-    """Draft invoice per started hour plus equipment hire, once."""
-    return venue_common.invoice_hourly(
-        conn, actor, _SPEC, booking_id, due_date, get_booking, extra_lines=_equipment_lines
-    )
+get_booking = _VENUE.get_booking
+list_bookings = _VENUE.list_bookings
+transition_booking = _VENUE.transition_booking
+settle_deposit = _VENUE.settle_deposit
+invoice_booking = _VENUE.invoice_booking
 
 
 def court_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = venue_common.booking_counts(conn, _SPEC)
-    held, forfeited = venue_common.deposit_totals(conn, _SPEC)
     totals = store.fetch_all(
         conn,
         "SELECT COALESCE(SUM(guests), 0) AS players, "
@@ -309,24 +272,21 @@ def court_report(conn: sqlite3.Connection) -> dict[str, object]:
         "COALESCE(SUM(ball_tubes), 0) AS ball_tubes "
         "FROM court_bookings WHERE status != 'cancelled'",
     )[0]
-    return {
-        "courts": store.fetch_count(conn, "SELECT COUNT(*) FROM courts"),
-        "courts_by_kind": store.grouped_counts(
-            conn, "SELECT kind, COUNT(*) FROM courts GROUP BY kind", COURT_KINDS
-        ),
-        "courts_by_surface": store.grouped_counts(
-            conn, "SELECT surface, COUNT(*) FROM courts GROUP BY surface", SURFACES
-        ),
-        "floodlit_courts": store.fetch_count(
-            conn, "SELECT COUNT(*) FROM courts WHERE floodlit = 1"
-        ),
-        "booked": counts["booked"],
-        "completed": counts["completed"],
-        "cancelled": counts["cancelled"],
-        "players": store.as_int(totals["players"]),
-        "rackets_hired": store.as_int(totals["rackets"]),
-        "ball_tubes_hired": store.as_int(totals["ball_tubes"]),
-        "deposits_held_cents": held,
-        "deposits_forfeited_cents": forfeited,
-        "revenue_by_month": venue_common.revenue_by_month(conn, _SPEC),
-    }
+    return _VENUE.report(
+        conn,
+        {
+            "courts": store.fetch_count(conn, "SELECT COUNT(*) FROM courts"),
+            "courts_by_kind": store.grouped_counts(
+                conn, "SELECT kind, COUNT(*) FROM courts GROUP BY kind", COURT_KINDS
+            ),
+            "courts_by_surface": store.grouped_counts(
+                conn, "SELECT surface, COUNT(*) FROM courts GROUP BY surface", SURFACES
+            ),
+            "floodlit_courts": store.fetch_count(
+                conn, "SELECT COUNT(*) FROM courts WHERE floodlit = 1"
+            ),
+            "players": store.as_int(totals["players"]),
+            "rackets_hired": store.as_int(totals["rackets"]),
+            "ball_tubes_hired": store.as_int(totals["ball_tubes"]),
+        },
+    )

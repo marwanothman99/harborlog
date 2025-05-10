@@ -19,9 +19,9 @@ hour plus one line per catering add-on, created exactly once.
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-from moorwise import store, venue_common, window_common
+from moorwise import store, venue_bookings, venue_common
 
 ROOM_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
@@ -61,106 +61,13 @@ _CATERING_TOTAL = (
 )
 
 
-def create_room(
-    conn: sqlite3.Connection,
-    actor: str,
-    *,
-    code: str,
-    name: str,
-    capacity: int,
-    hourly_cents: int,
-    deposit_cents: int,
-) -> dict[str, object]:
-    return venue_common.create_venue(
-        conn,
-        actor,
-        _SPEC,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
-    )
-
-
-def get_room(conn: sqlite3.Connection, room_id: int) -> dict[str, object]:
-    return venue_common.get_venue(conn, _SPEC, room_id)
-
-
-def list_rooms(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return window_common.list_by_status(
-        conn, "clubhouse_rooms", ROOM_STATUSES, status=status, limit=limit
-    )
-
-
-def set_room_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    room_id: int,
-    status: str,
-    now: datetime | None = None,
-) -> dict[str, object]:
-    return venue_common.set_venue_status(conn, actor, _SPEC, room_id, status, now)
-
-
-def book_room(
-    conn: sqlite3.Connection,
-    actor: str,
-    *,
-    room_id: int,
-    customer_id: int,
-    starts_at: str,
-    ends_at: str,
-    guests: int,
-) -> dict[str, object]:
-    return venue_common.book_exclusive(
-        conn,
-        actor,
-        _SPEC,
-        venue_id=room_id,
-        customer_id=customer_id,
-        starts_at=starts_at,
-        ends_at=ends_at,
-        guests=guests,
-        get_booking=get_booking,
-    )
-
-
-def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    booking = venue_common.get_booking_row(conn, _SPEC, booking_id)
-    catering = list_catering_lines(conn, booking_id=booking_id)
+def _with_catering(conn: sqlite3.Connection, booking: dict[str, object]) -> dict[str, object]:
+    catering = list_catering_lines(conn, booking_id=store.as_int(booking["id"]))
     booking["catering"] = catering
     booking["catering_cents"] = sum(
         store.as_int(line["quantity"]) * store.as_int(line["unit_cents"]) for line in catering
     )
     return booking
-
-
-def list_bookings(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return venue_common.list_booking_rows(
-        conn, _SPEC, status=status, limit=limit, extra_select=_CATERING_TOTAL
-    )
-
-
-def transition_booking(
-    conn: sqlite3.Connection, actor: str, booking_id: int, target: str
-) -> dict[str, object]:
-    return venue_common.transition_booking(conn, actor, _SPEC, booking_id, target, get_booking)
-
-
-def settle_deposit(
-    conn: sqlite3.Connection, actor: str, booking_id: int, outcome: str
-) -> dict[str, object]:
-    """Return or forfeit a held deposit once the booking is finished.
-
-    A cancelled booking's deposit can only be returned; forfeiting is
-    for damage or mess left by a party that actually used the room.
-    """
-    return venue_common.settle_deposit(conn, actor, _SPEC, booking_id, outcome, get_booking)
 
 
 def list_catering_lines(
@@ -189,34 +96,81 @@ def _catering_lines(
     ]
 
 
-def invoice_booking(
-    conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
+_VENUE = venue_bookings.VenueBookings(
+    _SPEC,
+    decorate_booking=_with_catering,
+    list_extra_select=_CATERING_TOTAL,
+    invoice_extra_lines=_catering_lines,
+)
+
+get_booking = _VENUE.get_booking
+list_bookings = _VENUE.list_bookings
+transition_booking = _VENUE.transition_booking
+settle_deposit = _VENUE.settle_deposit
+invoice_booking = _VENUE.invoice_booking
+
+
+def create_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    capacity: int,
+    hourly_cents: int,
+    deposit_cents: int,
 ) -> dict[str, object]:
-    """Draft invoice: room per started hour plus each catering line, once."""
-    return venue_common.invoice_hourly(
-        conn, actor, _SPEC, booking_id, due_date, get_booking, extra_lines=_catering_lines
+    return _VENUE.create(
+        conn,
+        actor,
+        code=code,
+        name=name,
+        capacity=capacity,
+        hourly_cents=hourly_cents,
+        deposit_cents=deposit_cents,
+    )
+
+
+get_room = _VENUE.get_venue
+list_rooms = _VENUE.list_venues
+set_room_status = _VENUE.set_venue_status
+
+
+def book_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    room_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    guests: int,
+) -> dict[str, object]:
+    return _VENUE.book(
+        conn,
+        actor,
+        venue_id=room_id,
+        customer_id=customer_id,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        guests=guests,
     )
 
 
 def clubhouse_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = venue_common.booking_counts(conn, _SPEC)
-    held, forfeited = venue_common.deposit_totals(conn, _SPEC)
     catering = store.fetch_first(
         conn,
         "SELECT COALESCE(SUM(l.quantity * l.unit_cents), 0) AS ordered "
         "FROM clubhouse_catering_lines l "
         "JOIN clubhouse_bookings b ON b.id = l.booking_id WHERE b.status != 'cancelled'",
     )
-    return {
-        "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM clubhouse_rooms"),
-        "catering_items": store.fetch_count(
-            conn, "SELECT COUNT(*) FROM catering_items WHERE status = 'active'"
-        ),
-        "booked": counts["booked"],
-        "completed": counts["completed"],
-        "cancelled": counts["cancelled"],
-        "deposits_held_cents": held,
-        "deposits_forfeited_cents": forfeited,
-        "catering_ordered_cents": store.as_int(catering["ordered"]) if catering else 0,
-        "revenue_by_month": venue_common.revenue_by_month(conn, _SPEC),
-    }
+    return _VENUE.report(
+        conn,
+        {
+            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM clubhouse_rooms"),
+            "catering_items": store.fetch_count(
+                conn, "SELECT COUNT(*) FROM catering_items WHERE status = 'active'"
+            ),
+            "catering_ordered_cents": store.as_int(catering["ordered"]) if catering else 0,
+        },
+    )

@@ -1,4 +1,4 @@
-"""Append-only migrations 80-90.
+"""Append-only migrations 80-93.
 
 Never edit a shipped migration; add the next one to the last chunk
 module (or a new chunk) and keep versions contiguous from 1.

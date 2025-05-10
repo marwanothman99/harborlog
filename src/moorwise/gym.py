@@ -15,7 +15,15 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from moorwise import booking_common, memberships, store, validate, venue_common, window_common
+from moorwise import (
+    booking_common,
+    memberships,
+    store,
+    validate,
+    venue_bookings,
+    venue_common,
+    window_common,
+)
 from moorwise.errors import ConflictError, StateError, ValidationError
 
 ROOM_STATUSES = venue_common.VENUE_STATUSES
@@ -47,6 +55,20 @@ _SPEC = venue_common.VenueSpec(
 )
 
 
+def _with_equipment(conn: sqlite3.Connection, booking: dict[str, object]) -> dict[str, object]:
+    booking["equipment"] = store.fetch_all(
+        conn,
+        "SELECT e.code AS code, e.name AS name, be.quantity AS quantity "
+        "FROM gym_booking_equipment be JOIN gym_equipment e ON e.id = be.equipment_id "
+        "WHERE be.booking_id = ? ORDER BY e.code",
+        (store.as_int(booking["id"]),),
+    )
+    return booking
+
+
+_VENUE = venue_bookings.VenueBookings(_SPEC, decorate_booking=_with_equipment)
+
+
 def create_room(
     conn: sqlite3.Connection,
     actor: str,
@@ -57,10 +79,9 @@ def create_room(
     hourly_cents: int,
     members_only: bool = False,
 ) -> dict[str, object]:
-    return venue_common.create_venue(
+    return _VENUE.create(
         conn,
         actor,
-        _SPEC,
         code=code,
         name=name,
         capacity=capacity,
@@ -69,26 +90,9 @@ def create_room(
     )
 
 
-def get_room(conn: sqlite3.Connection, room_id: int) -> dict[str, object]:
-    return venue_common.get_venue(conn, _SPEC, room_id)
-
-
-def list_rooms(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return window_common.list_by_status(
-        conn, "gym_rooms", ROOM_STATUSES, status=status, limit=limit
-    )
-
-
-def set_room_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    room_id: int,
-    status: str,
-    now: datetime | None = None,
-) -> dict[str, object]:
-    return venue_common.set_venue_status(conn, actor, _SPEC, room_id, status, now)
+get_room = _VENUE.get_venue
+list_rooms = _VENUE.list_venues
+set_room_status = _VENUE.set_venue_status
 
 
 def add_equipment(
@@ -294,57 +298,31 @@ def book_room(
     return get_booking(conn, booking_id)
 
 
-def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    booking = venue_common.get_booking_row(conn, _SPEC, booking_id)
-    booking["equipment"] = store.fetch_all(
-        conn,
-        "SELECT e.code AS code, e.name AS name, be.quantity AS quantity "
-        "FROM gym_booking_equipment be JOIN gym_equipment e ON e.id = be.equipment_id "
-        "WHERE be.booking_id = ? ORDER BY e.code",
-        (booking_id,),
-    )
-    return booking
-
-
-def list_bookings(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return venue_common.list_booking_rows(conn, _SPEC, status=status, limit=limit)
-
-
-def transition_booking(
-    conn: sqlite3.Connection, actor: str, booking_id: int, target: str
-) -> dict[str, object]:
-    return venue_common.transition_booking(conn, actor, _SPEC, booking_id, target, get_booking)
-
-
-def invoice_booking(
-    conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
-) -> dict[str, object]:
-    """Draft invoice per started hour at the snapshotted rate, once."""
-    return venue_common.invoice_hourly(conn, actor, _SPEC, booking_id, due_date, get_booking)
+get_booking = _VENUE.get_booking
+list_bookings = _VENUE.list_bookings
+transition_booking = _VENUE.transition_booking
+invoice_booking = _VENUE.invoice_booking
 
 
 def gym_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = venue_common.booking_counts(conn, _SPEC)
     equipment = store.fetch_first(
         conn,
         "SELECT COUNT(*) AS items, COALESCE(SUM(quantity), 0) AS units, "
         "COALESCE(SUM(CASE WHEN status = 'available' THEN quantity END), 0) "
         "AS available_units FROM gym_equipment",
     )
-    return {
-        "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM gym_rooms"),
-        "members_only_rooms": store.fetch_count(
-            conn, "SELECT COUNT(*) FROM gym_rooms WHERE members_only = 1"
-        ),
-        "equipment_items": store.as_int(equipment["items"]) if equipment else 0,
-        "equipment_units": store.as_int(equipment["units"]) if equipment else 0,
-        "equipment_available_units": (
-            store.as_int(equipment["available_units"]) if equipment else 0
-        ),
-        "booked": counts["booked"],
-        "completed": counts["completed"],
-        "cancelled": counts["cancelled"],
-        "revenue_by_month": venue_common.revenue_by_month(conn, _SPEC),
-    }
+    return _VENUE.report(
+        conn,
+        {
+            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM gym_rooms"),
+            "members_only_rooms": store.fetch_count(
+                conn, "SELECT COUNT(*) FROM gym_rooms WHERE members_only = 1"
+            ),
+            "equipment_items": store.as_int(equipment["items"]) if equipment else 0,
+            "equipment_units": store.as_int(equipment["units"]) if equipment else 0,
+            "equipment_available_units": (
+                store.as_int(equipment["available_units"]) if equipment else 0
+            ),
+        },
+        deposits=False,
+    )
