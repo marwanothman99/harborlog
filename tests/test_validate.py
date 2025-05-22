@@ -7,10 +7,12 @@ from moorwise.validate import (
     require_choice,
     require_code,
     require_email,
+    require_int_range,
     require_interval,
     require_non_negative,
     require_positive,
     require_text,
+    require_whole_number,
 )
 
 
@@ -77,3 +79,20 @@ def test_interval_must_be_forward() -> None:
 
 def test_escape_like() -> None:
     assert escape_like("50%_\\") == "50\\%\\_\\\\"
+
+
+def test_whole_number_and_int_range_refuse_whole() -> None:
+    assert require_whole_number(3, "bad", "not whole") == 3
+    for bad in (True, 1.5, "3"):
+        with pytest.raises(ValidationError) as exc:
+            require_whole_number(bad, "bad", "not whole")  # type: ignore[arg-type]
+        assert exc.value.code == "bad"
+        assert exc.value.message == "not whole"
+    assert require_int_range(10, 10, 20, "range", "not whole", "outside") == 10
+    assert require_int_range(20, 10, 20, "range", "not whole", "outside") == 20
+    with pytest.raises(ValidationError) as exc:
+        require_int_range(21, 10, 20, "range", "not whole", "outside")
+    assert exc.value.message == "outside"
+    with pytest.raises(ValidationError) as exc:
+        require_int_range(True, 10, 20, "range", "not whole", "outside")
+    assert exc.value.message == "not whole"

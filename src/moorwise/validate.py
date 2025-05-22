@@ -41,6 +41,24 @@ def require_code(value: str, field: str) -> str:
     return code
 
 
+def require_whole_number(value: int, code: str, message: str) -> int:
+    """A true integer, never a bool dressed as one."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValidationError(code, message)
+    return value
+
+
+def require_int_range(
+    value: int, low: int, high: int, code: str, not_whole: str, out_of_range: str
+) -> int:
+    """A whole number inside ``low..high`` inclusive, refused whole
+    outside it rather than clamped to the nearest bound."""
+    checked = require_whole_number(value, code, not_whole)
+    if not low <= checked <= high:
+        raise ValidationError(code, out_of_range)
+    return checked
+
+
 def require_positive(value: int, field: str) -> int:
     if isinstance(value, bool) or value <= 0:
         raise ValidationError("not_positive", f"{field} must be a positive integer")

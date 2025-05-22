@@ -21,7 +21,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import billing, booking_common, store, validate
+from moorwise import billing, booking_common, seat_bookings, store, validate, window_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 
@@ -74,10 +74,8 @@ def list_boats(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", BOAT_STATUSES))
-    return store.fetch_all(
-        conn,
-        "SELECT * FROM taxi_boats WHERE (? = '' OR status = ?) ORDER BY code, id LIMIT ?",
-        (status, status, limit),
+    return window_common.list_filtered(
+        conn, "SELECT * FROM taxi_boats", [("status", status)], "code, id", limit
     )
 
 
@@ -213,60 +211,16 @@ def list_trips(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", TRIP_STATUSES))
-    trips = store.fetch_all(
+    trips = window_common.list_filtered(
         conn,
-        _TRIP_SELECT + " WHERE (? = 0 OR t.boat_id = ?) AND (? = '' OR t.status = ?) "
-        "ORDER BY t.departs_at, t.id LIMIT ?",
-        (boat_id, boat_id, status, status, limit),
+        _TRIP_SELECT,
+        [("t.boat_id", boat_id), ("t.status", status)],
+        "t.departs_at, t.id",
+        limit,
     )
     return [
         booking_common.with_seats_available(trip, "seats_booked", occupancy=True) for trip in trips
     ]
-
-
-def depart_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_trip,
-        table="taxi_trips",
-        record_id=trip_id,
-        allowed="scheduled",
-        target="departed",
-        action="depart",
-        code="invalid_taxi_trip_transition",
-        label="taxi trip",
-    )
-
-
-def complete_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_trip,
-        table="taxi_trips",
-        record_id=trip_id,
-        allowed="departed",
-        target="completed",
-        action="complete",
-        code="invalid_taxi_trip_transition",
-        label="taxi trip",
-    )
-
-
-def cancel_trip(conn: sqlite3.Connection, actor: str, trip_id: int) -> dict[str, object]:
-    """Cancel a scheduled trip and every booking still holding seats."""
-    return booking_common.cancel_departure(
-        conn,
-        actor,
-        get=get_trip,
-        table="taxi_trips",
-        booking_table="taxi_bookings",
-        record_id=trip_id,
-        code="invalid_taxi_trip_transition",
-        label="taxi trip",
-        booking_detail="trip cancelled",
-    )
 
 
 def book_seats(
@@ -339,42 +293,37 @@ def list_bookings(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return store.fetch_all(
+    return window_common.list_filtered(
         conn,
-        _BOOKING_SELECT + " WHERE (? = 0 OR bk.trip_id = ?) AND (? = 0 OR bk.customer_id = ?) "
-        "AND (? = '' OR bk.status = ?) ORDER BY t.departs_at, bk.id LIMIT ?",
-        (trip_id, trip_id, customer_id, customer_id, status, status, limit),
+        _BOOKING_SELECT,
+        [("bk.trip_id", trip_id), ("bk.customer_id", customer_id), ("bk.status", status)],
+        "t.departs_at, bk.id",
+        limit,
     )
 
 
-def board_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
-    """Board a booked passenger; boarding closes once the trip departs."""
-    return booking_common.board_booking(
-        conn,
-        actor,
-        get=get_booking,
-        table="taxi_bookings",
-        booking_id=booking_id,
-        code="invalid_taxi_booking_transition",
-        label="taxi booking",
+_SEATS = seat_bookings.SeatBookings(
+    seat_bookings.SeatSpec(
+        departure_table="taxi_trips",
+        booking_table="taxi_bookings",
+        departure_code="invalid_taxi_trip_transition",
+        departure_label="taxi trip",
+        booking_code="invalid_taxi_booking_transition",
+        booking_label="taxi booking",
+        booking_detail="trip cancelled",
         parent_status_key="trip_status",
         parent_id_key="trip_id",
         not_boarding_code="taxi_not_boarding",
         not_boarding_message="trip {parent_id} is {parent_status}; boarding is closed",
-    )
-
-
-def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
-    """Cancel a booked booking, freeing its seats for resale."""
-    return booking_common.cancel_booking(
-        conn,
-        actor,
-        get=get_booking,
-        table="taxi_bookings",
-        booking_id=booking_id,
-        code="invalid_taxi_booking_transition",
-        label="taxi booking",
-    )
+    ),
+    get_departure=get_trip,
+    get_booking=get_booking,
+)
+depart_trip = _SEATS.depart
+complete_trip = _SEATS.complete
+cancel_trip = _SEATS.cancel_departure
+board_booking = _SEATS.board
+cancel_booking = _SEATS.cancel_booking
 
 
 def invoice_booking(

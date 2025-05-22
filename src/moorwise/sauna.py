@@ -17,10 +17,9 @@ carries the sauna names, codes, temperature ranges and report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-from moorwise import store, validate, venue_common
-from moorwise.errors import ValidationError
+from moorwise import store, validate, venue_bookings, venue_common, window_common
 
 ROOM_KINDS = ("sauna", "steam")
 ROOM_STATUSES = venue_common.VENUE_STATUSES
@@ -58,18 +57,19 @@ _SPEC = venue_common.VenueSpec(
     already_invoiced_code="sauna_booking_already_invoiced",
 )
 
+_VENUE = venue_bookings.VenueBookings(_SPEC)
+
 
 def _require_temperature(kind: str, temperature_c: int) -> None:
     low, high = TEMPERATURE_RANGES[kind]
-    if isinstance(temperature_c, bool) or not isinstance(temperature_c, int):
-        raise ValidationError(
-            "invalid_sauna_temperature", "temperature_c must be a whole number of degrees"
-        )
-    if not low <= temperature_c <= high:
-        raise ValidationError(
-            "invalid_sauna_temperature",
-            f"a {kind} room runs at {low}..{high} degrees, not {temperature_c}",
-        )
+    validate.require_int_range(
+        temperature_c,
+        low,
+        high,
+        "invalid_sauna_temperature",
+        "temperature_c must be a whole number of degrees",
+        f"a {kind} room runs at {low}..{high} degrees, not {temperature_c}",
+    )
 
 
 def create_room(
@@ -86,10 +86,9 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     _require_temperature(clean_kind, temperature_c)
-    return venue_common.create_venue(
+    return _VENUE.create(
         conn,
         actor,
-        _SPEC,
         code=code,
         name=name,
         capacity=capacity,
@@ -102,30 +101,19 @@ def create_room(
     )
 
 
-def get_room(conn: sqlite3.Connection, room_id: int) -> dict[str, object]:
-    return venue_common.get_venue(conn, _SPEC, room_id)
+get_room = _VENUE.get_venue
 
 
 def list_rooms(
     conn: sqlite3.Connection, *, status: str = "", kind: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", ROOM_STATUSES), (kind, "kind", ROOM_KINDS))
-    return store.fetch_all(
-        conn,
-        "SELECT * FROM sauna_rooms WHERE (? = '' OR status = ?) "
-        "AND (? = '' OR kind = ?) ORDER BY code LIMIT ?",
-        (status, status, kind, kind, limit),
+    return window_common.list_filtered(
+        conn, "SELECT * FROM sauna_rooms", [("status", status), ("kind", kind)], "code", limit
     )
 
 
-def set_room_status(
-    conn: sqlite3.Connection,
-    actor: str,
-    room_id: int,
-    status: str,
-    now: datetime | None = None,
-) -> dict[str, object]:
-    return venue_common.set_venue_status(conn, actor, _SPEC, room_id, status, now)
+set_room_status = _VENUE.set_venue_status
 
 
 def book_room(
@@ -138,67 +126,31 @@ def book_room(
     ends_at: str,
     guests: int,
 ) -> dict[str, object]:
-    return venue_common.book_exclusive(
+    return _VENUE.book(
         conn,
         actor,
-        _SPEC,
         venue_id=room_id,
         customer_id=customer_id,
         starts_at=starts_at,
         ends_at=ends_at,
         guests=guests,
-        get_booking=get_booking,
     )
 
 
-def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
-    return venue_common.get_booking_row(conn, _SPEC, booking_id)
-
-
-def list_bookings(
-    conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return venue_common.list_booking_rows(conn, _SPEC, status=status, limit=limit)
-
-
-def transition_booking(
-    conn: sqlite3.Connection, actor: str, booking_id: int, target: str
-) -> dict[str, object]:
-    return venue_common.transition_booking(conn, actor, _SPEC, booking_id, target, get_booking)
-
-
-def settle_deposit(
-    conn: sqlite3.Connection, actor: str, booking_id: int, outcome: str
-) -> dict[str, object]:
-    """Return or forfeit a held deposit once the booking is finished.
-
-    A cancelled booking's deposit can only be returned; forfeiting
-    is for damage or mess left by a party that actually used the
-    room. Double settlement is refused, never silently repeated.
-    """
-    return venue_common.settle_deposit(conn, actor, _SPEC, booking_id, outcome, get_booking)
-
-
-def invoice_booking(
-    conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
-) -> dict[str, object]:
-    """Draft invoice per started hour at the snapshotted rate, once."""
-    return venue_common.invoice_hourly(conn, actor, _SPEC, booking_id, due_date, get_booking)
+get_booking = _VENUE.get_booking
+list_bookings = _VENUE.list_bookings
+transition_booking = _VENUE.transition_booking
+settle_deposit = _VENUE.settle_deposit
+invoice_booking = _VENUE.invoice_booking
 
 
 def sauna_report(conn: sqlite3.Connection) -> dict[str, object]:
-    counts = venue_common.booking_counts(conn, _SPEC)
-    held, forfeited = venue_common.deposit_totals(conn, _SPEC)
-    rooms_by_kind = store.grouped_counts(
-        conn, "SELECT kind, COUNT(*) FROM sauna_rooms GROUP BY kind", ROOM_KINDS
+    return _VENUE.report(
+        conn,
+        {
+            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM sauna_rooms"),
+            "rooms_by_kind": store.grouped_counts(
+                conn, "SELECT kind, COUNT(*) FROM sauna_rooms GROUP BY kind", ROOM_KINDS
+            ),
+        },
     )
-    return {
-        "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM sauna_rooms"),
-        "rooms_by_kind": rooms_by_kind,
-        "booked": counts["booked"],
-        "completed": counts["completed"],
-        "cancelled": counts["cancelled"],
-        "deposits_held_cents": held,
-        "deposits_forfeited_cents": forfeited,
-        "revenue_by_month": venue_common.revenue_by_month(conn, _SPEC),
-    }

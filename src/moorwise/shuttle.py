@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import booking_common, store, validate
+from moorwise import booking_common, seat_bookings, store, validate
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError
 
@@ -93,51 +93,6 @@ def list_runs(
     return [
         booking_common.with_seats_available(run, "seats_booked", occupancy=True) for run in runs
     ]
-
-
-def depart_run(conn: sqlite3.Connection, actor: str, run_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_run,
-        table="shuttle_runs",
-        record_id=run_id,
-        allowed="scheduled",
-        target="departed",
-        action="depart",
-        code="invalid_shuttle_run_transition",
-        label="shuttle run",
-    )
-
-
-def complete_run(conn: sqlite3.Connection, actor: str, run_id: int) -> dict[str, object]:
-    return booking_common.transition_departure(
-        conn,
-        actor,
-        get=get_run,
-        table="shuttle_runs",
-        record_id=run_id,
-        allowed="departed",
-        target="completed",
-        action="complete",
-        code="invalid_shuttle_run_transition",
-        label="shuttle run",
-    )
-
-
-def cancel_run(conn: sqlite3.Connection, actor: str, run_id: int) -> dict[str, object]:
-    """Cancel a scheduled run and every booking still holding seats."""
-    return booking_common.cancel_departure(
-        conn,
-        actor,
-        get=get_run,
-        table="shuttle_runs",
-        booking_table="shuttle_bookings",
-        record_id=run_id,
-        code="invalid_shuttle_run_transition",
-        label="shuttle run",
-        booking_detail="run cancelled",
-    )
 
 
 def book_seats(
@@ -220,37 +175,28 @@ def list_bookings(
     )
 
 
-def board_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
-    """Board a booked passenger; boarding closes once the run departs."""
-    return booking_common.board_booking(
-        conn,
-        actor,
-        get=get_booking,
-        table="shuttle_bookings",
-        booking_id=booking_id,
-        code="invalid_shuttle_booking_transition",
-        label="shuttle booking",
+_SEATS = seat_bookings.SeatBookings(
+    seat_bookings.SeatSpec(
+        departure_table="shuttle_runs",
+        booking_table="shuttle_bookings",
+        departure_code="invalid_shuttle_run_transition",
+        departure_label="shuttle run",
+        booking_code="invalid_shuttle_booking_transition",
+        booking_label="shuttle booking",
+        booking_detail="run cancelled",
         parent_status_key="run_status",
         parent_id_key="run_id",
         not_boarding_code="shuttle_not_boarding",
         not_boarding_message="run {parent_id} is {parent_status}; boarding is closed",
-    )
-
-
-def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
-    """Cancel a booked booking, freeing its seats for resale.
-
-    A boarded passenger is already on the shuttle and cannot cancel.
-    """
-    return booking_common.cancel_booking(
-        conn,
-        actor,
-        get=get_booking,
-        table="shuttle_bookings",
-        booking_id=booking_id,
-        code="invalid_shuttle_booking_transition",
-        label="shuttle booking",
-    )
+    ),
+    get_departure=get_run,
+    get_booking=get_booking,
+)
+depart_run = _SEATS.depart
+complete_run = _SEATS.complete
+cancel_run = _SEATS.cancel_departure
+board_booking = _SEATS.board
+cancel_booking = _SEATS.cancel_booking
 
 
 def shuttle_report(conn: sqlite3.Connection) -> dict[str, object]:

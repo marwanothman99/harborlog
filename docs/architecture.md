@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_6`, concatenated in order
+`schema_migrations_1` … `schema_migrations_8`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -253,6 +253,8 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_common.py` — Shared mechanics for the hire fleets (bikes, kayaks, boards, ...).
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts).
+- `venue_bookings.py` — Venue mechanics bound to one family's spec.
+- `seat_bookings.py` — Seat-departure transitions bound to one crossing family.
 - `window_common.py` — Shared mechanics for timed window bookings and coded fleets.
 - `pricing.py` — Money and pricing arithmetic.
 - `scheduling.py` — Berth scheduling: half-open reservation intervals and physical fit.
@@ -271,7 +273,9 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_3.py` — Append-only migrations 34-49.
 - `schema_migrations_4.py` — Append-only migrations 50-65.
 - `schema_migrations_5.py` — Append-only migrations 66-79.
-- `schema_migrations_6.py` — Append-only migrations 80-87.
+- `schema_migrations_6.py` — Append-only migrations 80-93.
+- `schema_migrations_7.py` — Append-only migrations 94-100.
+- `schema_migrations_8.py` — Append-only migrations 101 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.
