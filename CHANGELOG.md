@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-23
+
+### Changed
+
+- Shared booking facades, migration chunk split, duplication
+  down to 35.27% with ceiling 35.3.
+
 ## [0.40.0] - 2026-12-22
 
 ### Added
