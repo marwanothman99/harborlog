@@ -212,6 +212,16 @@ TABLES = (
     "court_bookings",
     "outboard_motors",
     "outboard_jobs",
+    "bowling_lanes",
+    "bowling_bookings",
+    "pressure_units",
+    "pressure_jobs",
+    "bait_freezer_lockers",
+    "bait_freezer_rentals",
+    "bait_freezer_readings",
+    "cinema_rooms",
+    "cinema_screenings",
+    "cinema_bookings",
 )
 
 # Columns added after exports already existed. A missing one imports as

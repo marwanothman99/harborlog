@@ -89,6 +89,10 @@ _CREATE_COLUMNS = {
     "per_axle_monthly_cents",
     "per_metre_monthly_cents",
     "covered",
+    "location",
+    "capacity_kg",
+    "setpoint_c_x10",
+    "deposit_cents",
 }
 _FILTER_COLUMNS = {"kind", "status", "indoor", "level", "amps", "covered"}
 _ORDERINGS = {"code", "level, code"}

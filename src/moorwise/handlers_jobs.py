@@ -23,6 +23,7 @@ from moorwise import (
     paddleboards,
     pilotage,
     plumbing,
+    pressure,
     salvage,
     shuttle,
     towage,
@@ -54,6 +55,7 @@ COMMANDS = frozenset(
         "helipad",
         "water-taxi",
         "outboard",
+        "pressure-wash",
     }
 )
 
@@ -440,6 +442,65 @@ _ROUTES = {
     ("valeting", "invoice"): route(valeting.invoice_job, "@actor", job_id="id", due_date="due"),
     ("valeting", "overdue"): route(valeting.overdue_jobs),
     ("valeting", "report"): route(valeting.valeting_report),
+    ("pressure-wash", "add-unit"): route(
+        pressure.create_unit,
+        "@actor",
+        code="code",
+        name="name",
+        max_pressure_bar="max_pressure_bar",
+        flow_litres_per_minute="flow_litres_per_minute",
+        setup_cents="setup_cents",
+        detergent_cents_per_litre="detergent_cents_per_litre",
+    ),
+    ("pressure-wash", "units"): route(pressure.list_units, limit="limit"),
+    ("pressure-wash", "show-unit"): route(pressure.get_unit, "id"),
+    ("pressure-wash", "unit-status"): route(
+        pressure.set_unit_status, "@actor", "id", status="status"
+    ),
+    ("pressure-wash", "reprice"): route(
+        pressure.reprice_unit,
+        "@actor",
+        "id",
+        setup_cents="setup_cents",
+        detergent_cents_per_litre="detergent_cents_per_litre",
+    ),
+    ("pressure-wash", "quote"): route(
+        pressure.quote_job,
+        unit_id="unit",
+        surface="surface",
+        area_m2_x10="area_m2_x10",
+        pressure_bar="pressure_bar",
+        detergent_litres_x10="detergent_litres_x10",
+    ),
+    ("pressure-wash", "book"): route(
+        pressure.book_job,
+        "@actor",
+        unit_id="unit",
+        vessel_id="vessel",
+        customer_id="customer",
+        surface="surface",
+        area_m2_x10="area_m2_x10",
+        pressure_bar="pressure_bar",
+        detergent_litres_x10="detergent_litres_x10",
+        starts_at="starts",
+        ends_at="ends",
+    ),
+    ("pressure-wash", "list"): route(pressure.list_jobs, limit="limit"),
+    ("pressure-wash", "show"): route(pressure.get_job, "id"),
+    ("pressure-wash", "start"): route(pressure.start_job, "@actor", "id"),
+    ("pressure-wash", "complete"): route(
+        pressure.complete_job,
+        "@actor",
+        "id",
+        water_litres="water_litres",
+        detergent_used_litres_x10="detergent_used_litres_x10",
+    ),
+    ("pressure-wash", "cancel"): route(pressure.cancel_job, "@actor", "id"),
+    ("pressure-wash", "invoice"): route(
+        pressure.invoice_job, "@actor", job_id="id", due_date="due"
+    ),
+    ("pressure-wash", "overdue"): route(pressure.overdue_jobs),
+    ("pressure-wash", "report"): route(pressure.pressure_report),
 }
 
 

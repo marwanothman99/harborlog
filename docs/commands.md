@@ -167,6 +167,10 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `trailer bay-add|bays|show-bay|bay-status|quote|book|bookings|show|store|collect|cancel|invoice|report`
   Boat trailer storage priced by base, axles and started metres, billed
   by whole months with the price components as separate invoice lines.
+- `bait-freezer add|list|show|status|rent|rentals|show-rental|end|cancel|return-deposit|forfeit-deposit|invoice|record-temp|readings|report`
+  Bait freezer lockers rented by the month with a deposit, declared
+  bait weight against capacity, and temperature readings flagged as
+  excursions above the setpoint margin.
 - `regatta create|list|close|finish|cancel|enter|entries|withdraw|result|dnf|invoice|results|report`
 - `deposit hold|list|show|return|forfeit|apply|report`
 - `dunning candidates|run|list|report` — staged overdue reminders at 7/30/60 days.
@@ -251,6 +255,13 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `rigging schedule-job|list|show|add-item|items|complete|invoice|overdue|report`
 - `electronics schedule-job|list|show|complete|warranty|invoice|overdue|report`
 - `valeting package-add|packages|book|list|show|complete|invoice|overdue|report`
+- `pressure-wash add-unit|units|show-unit|unit-status|reprice|quote|book|list|show|start|complete|cancel|invoice|overdue|report`
+
+  Pressure washing: units are rated in bar, each surface (hull,
+  deck, pontoon, canopy) has a maximum safe pressure and a rate
+  per square metre, jobs occupy half-open windows on both the
+  unit and the vessel, detergent is billed as used at completion,
+  and invoicing happens once with wash, setup, and detergent lines.
 
 - `pilotage book|list|show|complete|invoice|report`
 - `towage book|list|show|start|deliver|invoice|overdue|report`
@@ -297,4 +308,6 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `sauna add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive sauna/steam room hire (max 3 hours); `--kind sauna|steam` with `--temperature-c` held to that kind's operating range, held deposits.
 - `pool add-lane|lanes|show-lane|lane-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive swimming pool lane hire (max 4 hours); `--length-m`, `--depth-cm` and `--temperature-c` held to plausible lane ranges, held deposits.
 - `court add-court|courts|show-court|court-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive tennis/padel court hire (max 4 hours); `--kind tennis|padel` with kind-checked `--surface`, padel doubles only, unlit courts close at 19:00 unless `--floodlit`, racket and ball-tube hire lines, held deposits.
+- `bowling add-lane|lanes|show-lane|lane-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive bowling lane hire (max 3 hours); `--kind tenpin|duckpin` with `--pinsetter freefall|string`, 1–6 players, `--games`, shoe hire lines, `--bumpers` only on bumper-fitted lanes, held deposits.
+- `cinema add-room|rooms|show-room|room-status|reprice|schedule|screenings|show-screening|book|bookings|show-booking|admit|cancel-booking|start|complete|cancel-screening|invoice|report` — film screenings with seat bookings at a snapshotted ticket price; accessible seats counted against the room's step-free subset, named bookings invoice once, walk-ups pay at the door.
 - `observatory add-deck|decks|show-deck|deck-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive deck hire (max 6 hours) with telescope reservations, an optional per-started-hour guide line, and held deposits.
