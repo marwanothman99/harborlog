@@ -1,0 +1,57 @@
+"""Closed allowlists for the generic writers in ``booking_common``.
+
+Table and column names are interpolated into SQL by those writers,
+so they are restricted to these sets rather than trusted from
+callers, mirroring ``store_tables``.
+"""
+
+from __future__ import annotations
+
+STATUS_ENTITIES = {
+    "shuttle_runs": "shuttle_run",
+    "shuttle_bookings": "shuttle_booking",
+    "ferry_trips": "ferry_trip",
+    "ferry_tickets": "ferry_ticket",
+    "tour_departures": "tour_departure",
+    "tour_tickets": "tour_ticket",
+    "parasail_slots": "parasail_slot",
+    "parasail_bookings": "parasail_booking",
+    "taxi_trips": "taxi_trip",
+    "taxi_bookings": "taxi_booking",
+}
+
+BOOKING_PARENTS = {
+    "shuttle_bookings": "run_id",
+    "ferry_tickets": "trip_id",
+    "tour_tickets": "departure_id",
+    "parasail_bookings": "slot_id",
+    "taxi_bookings": "trip_id",
+}
+
+COUNT_TABLES = frozenset(
+    "shuttle_runs shuttle_bookings ferry_trips ferry_tickets tour_departures tour_tickets "
+    "parasail_slots parasail_bookings charter_bookings event_bookings picnic_bookings "
+    "gym_bookings clubhouse_bookings observatory_bookings sauna_bookings pool_bookings "
+    "taxi_trips taxi_bookings court_bookings bowling_bookings".split()
+)
+
+PRICE_COLUMNS = {
+    ("ferry_routes", "fare_cents"): "ferry_route",
+    ("tours", "price_cents"): "tour",
+    ("parasail_slots", "price_cents"): "parasail_slot",
+}
+
+UNIQUE_CODE_TABLES = frozenset("ferry_routes tours".split())
+
+WINDOW_TABLES = {
+    ("charter_bookings", "boat_id"),
+    ("event_bookings", "venue_id"),
+    ("picnic_bookings", "area_id"),
+    ("gym_bookings", "room_id"),
+    ("clubhouse_bookings", "room_id"),
+    ("observatory_bookings", "deck_id"),
+    ("sauna_bookings", "room_id"),
+    ("pool_bookings", "lane_id"),
+    ("court_bookings", "court_id"),
+    ("bowling_bookings", "lane_id"),
+}
