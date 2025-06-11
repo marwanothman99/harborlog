@@ -283,4 +283,216 @@ CREATE INDEX court_bookings_customer
     ON court_bookings (customer_id, status);
         """,
     ),
+    (
+        106,
+        """
+CREATE TABLE bowling_lanes (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity = 6),
+    kind TEXT NOT NULL CHECK (kind IN ('tenpin', 'duckpin')),
+    pinsetter TEXT NOT NULL CHECK (pinsetter IN ('freefall', 'string')),
+    bumpers INTEGER NOT NULL DEFAULT 0 CHECK (bumpers IN (0, 1)),
+    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX bowling_lanes_kind_status ON bowling_lanes (kind, status, code);
+CREATE TABLE bowling_bookings (
+    id INTEGER PRIMARY KEY,
+    lane_id INTEGER NOT NULL REFERENCES bowling_lanes(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 6),
+    games INTEGER NOT NULL DEFAULT 1 CHECK (games BETWEEN 1 AND 10),
+    shoes INTEGER NOT NULL DEFAULT 0 CHECK (shoes >= 0),
+    bumpers INTEGER NOT NULL DEFAULT 0 CHECK (bumpers IN (0, 1)),
+    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (shoes <= guests)
+);
+CREATE INDEX bowling_bookings_lane_window
+    ON bowling_bookings (lane_id, status, starts_at, ends_at);
+CREATE INDEX bowling_bookings_customer
+    ON bowling_bookings (customer_id, status);
+        """,
+    ),
+    (
+        107,
+        """
+CREATE TABLE pressure_units (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    max_pressure_bar INTEGER NOT NULL CHECK (max_pressure_bar BETWEEN 20 AND 500),
+    flow_litres_per_minute INTEGER NOT NULL
+        CHECK (flow_litres_per_minute BETWEEN 1 AND 100),
+    setup_cents INTEGER NOT NULL CHECK (setup_cents >= 0),
+    detergent_cents_per_litre INTEGER NOT NULL
+        CHECK (detergent_cents_per_litre >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'retired')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX pressure_units_status ON pressure_units (status, code);
+CREATE TABLE pressure_jobs (
+    id INTEGER PRIMARY KEY,
+    unit_id INTEGER NOT NULL REFERENCES pressure_units(id),
+    vessel_id INTEGER NOT NULL REFERENCES vessels(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    surface TEXT NOT NULL CHECK (surface IN ('hull', 'deck', 'pontoon', 'canopy')),
+    area_m2_x10 INTEGER NOT NULL CHECK (area_m2_x10 BETWEEN 1 AND 100000),
+    pressure_bar INTEGER NOT NULL CHECK (pressure_bar BETWEEN 1 AND 500),
+    detergent_litres_x10 INTEGER NOT NULL
+        CHECK (detergent_litres_x10 BETWEEN 0 AND 10000),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'in_progress', 'done', 'cancelled')),
+    rate_cents_per_m2 INTEGER NOT NULL CHECK (rate_cents_per_m2 >= 0),
+    wash_cents INTEGER NOT NULL CHECK (wash_cents >= 0),
+    setup_cents INTEGER NOT NULL CHECK (setup_cents >= 0),
+    detergent_cents_per_litre INTEGER NOT NULL
+        CHECK (detergent_cents_per_litre >= 0),
+    detergent_cents INTEGER NOT NULL CHECK (detergent_cents >= 0),
+    total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+    water_litres INTEGER CHECK (water_litres BETWEEN 0 AND 1000000),
+    detergent_used_litres_x10 INTEGER
+        CHECK (detergent_used_litres_x10 BETWEEN 0 AND 10000),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (total_cents = wash_cents + setup_cents + detergent_cents),
+    CHECK ((status = 'done') = (water_litres IS NOT NULL)),
+    CHECK (surface <> 'hull' OR pressure_bar <= 250),
+    CHECK (surface <> 'deck' OR pressure_bar <= 180),
+    CHECK (surface <> 'pontoon' OR pressure_bar <= 150),
+    CHECK (surface <> 'canopy' OR pressure_bar <= 80)
+);
+CREATE INDEX pressure_jobs_unit_window
+    ON pressure_jobs (unit_id, status, starts_at, ends_at);
+CREATE INDEX pressure_jobs_vessel_window
+    ON pressure_jobs (vessel_id, status, starts_at, ends_at);
+CREATE INDEX pressure_jobs_customer
+    ON pressure_jobs (customer_id, status, starts_at);
+        """,
+    ),
+    (
+        108,
+        """
+CREATE TABLE bait_freezer_lockers (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    location TEXT NOT NULL,
+    capacity_kg INTEGER NOT NULL CHECK (capacity_kg BETWEEN 1 AND 500),
+    setpoint_c_x10 INTEGER NOT NULL CHECK (setpoint_c_x10 BETWEEN -300 AND -50),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX bait_freezer_lockers_status ON bait_freezer_lockers (status, code);
+CREATE TABLE bait_freezer_rentals (
+    id INTEGER PRIMARY KEY,
+    locker_id INTEGER NOT NULL REFERENCES bait_freezer_lockers(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    contents TEXT NOT NULL,
+    declared_kg INTEGER NOT NULL CHECK (declared_kg > 0),
+    starts_on TEXT NOT NULL,
+    ends_on TEXT NOT NULL CHECK (ends_on > starts_on),
+    status TEXT NOT NULL DEFAULT 'active'
+        CHECK (status IN ('active', 'ended', 'cancelled')),
+    monthly_cents INTEGER NOT NULL CHECK (monthly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    invoiced_months INTEGER NOT NULL DEFAULT 0 CHECK (invoiced_months >= 0),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX bait_freezer_rentals_locker_window
+    ON bait_freezer_rentals (locker_id, status, starts_on, ends_on);
+CREATE INDEX bait_freezer_rentals_customer
+    ON bait_freezer_rentals (customer_id, status);
+CREATE TABLE bait_freezer_readings (
+    id INTEGER PRIMARY KEY,
+    locker_id INTEGER NOT NULL REFERENCES bait_freezer_lockers(id),
+    recorded_at TEXT NOT NULL,
+    temperature_c_x10 INTEGER NOT NULL
+        CHECK (temperature_c_x10 BETWEEN -400 AND 100),
+    excursion INTEGER NOT NULL DEFAULT 0 CHECK (excursion IN (0, 1)),
+    created_at TEXT NOT NULL,
+    UNIQUE (locker_id, recorded_at)
+);
+CREATE INDEX bait_freezer_readings_locker_time
+    ON bait_freezer_readings (locker_id, recorded_at);
+CREATE INDEX bait_freezer_readings_excursion
+    ON bait_freezer_readings (excursion, recorded_at);
+        """,
+    ),
+    (
+        109,
+        """
+CREATE TABLE cinema_rooms (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    accessible_seats INTEGER NOT NULL DEFAULT 0
+        CHECK (accessible_seats >= 0 AND accessible_seats <= capacity),
+    format TEXT NOT NULL DEFAULT 'standard'
+        CHECK (format IN ('standard', '3d', 'imax')),
+    ticket_cents INTEGER NOT NULL CHECK (ticket_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX cinema_rooms_status ON cinema_rooms (status, code);
+CREATE TABLE cinema_screenings (
+    id INTEGER PRIMARY KEY,
+    room_id INTEGER NOT NULL REFERENCES cinema_rooms(id),
+    film_title TEXT NOT NULL,
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    runtime_minutes INTEGER NOT NULL CHECK (runtime_minutes BETWEEN 1 AND 360),
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    accessible_seats INTEGER NOT NULL DEFAULT 0
+        CHECK (accessible_seats >= 0 AND accessible_seats <= capacity),
+    format TEXT NOT NULL CHECK (format IN ('standard', '3d', 'imax')),
+    ticket_cents INTEGER NOT NULL CHECK (ticket_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled', 'started', 'completed', 'cancelled')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX cinema_screenings_room_window
+    ON cinema_screenings (room_id, status, starts_at, ends_at);
+CREATE TABLE cinema_bookings (
+    id INTEGER PRIMARY KEY,
+    screening_id INTEGER NOT NULL REFERENCES cinema_screenings(id),
+    customer_id INTEGER REFERENCES customers(id),
+    guest_name TEXT NOT NULL,
+    seats INTEGER NOT NULL CHECK (seats > 0),
+    accessible_seats INTEGER NOT NULL DEFAULT 0
+        CHECK (accessible_seats >= 0 AND accessible_seats <= seats),
+    fare_cents INTEGER NOT NULL CHECK (fare_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'admitted', 'cancelled')),
+    invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX cinema_bookings_screening ON cinema_bookings (screening_id, status);
+CREATE INDEX cinema_bookings_customer ON cinema_bookings (customer_id, status);
+        """,
+    ),
 )

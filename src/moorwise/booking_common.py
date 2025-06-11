@@ -72,6 +72,7 @@ _COUNT_TABLES = {
     "taxi_trips",
     "taxi_bookings",
     "court_bookings",
+    "bowling_bookings",
 }
 _PRICE_COLUMNS = {
     ("ferry_routes", "fare_cents"): "ferry_route",
@@ -89,6 +90,7 @@ _WINDOW_TABLES = {
     ("sauna_bookings", "room_id"),
     ("pool_bookings", "lane_id"),
     ("court_bookings", "court_id"),
+    ("bowling_bookings", "lane_id"),
 }
 
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
@@ -508,6 +510,7 @@ def monthly_revenue(
         "sauna_bookings",
         "pool_bookings",
         "court_bookings",
+        "bowling_bookings",
     }:
         raise ValidationError("unknown_table", f"no monthly revenue for {table}")
     total = (

@@ -318,3 +318,46 @@ def add_jobs_commands(
     outboard.add_parser("overdue", help="overdue outboard jobs")
     outboard.add_parser("due", help="service due report")
     outboard.add_parser("report", help="outboard report")
+
+    pressure = actions(subcommand(commands, "pressure-wash", "pressure washing"))
+    add_unit = pressure.add_parser("add-unit", help="add a pressure washing unit")
+    required(add_unit, "--code", "--name")
+    required_int(
+        add_unit,
+        "--max-pressure-bar",
+        "--flow-litres-per-minute",
+        "--setup-cents",
+        "--detergent-cents-per-litre",
+    )
+    list_action(pressure, "units", "list pressure washing units")
+    id_leaf(pressure, "show-unit", "show one pressure washing unit")
+    unit_status = id_leaf(pressure, "unit-status", "set unit status")
+    required_choice(unit_status, "--status", ["available", "maintenance", "retired"])
+    reprice = id_leaf(pressure, "reprice", "reprice a unit")
+    required_int(reprice, "--setup-cents", "--detergent-cents-per-litre")
+    quote = pressure.add_parser("quote", help="quote a pressure washing job")
+    required_int(quote, "--unit", "--area-m2-x10", "--pressure-bar")
+    required_choice(quote, "--surface", ["hull", "deck", "pontoon", "canopy"])
+    optional_int(quote, "--detergent-litres-x10")
+    book_pressure = pressure.add_parser("book", help="book a pressure washing job")
+    required_int(
+        book_pressure,
+        "--unit",
+        "--vessel",
+        "--customer",
+        "--area-m2-x10",
+        "--pressure-bar",
+        "--detergent-litres-x10",
+    )
+    required_choice(book_pressure, "--surface", ["hull", "deck", "pontoon", "canopy"])
+    required(book_pressure, "--starts", "--ends")
+    list_action(pressure, "list", "list pressure washing jobs")
+    id_leaf(pressure, "show", "show one pressure washing job")
+    id_leaf(pressure, "start", "start a pressure washing job")
+    complete_pressure = id_leaf(pressure, "complete", "complete a pressure washing job")
+    required_int(complete_pressure, "--water-litres", "--detergent-used-litres-x10")
+    id_leaf(pressure, "cancel", "cancel a pressure washing job")
+    invoice_pressure = id_leaf(pressure, "invoice", "invoice a pressure washing job")
+    required(invoice_pressure, "--due")
+    pressure.add_parser("overdue", help="overdue pressure washing jobs")
+    pressure.add_parser("report", help="pressure washing report")

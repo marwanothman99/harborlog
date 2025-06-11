@@ -113,6 +113,15 @@ PARKING_ZONES = _resource(
     blocked=("closed",),
     statuses=("open", "closed"),
 )
+BAIT_FREEZERS = _resource(
+    "bait_freezer_lockers",
+    "bait_freezer_rentals",
+    "locker_id",
+    ("active",),
+    "bait_freezer_has_active_rentals",
+    "bait freezer locker",
+    "rental",
+)
 TRAILER_BAYS = _resource(
     "trailer_bays",
     "trailer_bookings",
@@ -141,6 +150,7 @@ _RESOURCES = (
     PARKING_ZONES,
     PEDESTALS,
     TRAILER_BAYS,
+    BAIT_FREEZERS,
 )
 RESOURCE_TABLES = {resource.table for resource in _RESOURCES}
 BOOKING_TABLES = {resource.booking_table for resource in _RESOURCES} | {"sublets"}
@@ -170,6 +180,9 @@ TENDER_ASSIGNMENT_BILLING = MonthlyBilling(
     "tender_assignments", "tender_assignment", "assignment_months_exceeded", "assignment"
 )
 SUBLET_BILLING = MonthlyBilling("sublets", "sublet", "sublet_months_exceeded", "sublet")
+BAIT_FREEZER_RENTAL_BILLING = MonthlyBilling(
+    "bait_freezer_rentals", "bait_freezer_rental", "bait_freezer_months_exceeded", "rental"
+)
 TRAILER_BOOKING_BILLING = MonthlyBilling(
     "trailer_bookings", "trailer_booking", "trailer_months_exceeded", "booking"
 )

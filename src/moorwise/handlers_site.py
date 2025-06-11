@@ -11,6 +11,8 @@ from datetime import date, datetime, timezone
 from moorwise import (
     actors,
     charters,
+    cinema,
+    cinema_reports,
     incidents,
     keys,
     memberships,
@@ -39,6 +41,7 @@ COMMANDS = frozenset(
         "visitor",
         "actor",
         "survey",
+        "cinema",
     }
 )
 
@@ -277,6 +280,56 @@ _ROUTES = {
     ("survey", "finalize"): route(surveys.finalize_survey, "@actor", "id"),
     ("survey", "summary"): route(surveys.survey_summary, "id"),
     ("survey", "report"): route(surveys.surveys_report),
+    ("cinema", "add-room"): route(
+        cinema.add_room,
+        "@actor",
+        code="code",
+        name="name",
+        capacity="capacity",
+        ticket_cents="ticket_cents",
+        format="format",
+        accessible_seats="accessible_seats",
+    ),
+    ("cinema", "rooms"): route(cinema.list_rooms, status="status", format="format", limit="limit"),
+    ("cinema", "show-room"): route(cinema.get_room, "id"),
+    ("cinema", "room-status"): route(cinema.set_room_status, "@actor", "id", "status"),
+    ("cinema", "reprice"): route(cinema.reprice_room, "@actor", "id", ticket_cents="ticket_cents"),
+    ("cinema", "schedule"): route(
+        cinema.schedule_screening,
+        "@actor",
+        room_id="room",
+        film_title="film",
+        starts_at="starts",
+        runtime_minutes="runtime_minutes",
+    ),
+    ("cinema", "screenings"): route(
+        cinema.list_screenings, room_id="room", status="status", limit="limit"
+    ),
+    ("cinema", "show-screening"): route(cinema.get_screening, "id"),
+    ("cinema", "book"): route(
+        cinema.book_seats,
+        "@actor",
+        screening_id="screening",
+        guest_name="guest",
+        seats="seats",
+        accessible_seats="accessible_seats",
+        customer_id="customer",
+    ),
+    ("cinema", "bookings"): route(
+        cinema.list_bookings,
+        screening_id="screening",
+        customer_id="customer",
+        status="status",
+        limit="limit",
+    ),
+    ("cinema", "show-booking"): route(cinema.get_booking, "id"),
+    ("cinema", "admit"): route(cinema.admit_booking, "@actor", "id"),
+    ("cinema", "cancel-booking"): route(cinema.cancel_booking, "@actor", "id"),
+    ("cinema", "start"): route(cinema.start_screening, "@actor", "id"),
+    ("cinema", "complete"): route(cinema.complete_screening, "@actor", "id"),
+    ("cinema", "cancel-screening"): route(cinema.cancel_screening, "@actor", "id"),
+    ("cinema", "invoice"): route(cinema_reports.invoice_booking, "@actor", "id", due_date="due"),
+    ("cinema", "report"): route(cinema_reports.cinema_report),
 }
 
 

@@ -7,6 +7,7 @@ import sqlite3
 
 from moorwise import (
     boatshow,
+    bowling,
     catering,
     clubhouse,
     courtesy,
@@ -40,6 +41,7 @@ COMMANDS = frozenset(
         "sauna",
         "pool",
         "court",
+        "bowling",
     }
 )
 
@@ -443,6 +445,41 @@ _ROUTES = {
     ("court", "show"): route(courts.get_booking, "id"),
     ("court", "invoice"): route(courts.invoice_booking, "@actor", booking_id="id", due_date="due"),
     ("court", "report"): route(courts.court_report),
+    ("bowling", "add-lane"): route(
+        bowling.create_lane,
+        "@actor",
+        code="code",
+        name="name",
+        kind="kind",
+        pinsetter="pinsetter",
+        bumpers="bumpers",
+        hourly_cents="hourly_cents",
+        deposit_cents="deposit_cents",
+        shoe_cents="shoe_cents",
+    ),
+    ("bowling", "lanes"): route(
+        bowling.list_lanes, status="status", kind="kind", pinsetter="pinsetter", limit="limit"
+    ),
+    ("bowling", "show-lane"): route(bowling.get_lane, "id"),
+    ("bowling", "lane-status"): route(bowling.set_lane_status, "@actor", "id", "status"),
+    ("bowling", "book"): route(
+        bowling.book_lane,
+        "@actor",
+        lane_id="lane",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+        players="players",
+        games="games",
+        shoes="shoes",
+        bumpers="bumpers",
+    ),
+    ("bowling", "list"): route(bowling.list_bookings, limit="limit"),
+    ("bowling", "show"): route(bowling.get_booking, "id"),
+    ("bowling", "invoice"): route(
+        bowling.invoice_booking, "@actor", booking_id="id", due_date="due"
+    ),
+    ("bowling", "report"): route(bowling.bowling_report),
 }
 
 
@@ -456,6 +493,7 @@ _TRANSITIONS = {
     "sauna": sauna,
     "pool": pool,
     "court": courts,
+    "bowling": bowling,
 }
 _DEPOSITS = {
     "picnic": picnic,
@@ -464,6 +502,7 @@ _DEPOSITS = {
     "sauna": sauna,
     "pool": pool,
     "court": courts,
+    "bowling": bowling,
 }
 
 

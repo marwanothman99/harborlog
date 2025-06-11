@@ -91,6 +91,37 @@ def add_operations_commands(
     required(bill_locker, "--due")
     locker.add_parser("report", help="locker occupancy and recurring revenue")
 
+    freezer = actions(subcommand(commands, "bait-freezer", "bait freezer lockers"))
+    add_freezer = freezer.add_parser("add", help="add a bait freezer locker")
+    required(add_freezer, "--code", "--location")
+    required_int(
+        add_freezer,
+        "--capacity-kg",
+        "--setpoint-c-x10",
+        "--monthly-cents",
+        "--deposit-cents",
+    )
+    list_action(freezer, "list", "list bait freezer lockers")
+    id_leaf(freezer, "show", "show one bait freezer locker")
+    freezer_status = id_leaf(freezer, "status", "set bait freezer locker status")
+    choice(freezer_status, "status", ["available", "maintenance", "closed"])
+    rent_freezer = freezer.add_parser("rent", help="rent a bait freezer locker")
+    required_int(rent_freezer, "--locker-id", "--customer-id", "--declared-kg")
+    required(rent_freezer, "--contents", "--starts", "--ends")
+    list_action(freezer, "rentals", "list bait freezer rentals")
+    id_leaf(freezer, "show-rental", "show one bait freezer rental")
+    for name in ("end", "cancel", "return-deposit", "forfeit-deposit"):
+        item = freezer.add_parser(name, help=f"{name} a bait freezer rental")
+        id_argument(item)
+    bill_freezer = id_leaf(freezer, "invoice", "invoice bait freezer rental months")
+    required_int(bill_freezer, "--months")
+    required(bill_freezer, "--due")
+    reading = freezer.add_parser("record-temp", help="record a freezer temperature")
+    required_int(reading, "--locker-id", "--temperature-c-x10")
+    reading.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
+    list_action(freezer, "readings", "list freezer temperature readings")
+    freezer.add_parser("report", help="bait freezer occupancy and excursions")
+
     service = actions(subcommand(commands, "service", "marina services"))
     book_service = service.add_parser("book", help="book a service")
     required_choice(book_service, "--kind", ["pump_out", "laundry", "battery_charge", "crane_lift"])
