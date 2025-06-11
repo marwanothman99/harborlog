@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-23
+
+### Added
+
+- Bowling, cinema, pressure washing and bait freezer lockers.
+
 ## [0.41.0] - 2026-12-23
 
 ### Changed
