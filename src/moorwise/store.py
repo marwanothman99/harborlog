@@ -19,6 +19,7 @@ from pathlib import Path
 from moorwise.audit_chain import AUDIT_GENESIS_HASH, append_entry, verify_audit_chain
 from moorwise.errors import ConflictError, EnvironmentProblem, NotFoundError, StateError
 from moorwise.schema import MIGRATIONS
+from moorwise.store_tables import INVOICED_TABLES, STATUS_TABLES, UNIQUE_TABLES
 
 __all__ = [
     "AUDIT_GENESIS_HASH",
@@ -316,126 +317,6 @@ def grouped_counts(
     return counts
 
 
-# Tables/columns the generic writers below may touch. The names are
-# interpolated into SQL, so they are restricted to this closed set
-# rather than trusted from callers.
-_UNIQUE_TABLES = {
-    "fuel_tanks",
-    "lockers",
-    "moorings",
-    "pedestals",
-    "seasonal_rates",
-    "stack_slots",
-    "venues",
-    "picnic_areas",
-    "gym_rooms",
-    "gym_equipment",
-    "clubhouse_rooms",
-    "observatory_decks",
-    "sauna_rooms",
-    "pool_lanes",
-    "courts",
-    "bowling_lanes",
-    "catering_items",
-    "winter_spaces",
-    "trailer_bays",
-    "bait_freezer_lockers",
-    "yard_spaces",
-    "access_keys",
-    "membership_tiers",
-    "waste_containers",
-    "tender_spots",
-    "parking_zones",
-    "staff",
-}
-_STATUS_TABLES = {
-    "access_passes",
-    "event_bookings",
-    "locker_rentals",
-    "lockers",
-    "mooring_stays",
-    "moorings",
-    "credit_notes",
-    "documents",
-    "pedestal_assignments",
-    "pedestals",
-    "regatta_entries",
-    "regattas",
-    "service_bookings",
-    "stack_bookings",
-    "stack_slots",
-    "venues",
-    "picnic_areas",
-    "picnic_bookings",
-    "gym_rooms",
-    "gym_equipment",
-    "gym_bookings",
-    "clubhouse_rooms",
-    "clubhouse_bookings",
-    "observatory_decks",
-    "observatory_bookings",
-    "sauna_rooms",
-    "sauna_bookings",
-    "pool_lanes",
-    "pool_bookings",
-    "courts",
-    "court_bookings",
-    "bowling_lanes",
-    "bowling_bookings",
-    "catering_items",
-    "winter_bookings",
-    "winter_spaces",
-    "trailer_bays",
-    "trailer_bookings",
-    "bait_freezer_lockers",
-    "bait_freezer_rentals",
-    "yard_spaces",
-    "access_keys",
-    "bank_lines",
-    "charter_boats",
-    "charter_bookings",
-    "incidents",
-    "key_issues",
-    "listings",
-    "memberships",
-    "offers",
-    "plan_visits",
-    "storm_events",
-    "sublets",
-    "waste_containers",
-    "tender_spots",
-    "tender_assignments",
-    "visitors",
-    "parking_zones",
-    "parking_permits",
-    "claims",
-    "comms",
-    "quotes",
-    "surveys",
-    "inspections",
-    "staff",
-    "shifts",
-}
-_INVOICED_TABLES = {
-    "event_bookings",
-    "picnic_bookings",
-    "gym_bookings",
-    "clubhouse_bookings",
-    "observatory_bookings",
-    "sauna_bookings",
-    "pool_bookings",
-    "court_bookings",
-    "bowling_bookings",
-    "fuel_sales",
-    "haul_outs",
-    "pedestal_assignments",
-    "regatta_entries",
-    "service_bookings",
-    "charter_bookings",
-    "parking_permits",
-}
-
-
 def _entity_name(table: str) -> str:
     """Audit entity for a table: its singular form (venues -> venue)."""
     if table.endswith("sses"):
@@ -449,7 +330,7 @@ def require_unique(
     conn: sqlite3.Connection, table: str, column: str, value: object, code: str
 ) -> None:
     """Refuse with ``code`` when ``table.column`` already holds ``value``."""
-    if table not in _UNIQUE_TABLES or column not in {"code", "name", "email"}:
+    if table not in UNIQUE_TABLES or column not in {"code", "name", "email"}:
         raise EnvironmentProblem("unknown_table", f"no unique check for {table}.{column}")
     query = f"SELECT id FROM {table} WHERE {column} = ?"  # noqa: S608
     if fetch_first(conn, query, (value,)) is not None:
@@ -473,7 +354,7 @@ def set_status(
     detail: str | None = None,
 ) -> None:
     """Move one row to ``status`` and audit it, in the caller's transaction."""
-    if table not in _STATUS_TABLES:
+    if table not in STATUS_TABLES:
         raise EnvironmentProblem("unknown_table", f"no status writer for {table}")
     query = f"UPDATE {table} SET status = ? WHERE id = ?"  # noqa: S608
     conn.execute(query, (status, record_id))
@@ -484,7 +365,7 @@ def mark_invoiced(
     conn: sqlite3.Connection, actor: str, table: str, record_id: int, invoice_id: int
 ) -> None:
     """Link a row to its invoice and audit it, in the caller's transaction."""
-    if table not in _INVOICED_TABLES:
+    if table not in INVOICED_TABLES:
         raise EnvironmentProblem("unknown_table", f"no invoice marker for {table}")
     query = f"UPDATE {table} SET invoiced_invoice_id = ? WHERE id = ?"  # noqa: S608
     conn.execute(query, (invoice_id, record_id))

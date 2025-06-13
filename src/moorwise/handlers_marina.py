@@ -35,69 +35,43 @@ def _write_csv(text: str, out: str) -> object:
     return {"exported_to": out, "bytes": len(text.encode())}
 
 
-COMMANDS = frozenset(
-    {"fuel", "yard", "crew", "csv", "event", "pass", "tariff", "locker", "service", "mooring"}
-)
+COMMANDS = frozenset("fuel yard crew csv event pass tariff locker service mooring".split())
 
 
 _ROUTES = {
     ("fuel", "tank-add"): route(
         fuel.create_tank,
         "@actor",
-        code="code",
-        fuel_type="fuel_type",
-        capacity_litres="capacity_litres",
-        reorder_litres="reorder_litres",
-        initial_litres="initial_litres",
+        same="code fuel_type capacity_litres reorder_litres initial_litres",
     ),
     ("fuel", "tank-list"): route(fuel.list_tanks, limit="limit"),
     ("fuel", "status"): route(fuel.fuel_status),
     ("fuel", "deliver"): route(
         fuel.record_delivery,
         "@actor",
-        tank_id="tank_id",
-        litres="litres",
-        unit_cost_cents="unit_cost_cents",
-        supplier="supplier",
+        same="tank_id litres unit_cost_cents supplier",
         delivered_on="date",
     ),
     ("fuel", "sell"): route(
-        fuel.record_sale,
-        "@actor",
-        tank_id="tank_id",
-        vessel_id="vessel_id",
-        litres="litres",
-        unit_cents="unit_cents",
-        sold_on="date",
+        fuel.record_sale, "@actor", same="tank_id vessel_id litres unit_cents", sold_on="date"
     ),
     ("fuel", "invoice-sale"): route(fuel.invoice_sale, "@actor", sale_id="id", due_date="due"),
     ("fuel", "report"): route(fuel.sales_report),
-    ("yard", "space-add"): route(
-        yard.create_space, "@actor", code="code", length_cm="length_cm", beam_cm="beam_cm"
-    ),
+    ("yard", "space-add"): route(yard.create_space, "@actor", same="code length_cm beam_cm"),
     ("yard", "space-list"): route(yard.list_spaces, limit="limit"),
     ("yard", "space-status"): route(yard.set_space_status, "@actor", "id", "status"),
     ("yard", "schedule"): route(
         yard.schedule_haul_out,
         "@actor",
-        vessel_id="vessel_id",
-        space_id="space_id",
+        same="vessel_id space_id daily_cents",
         lift_on="lift",
         launch_on="launch",
-        daily_cents="daily_cents",
     ),
     ("yard", "list"): route(yard.list_haul_outs, limit="limit"),
     ("yard", "show"): route(yard.get_haul_out, "id"),
     ("yard", "invoice"): route(yard.invoice_haul_out, "@actor", haul_id="id", due_date="due"),
     ("yard", "report"): route(yard.yard_report, "@today"),
-    ("crew", "staff-add"): route(
-        crew.create_staff,
-        "@actor",
-        name="name",
-        email="email",
-        role="role",
-        hourly_cents="hourly_cents",
-    ),
+    ("crew", "staff-add"): route(crew.create_staff, "@actor", same="name email role hourly_cents"),
     ("crew", "staff-list"): route(crew.list_staff, limit="limit"),
     ("crew", "staff-status"): route(crew.set_staff_status, "@actor", "id", "status"),
     ("crew", "shift"): route(
@@ -107,24 +81,16 @@ _ROUTES = {
     ("crew", "weekly"): route(crew.weekly_hours, "week_start"),
     ("crew", "payroll"): route(crew.payroll_report, "start", "end"),
     ("event", "venue-add"): route(
-        events.create_venue,
-        "@actor",
-        code="code",
-        name="name",
-        capacity="capacity",
-        hourly_cents="hourly_cents",
+        events.create_venue, "@actor", same="code name capacity hourly_cents"
     ),
     ("event", "venue-list"): route(events.list_venues, limit="limit"),
     ("event", "venue-status"): route(events.set_venue_status, "@actor", "id", "status"),
     ("event", "book"): route(
         events.book_event,
         "@actor",
-        venue_id="venue_id",
-        customer_id="customer_id",
-        title="title",
+        same="venue_id customer_id title guests",
         starts_at="starts",
         ends_at="ends",
-        guests="guests",
     ),
     ("event", "list"): route(events.list_events, limit="limit"),
     ("event", "show"): route(events.get_event, "id"),
@@ -133,12 +99,8 @@ _ROUTES = {
     ("pass", "issue"): route(
         passes.issue_pass,
         "@actor",
-        customer_id="customer_id",
+        same="customer_id kind plate valid_from valid_to",
         holder_name="holder",
-        kind="kind",
-        plate="plate",
-        valid_from="valid_from",
-        valid_to="valid_to",
     ),
     ("pass", "list"): route(passes.list_passes, limit="limit"),
     ("pass", "show"): route(passes.get_pass, "id"),
@@ -148,28 +110,21 @@ _ROUTES = {
     ("tariff", "add"): route(
         tariffs.create_rate,
         "@actor",
-        name="name",
+        same="name multiplier_basis_points",
         starts_on="starts",
         ends_on="ends",
-        multiplier_basis_points="multiplier_basis_points",
     ),
     ("tariff", "list"): route(tariffs.list_rates, limit="limit"),
     ("tariff", "delete"): route(tariffs.delete_rate, "@actor", "id"),
     ("locker", "add"): route(
-        lockers.create_locker,
-        "@actor",
-        code="code",
-        kind="kind",
-        size_label="size",
-        monthly_cents="monthly_cents",
+        lockers.create_locker, "@actor", same="code kind monthly_cents", size_label="size"
     ),
     ("locker", "list"): route(lockers.list_lockers, limit="limit"),
     ("locker", "status"): route(lockers.set_locker_status, "@actor", "id", "status"),
     ("locker", "rent"): route(
         lockers.rent_locker,
         "@actor",
-        locker_id="locker_id",
-        customer_id="customer_id",
+        same="locker_id customer_id",
         starts_on="starts",
         ends_on="ends",
     ),
@@ -183,12 +138,8 @@ _ROUTES = {
     ("service", "book"): route(
         services.book_service,
         "@actor",
-        kind="kind",
-        customer_id="customer_id",
+        same="kind customer_id vessel_id units unit_cents",
         scheduled_at="at",
-        vessel_id="vessel_id",
-        units="units",
-        unit_cents="unit_cents",
     ),
     ("service", "list"): route(services.list_services, limit="limit"),
     ("service", "show"): route(services.get_service, "id"),
@@ -199,10 +150,7 @@ _ROUTES = {
     ("mooring", "add"): route(
         moorings.create_mooring,
         "@actor",
-        code="code",
-        max_length_cm="max_length_cm",
-        max_weight_kg="max_weight_kg",
-        nightly_cents="nightly_cents",
+        same="code max_length_cm max_weight_kg nightly_cents",
         last_inspected_on="inspected",
     ),
     ("mooring", "list"): route(moorings.list_moorings, limit="limit"),
@@ -211,8 +159,7 @@ _ROUTES = {
     ("mooring", "book"): route(
         moorings.book_mooring,
         "@actor",
-        mooring_id="mooring_id",
-        vessel_id="vessel_id",
+        same="mooring_id vessel_id",
         vessel_weight_kg="weight_kg",
         starts_on="starts",
         ends_on="ends",

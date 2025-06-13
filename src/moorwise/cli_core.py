@@ -17,6 +17,7 @@ from moorwise.cli_common import (
     required,
     required_choice,
     required_int,
+    status_leaf,
     subcommand,
 )
 
@@ -44,8 +45,7 @@ def add_core_commands(
     optional(listing, "--search", "--status")
     optional_int(listing, "--limit", default=500)
     id_leaf(customer, "show", "show one customer")
-    status = id_leaf(customer, "status", "set customer status")
-    choice(status, "status", ["active", "suspended", "closed"])
+    status_leaf(customer, "status", "set customer status", ["active", "suspended", "closed"])
 
     vessel = actions(subcommand(commands, "vessel", "vessels"))
     add = vessel.add_parser("add", help="add a vessel")
@@ -68,8 +68,7 @@ def add_core_commands(
     optional(listing, "--pontoon", "--status")
     optional_int(listing, "--limit", default=500)
     id_leaf(berth, "show", "show one berth")
-    status = id_leaf(berth, "status", "set berth status")
-    choice(status, "status", ["available", "maintenance", "closed"])
+    status_leaf(berth, "status", "set berth status")
     availability = id_leaf(berth, "availability", "first free window on a berth")
     required(availability, "--earliest")
     required_int(availability, "--nights")
@@ -203,8 +202,7 @@ def add_core_commands(
     required(space, "--code")
     required_int(space, "--length-cm", "--beam-cm")
     list_action(yard, "space-list", "list yard spaces")
-    space_status = id_leaf(yard, "space-status", "set yard space status")
-    choice(space_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(yard, "space-status", "set yard space status")
     schedule = yard.add_parser("schedule", help="schedule a haul-out")
     required_int(schedule, "--vessel-id", "--space-id")
     required(schedule, "--lift")
@@ -228,8 +226,7 @@ def add_core_commands(
     )
     required_int(staff, "--hourly-cents")
     list_action(crew, "staff-list", "list staff")
-    staff_status = id_leaf(crew, "staff-status", "set staff status")
-    choice(staff_status, "status", ["active", "inactive"])
+    status_leaf(crew, "staff-status", "set staff status", ["active", "inactive"])
     shift = crew.add_parser("shift", help="schedule a shift")
     required_int(shift, "--staff-id")
     shift.add_argument("--starts", required=True, help="YYYY-MM-DDTHH:MM")

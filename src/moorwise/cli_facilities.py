@@ -16,6 +16,7 @@ from moorwise.cli_common import (
     required,
     required_choice,
     required_int,
+    status_leaf,
     subcommand,
 )
 
@@ -29,8 +30,9 @@ def add_facilities_commands(
     required_int(add_equipment, "--daily-cents")
     optional_int(add_equipment, "--deposit-cents")
     list_action(rental, "equipment", "list equipment")
-    equipment_status = id_leaf(rental, "equipment-status", "set equipment status")
-    choice(equipment_status, "status", ["available", "maintenance", "retired"])
+    status_leaf(
+        rental, "equipment-status", "set equipment status", ["available", "maintenance", "retired"]
+    )
     book_rental = rental.add_parser("book", help="book equipment")
     required_int(book_rental, "--equipment-id", "--customer-id")
     required(book_rental, "--starts", "--ends")
@@ -106,8 +108,7 @@ def add_facilities_commands(
     required_int(add_item, "--price-cents")
     optional_int(add_item, "--reorder-level")
     list_action(ice_bait, "items", "list ice and bait items")
-    item_status = id_leaf(ice_bait, "item-status", "set item status")
-    choice(item_status, "status", ["active", "discontinued"])
+    status_leaf(ice_bait, "item-status", "set item status", ["active", "discontinued"])
     item_price = id_leaf(ice_bait, "price", "set item price")
     required_int(item_price, "--price-cents")
     receive = ice_bait.add_parser("receive", help="receive a batch")
@@ -136,8 +137,9 @@ def add_facilities_commands(
     required_choice(add_machine, "--kind", ["washer", "dryer"])
     required_int(add_machine, "--price-cents", "--cycle-minutes")
     list_action(laundry, "machines", "list machines")
-    machine_status = id_leaf(laundry, "machine-status", "set machine status")
-    choice(machine_status, "status", ["available", "maintenance", "retired"])
+    status_leaf(
+        laundry, "machine-status", "set machine status", ["available", "maintenance", "retired"]
+    )
     start_cycle = laundry.add_parser("start", help="start a cycle")
     required_int(start_cycle, "--machine-id", "--customer-id")
     optional(start_cycle, "--started")
@@ -246,8 +248,7 @@ def add_facilities_commands(
     optional_int(add_buoy, "--interval-days", default=180)
     list_action(buoy, "list", "list buoys")
     id_leaf(buoy, "show", "show one buoy")
-    buoy_status = id_leaf(buoy, "status", "set buoy status")
-    choice(buoy_status, "status", ["active", "maintenance", "removed"])
+    status_leaf(buoy, "status", "set buoy status", ["active", "maintenance", "removed"])
     inspect_buoy = buoy.add_parser("inspect", help="record an inspection")
     required_int(inspect_buoy, "--buoy")
     required(inspect_buoy, "--date", "--inspector")
@@ -395,8 +396,7 @@ def add_facilities_commands(
     rooms = list_action(cinema, "rooms", "list screening rooms")
     optional(rooms, "--status", "--format")
     id_leaf(cinema, "show-room", "show one screening room")
-    room_status = id_leaf(cinema, "room-status", "set screening room status")
-    choice(room_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(cinema, "room-status", "set screening room status")
     reprice = id_leaf(cinema, "reprice", "set ticket price")
     required_int(reprice, "--ticket-cents")
     schedule = cinema.add_parser("schedule", help="schedule a screening")

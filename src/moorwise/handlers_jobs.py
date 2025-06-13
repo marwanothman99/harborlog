@@ -35,28 +35,9 @@ from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
-    {
-        "pilotage",
-        "towage",
-        "harbour-dues",
-        "salvage",
-        "antifouling",
-        "carpentry",
-        "upholstery",
-        "shuttle",
-        "bike",
-        "kayak",
-        "fishing",
-        "paddleboard",
-        "dinghy",
-        "valeting",
-        "plumbing",
-        "crane",
-        "helipad",
-        "water-taxi",
-        "outboard",
-        "pressure-wash",
-    }
+    "pilotage towage harbour-dues salvage antifouling carpentry upholstery shuttle bike "
+    "kayak fishing paddleboard dinghy valeting plumbing crane helipad water-taxi "
+    "outboard pressure-wash".split()
 )
 
 
@@ -64,13 +45,11 @@ _ROUTES = {
     ("pilotage", "book"): route(
         pilotage.book_job,
         "@actor",
+        same="from_location to_location fee_cents",
         vessel_id="vessel",
         customer_id="customer",
         pilot_name="pilot",
-        from_location="from_location",
-        to_location="to_location",
         scheduled_at="at",
-        fee_cents="fee_cents",
     ),
     ("pilotage", "list"): route(pilotage.list_jobs, limit="limit"),
     ("pilotage", "show"): route(pilotage.get_job, "id"),
@@ -80,12 +59,10 @@ _ROUTES = {
     ("towage", "book"): route(
         towage.book_job,
         "@actor",
+        same="origin destination distance_km",
         vessel_id="vessel",
         customer_id="customer",
         tug_name="tug",
-        origin="origin",
-        destination="destination",
-        distance_km="distance_km",
         scheduled_on="date",
         rate_cents_per_km="rate_cents",
     ),
@@ -97,13 +74,7 @@ _ROUTES = {
     ("towage", "overdue"): route(towage.overdue_jobs),
     ("towage", "report"): route(towage.towage_report),
     ("crane", "add"): route(
-        cranes.add_crane,
-        "@actor",
-        code="code",
-        name="name",
-        capacity_tonnes="capacity_tonnes",
-        base_fee_cents="base_fee_cents",
-        per_tonne_cents="per_tonne_cents",
+        cranes.add_crane, "@actor", same="code name capacity_tonnes base_fee_cents per_tonne_cents"
     ),
     ("crane", "list"): route(cranes.list_cranes, limit="limit"),
     ("crane", "show"): route(cranes.get_crane, "id"),
@@ -130,14 +101,10 @@ _ROUTES = {
     ("helipad", "add"): route(
         helipads.add_pad,
         "@actor",
-        code="code",
-        name="name",
-        max_weight_kg="max_weight_kg",
-        landing_cents="landing_cents",
-        hourly_cents="hourly_cents",
-        max_wind_knots="max_wind_knots",
-        max_gust_knots="max_gust_knots",
-        min_visibility_m="min_visibility_m",
+        same=(
+            "code name max_weight_kg landing_cents "
+            "hourly_cents max_wind_knots max_gust_knots min_visibility_m"
+        ),
     ),
     ("helipad", "list"): route(helipads.list_pads, limit="limit"),
     ("helipad", "show"): route(helipads.get_pad, "id"),
@@ -145,32 +112,21 @@ _ROUTES = {
     ("helipad", "book"): route(
         helipads.book_slot,
         "@actor",
+        same="passengers duration_minutes",
         pad_id="pad",
         customer_id="customer",
         aircraft_registration="registration",
         aircraft_weight_kg="weight_kg",
-        passengers="passengers",
         starts_at="at",
-        duration_minutes="duration_minutes",
     ),
     ("helipad", "bookings"): route(helipads.list_bookings, limit="limit"),
     ("helipad", "show-booking"): route(helipads.get_booking, "id"),
     ("helipad", "quote"): route(helipads.booking_quote, "id"),
     ("helipad", "weather-check"): route(
-        helipads.weather_check,
-        "id",
-        wind_knots="wind_knots",
-        gust_knots="gust_knots",
-        visibility_m="visibility_m",
+        helipads.weather_check, "id", same="wind_knots gust_knots visibility_m"
     ),
     ("helipad", "land"): route(
-        helipads.land_booking,
-        "@actor",
-        "id",
-        wind_knots="wind_knots",
-        gust_knots="gust_knots",
-        visibility_m="visibility_m",
-        at="at",
+        helipads.land_booking, "@actor", "id", same="wind_knots gust_knots visibility_m at"
     ),
     ("helipad", "depart"): route(helipads.depart_booking, "@actor", "id", at="at"),
     ("helipad", "cancel"): route(helipads.cancel_booking, "@actor", "id"),
@@ -182,12 +138,10 @@ _ROUTES = {
     ("outboard", "add-motor"): route(
         outboard_motors.register_motor,
         "@actor",
+        same="make model horsepower_x10",
         customer_id="customer",
         serial_number="serial",
-        make="make",
-        model="model",
         model_year="year",
-        horsepower_x10="horsepower_x10",
         shaft_length_cm="shaft_cm",
         fuel_type="fuel",
     ),
@@ -199,16 +153,12 @@ _ROUTES = {
     ("outboard", "schedule-job"): route(
         outboards.schedule_job,
         "@actor",
+        same="kind labour_cents parts_cents consumables_cents disposal_cents",
         motor_id="motor",
         customer_id="customer",
-        kind="kind",
         scheduled_on="date",
         promised_on="promised",
         engine_hours="hours",
-        labour_cents="labour_cents",
-        parts_cents="parts_cents",
-        consumables_cents="consumables_cents",
-        disposal_cents="disposal_cents",
     ),
     ("outboard", "list"): route(outboards.list_jobs, limit="limit"),
     ("outboard", "show"): route(outboards.get_job, "id"),
@@ -247,12 +197,11 @@ _ROUTES = {
     ("salvage", "open-case"): route(
         salvage.open_case,
         "@actor",
+        same="description award_bp",
         vessel_id="vessel",
         customer_id="customer",
         incident_on="date",
-        description="description",
         vessel_value_cents="value_cents",
-        award_bp="award_bp",
     ),
     ("salvage", "list"): route(salvage.list_cases, limit="limit"),
     ("salvage", "show"): route(salvage.get_case, "id"),
@@ -265,12 +214,10 @@ _ROUTES = {
     ("upholstery", "receive"): route(
         upholstery.create_job,
         "@actor",
+        same="item fabric quote_cents",
         customer_id="customer",
         vessel_id="vessel",
-        item="item",
-        fabric="fabric",
         received_on="date",
-        quote_cents="quote_cents",
     ),
     ("upholstery", "list"): route(upholstery.list_jobs, limit="limit"),
     ("upholstery", "show"): route(upholstery.get_job, "id"),
@@ -282,7 +229,7 @@ _ROUTES = {
     ("upholstery", "invoice"): route(upholstery.invoice_job, "@actor", job_id="id", due_date="due"),
     ("upholstery", "report"): route(upholstery.upholstery_report, "@today"),
     ("shuttle", "schedule-run"): route(
-        shuttle.schedule_run, "@actor", route="route", departs_at="departs", capacity="capacity"
+        shuttle.schedule_run, "@actor", same="route capacity", departs_at="departs"
     ),
     ("shuttle", "list"): route(shuttle.list_runs, limit="limit"),
     ("shuttle", "show"): route(shuttle.get_run, "id"),
@@ -294,12 +241,7 @@ _ROUTES = {
     ("shuttle", "depart"): route(shuttle.depart_run, "@actor", "id"),
     ("shuttle", "report"): route(shuttle.shuttle_report),
     ("water-taxi", "add-boat"): route(
-        watertaxi.add_boat,
-        "@actor",
-        code="code",
-        name="name",
-        capacity="capacity",
-        fare_cents="fare_cents",
+        watertaxi.add_boat, "@actor", same="code name capacity fare_cents"
     ),
     ("water-taxi", "boats"): route(watertaxi.list_boats, limit="limit"),
     ("water-taxi", "show-boat"): route(watertaxi.get_boat, "id"),
@@ -310,11 +252,9 @@ _ROUTES = {
     ("water-taxi", "schedule"): route(
         watertaxi.schedule_trip,
         "@actor",
+        same="from_pier to_pier duration_minutes",
         boat_id="boat",
-        from_pier="from_pier",
-        to_pier="to_pier",
         departs_at="departs",
-        duration_minutes="duration_minutes",
     ),
     ("water-taxi", "trips"): route(watertaxi.list_trips, limit="limit"),
     ("water-taxi", "show-trip"): route(watertaxi.get_trip, "id"),
@@ -335,9 +275,7 @@ _ROUTES = {
     ("water-taxi", "cancel-trip"): route(watertaxi.cancel_trip, "@actor", "id"),
     ("water-taxi", "invoice"): route(watertaxi.invoice_booking, "@actor", "id", due_date="due"),
     ("water-taxi", "report"): route(watertaxi.taxi_report),
-    ("bike", "add"): route(
-        bikehire.create_bike, "@actor", code="code", kind="kind", hourly_cents="hourly_cents"
-    ),
+    ("bike", "add"): route(bikehire.create_bike, "@actor", same="code kind hourly_cents"),
     ("bike", "list"): route(bikehire.list_bikes, limit="limit"),
     ("bike", "show"): route(bikehire.get_bike, "id"),
     ("bike", "hire"): route(
@@ -348,9 +286,7 @@ _ROUTES = {
     ("bike", "status"): route(bikehire.set_bike_status, "@actor", "id", "status"),
     ("bike", "overdue"): route(bikehire.overdue_hires),
     ("bike", "report"): route(bikehire.bikehire_report),
-    ("kayak", "add"): route(
-        kayaks.create_kayak, "@actor", code="code", seats="seats", hourly_cents="hourly_cents"
-    ),
+    ("kayak", "add"): route(kayaks.create_kayak, "@actor", same="code seats hourly_cents"),
     ("kayak", "list"): route(kayaks.list_kayaks, limit="limit"),
     ("kayak", "show"): route(kayaks.get_kayak, "id"),
     ("kayak", "hire"): route(
@@ -377,18 +313,14 @@ _ROUTES = {
     ("fishing", "log-catch"): route(
         fishing.log_catch,
         "@actor",
+        same="species weight_grams released",
         permit_id="permit",
-        species="species",
-        weight_grams="weight_grams",
         caught_on="date",
-        released="released",
     ),
     ("fishing", "catches"): route(fishing.list_catches, limit="limit"),
     ("fishing", "revoke"): route(fishing.revoke_permit, "@actor", "id"),
     ("fishing", "report"): route(fishing.fishing_report),
-    ("paddleboard", "add"): route(
-        paddleboards.create_board, "@actor", code="code", hourly_cents="hourly_cents"
-    ),
+    ("paddleboard", "add"): route(paddleboards.create_board, "@actor", same="code hourly_cents"),
     ("paddleboard", "list"): route(paddleboards.list_boards, limit="limit"),
     ("paddleboard", "show"): route(paddleboards.get_board, "id"),
     ("paddleboard", "hire"): route(
@@ -399,9 +331,7 @@ _ROUTES = {
     ("paddleboard", "status"): route(paddleboards.set_board_status, "@actor", "id", "status"),
     ("paddleboard", "overdue"): route(paddleboards.overdue_hires),
     ("paddleboard", "report"): route(paddleboards.paddleboards_report),
-    ("dinghy", "add"): route(
-        dinghies.create_dinghy, "@actor", code="code", seats="seats", daily_cents="daily_cents"
-    ),
+    ("dinghy", "add"): route(dinghies.create_dinghy, "@actor", same="code seats daily_cents"),
     ("dinghy", "list"): route(dinghies.list_dinghies, limit="limit"),
     ("dinghy", "show"): route(dinghies.get_dinghy, "id"),
     ("dinghy", "book"): route(
@@ -420,12 +350,7 @@ _ROUTES = {
     ("dinghy", "overdue"): route(dinghies.overdue_hires, "@today"),
     ("dinghy", "report"): route(dinghies.dinghies_report, "@today"),
     ("valeting", "package-add"): route(
-        valeting.create_package,
-        "@actor",
-        code="code",
-        name="name",
-        price_cents="price_cents",
-        hours_x10="hours_x10",
+        valeting.create_package, "@actor", same="code name price_cents hours_x10"
     ),
     ("valeting", "packages"): route(valeting.list_packages, limit="limit"),
     ("valeting", "book"): route(
@@ -445,12 +370,10 @@ _ROUTES = {
     ("pressure-wash", "add-unit"): route(
         pressure.create_unit,
         "@actor",
-        code="code",
-        name="name",
-        max_pressure_bar="max_pressure_bar",
-        flow_litres_per_minute="flow_litres_per_minute",
-        setup_cents="setup_cents",
-        detergent_cents_per_litre="detergent_cents_per_litre",
+        same=(
+            "code name max_pressure_bar "
+            "flow_litres_per_minute setup_cents detergent_cents_per_litre"
+        ),
     ),
     ("pressure-wash", "units"): route(pressure.list_units, limit="limit"),
     ("pressure-wash", "show-unit"): route(pressure.get_unit, "id"),
@@ -458,30 +381,20 @@ _ROUTES = {
         pressure.set_unit_status, "@actor", "id", status="status"
     ),
     ("pressure-wash", "reprice"): route(
-        pressure.reprice_unit,
-        "@actor",
-        "id",
-        setup_cents="setup_cents",
-        detergent_cents_per_litre="detergent_cents_per_litre",
+        pressure.reprice_unit, "@actor", "id", same="setup_cents detergent_cents_per_litre"
     ),
     ("pressure-wash", "quote"): route(
         pressure.quote_job,
+        same="surface area_m2_x10 pressure_bar detergent_litres_x10",
         unit_id="unit",
-        surface="surface",
-        area_m2_x10="area_m2_x10",
-        pressure_bar="pressure_bar",
-        detergent_litres_x10="detergent_litres_x10",
     ),
     ("pressure-wash", "book"): route(
         pressure.book_job,
         "@actor",
+        same="surface area_m2_x10 pressure_bar detergent_litres_x10",
         unit_id="unit",
         vessel_id="vessel",
         customer_id="customer",
-        surface="surface",
-        area_m2_x10="area_m2_x10",
-        pressure_bar="pressure_bar",
-        detergent_litres_x10="detergent_litres_x10",
         starts_at="starts",
         ends_at="ends",
     ),
@@ -489,11 +402,7 @@ _ROUTES = {
     ("pressure-wash", "show"): route(pressure.get_job, "id"),
     ("pressure-wash", "start"): route(pressure.start_job, "@actor", "id"),
     ("pressure-wash", "complete"): route(
-        pressure.complete_job,
-        "@actor",
-        "id",
-        water_litres="water_litres",
-        detergent_used_litres_x10="detergent_used_litres_x10",
+        pressure.complete_job, "@actor", "id", same="water_litres detergent_used_litres_x10"
     ),
     ("pressure-wash", "cancel"): route(pressure.cancel_job, "@actor", "id"),
     ("pressure-wash", "invoice"): route(

@@ -163,3 +163,27 @@ def test_dispatch_route_falls_through_when_no_route_matches(
         args = argparse.Namespace(command=command, action=action)
         assert handlers_common.dispatch_route(routes, conn, "ada", args) == (False, None)
     assert handlers_common.dispatch_route({}, conn, "ada", args) == (False, None)
+
+
+def test_route_same_forwards_attributes_under_their_own_names() -> None:
+    def handler(conn: sqlite3.Connection) -> None:
+        return None
+
+    built = handlers_common.route(handler, "@actor", same="code name", room_id="room")
+    assert built.keywords == (("code", "code"), ("name", "name"), ("room_id", "room"))
+
+
+def test_status_and_booking_leaves_build_the_shared_shapes() -> None:
+    parser = argparse.ArgumentParser()
+    subs = parser.add_subparsers(dest="command", required=True)
+    venue = cli_common.actions(cli_common.subcommand(subs, "venue", "a venue"))
+    cli_common.status_leaf(venue, "room-status", "set room status")
+    cli_common.booking_leaves(venue, "venue")
+    args = parser.parse_args(["venue", "room-status", "3", "closed"])
+    assert (args.id, args.status) == (3, "closed")
+    args = parser.parse_args(["venue", "invoice", "7", "--due", "2027-01-31"])
+    assert (args.id, args.due) == (7, "2027-01-31")
+    args = parser.parse_args(["venue", "list"])
+    assert args.limit == 500
+    with pytest.raises(SystemExit):
+        parser.parse_args(["venue", "room-status", "3", "retired"])

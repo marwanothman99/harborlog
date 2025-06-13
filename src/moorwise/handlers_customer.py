@@ -29,37 +29,19 @@ from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
-    {
-        "parking",
-        "claim",
-        "comm",
-        "quote",
-        "inspection",
-        "giftcard",
-        "loyalty",
-        "weather",
-        "rental",
-        "cleaning",
-        "patrol",
-        "shop",
-        "ice-bait",
-        "laundry",
-    }
+    "parking claim comm quote inspection giftcard loyalty weather rental cleaning "
+    "patrol shop ice-bait laundry".split()
 )
 
 
 _ROUTES = {
-    ("parking", "zone-add"): route(
-        parking.create_zone, "@actor", code="code", capacity="capacity", daily_cents="daily_cents"
-    ),
+    ("parking", "zone-add"): route(parking.create_zone, "@actor", same="code capacity daily_cents"),
     ("parking", "zones"): route(parking.list_zones, limit="limit"),
     ("parking", "zone-status"): route(parking.set_zone_status, "@actor", "id", "status"),
     ("parking", "issue"): route(
         parking.issue_permit,
         "@actor",
-        zone_id="zone_id",
-        customer_id="customer_id",
-        plate="plate",
+        same="zone_id customer_id plate",
         starts_on="starts",
         ends_on="ends",
     ),
@@ -72,13 +54,8 @@ _ROUTES = {
     ("claim", "file"): route(
         claims.file_claim,
         "@actor",
-        vessel_id="vessel_id",
+        same="vessel_id incident_on description claimed_cents deductible_cents filed_on",
         policy_number="policy",
-        incident_on="incident_on",
-        description="description",
-        claimed_cents="claimed_cents",
-        deductible_cents="deductible_cents",
-        filed_on="filed_on",
     ),
     ("claim", "list"): route(claims.list_claims, limit="limit"),
     ("claim", "show"): route(claims.get_claim, "id"),
@@ -86,11 +63,7 @@ _ROUTES = {
     ("claim", "approve"): route(claims.approve_claim, "@actor", "id", "approved_cents"),
     ("claim", "deny"): route(claims.deny_claim, "@actor", "id", "reason"),
     ("claim", "pay"): route(
-        claims.record_claim_payment,
-        "@actor",
-        claim_id="id",
-        amount_cents="amount_cents",
-        paid_on="paid_on",
+        claims.record_claim_payment, "@actor", same="amount_cents paid_on", claim_id="id"
     ),
     ("claim", "payments"): route(claims.list_claim_payments, "id", limit="limit"),
     ("claim", "close"): route(claims.close_claim, "@actor", "id"),
@@ -98,10 +71,7 @@ _ROUTES = {
     ("comm", "log"): route(
         comms.log_comm,
         "@actor",
-        customer_id="customer_id",
-        channel="channel",
-        direction="direction",
-        subject="subject",
+        same="customer_id channel direction subject",
         follow_up_on="follow_up",
     ),
     ("comm", "list"): route(comms.list_comms, limit="limit"),
@@ -126,10 +96,8 @@ _ROUTES = {
     ("inspection", "schedule"): route(
         inspections.schedule_inspection,
         "@actor",
-        area="area",
-        inspector="inspector",
+        same="area inspector interval_days",
         inspected_on="date",
-        interval_days="interval_days",
     ),
     ("inspection", "list"): route(inspections.list_inspections, limit="limit"),
     ("inspection", "show"): route(inspections.get_inspection, "id"),
@@ -137,9 +105,8 @@ _ROUTES = {
         inspections.record_item,
         "@actor",
         "id",
+        same="result corrective_action",
         item="name",
-        result="result",
-        corrective_action="corrective_action",
         due_on="due",
     ),
     ("inspection", "complete"): route(inspections.complete_inspection, "@actor", "id"),
@@ -150,36 +117,23 @@ _ROUTES = {
     ("giftcard", "issue"): route(
         giftcards.issue_gift_card,
         "@actor",
-        amount_cents="amount_cents",
+        same="amount_cents code",
         expires_on="expires",
-        code="code",
         purchased_by_customer_id="customer_id",
     ),
     ("giftcard", "list"): route(giftcards.list_gift_cards, limit="limit"),
     ("giftcard", "show"): route(giftcards.get_gift_card, "id"),
     ("giftcard", "redeem"): route(
-        giftcards.redeem_gift_card,
-        "@actor",
-        card_id="id",
-        invoice_id="invoice_id",
-        amount_cents="amount_cents",
+        giftcards.redeem_gift_card, "@actor", same="invoice_id amount_cents", card_id="id"
     ),
     ("giftcard", "cancel"): route(giftcards.cancel_gift_card, "@actor", "id"),
     ("giftcard", "expire"): route(giftcards.expire_gift_cards, "@actor"),
     ("giftcard", "redemptions"): route(giftcards.list_redemptions, "id", limit="limit"),
     ("giftcard", "report"): route(giftcards.gift_cards_report),
-    ("loyalty", "earn"): route(
-        loyalty.earn_points, "@actor", customer_id="customer_id", invoice_id="invoice_id"
-    ),
-    ("loyalty", "redeem"): route(
-        loyalty.redeem_points, "@actor", customer_id="customer_id", points="points"
-    ),
+    ("loyalty", "earn"): route(loyalty.earn_points, "@actor", same="customer_id invoice_id"),
+    ("loyalty", "redeem"): route(loyalty.redeem_points, "@actor", same="customer_id points"),
     ("loyalty", "adjust"): route(
-        loyalty.adjust_points,
-        "@actor",
-        customer_id="customer_id",
-        points="points",
-        reference="reference",
+        loyalty.adjust_points, "@actor", same="customer_id points reference"
     ),
     ("loyalty", "account"): route(loyalty.get_account, "customer_id"),
     ("loyalty", "accounts"): route(loyalty.list_accounts, limit="limit"),
@@ -188,33 +142,23 @@ _ROUTES = {
     ("weather", "record"): route(
         weather.record_reading,
         "@actor",
+        same="wind_knots gust_knots direction_deg visibility_m",
         observed_at="observed",
-        wind_knots="wind_knots",
-        gust_knots="gust_knots",
-        direction_deg="direction_deg",
         pressure_hpa_x10="pressure_x10",
         temperature_c_x10="temperature_x10",
-        visibility_m="visibility_m",
     ),
     ("weather", "list"): route(weather.list_readings, limit="limit"),
     ("weather", "gale-days"): route(weather.gale_days, "month"),
     ("weather", "report"): route(weather.weather_report),
     ("rental", "equipment-add"): route(
-        rentals.create_equipment,
-        "@actor",
-        code="code",
-        name="name",
-        kind="kind",
-        daily_cents="daily_cents",
-        deposit_cents="deposit_cents",
+        rentals.create_equipment, "@actor", same="code name kind daily_cents deposit_cents"
     ),
     ("rental", "equipment"): route(rentals.list_equipment, limit="limit"),
     ("rental", "equipment-status"): route(rentals.set_equipment_status, "@actor", "id", "status"),
     ("rental", "book"): route(
         rentals.book_rental,
         "@actor",
-        equipment_id="equipment_id",
-        customer_id="customer_id",
+        same="equipment_id customer_id",
         starts_on="starts",
         ends_on="ends",
     ),
@@ -229,9 +173,7 @@ _ROUTES = {
     ("cleaning", "plan-add"): route(
         cleaning.create_plan,
         "@actor",
-        vessel_id="vessel_id",
-        frequency_days="frequency_days",
-        price_cents="price_cents",
+        same="vessel_id frequency_days price_cents",
         starts_on="starts",
     ),
     ("cleaning", "plans"): route(cleaning.list_plans, limit="limit"),
@@ -245,15 +187,11 @@ _ROUTES = {
     ("cleaning", "overdue"): route(cleaning.overdue_jobs, "@today"),
     ("cleaning", "report"): route(cleaning.cleaning_report, "@today"),
     ("patrol", "route-add"): route(
-        patrols.create_route, "@actor", code="code", name="name", checkpoints_count="checkpoints"
+        patrols.create_route, "@actor", same="code name", checkpoints_count="checkpoints"
     ),
     ("patrol", "routes"): route(patrols.list_routes, limit="limit"),
     ("patrol", "start"): route(
-        patrols.start_patrol,
-        "@actor",
-        route_id="route_id",
-        staff_id="staff_id",
-        started_at="started",
+        patrols.start_patrol, "@actor", same="route_id staff_id", started_at="started"
     ),
     ("patrol", "list"): route(patrols.list_patrols, limit="limit"),
     ("patrol", "show"): route(patrols.get_patrol, "id"),
@@ -265,13 +203,7 @@ _ROUTES = {
     ("patrol", "abandon"): route(patrols.abandon_patrol, "@actor", "id"),
     ("patrol", "report"): route(patrols.patrols_report),
     ("shop", "product-add"): route(
-        chandlery.create_product,
-        "@actor",
-        sku="sku",
-        name="name",
-        price_cents="price_cents",
-        stock="stock",
-        reorder_level="reorder_level",
+        chandlery.create_product, "@actor", same="sku name price_cents stock reorder_level"
     ),
     ("shop", "products"): route(chandlery.list_products, limit="limit"),
     ("shop", "restock"): route(chandlery.restock, "@actor", "id", "quantity"),
@@ -281,14 +213,7 @@ _ROUTES = {
     ("shop", "refund"): route(chandlery.refund_sale, "@actor", "id"),
     ("shop", "report"): route(chandlery.sales_report),
     ("ice-bait", "item-add"): route(
-        icebait.create_item,
-        "@actor",
-        code="code",
-        name="name",
-        kind="kind",
-        unit="unit",
-        price_cents="price_cents",
-        reorder_level="reorder_level",
+        icebait.create_item, "@actor", same="code name kind unit price_cents reorder_level"
     ),
     ("ice-bait", "items"): route(icebait.list_items, limit="limit"),
     ("ice-bait", "item-status"): route(icebait.set_item_status, "@actor", "id", "status"),
@@ -296,12 +221,9 @@ _ROUTES = {
     ("ice-bait", "receive"): route(
         icebait.receive_batch,
         "@actor",
-        item_id="item_id",
-        batch_code="batch_code",
-        quantity="quantity",
+        same="item_id batch_code quantity cost_cents",
         received_on="received",
         expires_on="expires",
-        cost_cents="cost_cents",
     ),
     ("ice-bait", "batches"): route(icebait.list_batches, limit="limit"),
     ("ice-bait", "discard"): route(icebait.discard_batch, "@actor", "id", reason="reason"),
@@ -311,21 +233,12 @@ _ROUTES = {
     ("ice-bait", "invoice"): route(icebait_sales.invoice_sale, "@actor", "id", due_date="due"),
     ("ice-bait", "report"): route(icebait_sales.bait_report),
     ("laundry", "machine-add"): route(
-        laundry.create_machine,
-        "@actor",
-        code="code",
-        kind="kind",
-        price_cents="price_cents",
-        cycle_minutes="cycle_minutes",
+        laundry.create_machine, "@actor", same="code kind price_cents cycle_minutes"
     ),
     ("laundry", "machines"): route(laundry.list_machines, limit="limit"),
     ("laundry", "machine-status"): route(laundry.set_machine_status, "@actor", "id", "status"),
     ("laundry", "start"): route(
-        laundry.start_cycle,
-        "@actor",
-        machine_id="machine_id",
-        customer_id="customer_id",
-        started_at="started",
+        laundry.start_cycle, "@actor", same="machine_id customer_id", started_at="started"
     ),
     ("laundry", "cycles"): route(laundry.list_cycles, limit="limit"),
     ("laundry", "show"): route(laundry.get_cycle, "id"),
