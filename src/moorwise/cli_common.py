@@ -108,3 +108,39 @@ def actions(
     parser: argparse.ArgumentParser,
 ) -> argparse._SubParsersAction:  # type: ignore[type-arg]
     return parser.add_subparsers(dest="action", required=True)
+
+
+def status_leaf(
+    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    name: str,
+    help_text: str,
+    choices: Sequence[str] = ("available", "maintenance", "closed"),
+) -> argparse.ArgumentParser:
+    """An id leaf followed by a positional ``status`` choice."""
+    parser = id_leaf(parent, name, help_text)
+    choice(parser, "status", choices)
+    return parser
+
+
+def booking_leaves(
+    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    label: str,
+    *,
+    deposit: bool = True,
+    deposit_label: str | None = None,
+    report_label: str | None = None,
+    article: str = "a",
+) -> None:
+    """The shared venue booking tail: list/show/cancel/complete,
+    optional deposit settlement, invoice with ``--due``, and report."""
+    list_action(parent, "list", f"list {label} bookings")
+    id_leaf(parent, "show", f"show one {label} booking")
+    id_leaf(parent, "cancel", f"cancel {article} {label} booking")
+    id_leaf(parent, "complete", f"complete {article} {label} booking")
+    if deposit:
+        held = deposit_label or label
+        id_leaf(parent, "return-deposit", f"return {article} {held} deposit")
+        id_leaf(parent, "forfeit-deposit", f"forfeit {article} {held} deposit")
+    invoice = id_leaf(parent, "invoice", f"invoice {article} {label} booking")
+    required(invoice, "--due")
+    parent.add_parser("report", help=f"{report_label or label} report")

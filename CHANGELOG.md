@@ -5,6 +5,13 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-23
+
+### Changed
+
+- File splits under 500 lines, duplication down to 34.97%
+  with ceiling 35.0.
+
 ## [0.42.0] - 2026-12-23
 
 ### Added

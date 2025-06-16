@@ -27,32 +27,14 @@ from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
-    {
-        "credit",
-        "winter",
-        "trailer",
-        "bait-freezer",
-        "regatta",
-        "deposit",
-        "dunning",
-        "stack",
-        "document",
-        "credit-limit",
-        "pedestal",
-        "brokerage",
-        "plan",
-    }
+    "credit winter trailer bait-freezer regatta deposit dunning stack document "
+    "credit-limit pedestal brokerage plan".split()
 )
 
 
 _ROUTES = {
     ("credit", "issue"): route(
-        credits.issue_credit,
-        "@actor",
-        customer_id="customer_id",
-        amount_cents="amount_cents",
-        reason="reason",
-        invoice_id="invoice_id",
+        credits.issue_credit, "@actor", same="customer_id amount_cents reason invoice_id"
     ),
     ("credit", "list"): route(credits.list_credits, limit="limit"),
     ("credit", "show"): route(credits.get_credit, "id"),
@@ -63,30 +45,17 @@ _ROUTES = {
     ("credit", "allocate"): route(
         credits.allocate_payment,
         "@actor",
-        customer_id="customer_id",
-        amount_cents="amount_cents",
-        method="method",
+        same="customer_id amount_cents method",
         received_date="date",
     ),
     ("credit", "report"): route(credits.credits_report),
     ("winter", "space-add"): route(
-        winter.create_space,
-        "@actor",
-        code="code",
-        max_length_cm="max_length_cm",
-        max_beam_cm="max_beam_cm",
-        monthly_cents="monthly_cents",
-        indoor="indoor",
+        winter.create_space, "@actor", same="code max_length_cm max_beam_cm monthly_cents indoor"
     ),
     ("winter", "space-list"): route(winter.list_spaces, limit="limit"),
     ("winter", "space-status"): route(winter.set_space_status, "@actor", "id", "status"),
     ("winter", "book"): route(
-        winter.book_winter,
-        "@actor",
-        space_id="space_id",
-        vessel_id="vessel_id",
-        starts_on="starts",
-        ends_on="ends",
+        winter.book_winter, "@actor", same="space_id vessel_id", starts_on="starts", ends_on="ends"
     ),
     ("winter", "bookings"): route(winter.list_bookings, limit="limit"),
     ("winter", "invoice"): route(
@@ -96,31 +65,21 @@ _ROUTES = {
     ("trailer", "bay-add"): route(
         trailers.create_bay,
         "@actor",
-        code="code",
-        max_length_cm="max_length_cm",
-        max_axles="max_axles",
-        base_monthly_cents="base_monthly_cents",
-        per_axle_monthly_cents="per_axle_monthly_cents",
-        per_metre_monthly_cents="per_metre_monthly_cents",
-        covered="covered",
+        same=(
+            "code max_length_cm max_axles base_monthly_cents "
+            "per_axle_monthly_cents per_metre_monthly_cents covered"
+        ),
     ),
     ("trailer", "bays"): route(trailers.list_bays, limit="limit"),
     ("trailer", "show-bay"): route(trailers.get_bay, "id"),
     ("trailer", "bay-status"): route(trailers.set_bay_status, "@actor", "id", "status"),
-    ("trailer", "quote"): route(
-        trailers.quote_trailer, bay_id="bay_id", length_cm="length_cm", axles="axles"
-    ),
+    ("trailer", "quote"): route(trailers.quote_trailer, same="bay_id length_cm axles"),
     ("trailer", "book"): route(
         trailers.book_trailer,
         "@actor",
-        bay_id="bay_id",
-        customer_id="customer_id",
-        plate="plate",
-        length_cm="length_cm",
-        axles="axles",
+        same="bay_id customer_id plate length_cm axles vessel_id",
         starts_on="starts",
         ends_on="ends",
-        vessel_id="vessel_id",
     ),
     ("trailer", "bookings"): route(trailers.list_bookings, limit="limit"),
     ("trailer", "show"): route(trailers.get_booking, "id"),
@@ -135,12 +94,7 @@ _ROUTES = {
     ("bait-freezer", "add"): route(
         baitfreezers.create_locker,
         "@actor",
-        code="code",
-        location="location",
-        capacity_kg="capacity_kg",
-        setpoint_c_x10="setpoint_c_x10",
-        monthly_cents="monthly_cents",
-        deposit_cents="deposit_cents",
+        same="code location capacity_kg setpoint_c_x10 monthly_cents deposit_cents",
     ),
     ("bait-freezer", "list"): route(baitfreezers.list_lockers, limit="limit"),
     ("bait-freezer", "show"): route(baitfreezers.get_locker, "id"),
@@ -148,10 +102,7 @@ _ROUTES = {
     ("bait-freezer", "rent"): route(
         baitfreezers.rent_locker,
         "@actor",
-        locker_id="locker_id",
-        customer_id="customer_id",
-        contents="contents",
-        declared_kg="declared_kg",
+        same="locker_id customer_id contents declared_kg",
         starts_on="starts",
         ends_on="ends",
     ),
@@ -169,31 +120,18 @@ _ROUTES = {
         due_date="due",
     ),
     ("bait-freezer", "record-temp"): route(
-        baitfreezers.record_reading,
-        "@actor",
-        locker_id="locker_id",
-        recorded_at="at",
-        temperature_c_x10="temperature_c_x10",
+        baitfreezers.record_reading, "@actor", same="locker_id temperature_c_x10", recorded_at="at"
     ),
     ("bait-freezer", "readings"): route(baitfreezers.list_readings, limit="limit"),
     ("bait-freezer", "report"): route(baitfreezers.bait_freezers_report, "@today"),
     ("regatta", "create"): route(
-        regattas.create_regatta,
-        "@actor",
-        name="name",
-        race_date="date",
-        entry_fee_cents="entry_fee_cents",
-        max_entries="max_entries",
+        regattas.create_regatta, "@actor", same="name entry_fee_cents max_entries", race_date="date"
     ),
     ("regatta", "list"): route(regattas.list_regattas, limit="limit"),
     ("regatta", "enter"): route(
-        regattas.enter_regatta,
-        "@actor",
-        regatta_id="regatta_id",
-        vessel_id="vessel_id",
-        sail_number="sail_number",
+        regattas.enter_regatta, "@actor", same="regatta_id vessel_id sail_number"
     ),
-    ("regatta", "entries"): route(regattas.list_entries, regatta_id="regatta_id", limit="limit"),
+    ("regatta", "entries"): route(regattas.list_entries, same="regatta_id limit"),
     ("regatta", "withdraw"): route(regattas.withdraw_entry, "@actor", "id"),
     ("regatta", "result"): route(regattas.record_result, "@actor", "id", "seconds"),
     ("regatta", "dnf"): route(regattas.mark_dnf, "@actor", "id"),
@@ -203,12 +141,7 @@ _ROUTES = {
     ("regatta", "results"): route(regattas.regatta_results, "regatta_id"),
     ("regatta", "report"): route(regattas.regattas_report),
     ("deposit", "hold"): route(
-        deposits.hold_deposit,
-        "@actor",
-        customer_id="customer_id",
-        source="source",
-        source_id="source_id",
-        amount_cents="amount_cents",
+        deposits.hold_deposit, "@actor", same="customer_id source source_id amount_cents"
     ),
     ("deposit", "list"): route(deposits.list_deposits, limit="limit"),
     ("deposit", "show"): route(deposits.get_deposit, "id"),
@@ -217,11 +150,7 @@ _ROUTES = {
         deposits.forfeit_deposit, "@actor", "id", "amount_cents", "reason"
     ),
     ("deposit", "apply"): route(
-        deposits.apply_deposit_to_invoice,
-        "@actor",
-        deposit_id="id",
-        invoice_id="invoice_id",
-        amount_cents="amount_cents",
+        deposits.apply_deposit_to_invoice, "@actor", same="invoice_id amount_cents", deposit_id="id"
     ),
     ("deposit", "report"): route(deposits.deposits_report),
     ("dunning", "candidates"): route(dunning.dunning_candidates, "@today"),
@@ -229,21 +158,14 @@ _ROUTES = {
     ("dunning", "list"): route(dunning.list_notices, limit="limit"),
     ("dunning", "report"): route(dunning.dunning_report),
     ("stack", "slot-add"): route(
-        drystack.create_slot,
-        "@actor",
-        code="code",
-        level="level",
-        max_length_cm="max_length_cm",
-        max_weight_kg="max_weight_kg",
-        monthly_cents="monthly_cents",
+        drystack.create_slot, "@actor", same="code level max_length_cm max_weight_kg monthly_cents"
     ),
     ("stack", "slot-list"): route(drystack.list_slots, limit="limit"),
     ("stack", "slot-status"): route(drystack.set_slot_status, "@actor", "id", "status"),
     ("stack", "book"): route(
         drystack.book_stack,
         "@actor",
-        slot_id="slot_id",
-        vessel_id="vessel_id",
+        same="slot_id vessel_id",
         vessel_weight_kg="weight_kg",
         starts_on="starts",
         ends_on="ends",
@@ -253,21 +175,15 @@ _ROUTES = {
         drystack.invoice_booking_months, "@actor", booking_id="id", months="months", due_date="due"
     ),
     ("stack", "move"): route(
-        drystack.record_move,
-        "@actor",
-        booking_id="booking_id",
-        moved_at="at",
-        direction="direction",
+        drystack.record_move, "@actor", same="booking_id direction", moved_at="at"
     ),
     ("stack", "moves"): route(drystack.list_moves, limit="limit"),
     ("stack", "report"): route(drystack.drystack_report, "@today"),
     ("document", "add"): route(
         documents.add_document,
         "@actor",
-        owner_kind="owner_kind",
-        owner_id="owner_id",
+        same="owner_kind owner_id reference",
         doc_kind="kind",
-        reference="reference",
         issued_on="issued",
         expires_on="expires",
     ),
@@ -279,34 +195,24 @@ _ROUTES = {
     ("document", "compliance"): route(documents.vessel_compliance, "vessel_id", "@today"),
     ("document", "report"): route(documents.documents_report, "@today"),
     ("credit-limit", "set"): route(
-        credit_limits.set_credit_limit,
-        "@actor",
-        customer_id="customer_id",
-        limit_cents="limit_cents",
+        credit_limits.set_credit_limit, "@actor", same="customer_id limit_cents"
     ),
     ("credit-limit", "show"): route(credit_limits.get_credit_limit, "customer_id"),
-    ("credit-limit", "hold"): route(
-        credit_limits.place_hold, "@actor", customer_id="customer_id", reason="reason"
-    ),
+    ("credit-limit", "hold"): route(credit_limits.place_hold, "@actor", same="customer_id reason"),
     ("credit-limit", "release"): route(
         credit_limits.release_hold, "@actor", customer_id="customer_id"
     ),
     ("credit-limit", "check"): route(credit_limits.check_credit, "customer_id", "additional_cents"),
     ("credit-limit", "report"): route(credit_limits.credit_report),
-    ("pedestal", "add"): route(
-        pedestals.create_pedestal, "@actor", code="code", amps="amps", berth_id="berth_id"
-    ),
+    ("pedestal", "add"): route(pedestals.create_pedestal, "@actor", same="code amps berth_id"),
     ("pedestal", "list"): route(pedestals.list_pedestals, limit="limit"),
     ("pedestal", "status"): route(pedestals.set_pedestal_status, "@actor", "id", "status"),
     ("pedestal", "assign"): route(
         pedestals.assign_pedestal,
         "@actor",
-        pedestal_id="pedestal_id",
-        vessel_id="vessel_id",
-        vessel_amps="vessel_amps",
+        same="pedestal_id vessel_id vessel_amps daily_cents",
         starts_on="starts",
         ends_on="ends",
-        daily_cents="daily_cents",
     ),
     ("pedestal", "assignments"): route(pedestals.list_assignments, limit="limit"),
     ("pedestal", "end"): route(pedestals.end_assignment, "@actor", "id"),
@@ -318,19 +224,14 @@ _ROUTES = {
     ("brokerage", "list-vessel"): route(
         brokerage.create_listing,
         "@actor",
-        vessel_id="vessel_id",
-        asking_cents="asking_cents",
+        same="vessel_id asking_cents",
         commission_bp="commission_basis_points",
     ),
     ("brokerage", "listings"): route(brokerage.list_listings, limit="limit"),
     ("brokerage", "show"): route(brokerage.get_listing, "id"),
     ("brokerage", "withdraw"): route(brokerage.withdraw_listing, "@actor", "id"),
     ("brokerage", "offer"): route(
-        brokerage.make_offer,
-        "@actor",
-        listing_id="listing_id",
-        buyer_customer_id="buyer_id",
-        amount_cents="amount_cents",
+        brokerage.make_offer, "@actor", same="listing_id amount_cents", buyer_customer_id="buyer_id"
     ),
     ("brokerage", "offers"): route(brokerage.list_offers, limit="limit"),
     ("brokerage", "accept"): route(brokerage.accept_offer, "@actor", "id"),
@@ -343,10 +244,7 @@ _ROUTES = {
     ("plan", "create"): route(
         service_plans.create_plan,
         "@actor",
-        vessel_id="vessel_id",
-        name="name",
-        interval_days="interval_days",
-        price_cents="price_cents",
+        same="vessel_id name interval_days price_cents",
         starts_on="starts",
     ),
     ("plan", "list"): route(service_plans.list_plans, limit="limit"),

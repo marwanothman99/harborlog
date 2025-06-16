@@ -22,6 +22,14 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from moorwise import store
+from moorwise.booking_tables import (
+    BOOKING_PARENTS,
+    COUNT_TABLES,
+    PRICE_COLUMNS,
+    STATUS_ENTITIES,
+    UNIQUE_CODE_TABLES,
+    WINDOW_TABLES,
+)
 from moorwise.crew import parse_datetime
 from moorwise.errors import ConflictError, StateError, ValidationError
 from moorwise.registry import get_customer
@@ -30,82 +38,21 @@ DEPARTURE_STATUSES = ("scheduled", "departed", "cancelled", "completed")
 TICKET_STATUSES = ("booked", "boarded", "cancelled")
 DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
 
-# Departure/booking tables the generic writers may touch, with the
-# audit entity each table's rows are recorded under.
-_STATUS_ENTITIES = {
-    "shuttle_runs": "shuttle_run",
-    "shuttle_bookings": "shuttle_booking",
-    "ferry_trips": "ferry_trip",
-    "ferry_tickets": "ferry_ticket",
-    "tour_departures": "tour_departure",
-    "tour_tickets": "tour_ticket",
-    "parasail_slots": "parasail_slot",
-    "parasail_bookings": "parasail_booking",
-    "taxi_trips": "taxi_trip",
-    "taxi_bookings": "taxi_booking",
-}
 # Booking table -> foreign key naming its departure.
-_BOOKING_PARENTS = {
-    "shuttle_bookings": "run_id",
-    "ferry_tickets": "trip_id",
-    "tour_tickets": "departure_id",
-    "parasail_bookings": "slot_id",
-    "taxi_bookings": "trip_id",
-}
-_COUNT_TABLES = {
-    "shuttle_runs",
-    "shuttle_bookings",
-    "ferry_trips",
-    "ferry_tickets",
-    "tour_departures",
-    "tour_tickets",
-    "parasail_slots",
-    "parasail_bookings",
-    "charter_bookings",
-    "event_bookings",
-    "picnic_bookings",
-    "gym_bookings",
-    "clubhouse_bookings",
-    "observatory_bookings",
-    "sauna_bookings",
-    "pool_bookings",
-    "taxi_trips",
-    "taxi_bookings",
-    "court_bookings",
-    "bowling_bookings",
-}
-_PRICE_COLUMNS = {
-    ("ferry_routes", "fare_cents"): "ferry_route",
-    ("tours", "price_cents"): "tour",
-    ("parasail_slots", "price_cents"): "parasail_slot",
-}
-_UNIQUE_CODE_TABLES = {"ferry_routes", "tours"}
-_WINDOW_TABLES = {
-    ("charter_bookings", "boat_id"),
-    ("event_bookings", "venue_id"),
-    ("picnic_bookings", "area_id"),
-    ("gym_bookings", "room_id"),
-    ("clubhouse_bookings", "room_id"),
-    ("observatory_bookings", "deck_id"),
-    ("sauna_bookings", "room_id"),
-    ("pool_bookings", "lane_id"),
-    ("court_bookings", "court_id"),
-    ("bowling_bookings", "lane_id"),
-}
 
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
 
 
 def _entity(table: str) -> str:
     try:
-        return _STATUS_ENTITIES[table]
+        return STATUS_ENTITIES[table]
     except KeyError:
         raise ValidationError("unknown_table", f"no booking writer for {table}") from None
 
 
 def _parent_key(table: str) -> str:
     try:
-        return _BOOKING_PARENTS[table]
+        return BOOKING_PARENTS[table]
     except KeyError:
         raise ValidationError("unknown_table", f"no booking writer for {table}") from None
 
@@ -336,7 +283,7 @@ def status_counts(
     conn: sqlite3.Connection, table: str, statuses: tuple[str, ...]
 ) -> dict[str, int]:
     """Zero-filled row counts by status for a booking table."""
-    if table not in _COUNT_TABLES:
+    if table not in COUNT_TABLES:
         raise ValidationError("unknown_table", f"no status counts for {table}")
     query = f"SELECT status, COUNT(*) FROM {table} GROUP BY status"  # noqa: S608
     return store.grouped_counts(conn, query, statuses)
@@ -344,7 +291,7 @@ def status_counts(
 
 def boarded_seats(conn: sqlite3.Connection, booking_table: str) -> int:
     """Seats boarded across every departure of one booking table."""
-    if booking_table not in _BOOKING_PARENTS:
+    if booking_table not in BOOKING_PARENTS:
         raise ValidationError("unknown_table", f"no seat totals for {booking_table}")
     return store.fetch_count(
         conn,
@@ -355,7 +302,7 @@ def boarded_seats(conn: sqlite3.Connection, booking_table: str) -> int:
 
 def held_totals(conn: sqlite3.Connection, booking_table: str) -> dict[str, object]:
     """Held seats and fare revenue over one booking table."""
-    if booking_table not in _BOOKING_PARENTS:
+    if booking_table not in BOOKING_PARENTS:
         raise ValidationError("unknown_table", f"no seat totals for {booking_table}")
     query = (
         "SELECT COALESCE(SUM(seats), 0) AS seats_sold, "  # noqa: S608
@@ -369,7 +316,7 @@ def require_unique_code(
     conn: sqlite3.Connection, table: str, code_value: str, error_code: str, message: str
 ) -> None:
     """Refuse a duplicate ``code``; ``message`` may use ``{code}``."""
-    if table not in _UNIQUE_CODE_TABLES:
+    if table not in UNIQUE_CODE_TABLES:
         raise ValidationError("unknown_table", f"no code check for {table}")
     query = f"SELECT id FROM {table} WHERE code = ?"  # noqa: S608
     clash = store.fetch_first(conn, query, (code_value,))
@@ -395,7 +342,7 @@ def set_price(
     With ``scheduled_code`` set, only a scheduled row may be repriced.
     The caller validates ``cents`` before calling.
     """
-    entity = _PRICE_COLUMNS.get((table, column))
+    entity = PRICE_COLUMNS.get((table, column))
     if entity is None:
         raise ValidationError("unknown_table", f"no price writer for {table}.{column}")
     with store.write_transaction(conn):
@@ -456,7 +403,7 @@ def require_no_future_bookings(
 
     ``message`` may use ``{count}``.
     """
-    if (table, parent_key) not in _WINDOW_TABLES:
+    if (table, parent_key) not in WINDOW_TABLES:
         raise ValidationError("unknown_table", f"no future-booking check for {table}")
     moment = (now or datetime.now()).strftime(DATETIME_FORMAT)
     booked = store.fetch_count(
@@ -484,7 +431,7 @@ def require_window_free(
     booking starting exactly when another ends does not clash).
     ``message`` may use ``{clash}``.
     """
-    if (table, parent_key) not in _WINDOW_TABLES:
+    if (table, parent_key) not in WINDOW_TABLES:
         raise ValidationError("unknown_table", f"no window check for {table}")
     store.require_no_clash(
         conn,

@@ -6,7 +6,6 @@ import argparse
 
 from moorwise.cli_common import (
     actions,
-    choice,
     flag,
     id_argument,
     id_leaf,
@@ -16,6 +15,7 @@ from moorwise.cli_common import (
     required,
     required_choice,
     required_int,
+    status_leaf,
     subcommand,
 )
 
@@ -28,8 +28,7 @@ def add_operations_commands(
     required(venue, "--code", "--name")
     required_int(venue, "--capacity", "--hourly-cents")
     list_action(event, "venue-list", "list venues")
-    venue_status = id_leaf(event, "venue-status", "set venue status")
-    choice(venue_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(event, "venue-status", "set venue status")
     book = event.add_parser("book", help="book an event")
     required_int(book, "--venue-id", "--customer-id")
     required(book, "--title")
@@ -77,8 +76,7 @@ def add_operations_commands(
     required(add_locker, "--size")
     required_int(add_locker, "--monthly-cents")
     list_action(locker, "list", "list lockers")
-    locker_status = id_leaf(locker, "status", "set locker status")
-    choice(locker_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(locker, "status", "set locker status")
     rent = locker.add_parser("rent", help="rent a locker")
     required_int(rent, "--locker-id", "--customer-id")
     required(rent, "--starts", "--ends")
@@ -103,8 +101,7 @@ def add_operations_commands(
     )
     list_action(freezer, "list", "list bait freezer lockers")
     id_leaf(freezer, "show", "show one bait freezer locker")
-    freezer_status = id_leaf(freezer, "status", "set bait freezer locker status")
-    choice(freezer_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(freezer, "status", "set bait freezer locker status")
     rent_freezer = freezer.add_parser("rent", help="rent a bait freezer locker")
     required_int(rent_freezer, "--locker-id", "--customer-id", "--declared-kg")
     required(rent_freezer, "--contents", "--starts", "--ends")
@@ -147,8 +144,7 @@ def add_operations_commands(
     list_action(mooring, "list", "list moorings")
     inspect = id_leaf(mooring, "inspect", "record an inspection")
     required(inspect, "--date")
-    mooring_status = id_leaf(mooring, "status", "set mooring status")
-    choice(mooring_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(mooring, "status", "set mooring status")
     book_mooring = mooring.add_parser("book", help="book a mooring stay")
     required_int(book_mooring, "--mooring-id", "--vessel-id", "--weight-kg")
     required(book_mooring, "--starts", "--ends")
@@ -180,8 +176,7 @@ def add_operations_commands(
     required_int(add_winter, "--max-length-cm", "--max-beam-cm", "--monthly-cents")
     flag(add_winter, "--indoor")
     list_action(winter, "space-list", "list winter spaces")
-    winter_status = id_leaf(winter, "space-status", "set space status")
-    choice(winter_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(winter, "space-status", "set space status")
     book_winter = winter.add_parser("book", help="book winter storage")
     required_int(book_winter, "--space-id", "--vessel-id")
     required(book_winter, "--starts", "--ends")
@@ -208,8 +203,7 @@ def add_operations_commands(
     flag(add_bay, "--covered")
     list_action(trailer, "bays", "list trailer bays")
     id_leaf(trailer, "show-bay", "show one trailer bay")
-    bay_status = id_leaf(trailer, "bay-status", "set bay status")
-    choice(bay_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(trailer, "bay-status", "set bay status")
     quote_trailer = trailer.add_parser("quote", help="quote trailer storage")
     required_int(quote_trailer, "--bay-id", "--length-cm", "--axles")
     book_trailer = trailer.add_parser("book", help="book trailer storage")
@@ -277,8 +271,7 @@ def add_operations_commands(
     required(add_slot, "--code")
     required_int(add_slot, "--level", "--max-length-cm", "--max-weight-kg", "--monthly-cents")
     list_action(stack, "slot-list", "list stack slots")
-    slot_status = id_leaf(stack, "slot-status", "set slot status")
-    choice(slot_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(stack, "slot-status", "set slot status")
     book_stack = stack.add_parser("book", help="book a slot")
     required_int(book_stack, "--slot-id", "--vessel-id", "--weight-kg")
     required(book_stack, "--starts", "--ends")
@@ -332,8 +325,7 @@ def add_operations_commands(
     add_pedestal.add_argument("--amps", type=int, required=True, choices=[16, 32, 63])
     optional_int(add_pedestal, "--berth-id")
     list_action(pedestal, "list", "list pedestals")
-    pedestal_status = id_leaf(pedestal, "status", "set pedestal status")
-    choice(pedestal_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(pedestal, "status", "set pedestal status")
     assign = pedestal.add_parser("assign", help="assign a pedestal")
     required_int(assign, "--pedestal-id", "--vessel-id", "--vessel-amps")
     required(assign, "--starts", "--ends")

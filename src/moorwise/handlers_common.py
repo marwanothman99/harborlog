@@ -11,14 +11,14 @@ table instead of an if-chain per command:
         ("tour", "list"): route(tours.list_tours, limit="limit"),
         ("tour", "board"): route(tours.board_ticket, "@actor", "id"),
         ("tour", "add"): route(
-            tours.create_tour, "@actor", code="code", name="name",
-            duration_minutes="duration_minutes", capacity="capacity",
-            price_cents="price_cents",
+            tours.create_tour, "@actor", same="code name duration_minutes capacity price_cents"
         ),
     }
 
 Positional entries and keyword values name attributes of the parsed
-namespace; ``"@actor"`` passes the acting user and ``"@today"`` passes
+namespace; ``same="code name"`` forwards each named attribute under its
+own name, the common case for create/book leaves. ``"@actor"`` passes
+the acting user and ``"@today"`` passes
 ``date.today()`` evaluated at dispatch time, matching the hand-written
 calls they replaced. Commands needing real logic (parsing, branching,
 file handling) stay as explicit code in the handler module and run
@@ -45,8 +45,9 @@ class Route:
     keywords: tuple[tuple[str, str], ...]
 
 
-def route(handler: Handler, *positional: str, **keywords: str) -> Route:
-    return Route(handler, positional, tuple(keywords.items()))
+def route(handler: Handler, *positional: str, same: str = "", **keywords: str) -> Route:
+    identity = tuple((name, name) for name in same.split())
+    return Route(handler, positional, identity + tuple(keywords.items()))
 
 
 def _value(name: str, actor: str, args: argparse.Namespace) -> object:

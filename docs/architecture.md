@@ -94,6 +94,7 @@ docstring stating its invariants; that docstring is the contract.
 - `cli.py` — Command-line entry point: parse, call a handler, format, exit.
 - `config.py` — Optional TOML config file for the global options.
 - `cli_common.py` — Shared helpers for building the command-line parser.
+- `cli_runtime.py` — CLI runtime support: structured logging, error log, config resolution.
 - `cli_core.py` — Core marina operations: customers, vessels, berths, bookings, billing, crew.
 - `cli_operations.py` — Site operations: events, storage, services, documents, and security.
 - `cli_services.py` — Customer services: charters, memberships, visitors, and compliance.
@@ -259,6 +260,7 @@ docstring stating its invariants; that docstring is the contract.
 - `jobs_common.py` — Shared mechanics for the vessel job modules.
 - `hire_common.py` — Shared mechanics for the hire fleets (bikes, kayaks, boards, ...).
 - `booking_common.py` — Shared mechanics for seat and window bookings.
+- `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
 - `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
 - `seat_bookings.py` — Seat-departure transitions bound to one crossing family.
@@ -273,6 +275,7 @@ docstring stating its invariants; that docstring is the contract.
 ### Persistence
 
 - `store.py` — SQLite persistence: migrations, transactions, and the audit trail.
+- `store_tables.py` — Closed allowlists for the generic writers in `store`.
 - `audit_chain.py` — SHA-256 hash-chain mechanics and verification for the audit trail.
 - `schema.py` — Database schema: append-only migrations.
 - `schema_migrations_1.py` — Append-only migrations 1-17.

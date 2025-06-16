@@ -1,0 +1,38 @@
+"""Closed allowlists for the generic writers in ``store``.
+
+Table and column names are interpolated into SQL by those writers,
+so they are restricted to these sets rather than trusted from
+callers. Split out of ``store`` to keep that module focused on
+persistence mechanics.
+"""
+
+from __future__ import annotations
+
+UNIQUE_TABLES = frozenset(
+    "fuel_tanks lockers moorings pedestals seasonal_rates stack_slots venues picnic_areas "
+    "gym_rooms gym_equipment clubhouse_rooms observatory_decks sauna_rooms pool_lanes "
+    "courts bowling_lanes catering_items winter_spaces trailer_bays bait_freezer_lockers "
+    "yard_spaces access_keys membership_tiers waste_containers tender_spots parking_zones "
+    "staff".split()
+)
+
+STATUS_TABLES = frozenset(
+    "access_passes event_bookings locker_rentals lockers mooring_stays moorings "
+    "credit_notes documents pedestal_assignments pedestals regatta_entries regattas "
+    "service_bookings stack_bookings stack_slots venues picnic_areas picnic_bookings "
+    "gym_rooms gym_equipment gym_bookings clubhouse_rooms clubhouse_bookings "
+    "observatory_decks observatory_bookings sauna_rooms sauna_bookings pool_lanes "
+    "pool_bookings courts court_bookings bowling_lanes bowling_bookings catering_items "
+    "winter_bookings winter_spaces trailer_bays trailer_bookings bait_freezer_lockers "
+    "bait_freezer_rentals yard_spaces access_keys bank_lines charter_boats "
+    "charter_bookings incidents key_issues listings memberships offers plan_visits "
+    "storm_events sublets waste_containers tender_spots tender_assignments visitors "
+    "parking_zones parking_permits claims comms quotes surveys inspections staff shifts".split()
+)
+
+INVOICED_TABLES = frozenset(
+    "event_bookings picnic_bookings gym_bookings clubhouse_bookings observatory_bookings "
+    "sauna_bookings pool_bookings court_bookings bowling_bookings fuel_sales haul_outs "
+    "pedestal_assignments regatta_entries service_bookings charter_bookings "
+    "parking_permits".split()
+)

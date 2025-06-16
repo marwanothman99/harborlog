@@ -16,6 +16,7 @@ from moorwise.cli_common import (
     required,
     required_choice,
     required_int,
+    status_leaf,
     subcommand,
 )
 
@@ -28,8 +29,7 @@ def add_services_commands(
     required_int(add_boat, "--vessel-id", "--hourly-cents", "--max-guests")
     flag(add_boat, "--captain-required")
     list_action(charter, "boats", "list charter boats")
-    boat_status = id_leaf(charter, "boat-status", "set boat status")
-    choice(boat_status, "status", ["available", "maintenance", "retired"])
+    status_leaf(charter, "boat-status", "set boat status", ["available", "maintenance", "retired"])
     book_charter = charter.add_parser("book", help="book a charter")
     required_int(book_charter, "--boat-id", "--customer-id")
     required(book_charter, "--starts", "--ends")
@@ -133,8 +133,7 @@ def add_services_commands(
     required(add_spot, "--code")
     required_int(add_spot, "--max-length-cm", "--monthly-cents")
     list_action(tender, "spots", "list tender spots")
-    spot_status = id_leaf(tender, "spot-status", "set spot status")
-    choice(spot_status, "status", ["available", "maintenance", "closed"])
+    status_leaf(tender, "spot-status", "set spot status")
     assign_tender = tender.add_parser("assign", help="assign a tender")
     required_int(assign_tender, "--spot-id", "--customer-id")
     required(assign_tender, "--name")
@@ -224,8 +223,7 @@ def add_services_commands(
     required(add_zone, "--code")
     required_int(add_zone, "--capacity", "--daily-cents")
     list_action(parking, "zones", "list parking zones")
-    zone_status = id_leaf(parking, "zone-status", "set zone status")
-    choice(zone_status, "status", ["open", "closed"])
+    status_leaf(parking, "zone-status", "set zone status", ["open", "closed"])
     issue = parking.add_parser("issue", help="issue a permit")
     required_int(issue, "--zone-id", "--customer-id")
     required(issue, "--plate", "--starts", "--ends")
