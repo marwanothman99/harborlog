@@ -6,6 +6,7 @@ import argparse
 
 from moorwise.cli_common import (
     actions,
+    choice,
     flag,
     id_argument,
     id_leaf,
@@ -118,6 +119,41 @@ def add_operations_commands(
     reading.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
     list_action(freezer, "readings", "list freezer temperature readings")
     freezer.add_parser("report", help="bait freezer occupancy and excursions")
+
+    kennel = actions(subcommand(commands, "kennel", "pet boarding kennels"))
+    add_kennel = kennel.add_parser("add", help="add a kennel run")
+    required(add_kennel, "--code", "--name")
+    required_choice(add_kennel, "--species", ["dog", "cat", "mixed"])
+    choice(add_kennel, "--size", ["small", "medium", "large"], default="medium")
+    required_int(add_kennel, "--max-weight-kg", "--nightly-cents", "--deposit-cents")
+    optional_int(add_kennel, "--walk-cents", default=0)
+    kennel_runs = list_action(kennel, "list", "list kennel runs")
+    optional(kennel_runs, "--status", "--species")
+    id_leaf(kennel, "show", "show one kennel run")
+    status_leaf(kennel, "status", "set kennel run status")
+    book_kennel = kennel.add_parser("book", help="book a kennel run")
+    required_int(book_kennel, "--run-id", "--customer-id", "--weight-kg")
+    required(book_kennel, "--pet-name", "--vaccination-expires", "--starts", "--ends")
+    required_choice(book_kennel, "--species", ["dog", "cat"])
+    optional_int(book_kennel, "--walks-per-day", default=0)
+    optional(book_kennel, "--care-notes")
+    list_action(kennel, "bookings", "list kennel bookings")
+    id_leaf(kennel, "show-booking", "show one kennel booking")
+    for name in ("check-in", "check-out", "cancel", "return-deposit", "forfeit-deposit"):
+        item = kennel.add_parser(name, help=f"{name} a kennel booking")
+        id_argument(item)
+    bill_kennel = id_leaf(kennel, "invoice", "invoice a checked-out kennel stay")
+    required(bill_kennel, "--due")
+    care = kennel.add_parser("record-care", help="record kennel care")
+    required_int(care, "--booking-id")
+    required_choice(care, "--kind", ["feeding", "walk", "medication", "vet"])
+    care.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
+    optional(care, "--notes")
+    kennel_care = list_action(kennel, "care-logs", "list kennel care logs")
+    optional_int(kennel_care, "--booking-id", default=0)
+    optional(kennel_care, "--kind")
+    list_action(kennel, "overdue", "list overdue kennel stays")
+    kennel.add_parser("report", help="kennel occupancy and revenue")
 
     service = actions(subcommand(commands, "service", "marina services"))
     book_service = service.add_parser("book", help="book a service")

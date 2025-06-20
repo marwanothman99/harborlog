@@ -32,7 +32,8 @@ COUNT_TABLES = frozenset(
     "shuttle_runs shuttle_bookings ferry_trips ferry_tickets tour_departures tour_tickets "
     "parasail_slots parasail_bookings charter_bookings event_bookings picnic_bookings "
     "gym_bookings clubhouse_bookings observatory_bookings sauna_bookings pool_bookings "
-    "taxi_trips taxi_bookings court_bookings bowling_bookings".split()
+    "taxi_trips taxi_bookings court_bookings bowling_bookings arcade_bookings "
+    "library_bookings".split()
 )
 
 PRICE_COLUMNS = {
@@ -54,4 +55,6 @@ WINDOW_TABLES = {
     ("pool_bookings", "lane_id"),
     ("court_bookings", "court_id"),
     ("bowling_bookings", "lane_id"),
+    ("arcade_bookings", "room_id"),
+    ("library_bookings", "room_id"),
 }

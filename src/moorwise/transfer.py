@@ -222,6 +222,15 @@ TABLES = (
     "cinema_rooms",
     "cinema_screenings",
     "cinema_bookings",
+    "arcade_rooms",
+    "arcade_bookings",
+    "library_rooms",
+    "library_bookings",
+    "kennel_runs",
+    "kennel_bookings",
+    "kennel_care_logs",
+    "solar_arrays",
+    "solar_cleaning_jobs",
 )
 
 # Columns added after exports already existed. A missing one imports as

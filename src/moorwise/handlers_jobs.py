@@ -14,6 +14,7 @@ from moorwise import (
     cranes,
     dinghies,
     fishing,
+    handlers_solar,
     harbourdues,
     helipads,
     kayaks,
@@ -37,7 +38,7 @@ from moorwise.handlers_common import dispatch_route, route
 COMMANDS = frozenset(
     "pilotage towage harbour-dues salvage antifouling carpentry upholstery shuttle bike "
     "kayak fishing paddleboard dinghy valeting plumbing crane helipad water-taxi "
-    "outboard pressure-wash".split()
+    "outboard pressure-wash solar-clean".split()
 )
 
 
@@ -410,6 +411,7 @@ _ROUTES = {
     ),
     ("pressure-wash", "overdue"): route(pressure.overdue_jobs),
     ("pressure-wash", "report"): route(pressure.pressure_report),
+    **handlers_solar.ROUTES,
 }
 
 

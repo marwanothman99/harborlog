@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_8`, concatenated in order
+`schema_migrations_1` … `schema_migrations_9`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -165,6 +165,8 @@ docstring stating its invariants; that docstring is the contract.
 - `winter.py` — Winter storage: indoor sheds and outdoor hardstanding by the month.
 - `trailers.py` — Boat trailer storage: bays priced by axles and length.
 - `baitfreezers.py` — Bait freezer lockers: monthly rentals, deposits, temperature excursions.
+- `kennels.py` — Pet boarding kennels: species/weight-rated runs, nightly stays, care logs.
+- `kennel_reports.py` — Kennel overdue stays and occupancy/revenue report.
 - `drystack.py` — Dry-stack storage: racked slots by level, billed by the month.
 - `pedestals.py` — Shore-power pedestals: rated supply points assigned to vessels by the day.
 - `tenders.py` — Tender dock spots rented by the month to a customer's small boats.
@@ -216,6 +218,10 @@ docstring stating its invariants; that docstring is the contract.
 - `pressure.py` — Pressure washing: rated units, surface-safe jobs, detergent billing.
 - `pressure_units.py` — Pressure washing unit registry and pricing.
 - `pressure_reports.py` — Pressure washing overdue list and reporting.
+- `solar.py` — Solar panel cleaning: customer arrays, method-priced jobs, output gain.
+- `solar_arrays.py` — Solar array registry and pricing.
+- `solar_reports.py` — Solar cleaning overdue list and reporting.
+- `handlers_solar.py` — Solar cleaning handler routes.
 - `diving.py` — Diving services: hull cleans, propeller work, anodes, inspections.
 - `sailrepair.py` — Sail loft repair jobs.
 - `transport.py` — Boat transport: moving a vessel between places by road or water.
@@ -248,6 +254,8 @@ docstring stating its invariants; that docstring is the contract.
 - `pool.py` — Swimming pool lanes: dimension-checked lanes, exclusive bookings with held deposits.
 - `courts.py` — Tennis and padel courts: kind-checked surfaces, player-count and floodlight gates, equipment hire, exclusive bookings with held deposits.
 - `bowling.py` — Bowling lanes: tenpin/duckpin lanes, player/game/shoe/bumper gates, exclusive bookings with held deposits.
+- `arcade.py` — Arcade and game rooms: kind/machine/minimum-age gates, token packs, exclusive bookings with held deposits.
+- `library.py` — Library reading rooms: kind/desk/outlet/collection gates, purpose and printing lines, exclusive bookings with held deposits.
 - `cinema.py` — Marina cinema: screening rooms, film screenings and seat bookings with an accessible-seat subset.
 - `cinema_reports.py` — Cinema invoicing and occupancy/revenue reporting.
 - `observatory.py` — Observatory deck hire: exclusive bookings, telescope reservations, optional guide, held deposits.
@@ -261,7 +269,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_common.py` — Shared mechanics for the hire fleets (bikes, kayaks, boards, ...).
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
 - `seat_bookings.py` — Seat-departure transitions bound to one crossing family.
 - `window_common.py` — Shared mechanics for timed window bookings and coded fleets.
@@ -285,7 +293,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_5.py` — Append-only migrations 66-79.
 - `schema_migrations_6.py` — Append-only migrations 80-93.
 - `schema_migrations_7.py` — Append-only migrations 94-100.
-- `schema_migrations_8.py` — Append-only migrations 101 onwards.
+- `schema_migrations_8.py` — Append-only migrations 101-109.
+- `schema_migrations_9.py` — Append-only migrations 110 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

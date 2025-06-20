@@ -17,6 +17,7 @@ from moorwise import (
     documents,
     drystack,
     dunning,
+    kennels,
     pedestals,
     regattas,
     service_plans,
@@ -27,7 +28,7 @@ from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
-    "credit winter trailer bait-freezer regatta deposit dunning stack document "
+    "credit winter trailer bait-freezer kennel regatta deposit dunning stack document "
     "credit-limit pedestal brokerage plan".split()
 )
 
@@ -124,6 +125,38 @@ _ROUTES = {
     ),
     ("bait-freezer", "readings"): route(baitfreezers.list_readings, limit="limit"),
     ("bait-freezer", "report"): route(baitfreezers.bait_freezers_report, "@today"),
+    ("kennel", "add"): route(
+        kennels.create_run,
+        "@actor",
+        same="code name species size max_weight_kg nightly_cents deposit_cents walk_cents",
+    ),
+    ("kennel", "list"): route(kennels.list_runs, same="status species limit"),
+    ("kennel", "show"): route(kennels.get_run, "id"),
+    ("kennel", "status"): route(kennels.set_run_status, "@actor", "id", "status"),
+    ("kennel", "book"): route(
+        kennels.book_kennel,
+        "@actor",
+        same="run_id customer_id pet_name species weight_kg walks_per_day care_notes",
+        vaccination_expires_on="vaccination_expires",
+        starts_on="starts",
+        ends_on="ends",
+    ),
+    ("kennel", "bookings"): route(kennels.list_bookings, limit="limit"),
+    ("kennel", "show-booking"): route(kennels.get_booking, "id"),
+    ("kennel", "check-in"): route(kennels.check_in, "@actor", "id"),
+    ("kennel", "check-out"): route(kennels.check_out, "@actor", "id"),
+    ("kennel", "cancel"): route(kennels.cancel_booking, "@actor", "id"),
+    ("kennel", "return-deposit"): route(kennels.return_deposit, "@actor", "id"),
+    ("kennel", "forfeit-deposit"): route(kennels.forfeit_deposit, "@actor", "id"),
+    ("kennel", "invoice"): route(
+        kennels.invoice_booking, "@actor", booking_id="id", due_date="due"
+    ),
+    ("kennel", "record-care"): route(
+        kennels.record_care, "@actor", same="booking_id kind notes", at="at"
+    ),
+    ("kennel", "care-logs"): route(kennels.list_care_logs, same="booking_id kind limit"),
+    ("kennel", "overdue"): route(kennels.overdue_bookings, "@today", limit="limit"),
+    ("kennel", "report"): route(kennels.kennels_report, "@today"),
     ("regatta", "create"): route(
         regattas.create_regatta, "@actor", same="name entry_fee_cents max_entries", race_date="date"
     ),

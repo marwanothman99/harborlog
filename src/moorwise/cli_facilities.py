@@ -6,6 +6,7 @@ import argparse
 
 from moorwise.cli_common import (
     actions,
+    booking_leaves,
     choice,
     flag,
     id_argument,
@@ -424,3 +425,35 @@ def add_facilities_commands(
     invoice = id_leaf(cinema, "invoice", "invoice a booking")
     required(invoice, "--due")
     cinema.add_parser("report", help="cinema report")
+
+    library = actions(subcommand(commands, "library", "library reading rooms"))
+    add_library_room = library.add_parser("add-room", help="add a library reading room")
+    required(add_library_room, "--code", "--name")
+    choice(add_library_room, "--kind", ["silent", "group", "children"], default="silent")
+    required_int(
+        add_library_room,
+        "--capacity",
+        "--desks",
+        "--outlets",
+        "--collection-items",
+        "--hourly-cents",
+        "--deposit-cents",
+    )
+    optional_int(add_library_room, "--printing-cents", default=0)
+    library_rooms = list_action(library, "rooms", "list library reading rooms")
+    optional(library_rooms, "--status", "--kind")
+    id_leaf(library, "show-room", "show one library reading room")
+    status_leaf(library, "room-status", "set library room status")
+    book_library = library.add_parser("book", help="book a library reading room")
+    required_int(book_library, "--room", "--customer", "--readers", "--desks-used")
+    required(book_library, "--starts", "--ends")
+    choice(
+        book_library,
+        "--purpose",
+        ["reading", "study", "research", "meeting"],
+        default="reading",
+    )
+    optional_int(book_library, "--outlets-used", default=0)
+    optional_int(book_library, "--reserved-items", default=0)
+    optional_int(book_library, "--printing-pages", default=0)
+    booking_leaves(library, "library")

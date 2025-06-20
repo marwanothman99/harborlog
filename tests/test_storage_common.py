@@ -69,6 +69,7 @@ def test_resource_constants_are_consistent() -> None:
         "pedestals",
         "trailer_bays",
         "bait_freezer_lockers",
+        "kennel_runs",
     } == storage_common.RESOURCE_TABLES
     assert "sublets" in storage_common.BOOKING_TABLES
     assert storage_common.PARKING_ZONES.statuses == ("open", "closed")
