@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-23
+
+### Added
+
+- Arcade, library, solar cleaning and pet boarding.
+
 ## [0.43.0] - 2026-12-23
 
 ### Changed
