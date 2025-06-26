@@ -122,6 +122,15 @@ BAIT_FREEZERS = _resource(
     "bait freezer locker",
     "rental",
 )
+KENNELS = _resource(
+    "kennel_runs",
+    "kennel_bookings",
+    "run_id",
+    ("booked", "checked_in"),
+    "kennel_has_future_bookings",
+    "kennel run",
+    "booking",
+)
 TRAILER_BAYS = _resource(
     "trailer_bays",
     "trailer_bookings",
@@ -151,6 +160,7 @@ _RESOURCES = (
     PEDESTALS,
     TRAILER_BAYS,
     BAIT_FREEZERS,
+    KENNELS,
 )
 RESOURCE_TABLES = {resource.table for resource in _RESOURCES}
 BOOKING_TABLES = {resource.booking_table for resource in _RESOURCES} | {"sublets"}

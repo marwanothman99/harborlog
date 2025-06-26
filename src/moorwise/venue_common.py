@@ -53,6 +53,13 @@ _EXTRA_COLUMNS = {
     "pinsetter",
     "bumpers",
     "shoe_cents",
+    "machines",
+    "minimum_age",
+    "token_pack_cents",
+    "desks",
+    "outlets",
+    "collection_items",
+    "printing_cents",
 }
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
 

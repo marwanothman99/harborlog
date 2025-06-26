@@ -171,6 +171,10 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
   Bait freezer lockers rented by the month with a deposit, declared
   bait weight against capacity, and temperature readings flagged as
   excursions above the setpoint margin.
+- `kennel add|list|show|status|book|bookings|show-booking|check-in|check-out|cancel|return-deposit|forfeit-deposit|invoice|record-care|care-logs|overdue|report`
+  Pet boarding kennel runs by species and weight rating, nightly stays
+  with booked walks, a vaccination expiry gate covering checkout,
+  care logs while checked in, and held deposits.
 - `regatta create|list|close|finish|cancel|enter|entries|withdraw|result|dnf|invoice|results|report`
 - `deposit hold|list|show|return|forfeit|apply|report`
 - `dunning candidates|run|list|report` — staged overdue reminders at 7/30/60 days.
@@ -262,6 +266,16 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
   per square metre, jobs occupy half-open windows on both the
   unit and the vessel, detergent is billed as used at completion,
   and invoicing happens once with wash, setup, and detergent lines.
+- `solar-clean add-array|arrays|show-array|array-status|reprice|quote|book|list|show|start|complete|cancel|invoice|overdue|report`
+
+  Solar panel cleaning: arrays belong to a customer (vessel-mounted
+  arrays name that customer's vessel; roof, canopy, and ground
+  arrays do not), a job books a half-open window for at most the
+  array's panel count by dry, wet, or deionised method at a method
+  multiplier over the snapshotted per-panel rate, completion
+  records panels cleaned, water used (none for dry, some for wet),
+  and measured output before and after within rated capacity, and
+  invoicing happens once with cleaning and setup lines.
 
 - `pilotage book|list|show|complete|invoice|report`
 - `towage book|list|show|start|deliver|invoice|overdue|report`
@@ -309,5 +323,7 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `pool add-lane|lanes|show-lane|lane-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive swimming pool lane hire (max 4 hours); `--length-m`, `--depth-cm` and `--temperature-c` held to plausible lane ranges, held deposits.
 - `court add-court|courts|show-court|court-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive tennis/padel court hire (max 4 hours); `--kind tennis|padel` with kind-checked `--surface`, padel doubles only, unlit courts close at 19:00 unless `--floodlit`, racket and ball-tube hire lines, held deposits.
 - `bowling add-lane|lanes|show-lane|lane-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive bowling lane hire (max 3 hours); `--kind tenpin|duckpin` with `--pinsetter freefall|string`, 1–6 players, `--games`, shoe hire lines, `--bumpers` only on bumper-fitted lanes, held deposits.
+- `arcade add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive arcade/game/VR room hire (max 4 hours); `--kind arcade|games|vr`, `--machines`, `--minimum-age` checked against `--youngest-age`, token-pack lines, held deposits.
+- `library add-room|rooms|show-room|room-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive library reading room hire (max 8 hours); `--kind silent|group|children` with `--desks`, `--outlets` and `--collection-items`, `--purpose reading|study|research|meeting` (meetings in group rooms only), desk/outlet/reserved-item gates, printing lines, held deposits.
 - `cinema add-room|rooms|show-room|room-status|reprice|schedule|screenings|show-screening|book|bookings|show-booking|admit|cancel-booking|start|complete|cancel-screening|invoice|report` — film screenings with seat bookings at a snapshotted ticket price; accessible seats counted against the room's step-free subset, named bookings invoice once, walk-ups pay at the door.
 - `observatory add-deck|decks|show-deck|deck-status|book|list|show|cancel|complete|return-deposit|forfeit-deposit|invoice|report` — exclusive deck hire (max 6 hours) with telescope reservations, an optional per-started-hour guide line, and held deposits.

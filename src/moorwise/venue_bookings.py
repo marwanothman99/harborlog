@@ -32,6 +32,8 @@ _VENUE_TABLES = {
     "pool_lanes",
     "courts",
     "bowling_lanes",
+    "arcade_rooms",
+    "library_rooms",
 }
 
 Decorator = Callable[[sqlite3.Connection, dict[str, object]], dict[str, object]]

@@ -93,8 +93,12 @@ _CREATE_COLUMNS = {
     "capacity_kg",
     "setpoint_c_x10",
     "deposit_cents",
+    "name",
+    "species",
+    "size",
+    "walk_cents",
 }
-_FILTER_COLUMNS = {"kind", "status", "indoor", "level", "amps", "covered"}
+_FILTER_COLUMNS = {"kind", "status", "indoor", "level", "amps", "covered", "species"}
 _ORDERINGS = {"code", "level, code"}
 
 

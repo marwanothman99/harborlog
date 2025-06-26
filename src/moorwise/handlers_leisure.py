@@ -6,6 +6,7 @@ import argparse
 import sqlite3
 
 from moorwise import (
+    arcade,
     boatshow,
     bowling,
     catering,
@@ -15,6 +16,7 @@ from moorwise import (
     courts,
     gym,
     jetski,
+    library,
     observatory,
     parasailing,
     picnic,
@@ -28,7 +30,7 @@ from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
     "courtesy tour boat-show jetski parasail picnic ramp gym clubhouse observatory "
-    "sauna pool court bowling".split()
+    "sauna pool court bowling arcade library".split()
 )
 
 
@@ -351,6 +353,52 @@ _ROUTES = {
         bowling.invoice_booking, "@actor", booking_id="id", due_date="due"
     ),
     ("bowling", "report"): route(bowling.bowling_report),
+    ("arcade", "add-room"): route(
+        arcade.create_room,
+        "@actor",
+        same="code name kind capacity machines minimum_age hourly_cents deposit_cents "
+        "token_pack_cents",
+    ),
+    ("arcade", "rooms"): route(arcade.list_rooms, same="status kind limit"),
+    ("arcade", "show-room"): route(arcade.get_room, "id"),
+    ("arcade", "room-status"): route(arcade.set_room_status, "@actor", "id", "status"),
+    ("arcade", "book"): route(
+        arcade.book_room,
+        "@actor",
+        same="players youngest_age token_packs",
+        room_id="room",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+    ),
+    ("arcade", "list"): route(arcade.list_bookings, limit="limit"),
+    ("arcade", "show"): route(arcade.get_booking, "id"),
+    ("arcade", "invoice"): route(arcade.invoice_booking, "@actor", booking_id="id", due_date="due"),
+    ("arcade", "report"): route(arcade.arcade_report),
+    ("library", "add-room"): route(
+        library.create_room,
+        "@actor",
+        same="code name kind capacity desks outlets collection_items hourly_cents "
+        "deposit_cents printing_cents",
+    ),
+    ("library", "rooms"): route(library.list_rooms, same="status kind limit"),
+    ("library", "show-room"): route(library.get_room, "id"),
+    ("library", "room-status"): route(library.set_room_status, "@actor", "id", "status"),
+    ("library", "book"): route(
+        library.book_room,
+        "@actor",
+        same="readers desks_used purpose outlets_used reserved_items printing_pages",
+        room_id="room",
+        customer_id="customer",
+        starts_at="starts",
+        ends_at="ends",
+    ),
+    ("library", "list"): route(library.list_bookings, limit="limit"),
+    ("library", "show"): route(library.get_booking, "id"),
+    ("library", "invoice"): route(
+        library.invoice_booking, "@actor", booking_id="id", due_date="due"
+    ),
+    ("library", "report"): route(library.library_report),
 }
 
 
@@ -365,6 +413,8 @@ _TRANSITIONS = {
     "pool": pool,
     "court": courts,
     "bowling": bowling,
+    "arcade": arcade,
+    "library": library,
 }
 _DEPOSITS = {
     "picnic": picnic,
@@ -374,6 +424,8 @@ _DEPOSITS = {
     "pool": pool,
     "court": courts,
     "bowling": bowling,
+    "arcade": arcade,
+    "library": library,
 }
 
 

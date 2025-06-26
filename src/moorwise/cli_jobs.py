@@ -361,3 +361,47 @@ def add_jobs_commands(
     required(invoice_pressure, "--due")
     pressure.add_parser("overdue", help="overdue pressure washing jobs")
     pressure.add_parser("report", help="pressure washing report")
+
+    solar = actions(subcommand(commands, "solar-clean", "solar panel cleaning"))
+    add_array = solar.add_parser("add-array", help="add a solar array")
+    required(add_array, "--code", "--name", "--location")
+    required_int(add_array, "--customer")
+    optional_int(add_array, "--vessel")
+    required_choice(add_array, "--mounting", ["vessel", "roof", "canopy", "ground"])
+    required_int(
+        add_array,
+        "--panel-count",
+        "--capacity-watts",
+        "--tilt-degrees",
+        "--clean-cents-per-panel",
+        "--setup-cents",
+    )
+    list_action(solar, "arrays", "list solar arrays")
+    id_leaf(solar, "show-array", "show one solar array")
+    array_status = id_leaf(solar, "array-status", "set array status")
+    required_choice(array_status, "--status", ["available", "maintenance", "retired"])
+    reprice_solar = id_leaf(solar, "reprice", "reprice an array")
+    required_int(reprice_solar, "--clean-cents-per-panel", "--setup-cents")
+    quote_solar = solar.add_parser("quote", help="quote a solar cleaning job")
+    required_int(quote_solar, "--array", "--panels")
+    required_choice(quote_solar, "--method", ["dry", "wet", "deionised"])
+    book_solar = solar.add_parser("book", help="book a solar cleaning job")
+    required_int(book_solar, "--array", "--customer", "--panels")
+    required_choice(book_solar, "--method", ["dry", "wet", "deionised"])
+    required(book_solar, "--starts", "--ends")
+    list_action(solar, "list", "list solar cleaning jobs")
+    id_leaf(solar, "show", "show one solar cleaning job")
+    id_leaf(solar, "start", "start a solar cleaning job")
+    complete_solar = id_leaf(solar, "complete", "complete a solar cleaning job")
+    required_int(
+        complete_solar,
+        "--panels-cleaned",
+        "--water-litres",
+        "--output-before-watts",
+        "--output-after-watts",
+    )
+    id_leaf(solar, "cancel", "cancel a solar cleaning job")
+    invoice_solar = id_leaf(solar, "invoice", "invoice a solar cleaning job")
+    required(invoice_solar, "--due")
+    solar.add_parser("overdue", help="overdue solar cleaning jobs")
+    solar.add_parser("report", help="solar cleaning report")
