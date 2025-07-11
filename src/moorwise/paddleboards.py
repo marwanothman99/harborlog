@@ -25,7 +25,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 from moorwise.errors import StateError
 
 BOARD_STATUSES = hire_common.FLEET_STATUSES
@@ -54,6 +54,15 @@ def quote_charge(hourly_cents: int, minutes: int) -> int:
     return billed_hours(minutes) * hourly_cents
 
 
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC,
+    _HIRE_SELECT,
+    code_key="board_code",
+    lost_detail="paddleboard {code} lost; retired from the fleet",
+    overdue_after=OVERDUE_AFTER,
+)
+
+
 def create_board(
     conn: sqlite3.Connection, actor: str, *, code: str, hourly_cents: int
 ) -> dict[str, object]:
@@ -71,8 +80,7 @@ def create_board(
     return get_board(conn, board_id)
 
 
-def get_board(conn: sqlite3.Connection, board_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, board_id, "board_id")
+get_board = _FLEET.get_item
 
 
 def list_boards(
@@ -159,8 +167,7 @@ def hire_board(
     return get_hire(conn, hire_id)
 
 
-def get_hire(conn: sqlite3.Connection, hire_id: int) -> dict[str, object]:
-    return hire_common.get_hire(conn, _SPEC, _HIRE_SELECT, hire_id)
+get_hire = _FLEET.get_hire
 
 
 def list_hires(
@@ -214,23 +221,10 @@ def return_board(
     return get_hire(conn, hire_id)
 
 
-def mark_lost(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
-    """Write off a board that never came back; the board is retired."""
-    hire_common.mark_lost(
-        conn,
-        actor,
-        _SPEC,
-        _HIRE_SELECT,
-        hire_id,
-        code_key="board_code",
-        audit_detail="paddleboard {code} lost; retired from the fleet",
-    )
-    return get_hire(conn, hire_id)
+mark_lost = _FLEET.mark_lost
 
 
-def overdue_hires(conn: sqlite3.Connection, now: datetime | None = None) -> list[dict[str, object]]:
-    """Hires still out strictly more than eight hours, oldest first."""
-    return hire_common.overdue_hires(conn, _SPEC, _HIRE_SELECT, now=now, after=OVERDUE_AFTER)
+overdue_hires = _FLEET.overdue_hires
 
 
 def paddleboards_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

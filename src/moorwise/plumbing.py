@@ -22,7 +22,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import jobs_common, store, validate
+from moorwise import job_bookings, jobs_common, store, validate
 from moorwise.errors import StateError, ValidationError
 
 JOB_KINDS = ("freshwater", "wastewater", "bilge", "seacock")
@@ -59,6 +59,14 @@ def urgent_surcharge_cents(price_cents: int, urgent: bool) -> int:
 def job_total_cents(price_cents: int, urgent: bool) -> int:
     """Base price plus any urgent surcharge: what the job bills at."""
     return price_cents + urgent_surcharge_cents(price_cents, urgent)
+
+
+_JOBS = job_bookings.JobBookings(
+    "plumbing_jobs",
+    "plumbing_job",
+    _JOB_SELECT,
+    overdue_order="j.urgent DESC, j.scheduled_on, j.id",
+)
 
 
 def schedule_job(
@@ -116,8 +124,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "plumbing_job")
+get_job = _JOBS.get_job
 
 
 def list_jobs(
@@ -152,34 +159,10 @@ def list_jobs(
     )
 
 
-def complete_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    """Record the work as done; only then can it be invoiced."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "plumbing_jobs",
-        "plumbing_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "done",
-        "complete",
-    )
+complete_job = _JOBS.complete_job
 
 
-def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    """Cancel a scheduled job; it is never billed and frees the slot."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "plumbing_jobs",
-        "plumbing_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "cancelled",
-        "cancel",
-    )
+cancel_job = _JOBS.cancel_job
 
 
 def invoice_job(
@@ -218,16 +201,7 @@ def invoice_job(
     return get_job(conn, job_id)
 
 
-def overdue_jobs(conn: sqlite3.Connection, today: date | None = None) -> list[dict[str, object]]:
-    """Scheduled jobs whose date is strictly before ``today``, oldest first."""
-    return jobs_common.overdue_records(
-        conn,
-        _JOB_SELECT,
-        jobs_common.require_today(today),
-        "j.status = 'scheduled'",
-        "j.scheduled_on",
-        "j.urgent DESC, j.scheduled_on, j.id",
-    )
+overdue_jobs = _JOBS.overdue_jobs
 
 
 def plumbing_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:

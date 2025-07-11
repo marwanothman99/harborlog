@@ -9,64 +9,57 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 
 from moorwise import store, validate
 from moorwise.crew import parse_datetime
-from moorwise.errors import ConflictError, EnvironmentProblem, StateError, ValidationError
+from moorwise.errors import ConflictError, StateError, ValidationError
+from moorwise.hire_reports import (
+    in_use_today,
+    overdue_window_rows,
+    rentable_count,
+    returned_revenue,
+    status_counts,
+    utilisation_basis_points,
+    window_days,
+    working_fleet,
+)
+from moorwise.hire_spec import (
+    BOOKED_HIRE_STATUSES,
+    FLEET_STATUSES,
+    HIRE_STATUSES,
+    MANUAL_FLEET_STATUSES,
+    FleetSpec,
+    checked_column,
+    checked_table,
+    fleet_table,
+    hire_table,
+)
 from moorwise.registry import get_customer
 
+__all__ = [
+    "BOOKED_HIRE_STATUSES",
+    "FLEET_STATUSES",
+    "HIRE_STATUSES",
+    "MANUAL_FLEET_STATUSES",
+    "FleetSpec",
+    "in_use_today",
+    "overdue_window_rows",
+    "rentable_count",
+    "returned_revenue",
+    "status_counts",
+    "utilisation_basis_points",
+    "window_days",
+    "working_fleet",
+]
+_table = checked_table
+_fleet = fleet_table
+_hire = hire_table
+_col = checked_column
+
 Conn = sqlite3.Connection
-Row = dict[str, object]
-
-FLEET_STATUSES = ("available", "hired", "maintenance", "retired")
-MANUAL_FLEET_STATUSES = ("available", "maintenance", "retired")
-HIRE_STATUSES = ("out", "returned", "lost")
-BOOKED_HIRE_STATUSES = ("booked", "out", "returned", "cancelled")
 _FMT = "%Y-%m-%dT%H:%M"
-_FLEET = set("bikes kayaks paddleboards jetskis dinghies equipment carts machines".split())
-_HIRES = set(
-    "bike_hires kayak_hires paddleboard_hires jetski_hires dinghy_hires "
-    "equipment_rentals cart_checkouts laundry_cycles".split()
-)
-_COLUMNS = set(
-    "kind seats hourly_cents daily_cents deposit_cents name price_cents "
-    "cycle_minutes fuel_percent fuel_out_percent fuel_in_percent bike_id "
-    "kayak_id board_id jetski_id dinghy_id equipment_id cart_id machine_id "
-    "hired_at checked_out_at started_at starts_on status".split()
-)
-
-
-@dataclass(frozen=True)
-class FleetSpec:
-    table: str
-    entity: str
-    hire_table: str = ""
-    hire_entity: str = ""
-    hire_fk: str = ""
-    start_column: str = "hired_at"
-    out_status: str = "hired"
-
-
-def _table(name: str, allowed: set[str]) -> str:
-    if name not in allowed:
-        raise EnvironmentProblem("unknown_table", f"no hire helpers for {name}")
-    return name
-
-
-def _fleet(spec: FleetSpec) -> str:
-    return _table(spec.table, _FLEET)
-
-
-def _hire(spec: FleetSpec) -> str:
-    return _table(spec.hire_table, _HIRES)
-
-
-def _col(name: str) -> str:
-    if name not in _COLUMNS:
-        raise EnvironmentProblem("unknown_column", f"no hire helper for column {name}")
-    return name
+Row = dict[str, object]
 
 
 def stamp(moment: datetime) -> str:
@@ -439,62 +432,4 @@ def book_window(
         (item_id, end.isoformat(), start.isoformat()),
         code,
         message,
-    )
-
-
-def window_days(record: Row) -> int:
-    return (
-        validate.parse_date(str(record["ends_on"]), "ends_on")
-        - validate.parse_date(str(record["starts_on"]), "starts_on")
-    ).days
-
-
-def overdue_window_rows(conn: Conn, select: str, *, alias: str, today: date) -> list[Row]:
-    rows = store.fetch_all(
-        conn,
-        select + f"WHERE {alias}.status = 'out' AND {alias}.ends_on < ? "
-        f"ORDER BY {alias}.ends_on, {alias}.id",
-        (today.isoformat(),),
-    )
-    for row in rows:
-        row["days_overdue"] = (today - validate.parse_date(str(row["ends_on"]), "ends_on")).days
-    return rows
-
-
-def status_counts(conn: Conn, table: str, statuses: tuple[str, ...]) -> dict[str, int]:
-    return store.grouped_counts(
-        conn,
-        f"SELECT status, COUNT(*) FROM {_table(table, _FLEET | _HIRES)} GROUP BY status",  # noqa: S608
-        statuses,
-    )
-
-
-def working_fleet(counts: dict[str, int]) -> int:
-    return sum(count for status, count in counts.items() if status != "retired")
-
-
-def utilisation_basis_points(part: int, whole: int) -> int | None:
-    return part * 10000 // whole if whole else None
-
-
-def returned_revenue(conn: Conn, spec: FleetSpec) -> int:
-    return store.fetch_count(
-        conn,
-        f"SELECT COALESCE(SUM(charge_cents), 0) FROM {_hire(spec)} WHERE status = 'returned'",  # noqa: S608
-    )
-
-
-def rentable_count(conn: Conn, spec: FleetSpec) -> int:
-    return store.fetch_count(
-        conn,
-        f"SELECT COUNT(*) FROM {_fleet(spec)} WHERE status != 'retired'",  # noqa: S608
-    )
-
-
-def in_use_today(conn: Conn, spec: FleetSpec, today: date) -> int:
-    return store.fetch_count(
-        conn,
-        f"SELECT COUNT(DISTINCT {_col(spec.hire_fk)}) FROM {_hire(spec)} "  # noqa: S608
-        "WHERE status IN ('booked', 'out') AND starts_on <= ? AND ? < ends_on",
-        (today.isoformat(), today.isoformat()),
     )

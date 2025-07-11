@@ -31,27 +31,13 @@ EQUIPMENT_STATUSES = ("available", "maintenance", "retired")
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 MAX_BOOKING = timedelta(hours=4)
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="gym_rooms",
-    booking_table="gym_bookings",
-    parent_key="room_id",
-    venue_entity="gym_room",
-    booking_entity="gym_booking",
-    id_field="room_id",
-    code_alias="room_code",
-    label="gym room",
-    booking_label="gym booking",
+_SPEC = venue_bookings.venue_spec(
+    "gym",
+    "room",
+    MAX_BOOKING,
     duplicate_code="duplicate_gym_room_code",
-    not_available_code="gym_room_not_available",
     occupied_code="gym_room_full",
-    has_future_code="gym_room_has_future_bookings",
-    invalid_transition_code="invalid_gym_transition",
-    interval_code="invalid_gym_interval",
-    too_long_code="gym_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Gym room",
-    not_completed_code="gym_booking_not_completed",
-    already_invoiced_code="gym_booking_already_invoiced",
+    deposits=False,
 )
 
 

@@ -26,7 +26,7 @@ from moorwise import (
     tours,
 )
 from moorwise.errors import ValidationError
-from moorwise.handlers_common import dispatch_route, route
+from moorwise.handlers_common import dispatch_route, route, venue_routes
 
 COMMANDS = frozenset(
     "courtesy tour boat-show jetski parasail picnic ramp gym clubhouse observatory "
@@ -101,25 +101,85 @@ _ROUTES = {
     ("parasail", "board"): route(parasailing.board_booking, "@actor", "id"),
     ("parasail", "depart"): route(parasailing.depart_slot, "@actor", "id"),
     ("parasail", "report"): route(parasailing.parasailing_report),
-    ("picnic", "add-area"): route(
-        picnic.create_area, "@actor", same="code name capacity grills hourly_cents deposit_cents"
+    **venue_routes(
+        "picnic",
+        picnic,
+        "area",
+        create_same="code name capacity grills hourly_cents deposit_cents",
+        book_same="guests",
     ),
-    ("picnic", "areas"): route(picnic.list_areas, limit="limit"),
-    ("picnic", "show-area"): route(picnic.get_area, "id"),
-    ("picnic", "area-status"): route(picnic.set_area_status, "@actor", "id", "status"),
-    ("picnic", "book"): route(
-        picnic.book_area,
-        "@actor",
-        area_id="area",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-        guests="guests",
+    **venue_routes(
+        "gym",
+        gym,
+        "room",
+        create_same="code name capacity hourly_cents members_only",
+        book_same="people equipment",
     ),
-    ("picnic", "list"): route(picnic.list_bookings, limit="limit"),
-    ("picnic", "show"): route(picnic.get_booking, "id"),
-    ("picnic", "invoice"): route(picnic.invoice_booking, "@actor", booking_id="id", due_date="due"),
-    ("picnic", "report"): route(picnic.picnic_report),
+    **venue_routes(
+        "clubhouse",
+        clubhouse,
+        "room",
+        create_same="code name capacity hourly_cents deposit_cents",
+        book_same="guests",
+    ),
+    **venue_routes(
+        "observatory",
+        observatory,
+        "deck",
+        create_same="code name capacity telescopes hourly_cents guide_hourly_cents deposit_cents",
+        book_same="guests purpose telescopes guide",
+    ),
+    **venue_routes(
+        "sauna",
+        sauna,
+        "room",
+        create_same="code name kind temperature_c capacity hourly_cents deposit_cents",
+        book_same="guests",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "pool",
+        pool,
+        "lane",
+        create_same="code name length_m depth_cm temperature_c capacity hourly_cents deposit_cents",
+        book_same="guests",
+        list_same="status limit",
+    ),
+    **venue_routes(
+        "court",
+        courts,
+        "court",
+        create_same="code name kind surface floodlit hourly_cents deposit_cents "
+        "racket_cents ball_cents",
+        book_same="players rackets ball_tubes",
+        list_same="status kind surface limit",
+    ),
+    **venue_routes(
+        "bowling",
+        bowling,
+        "lane",
+        create_same="code name kind pinsetter bumpers hourly_cents deposit_cents shoe_cents",
+        book_same="players games shoes bumpers",
+        list_same="status kind pinsetter limit",
+    ),
+    **venue_routes(
+        "arcade",
+        arcade,
+        "room",
+        create_same="code name kind capacity machines minimum_age hourly_cents deposit_cents "
+        "token_pack_cents",
+        book_same="players youngest_age token_packs",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "library",
+        library,
+        "room",
+        create_same="code name kind capacity desks outlets collection_items hourly_cents "
+        "deposit_cents printing_cents",
+        book_same="readers desks_used purpose outlets_used reserved_items printing_pages",
+        list_same="status kind limit",
+    ),
     ("ramp", "add"): route(ramp.create_lane, "@actor", same="code name max_length_cm fee_cents"),
     ("ramp", "list"): route(ramp.list_lanes, limit="limit"),
     ("ramp", "show"): route(ramp.get_lane, "id"),
@@ -147,31 +207,12 @@ _ROUTES = {
     ("ramp", "cancel-slot"): route(ramp.cancel_slot, "@actor", "id"),
     ("ramp", "invoice"): route(ramp.invoice_permit, "@actor", permit_id="id", due_date="due"),
     ("ramp", "report"): route(ramp.ramp_report),
-    ("gym", "add-room"): route(
-        gym.create_room, "@actor", same="code name capacity hourly_cents members_only"
-    ),
-    ("gym", "rooms"): route(gym.list_rooms, limit="limit"),
-    ("gym", "show-room"): route(gym.get_room, "id"),
-    ("gym", "room-status"): route(gym.set_room_status, "@actor", "id", "status"),
     ("gym", "add-equipment"): route(
         gym.add_equipment, "@actor", same="code name kind quantity", room_id="room"
     ),
     ("gym", "equipment"): route(gym.list_equipment, room_id="room", limit="limit"),
     ("gym", "show-equipment"): route(gym.get_equipment, "id"),
     ("gym", "equipment-status"): route(gym.set_equipment_status, "@actor", "id", "status"),
-    ("gym", "book"): route(
-        gym.book_room,
-        "@actor",
-        same="people equipment",
-        room_id="room",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-    ),
-    ("gym", "list"): route(gym.list_bookings, limit="limit"),
-    ("gym", "show"): route(gym.get_booking, "id"),
-    ("gym", "invoice"): route(gym.invoice_booking, "@actor", booking_id="id", due_date="due"),
-    ("gym", "report"): route(gym.gym_report),
     ("courtesy", "add"): route(
         courtesy.create_car, "@actor", same="code plate seats hourly_cents fuel_percent odometer_km"
     ),
@@ -201,23 +242,6 @@ _ROUTES = {
     ),
     ("courtesy", "overdue"): route(courtesy_reports.overdue_bookings),
     ("courtesy", "report"): route(courtesy_reports.courtesy_report),
-    ("clubhouse", "add-room"): route(
-        clubhouse.create_room, "@actor", same="code name capacity hourly_cents deposit_cents"
-    ),
-    ("clubhouse", "rooms"): route(clubhouse.list_rooms, limit="limit"),
-    ("clubhouse", "show-room"): route(clubhouse.get_room, "id"),
-    ("clubhouse", "room-status"): route(clubhouse.set_room_status, "@actor", "id", "status"),
-    ("clubhouse", "book"): route(
-        clubhouse.book_room,
-        "@actor",
-        room_id="room",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-        guests="guests",
-    ),
-    ("clubhouse", "list"): route(clubhouse.list_bookings, limit="limit"),
-    ("clubhouse", "show"): route(clubhouse.get_booking, "id"),
     ("clubhouse", "add-catering-item"): route(
         catering.create_catering_item, "@actor", same="code name unit unit_cents"
     ),
@@ -240,165 +264,6 @@ _ROUTES = {
     ("clubhouse", "catering-lines"): route(
         clubhouse.list_catering_lines, booking_id="booking", limit="limit"
     ),
-    ("clubhouse", "invoice"): route(
-        clubhouse.invoice_booking, "@actor", booking_id="id", due_date="due"
-    ),
-    ("clubhouse", "report"): route(clubhouse.clubhouse_report),
-    ("observatory", "add-deck"): route(
-        observatory.create_deck,
-        "@actor",
-        same="code name capacity telescopes hourly_cents guide_hourly_cents deposit_cents",
-    ),
-    ("observatory", "decks"): route(observatory.list_decks, limit="limit"),
-    ("observatory", "show-deck"): route(observatory.get_deck, "id"),
-    ("observatory", "deck-status"): route(observatory.set_deck_status, "@actor", "id", "status"),
-    ("observatory", "book"): route(
-        observatory.book_deck,
-        "@actor",
-        same="guests purpose telescopes guide",
-        deck_id="deck",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-    ),
-    ("observatory", "list"): route(observatory.list_bookings, limit="limit"),
-    ("observatory", "show"): route(observatory.get_booking, "id"),
-    ("observatory", "invoice"): route(
-        observatory.invoice_booking, "@actor", booking_id="id", due_date="due"
-    ),
-    ("observatory", "report"): route(observatory.observatory_report),
-    ("sauna", "add-room"): route(
-        sauna.create_room,
-        "@actor",
-        same="code name kind temperature_c capacity hourly_cents deposit_cents",
-    ),
-    ("sauna", "rooms"): route(sauna.list_rooms, same="status kind limit"),
-    ("sauna", "show-room"): route(sauna.get_room, "id"),
-    ("sauna", "room-status"): route(sauna.set_room_status, "@actor", "id", "status"),
-    ("sauna", "book"): route(
-        sauna.book_room,
-        "@actor",
-        room_id="room",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-        guests="guests",
-    ),
-    ("sauna", "list"): route(sauna.list_bookings, limit="limit"),
-    ("sauna", "show"): route(sauna.get_booking, "id"),
-    ("sauna", "invoice"): route(sauna.invoice_booking, "@actor", booking_id="id", due_date="due"),
-    ("sauna", "report"): route(sauna.sauna_report),
-    ("pool", "add-lane"): route(
-        pool.create_lane,
-        "@actor",
-        same="code name length_m depth_cm temperature_c capacity hourly_cents deposit_cents",
-    ),
-    ("pool", "lanes"): route(pool.list_lanes, same="status limit"),
-    ("pool", "show-lane"): route(pool.get_lane, "id"),
-    ("pool", "lane-status"): route(pool.set_lane_status, "@actor", "id", "status"),
-    ("pool", "book"): route(
-        pool.book_lane,
-        "@actor",
-        lane_id="lane",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-        guests="guests",
-    ),
-    ("pool", "list"): route(pool.list_bookings, limit="limit"),
-    ("pool", "show"): route(pool.get_booking, "id"),
-    ("pool", "invoice"): route(pool.invoice_booking, "@actor", booking_id="id", due_date="due"),
-    ("pool", "report"): route(pool.pool_report),
-    ("court", "add-court"): route(
-        courts.create_court,
-        "@actor",
-        same="code name kind surface floodlit hourly_cents deposit_cents racket_cents ball_cents",
-    ),
-    ("court", "courts"): route(courts.list_courts, same="status kind surface limit"),
-    ("court", "show-court"): route(courts.get_court, "id"),
-    ("court", "court-status"): route(courts.set_court_status, "@actor", "id", "status"),
-    ("court", "book"): route(
-        courts.book_court,
-        "@actor",
-        same="players rackets ball_tubes",
-        court_id="court",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-    ),
-    ("court", "list"): route(courts.list_bookings, limit="limit"),
-    ("court", "show"): route(courts.get_booking, "id"),
-    ("court", "invoice"): route(courts.invoice_booking, "@actor", booking_id="id", due_date="due"),
-    ("court", "report"): route(courts.court_report),
-    ("bowling", "add-lane"): route(
-        bowling.create_lane,
-        "@actor",
-        same="code name kind pinsetter bumpers hourly_cents deposit_cents shoe_cents",
-    ),
-    ("bowling", "lanes"): route(bowling.list_lanes, same="status kind pinsetter limit"),
-    ("bowling", "show-lane"): route(bowling.get_lane, "id"),
-    ("bowling", "lane-status"): route(bowling.set_lane_status, "@actor", "id", "status"),
-    ("bowling", "book"): route(
-        bowling.book_lane,
-        "@actor",
-        same="players games shoes bumpers",
-        lane_id="lane",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-    ),
-    ("bowling", "list"): route(bowling.list_bookings, limit="limit"),
-    ("bowling", "show"): route(bowling.get_booking, "id"),
-    ("bowling", "invoice"): route(
-        bowling.invoice_booking, "@actor", booking_id="id", due_date="due"
-    ),
-    ("bowling", "report"): route(bowling.bowling_report),
-    ("arcade", "add-room"): route(
-        arcade.create_room,
-        "@actor",
-        same="code name kind capacity machines minimum_age hourly_cents deposit_cents "
-        "token_pack_cents",
-    ),
-    ("arcade", "rooms"): route(arcade.list_rooms, same="status kind limit"),
-    ("arcade", "show-room"): route(arcade.get_room, "id"),
-    ("arcade", "room-status"): route(arcade.set_room_status, "@actor", "id", "status"),
-    ("arcade", "book"): route(
-        arcade.book_room,
-        "@actor",
-        same="players youngest_age token_packs",
-        room_id="room",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-    ),
-    ("arcade", "list"): route(arcade.list_bookings, limit="limit"),
-    ("arcade", "show"): route(arcade.get_booking, "id"),
-    ("arcade", "invoice"): route(arcade.invoice_booking, "@actor", booking_id="id", due_date="due"),
-    ("arcade", "report"): route(arcade.arcade_report),
-    ("library", "add-room"): route(
-        library.create_room,
-        "@actor",
-        same="code name kind capacity desks outlets collection_items hourly_cents "
-        "deposit_cents printing_cents",
-    ),
-    ("library", "rooms"): route(library.list_rooms, same="status kind limit"),
-    ("library", "show-room"): route(library.get_room, "id"),
-    ("library", "room-status"): route(library.set_room_status, "@actor", "id", "status"),
-    ("library", "book"): route(
-        library.book_room,
-        "@actor",
-        same="readers desks_used purpose outlets_used reserved_items printing_pages",
-        room_id="room",
-        customer_id="customer",
-        starts_at="starts",
-        ends_at="ends",
-    ),
-    ("library", "list"): route(library.list_bookings, limit="limit"),
-    ("library", "show"): route(library.get_booking, "id"),
-    ("library", "invoice"): route(
-        library.invoice_booking, "@actor", booking_id="id", due_date="due"
-    ),
-    ("library", "report"): route(library.library_report),
 }
 
 

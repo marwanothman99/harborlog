@@ -132,6 +132,7 @@ docstring stating its invariants; that docstring is the contract.
 - `maintenance.py` — Work-order queue planning: urgency, ordering, recurrence, SLAs.
 - `csv_io.py` — CSV import and export for the standing records.
 - `transfer.py` — Export, import, backup, and restore.
+- `transfer_tables.py` — Tables carried by an export, in foreign-key-safe order.
 - `encrypted_backup.py` — Passphrase-encrypted backup format (PBKDF2 + HMAC stream, encrypt-then-MAC).
 
 ### Money and customer accounts
@@ -266,7 +267,11 @@ docstring stating its invariants; that docstring is the contract.
 ### Shared mechanics
 
 - `jobs_common.py` — Shared mechanics for the vessel job modules.
+- `job_bookings.py` — Scheduled-job mechanics bound to one family's table and select.
 - `hire_common.py` — Shared mechanics for the hire fleets (bikes, kayaks, boards, ...).
+- `hire_bookings.py` — Hire-fleet mechanics bound to one family's spec and select.
+- `hire_spec.py` — Hire fleet declarations: statuses, allowlists, and `FleetSpec`.
+- `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
 - `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library).

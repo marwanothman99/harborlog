@@ -16,9 +16,9 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from moorwise import store, venue_common
+from moorwise import booking_common, store, venue_common
 from moorwise.errors import ValidationError
 from moorwise.venue_common import VenueSpec
 
@@ -36,8 +36,104 @@ _VENUE_TABLES = {
     "library_rooms",
 }
 
+# Venue columns a filtered list may match on.
+_FILTER_COLUMNS = {"kind", "pinsetter", "surface"}
+
+# Extra booking columns a custom booking may set, beyond the shared
+# shell (parent, customer, window, guests, snapshotted rates).
+_BOOKING_COLUMNS = {
+    "youngest_age",
+    "token_packs",
+    "token_pack_cents",
+    "games",
+    "shoes",
+    "bumpers",
+    "shoe_cents",
+    "rackets",
+    "ball_tubes",
+    "racket_cents",
+    "ball_cents",
+    "purpose",
+    "desks_used",
+    "outlets_used",
+    "reserved_items",
+    "printing_pages",
+    "printing_cents",
+    "telescopes",
+    "guide_requested",
+    "guide_hourly_cents",
+}
+
 Decorator = Callable[[sqlite3.Connection, dict[str, object]], dict[str, object]]
 ExtraLines = Callable[[sqlite3.Connection, dict[str, object]], list[tuple[str, int, int]]]
+
+
+def venue_spec(
+    family: str,
+    unit: str,
+    max_booking: timedelta,
+    *,
+    venue_table: str = "",
+    booking_table: str = "",
+    label: str = "",
+    duplicate_code: str = "",
+    occupied_code: str = "",
+    deposits: bool = True,
+) -> VenueSpec:
+    """Derive one family's spec from its naming convention.
+
+    Families name their tables ``<family>_<unit>s`` /
+    ``<family>_bookings``, their entities ``<family>_<unit>`` /
+    ``<family>_booking`` and their error codes after the family and
+    unit, so only genuine exceptions (the courts tables, the
+    clubhouse and gym duplicate codes, the gym's full-room code and
+    its lack of a deposit) are passed explicitly.
+    """
+    entity = family if family == unit else f"{family}_{unit}"
+    text = label or entity.replace("_", " ")
+    return VenueSpec(
+        venue_table=venue_table or f"{family}_{unit}s",
+        booking_table=booking_table or f"{family}_bookings",
+        parent_key=f"{unit}_id",
+        venue_entity=entity,
+        booking_entity=f"{family}_booking",
+        id_field=f"{unit}_id",
+        code_alias=f"{unit}_code",
+        label=text,
+        booking_label=f"{family} booking",
+        duplicate_code=duplicate_code or f"duplicate_{family}_code",
+        not_available_code=f"{entity}_not_available",
+        occupied_code=occupied_code or f"{entity}_occupied",
+        has_future_code=f"{entity}_has_future_bookings",
+        invalid_transition_code=f"invalid_{family}_transition",
+        interval_code=f"invalid_{family}_interval",
+        too_long_code=f"{family}_booking_too_long",
+        max_booking=max_booking,
+        invoice_label=text.capitalize(),
+        not_finished_code=f"{family}_booking_not_finished" if deposits else "",
+        deposit_settled_code=f"{family}_deposit_already_settled" if deposits else "",
+        forfeit_code=f"{family}_deposit_forfeit_needs_completed" if deposits else "",
+        not_completed_code=f"{family}_booking_not_completed",
+        already_invoiced_code=f"{family}_booking_already_invoiced",
+    )
+
+
+def quantity_lines(*items: tuple[str, str, str]) -> ExtraLines:
+    """Invoice lines for snapshotted quantities on the booking row.
+
+    Each item is ``(label, quantity field, unit-price field)``; a
+    zero quantity contributes no line.
+    """
+
+    def lines(conn: sqlite3.Connection, booking: dict[str, object]) -> list[tuple[str, int, int]]:
+        del conn  # quantities and unit prices ride on the booking row
+        return [
+            (label, store.as_int(booking[quantity]), store.as_int(booking[cents]))
+            for label, quantity, cents in items
+            if store.as_int(booking[quantity])
+        ]
+
+    return lines
 
 
 class VenueBookings:
@@ -94,17 +190,37 @@ class VenueBookings:
         return venue_common.get_venue(conn, self.spec, venue_id)
 
     def list_venues(
-        self, conn: sqlite3.Connection, *, status: str = "", limit: int = 500
+        self,
+        conn: sqlite3.Connection,
+        *,
+        status: str = "",
+        limit: int = 500,
+        filters: tuple[tuple[str, str, tuple[str, ...]], ...] = (),
     ) -> list[dict[str, object]]:
-        """Coded venues of this family, optionally filtered by status."""
+        """Coded venues of this family, filtered by status and any
+        family columns (kind, surface, ...) named in ``filters`` as
+        ``(column, value, choices)``; empty values match everything."""
         if self.spec.venue_table not in _VENUE_TABLES:
             raise ValidationError("unknown_table", f"no venue writer for {self.spec.venue_table}")
-        store.require_list_options(limit, (status, "status", venue_common.VENUE_STATUSES))
-        query = (
-            f"SELECT * FROM {self.spec.venue_table} "  # noqa: S608
-            "WHERE (? = '' OR status = ?) ORDER BY code LIMIT ?"
+        for column, _value, _choices in filters:
+            if column not in _FILTER_COLUMNS:
+                raise ValidationError("unknown_table", f"no venue writer for {column}")
+        store.require_list_options(
+            limit,
+            (status, "status", venue_common.VENUE_STATUSES),
+            *((value, column, choices) for column, value, choices in filters),
         )
-        return store.fetch_all(conn, query, (status, status, limit))
+        clauses = ["(? = '' OR status = ?)"]
+        params: list[object] = [status, status]
+        for column, value, _choices in filters:
+            clauses.append(f"(? = '' OR {column} = ?)")
+            params.extend((value, value))
+        query = (
+            f"SELECT * FROM {self.spec.venue_table} WHERE "  # noqa: S608
+            + " AND ".join(clauses)
+            + " ORDER BY code LIMIT ?"
+        )
+        return store.fetch_all(conn, query, (*params, limit))
 
     def set_venue_status(
         self,
@@ -138,6 +254,59 @@ class VenueBookings:
             guests=guests,
             get_booking=self.get_booking,
         )
+
+    def insert_booking(
+        self,
+        conn: sqlite3.Connection,
+        actor: str,
+        venue: dict[str, object],
+        *,
+        venue_id: int,
+        customer_id: int,
+        starts_at: str,
+        ends_at: str,
+        guests: int,
+        extra: tuple[tuple[str, object], ...] = (),
+    ) -> dict[str, object]:
+        """Insert a custom booking inside the caller's transaction.
+
+        The family gates have already run against ``venue``; this
+        refuses an overlapping window whole, snapshots the hourly
+        rate and deposit, audits the booking and returns it. Extra
+        columns carry the family's own fields, snapshotted prices
+        included, and are restricted to the allowlist above.
+        """
+        for column, _value in extra:
+            if column not in _BOOKING_COLUMNS:
+                raise ValidationError("unknown_table", f"no venue writer for {column}")
+        spec = self.spec
+        booking_common.require_window_free(
+            conn,
+            table=spec.booking_table,
+            parent_key=spec.parent_key,
+            parent_id=venue_id,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            code=spec.occupied_code,
+            message=f"{spec.label} {venue['code']} already has booking {{clash}} in that window",
+        )
+        columns = [spec.parent_key, "customer_id", "starts_at", "ends_at", "guests"]
+        values: list[object] = [venue_id, customer_id, starts_at, ends_at, guests]
+        for column, value in extra:
+            columns.append(column)
+            values.append(value)
+        columns.extend(("hourly_cents", "deposit_cents"))
+        values.extend((store.as_int(venue["hourly_cents"]), store.as_int(venue["deposit_cents"])))
+        placeholders = ", ".join("?" for _ in values)
+        booking_id = store.insert_row(
+            conn,
+            f"INSERT INTO {spec.booking_table} ({', '.join(columns)}, "  # noqa: S608
+            "deposit_status, status, created_at) "
+            f"VALUES ({placeholders}, 'held', 'booked', ?)",
+            (*values, store.utc_now()),
+        )
+        store.audit(conn, actor, "book", spec.booking_entity, booking_id, str(venue["code"]))
+        return self.get_booking(conn, booking_id)
 
     def get_booking(self, conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
         booking = venue_common.get_booking_row(conn, self.spec, booking_id)

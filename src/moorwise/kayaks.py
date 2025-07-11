@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 from moorwise.errors import ValidationError
 
 KAYAK_STATUSES = hire_common.FLEET_STATUSES
@@ -41,6 +41,14 @@ _HIRE_SELECT = (
 def billed_hours(minutes: int) -> int:
     """Started hours in a hire, with a one-hour minimum."""
     return hire_common.billed_hours(minutes)
+
+
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC,
+    _HIRE_SELECT,
+    code_key="kayak_code",
+    lost_detail="kayak {code} lost; retired from the fleet",
+)
 
 
 def create_kayak(
@@ -62,8 +70,7 @@ def create_kayak(
     return get_kayak(conn, kayak_id)
 
 
-def get_kayak(conn: sqlite3.Connection, kayak_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, kayak_id, "kayak_id")
+get_kayak = _FLEET.get_item
 
 
 def list_kayaks(
@@ -137,8 +144,7 @@ def hire_kayak(
     return get_hire(conn, hire_id)
 
 
-def get_hire(conn: sqlite3.Connection, hire_id: int) -> dict[str, object]:
-    return hire_common.get_hire(conn, _SPEC, _HIRE_SELECT, hire_id)
+get_hire = _FLEET.get_hire
 
 
 def list_hires(
@@ -192,18 +198,7 @@ def return_kayak(
     return get_hire(conn, hire_id)
 
 
-def mark_lost(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
-    """Write off a kayak that never came back; the kayak is retired."""
-    hire_common.mark_lost(
-        conn,
-        actor,
-        _SPEC,
-        _HIRE_SELECT,
-        hire_id,
-        code_key="kayak_code",
-        audit_detail="kayak {code} lost; retired from the fleet",
-    )
-    return get_hire(conn, hire_id)
+mark_lost = _FLEET.mark_lost
 
 
 def kayaks_report(conn: sqlite3.Connection) -> dict[str, object]:

@@ -23,7 +23,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common, window_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 LANE_KINDS = ("tenpin", "duckpin")
@@ -35,42 +35,13 @@ MAX_BOOKING = timedelta(hours=3)
 MAX_PLAYERS = 6
 MAX_GAMES = 10
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="bowling_lanes",
-    booking_table="bowling_bookings",
-    parent_key="lane_id",
-    venue_entity="bowling_lane",
-    booking_entity="bowling_booking",
-    id_field="lane_id",
-    code_alias="lane_code",
-    label="bowling lane",
-    booking_label="bowling booking",
-    duplicate_code="duplicate_bowling_code",
-    not_available_code="bowling_lane_not_available",
-    occupied_code="bowling_lane_occupied",
-    has_future_code="bowling_lane_has_future_bookings",
-    invalid_transition_code="invalid_bowling_transition",
-    interval_code="invalid_bowling_interval",
-    too_long_code="bowling_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Bowling lane",
-    not_finished_code="bowling_booking_not_finished",
-    deposit_settled_code="bowling_deposit_already_settled",
-    forfeit_code="bowling_deposit_forfeit_needs_completed",
-    not_completed_code="bowling_booking_not_completed",
-    already_invoiced_code="bowling_booking_already_invoiced",
+_SPEC = venue_bookings.venue_spec("bowling", "lane", MAX_BOOKING)
+
+
+_VENUE = venue_bookings.VenueBookings(
+    _SPEC,
+    invoice_extra_lines=venue_bookings.quantity_lines(("Shoe hire", "shoes", "shoe_cents")),
 )
-
-
-def _shoe_lines(conn: sqlite3.Connection, booking: dict[str, object]) -> list[tuple[str, int, int]]:
-    del conn  # quantity and unit price ride on the booking row
-    shoes = store.as_int(booking["shoes"])
-    if not shoes:
-        return []
-    return [("Shoe hire", shoes, store.as_int(booking["shoe_cents"]))]
-
-
-_VENUE = venue_bookings.VenueBookings(_SPEC, invoice_extra_lines=_shoe_lines)
 
 
 def create_lane(
@@ -118,18 +89,11 @@ def list_lanes(
     pinsetter: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (status, "status", LANE_STATUSES),
-        (kind, "kind", LANE_KINDS),
-        (pinsetter, "pinsetter", PINSETTERS),
-    )
-    return window_common.list_filtered(
+    return _VENUE.list_venues(
         conn,
-        "SELECT * FROM bowling_lanes",
-        [("status", status), ("kind", kind), ("pinsetter", pinsetter)],
-        "code",
-        limit,
+        status=status,
+        limit=limit,
+        filters=(("kind", kind, LANE_KINDS), ("pinsetter", pinsetter, PINSETTERS)),
     )
 
 
@@ -181,39 +145,22 @@ def book_lane(
                 "bowling_lane_no_bumpers",
                 f"bowling lane {lane['code']} is not fitted with bumpers",
             )
-        booking_common.require_window_free(
+        return _VENUE.insert_booking(
             conn,
-            table=_SPEC.booking_table,
-            parent_key=_SPEC.parent_key,
-            parent_id=lane_id,
+            actor,
+            lane,
+            venue_id=lane_id,
+            customer_id=customer_id,
             starts_at=starts_at,
             ends_at=ends_at,
-            code=_SPEC.occupied_code,
-            message=f"bowling lane {lane['code']} already has booking {{clash}} in that window",
-        )
-        booking_id = store.insert_row(
-            conn,
-            "INSERT INTO bowling_bookings (lane_id, customer_id, starts_at, ends_at, "
-            "guests, games, shoes, bumpers, shoe_cents, hourly_cents, "
-            "deposit_cents, deposit_status, status, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'held', 'booked', ?)",
-            (
-                lane_id,
-                customer_id,
-                starts_at,
-                ends_at,
-                players,
-                games,
-                shoes,
-                1 if bumpers else 0,
-                store.as_int(lane["shoe_cents"]),
-                store.as_int(lane["hourly_cents"]),
-                store.as_int(lane["deposit_cents"]),
-                store.utc_now(),
+            guests=players,
+            extra=(
+                ("games", games),
+                ("shoes", shoes),
+                ("bumpers", 1 if bumpers else 0),
+                ("shoe_cents", store.as_int(lane["shoe_cents"])),
             ),
         )
-        store.audit(conn, actor, "book", _SPEC.booking_entity, booking_id, str(lane["code"]))
-    return get_booking(conn, booking_id)
 
 
 get_booking = _VENUE.get_booking

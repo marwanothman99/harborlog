@@ -20,7 +20,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 from moorwise.errors import ValidationError
 
 BIKE_KINDS = ("city", "mountain", "electric")
@@ -43,6 +43,16 @@ def _require_cents(value: int, field: str) -> int:
     return validate.require_non_negative(value, field)
 
 
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC,
+    _HIRE_SELECT,
+    code_key="bike_code",
+    lost_detail="bike {code} lost; retired from the fleet",
+    minimum_hours=0,
+    overdue_after=OVERDUE_AFTER,
+)
+
+
 def create_bike(
     conn: sqlite3.Connection, actor: str, *, code: str, kind: str, hourly_cents: int
 ) -> dict[str, object]:
@@ -61,8 +71,7 @@ def create_bike(
     return get_bike(conn, bike_id)
 
 
-def get_bike(conn: sqlite3.Connection, bike_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, bike_id, "bike_id")
+get_bike = _FLEET.get_item
 
 
 def list_bikes(
@@ -122,8 +131,7 @@ def hire_bike(
     return get_hire(conn, hire_id)
 
 
-def get_hire(conn: sqlite3.Connection, hire_id: int) -> dict[str, object]:
-    return hire_common.get_hire(conn, _SPEC, _HIRE_SELECT, hire_id, minimum_hours=0)
+get_hire = _FLEET.get_hire
 
 
 def list_hires(
@@ -179,26 +187,10 @@ def return_bike(
     return get_hire(conn, hire_id)
 
 
-def mark_lost(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
-    """Write off a bike that never came back; the bike is retired."""
-    hire_common.mark_lost(
-        conn,
-        actor,
-        _SPEC,
-        _HIRE_SELECT,
-        hire_id,
-        code_key="bike_code",
-        audit_detail="bike {code} lost; retired from the fleet",
-        minimum_hours=0,
-    )
-    return get_hire(conn, hire_id)
+mark_lost = _FLEET.mark_lost
 
 
-def overdue_hires(conn: sqlite3.Connection, now: datetime | None = None) -> list[dict[str, object]]:
-    """Hires out more than eight hours; exactly eight is not overdue."""
-    return hire_common.overdue_hires(
-        conn, _SPEC, _HIRE_SELECT, now=now, after=OVERDUE_AFTER, minimum_hours=0
-    )
+overdue_hires = _FLEET.overdue_hires
 
 
 def bikehire_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

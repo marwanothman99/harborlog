@@ -21,31 +21,7 @@ BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
 MAX_BOOKING = timedelta(hours=8)
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="picnic_areas",
-    booking_table="picnic_bookings",
-    parent_key="area_id",
-    venue_entity="picnic_area",
-    booking_entity="picnic_booking",
-    id_field="area_id",
-    code_alias="area_code",
-    label="picnic area",
-    booking_label="picnic booking",
-    duplicate_code="duplicate_picnic_code",
-    not_available_code="picnic_area_not_available",
-    occupied_code="picnic_area_occupied",
-    has_future_code="picnic_area_has_future_bookings",
-    invalid_transition_code="invalid_picnic_transition",
-    interval_code="invalid_picnic_interval",
-    too_long_code="picnic_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Picnic area",
-    not_finished_code="picnic_booking_not_finished",
-    deposit_settled_code="picnic_deposit_already_settled",
-    forfeit_code="picnic_deposit_forfeit_needs_completed",
-    not_completed_code="picnic_booking_not_completed",
-    already_invoiced_code="picnic_booking_already_invoiced",
-)
+_SPEC = venue_bookings.venue_spec("picnic", "area", MAX_BOOKING)
 
 _VENUE = venue_bookings.VenueBookings(_SPEC)
 

@@ -22,7 +22,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import jobs_common, store, validate
+from moorwise import job_bookings, jobs_common, store, validate
 from moorwise.errors import StateError
 from moorwise.registry import get_vessel
 
@@ -43,6 +43,19 @@ _JOB_SELECT = (
     "THEN j.engine_hours + 250 END AS next_service_due_hours "
     "FROM engine_jobs j JOIN vessels v ON v.id = j.vessel_id "
     "JOIN customers c ON c.id = j.customer_id"
+)
+
+
+_JOBS = job_bookings.JobBookings(
+    "engine_jobs",
+    "engine_job",
+    _JOB_SELECT,
+    overdue_select=(
+        "SELECT j.*, v.name AS vessel_name, c.name AS customer_name, "
+        "j.labour_cents + j.parts_cents AS total_cents "
+        "FROM engine_jobs j JOIN vessels v ON v.id = j.vessel_id "
+        "JOIN customers c ON c.id = j.customer_id"
+    ),
 )
 
 
@@ -93,8 +106,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "engine_job")
+get_job = _JOBS.get_job
 
 
 def list_jobs(
@@ -125,34 +137,10 @@ def list_jobs(
     )
 
 
-def complete_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    """Record the work as done; only then can it be invoiced."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "engine_jobs",
-        "engine_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "done",
-        "complete",
-    )
+complete_job = _JOBS.complete_job
 
 
-def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    """Cancel scheduled work; it is never billed and resets no clock."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "engine_jobs",
-        "engine_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "cancelled",
-        "cancel",
-    )
+cancel_job = _JOBS.cancel_job
 
 
 def invoice_job(
@@ -189,23 +177,6 @@ def invoice_job(
             [line for line in lines if line[2] > 0],
         )
     return get_job(conn, job_id)
-
-
-def overdue_jobs(conn: sqlite3.Connection, today: date | None = None) -> list[dict[str, object]]:
-    """Scheduled jobs whose date is strictly before ``today``, oldest first."""
-    return jobs_common.overdue_records(
-        conn,
-        (
-            "SELECT j.*, v.name AS vessel_name, c.name AS customer_name, "
-            "j.labour_cents + j.parts_cents AS total_cents "
-            "FROM engine_jobs j JOIN vessels v ON v.id = j.vessel_id "
-            "JOIN customers c ON c.id = j.customer_id"
-        ),
-        jobs_common.require_today(today),
-        "j.status = 'scheduled'",
-        "j.scheduled_on",
-        "j.scheduled_on, j.id",
-    )
 
 
 def next_service_due(conn: sqlite3.Connection, vessel_id: int) -> dict[str, object] | None:
@@ -256,6 +227,9 @@ def service_due_report(conn: sqlite3.Connection) -> list[dict[str, object]]:
         "ORDER BY next_service_due_hours, j.vessel_id",
         (SERVICE_INTERVAL_HOURS,),
     )
+
+
+overdue_jobs = _JOBS.overdue_jobs
 
 
 def engines_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
