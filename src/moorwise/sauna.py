@@ -19,7 +19,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common, window_common
+from moorwise import store, validate, venue_bookings, venue_common
 
 ROOM_KINDS = ("sauna", "steam")
 ROOM_STATUSES = venue_common.VENUE_STATUSES
@@ -31,31 +31,7 @@ MAX_BOOKING = timedelta(hours=3)
 # do not overlap, so a transposed kind is caught at entry.
 TEMPERATURE_RANGES = {"sauna": (60, 110), "steam": (35, 55)}
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="sauna_rooms",
-    booking_table="sauna_bookings",
-    parent_key="room_id",
-    venue_entity="sauna_room",
-    booking_entity="sauna_booking",
-    id_field="room_id",
-    code_alias="room_code",
-    label="sauna room",
-    booking_label="sauna booking",
-    duplicate_code="duplicate_sauna_code",
-    not_available_code="sauna_room_not_available",
-    occupied_code="sauna_room_occupied",
-    has_future_code="sauna_room_has_future_bookings",
-    invalid_transition_code="invalid_sauna_transition",
-    interval_code="invalid_sauna_interval",
-    too_long_code="sauna_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Sauna room",
-    not_finished_code="sauna_booking_not_finished",
-    deposit_settled_code="sauna_deposit_already_settled",
-    forfeit_code="sauna_deposit_forfeit_needs_completed",
-    not_completed_code="sauna_booking_not_completed",
-    already_invoiced_code="sauna_booking_already_invoiced",
-)
+_SPEC = venue_bookings.venue_spec("sauna", "room", MAX_BOOKING)
 
 _VENUE = venue_bookings.VenueBookings(_SPEC)
 
@@ -107,9 +83,8 @@ get_room = _VENUE.get_venue
 def list_rooms(
     conn: sqlite3.Connection, *, status: str = "", kind: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", ROOM_STATUSES), (kind, "kind", ROOM_KINDS))
-    return window_common.list_filtered(
-        conn, "SELECT * FROM sauna_rooms", [("status", status), ("kind", kind)], "code", limit
+    return _VENUE.list_venues(
+        conn, status=status, limit=limit, filters=(("kind", kind, ROOM_KINDS),)
     )
 
 

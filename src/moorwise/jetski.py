@@ -18,7 +18,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 from moorwise.errors import StateError, ValidationError
 
 JETSKI_STATUSES = hire_common.FLEET_STATUSES
@@ -89,8 +89,27 @@ def create_jetski(
     return get_jetski(conn, jetski_id)
 
 
-def get_jetski(conn: sqlite3.Connection, jetski_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, jetski_id, "jetski_id")
+def _with_fuel(hire: dict[str, object]) -> dict[str, object]:
+    if hire["returned_at"] is None:
+        hire["fuel_used_percent"] = None
+        hire["fuel_charge_cents"] = None
+    else:
+        fuel_out = store.as_int(hire["fuel_out_percent"])
+        fuel_in = store.as_int(hire["fuel_in_percent"])
+        hire["fuel_used_percent"] = max(0, fuel_out - fuel_in)
+        hire["fuel_charge_cents"] = fuel_charge_cents(fuel_out, fuel_in)
+    return hire
+
+
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC,
+    _HIRE_SELECT,
+    code_key="jetski_code",
+    lost_detail="jetski {code} lost; retired from the fleet",
+    overdue_after=OVERDUE_AFTER,
+    decorate=_with_fuel,
+)
+get_jetski = _FLEET.get_item
 
 
 def list_jetskis(
@@ -183,20 +202,7 @@ def hire_jetski(
     return get_hire(conn, hire_id)
 
 
-def _with_fuel(hire: dict[str, object]) -> dict[str, object]:
-    if hire["returned_at"] is None:
-        hire["fuel_used_percent"] = None
-        hire["fuel_charge_cents"] = None
-    else:
-        fuel_out = store.as_int(hire["fuel_out_percent"])
-        fuel_in = store.as_int(hire["fuel_in_percent"])
-        hire["fuel_used_percent"] = max(0, fuel_out - fuel_in)
-        hire["fuel_charge_cents"] = fuel_charge_cents(fuel_out, fuel_in)
-    return hire
-
-
-def get_hire(conn: sqlite3.Connection, hire_id: int) -> dict[str, object]:
-    return _with_fuel(hire_common.get_hire(conn, _SPEC, _HIRE_SELECT, hire_id))
+get_hire = _FLEET.get_hire
 
 
 def list_hires(
@@ -263,24 +269,10 @@ def return_jetski(
     return get_hire(conn, hire_id)
 
 
-def mark_lost(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
-    """Write off a ski that never came back; it is retired, unbilled."""
-    hire_common.mark_lost(
-        conn,
-        actor,
-        _SPEC,
-        _HIRE_SELECT,
-        hire_id,
-        code_key="jetski_code",
-        audit_detail="jetski {code} lost; retired from the fleet",
-    )
-    return get_hire(conn, hire_id)
+mark_lost = _FLEET.mark_lost
 
 
-def overdue_hires(conn: sqlite3.Connection, now: datetime | None = None) -> list[dict[str, object]]:
-    """Hires still out strictly more than four hours, oldest first."""
-    rows = hire_common.overdue_hires(conn, _SPEC, _HIRE_SELECT, now=now, after=OVERDUE_AFTER)
-    return [_with_fuel(row) for row in rows]
+overdue_hires = _FLEET.overdue_hires
 
 
 def jetski_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

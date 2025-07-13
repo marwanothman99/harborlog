@@ -16,7 +16,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 
 CART_STATUSES = ("available", "in_use", "maintenance", "retired")
 MANUAL_CART_STATUSES = hire_common.MANUAL_FLEET_STATUSES
@@ -38,14 +38,25 @@ _CHECKOUT_SELECT = (
 )
 
 
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC,
+    _CHECKOUT_SELECT,
+    code_key="cart_code",
+    lost_detail="cart {code} lost; retired from the fleet",
+    minimum_hours=None,
+    alias="co",
+    field="checkout_id",
+    overdue_after=OVERDUE_AFTER,
+)
+
+
 def create_cart(conn: sqlite3.Connection, actor: str, *, code: str) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     cart_id = hire_common.create_item(conn, actor, _SPEC, code=clean_code, audit_detail=clean_code)
     return get_cart(conn, cart_id)
 
 
-def get_cart(conn: sqlite3.Connection, cart_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, cart_id, "cart_id")
+get_cart = _FLEET.get_item
 
 
 def list_carts(
@@ -104,16 +115,7 @@ def checkout_cart(
     return get_checkout(conn, checkout_id)
 
 
-def get_checkout(conn: sqlite3.Connection, checkout_id: int) -> dict[str, object]:
-    return hire_common.get_hire(
-        conn,
-        _SPEC,
-        _CHECKOUT_SELECT,
-        checkout_id,
-        alias="co",
-        field="checkout_id",
-        minimum_hours=None,
-    )
+get_checkout = _FLEET.get_hire
 
 
 def list_checkouts(
@@ -172,36 +174,10 @@ def return_cart(
     return get_checkout(conn, checkout_id)
 
 
-def mark_lost(conn: sqlite3.Connection, actor: str, checkout_id: int) -> dict[str, object]:
-    """Write off a cart that never came back; the cart is retired."""
-    hire_common.mark_lost(
-        conn,
-        actor,
-        _SPEC,
-        _CHECKOUT_SELECT,
-        checkout_id,
-        alias="co",
-        field="checkout_id",
-        code_key="cart_code",
-        audit_detail="cart {code} lost; retired from the fleet",
-        minimum_hours=None,
-    )
-    return get_checkout(conn, checkout_id)
+mark_lost = _FLEET.mark_lost
 
 
-def overdue_checkouts(
-    conn: sqlite3.Connection, now: datetime | None = None
-) -> list[dict[str, object]]:
-    """Checkouts out more than four hours; exactly four is not overdue."""
-    return hire_common.overdue_hires(
-        conn,
-        _SPEC,
-        _CHECKOUT_SELECT,
-        alias="co",
-        now=now,
-        after=OVERDUE_AFTER,
-        minimum_hours=None,
-    )
+overdue_checkouts = _FLEET.overdue_hires
 
 
 def carts_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

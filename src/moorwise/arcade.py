@@ -21,7 +21,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common, window_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("arcade", "games", "vr")
@@ -33,44 +33,15 @@ MAX_MACHINES = 200
 MAX_MINIMUM_AGE = 21
 MAX_TOKEN_PACKS = 100
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="arcade_rooms",
-    booking_table="arcade_bookings",
-    parent_key="room_id",
-    venue_entity="arcade_room",
-    booking_entity="arcade_booking",
-    id_field="room_id",
-    code_alias="room_code",
-    label="arcade room",
-    booking_label="arcade booking",
-    duplicate_code="duplicate_arcade_code",
-    not_available_code="arcade_room_not_available",
-    occupied_code="arcade_room_occupied",
-    has_future_code="arcade_room_has_future_bookings",
-    invalid_transition_code="invalid_arcade_transition",
-    interval_code="invalid_arcade_interval",
-    too_long_code="arcade_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Arcade room",
-    not_finished_code="arcade_booking_not_finished",
-    deposit_settled_code="arcade_deposit_already_settled",
-    forfeit_code="arcade_deposit_forfeit_needs_completed",
-    not_completed_code="arcade_booking_not_completed",
-    already_invoiced_code="arcade_booking_already_invoiced",
+_SPEC = venue_bookings.venue_spec("arcade", "room", MAX_BOOKING)
+
+
+_VENUE = venue_bookings.VenueBookings(
+    _SPEC,
+    invoice_extra_lines=venue_bookings.quantity_lines(
+        ("Token packs", "token_packs", "token_pack_cents")
+    ),
 )
-
-
-def _token_lines(
-    conn: sqlite3.Connection, booking: dict[str, object]
-) -> list[tuple[str, int, int]]:
-    del conn  # quantity and unit price ride on the booking row
-    packs = store.as_int(booking["token_packs"])
-    if not packs:
-        return []
-    return [("Token packs", packs, store.as_int(booking["token_pack_cents"]))]
-
-
-_VENUE = venue_bookings.VenueBookings(_SPEC, invoice_extra_lines=_token_lines)
 
 
 def create_room(
@@ -131,17 +102,8 @@ def list_rooms(
     kind: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (status, "status", ROOM_STATUSES),
-        (kind, "kind", ROOM_KINDS),
-    )
-    return window_common.list_filtered(
-        conn,
-        "SELECT * FROM arcade_rooms",
-        [("status", status), ("kind", kind)],
-        "code",
-        limit,
+    return _VENUE.list_venues(
+        conn, status=status, limit=limit, filters=(("kind", kind, ROOM_KINDS),)
     )
 
 
@@ -191,38 +153,21 @@ def book_room(
                 f"youngest player is {youngest_age}, arcade room {room['code']} "
                 f"is for ages {room['minimum_age']} and over",
             )
-        booking_common.require_window_free(
+        return _VENUE.insert_booking(
             conn,
-            table=_SPEC.booking_table,
-            parent_key=_SPEC.parent_key,
-            parent_id=room_id,
+            actor,
+            room,
+            venue_id=room_id,
+            customer_id=customer_id,
             starts_at=starts_at,
             ends_at=ends_at,
-            code=_SPEC.occupied_code,
-            message=f"arcade room {room['code']} already has booking {{clash}} in that window",
-        )
-        booking_id = store.insert_row(
-            conn,
-            "INSERT INTO arcade_bookings (room_id, customer_id, starts_at, ends_at, "
-            "guests, youngest_age, token_packs, token_pack_cents, hourly_cents, "
-            "deposit_cents, deposit_status, status, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'held', 'booked', ?)",
-            (
-                room_id,
-                customer_id,
-                starts_at,
-                ends_at,
-                players,
-                youngest_age,
-                token_packs,
-                store.as_int(room["token_pack_cents"]),
-                store.as_int(room["hourly_cents"]),
-                store.as_int(room["deposit_cents"]),
-                store.utc_now(),
+            guests=players,
+            extra=(
+                ("youngest_age", youngest_age),
+                ("token_packs", token_packs),
+                ("token_pack_cents", store.as_int(room["token_pack_cents"])),
             ),
         )
-        store.audit(conn, actor, "book", _SPEC.booking_entity, booking_id, str(room["code"]))
-    return get_booking(conn, booking_id)
 
 
 get_booking = _VENUE.get_booking

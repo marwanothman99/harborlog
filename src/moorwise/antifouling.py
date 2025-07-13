@@ -18,7 +18,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import jobs_common, store, validate
+from moorwise import job_bookings, jobs_common, store, validate
 
 JOB_STATUSES = ("scheduled", "done", "cancelled")
 
@@ -27,6 +27,9 @@ _JOB_SELECT = (
     "FROM antifouling_jobs j JOIN vessels v ON v.id = j.vessel_id "
     "JOIN customers c ON c.id = j.customer_id"
 )
+
+
+_JOBS = job_bookings.JobBookings("antifouling_jobs", "antifouling_job", _JOB_SELECT)
 
 
 def schedule_job(
@@ -88,8 +91,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
-    return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "antifouling_job")
+get_job = _JOBS.get_job
 
 
 def list_jobs(
@@ -110,34 +112,10 @@ def list_jobs(
     )
 
 
-def complete_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    """Record the paint job as done; only then can it be invoiced."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "antifouling_jobs",
-        "antifouling_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "done",
-        "complete",
-    )
+complete_job = _JOBS.complete_job
 
 
-def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    """Cancel a scheduled job; it is never billed and frees the slot."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "antifouling_jobs",
-        "antifouling_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "cancelled",
-        "cancel",
-    )
+cancel_job = _JOBS.cancel_job
 
 
 def invoice_job(
@@ -166,16 +144,7 @@ def invoice_job(
     return get_job(conn, job_id)
 
 
-def overdue_jobs(conn: sqlite3.Connection, today: date | None = None) -> list[dict[str, object]]:
-    """Scheduled jobs whose date is strictly before ``today``, oldest first."""
-    return jobs_common.overdue_records(
-        conn,
-        _JOB_SELECT,
-        jobs_common.require_today(today),
-        "j.status = 'scheduled'",
-        "j.scheduled_on",
-        "j.scheduled_on, j.id",
-    )
+overdue_jobs = _JOBS.overdue_jobs
 
 
 def antifouling_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:

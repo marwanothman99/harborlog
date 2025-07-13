@@ -29,30 +29,8 @@ DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
 CATERING_STATUSES = ("active", "discontinued")
 MAX_BOOKING = timedelta(hours=12)
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="clubhouse_rooms",
-    booking_table="clubhouse_bookings",
-    parent_key="room_id",
-    venue_entity="clubhouse_room",
-    booking_entity="clubhouse_booking",
-    id_field="room_id",
-    code_alias="room_code",
-    label="clubhouse room",
-    booking_label="clubhouse booking",
-    duplicate_code="duplicate_room_code",
-    not_available_code="clubhouse_room_not_available",
-    occupied_code="clubhouse_room_occupied",
-    has_future_code="clubhouse_room_has_future_bookings",
-    invalid_transition_code="invalid_clubhouse_transition",
-    interval_code="invalid_clubhouse_interval",
-    too_long_code="clubhouse_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Clubhouse room",
-    not_finished_code="clubhouse_booking_not_finished",
-    deposit_settled_code="clubhouse_deposit_already_settled",
-    forfeit_code="clubhouse_deposit_forfeit_needs_completed",
-    not_completed_code="clubhouse_booking_not_completed",
-    already_invoiced_code="clubhouse_booking_already_invoiced",
+_SPEC = venue_bookings.venue_spec(
+    "clubhouse", "room", MAX_BOOKING, duplicate_code="duplicate_room_code"
 )
 
 _CATERING_TOTAL = (

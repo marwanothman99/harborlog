@@ -23,7 +23,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import time, timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common, window_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -45,48 +45,23 @@ _KIND_SURFACES = {
     "padel": ("artificial",),
 }
 
-_SPEC = venue_common.VenueSpec(
+_SPEC = venue_bookings.venue_spec(
+    "court",
+    "court",
+    MAX_BOOKING,
     venue_table="courts",
     booking_table="court_bookings",
-    parent_key="court_id",
-    venue_entity="court",
-    booking_entity="court_booking",
-    id_field="court_id",
-    code_alias="court_code",
     label="court",
-    booking_label="court booking",
-    duplicate_code="duplicate_court_code",
-    not_available_code="court_not_available",
-    occupied_code="court_occupied",
-    has_future_code="court_has_future_bookings",
-    invalid_transition_code="invalid_court_transition",
-    interval_code="invalid_court_interval",
-    too_long_code="court_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Court",
-    not_finished_code="court_booking_not_finished",
-    deposit_settled_code="court_deposit_already_settled",
-    forfeit_code="court_deposit_forfeit_needs_completed",
-    not_completed_code="court_booking_not_completed",
-    already_invoiced_code="court_booking_already_invoiced",
 )
 
 
-def _equipment_lines(
-    conn: sqlite3.Connection, booking: dict[str, object]
-) -> list[tuple[str, int, int]]:
-    del conn  # quantities and unit prices ride on the booking row
-    lines: list[tuple[str, int, int]] = []
-    rackets = store.as_int(booking["rackets"])
-    if rackets:
-        lines.append(("Racket hire", rackets, store.as_int(booking["racket_cents"])))
-    ball_tubes = store.as_int(booking["ball_tubes"])
-    if ball_tubes:
-        lines.append(("Balls (tube)", ball_tubes, store.as_int(booking["ball_cents"])))
-    return lines
-
-
-_VENUE = venue_bookings.VenueBookings(_SPEC, invoice_extra_lines=_equipment_lines)
+_VENUE = venue_bookings.VenueBookings(
+    _SPEC,
+    invoice_extra_lines=venue_bookings.quantity_lines(
+        ("Racket hire", "rackets", "racket_cents"),
+        ("Balls (tube)", "ball_tubes", "ball_cents"),
+    ),
+)
 
 
 def _require_surface(kind: str, surface: str) -> str:
@@ -146,18 +121,11 @@ def list_courts(
     surface: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (status, "status", COURT_STATUSES),
-        (kind, "kind", COURT_KINDS),
-        (surface, "surface", SURFACES),
-    )
-    return window_common.list_filtered(
+    return _VENUE.list_venues(
         conn,
-        "SELECT * FROM courts",
-        [("status", status), ("kind", kind), ("surface", surface)],
-        "code",
-        limit,
+        status=status,
+        limit=limit,
+        filters=(("kind", kind, COURT_KINDS), ("surface", surface, SURFACES)),
     )
 
 
@@ -222,39 +190,22 @@ def book_court(
                 f"{rackets} rackets for {players} players",
             )
         _require_daylight(court, starts_at, ends_at)
-        booking_common.require_window_free(
+        return _VENUE.insert_booking(
             conn,
-            table=_SPEC.booking_table,
-            parent_key=_SPEC.parent_key,
-            parent_id=court_id,
+            actor,
+            court,
+            venue_id=court_id,
+            customer_id=customer_id,
             starts_at=starts_at,
             ends_at=ends_at,
-            code=_SPEC.occupied_code,
-            message=f"court {court['code']} already has booking {{clash}} in that window",
-        )
-        booking_id = store.insert_row(
-            conn,
-            "INSERT INTO court_bookings (court_id, customer_id, starts_at, ends_at, "
-            "guests, rackets, ball_tubes, racket_cents, ball_cents, hourly_cents, "
-            "deposit_cents, deposit_status, status, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'held', 'booked', ?)",
-            (
-                court_id,
-                customer_id,
-                starts_at,
-                ends_at,
-                players,
-                rackets,
-                ball_tubes,
-                store.as_int(court["racket_cents"]),
-                store.as_int(court["ball_cents"]),
-                store.as_int(court["hourly_cents"]),
-                store.as_int(court["deposit_cents"]),
-                store.utc_now(),
+            guests=players,
+            extra=(
+                ("rackets", rackets),
+                ("ball_tubes", ball_tubes),
+                ("racket_cents", store.as_int(court["racket_cents"])),
+                ("ball_cents", store.as_int(court["ball_cents"])),
             ),
         )
-        store.audit(conn, actor, "book", _SPEC.booking_entity, booking_id, str(court["code"]))
-    return get_booking(conn, booking_id)
 
 
 get_booking = _VENUE.get_booking

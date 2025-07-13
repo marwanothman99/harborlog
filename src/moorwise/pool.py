@@ -32,31 +32,7 @@ LENGTH_RANGE_M = (10, 100)
 DEPTH_RANGE_CM = (80, 500)
 TEMPERATURE_RANGE_C = (20, 34)
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="pool_lanes",
-    booking_table="pool_bookings",
-    parent_key="lane_id",
-    venue_entity="pool_lane",
-    booking_entity="pool_booking",
-    id_field="lane_id",
-    code_alias="lane_code",
-    label="pool lane",
-    booking_label="pool booking",
-    duplicate_code="duplicate_pool_code",
-    not_available_code="pool_lane_not_available",
-    occupied_code="pool_lane_occupied",
-    has_future_code="pool_lane_has_future_bookings",
-    invalid_transition_code="invalid_pool_transition",
-    interval_code="invalid_pool_interval",
-    too_long_code="pool_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Pool lane",
-    not_finished_code="pool_booking_not_finished",
-    deposit_settled_code="pool_deposit_already_settled",
-    forfeit_code="pool_deposit_forfeit_needs_completed",
-    not_completed_code="pool_booking_not_completed",
-    already_invoiced_code="pool_booking_already_invoiced",
-)
+_SPEC = venue_bookings.venue_spec("pool", "lane", MAX_BOOKING)
 
 _VENUE = venue_bookings.VenueBookings(_SPEC)
 

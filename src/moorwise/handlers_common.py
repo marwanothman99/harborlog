@@ -32,6 +32,8 @@ import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from types import ModuleType
+from typing import cast
 
 Handler = Callable[..., object]
 
@@ -75,3 +77,51 @@ def dispatch_route(
     positional = [_value(name, actor, args) for name in matched.positional]
     keywords = {key: _value(name, actor, args) for key, name in matched.keywords}
     return True, matched.handler(conn, *positional, **keywords)
+
+
+def venue_routes(
+    command: str,
+    module: ModuleType,
+    unit: str,
+    *,
+    create_same: str,
+    book_same: str,
+    list_same: str = "limit",
+) -> dict[tuple[str, str], Route]:
+    """The nine routes every venue family shares.
+
+    Venue modules name their operations after the unit they hire
+    (``create_room``, ``list_rooms``, ``book_room`` and so on) and
+    their report after the command, so the add/list/show/status/
+    book/list/show/invoice/report leaves are declared here once;
+    only the create and book argument lists differ per family.
+    Cancel/complete and deposit leaves stay with the dispatcher's
+    transition tables.
+    """
+
+    def handler(name: str) -> Handler:
+        return cast(Handler, getattr(module, name))
+
+    return {
+        (command, f"add-{unit}"): route(handler(f"create_{unit}"), "@actor", same=create_same),
+        (command, f"{unit}s"): route(handler(f"list_{unit}s"), same=list_same),
+        (command, f"show-{unit}"): route(handler(f"get_{unit}"), "id"),
+        (command, f"{unit}-status"): route(handler(f"set_{unit}_status"), "@actor", "id", "status"),
+        (command, "book"): route(
+            handler(f"book_{unit}"),
+            "@actor",
+            same=book_same,
+            **{
+                f"{unit}_id": unit,
+                "customer_id": "customer",
+                "starts_at": "starts",
+                "ends_at": "ends",
+            },
+        ),
+        (command, "list"): route(handler("list_bookings"), limit="limit"),
+        (command, "show"): route(handler("get_booking"), "id"),
+        (command, "invoice"): route(
+            handler("invoice_booking"), "@actor", booking_id="id", due_date="due"
+        ),
+        (command, "report"): route(handler(f"{command}_report")),
+    }

@@ -169,3 +169,65 @@ def test_bound_venue_refuses_unknown_table_and_shapes_report(
         "cancelled": 0,
         "revenue_by_month": [],
     }
+
+
+def test_venue_spec_derives_family_names_and_codes() -> None:
+    spec = venue_bookings.venue_spec("arcade", "room", timedelta(hours=4))
+    assert spec.venue_table == "arcade_rooms"
+    assert spec.booking_table == "arcade_bookings"
+    assert spec.venue_entity == "arcade_room"
+    assert spec.occupied_code == "arcade_room_occupied"
+    assert spec.invoice_label == "Arcade room"
+    court = venue_bookings.venue_spec(
+        "court",
+        "court",
+        timedelta(hours=4),
+        venue_table="courts",
+        booking_table="court_bookings",
+        label="court",
+    )
+    assert court.venue_entity == "court"
+    assert court.occupied_code == "court_occupied"
+    gym = venue_bookings.venue_spec(
+        "gym",
+        "room",
+        timedelta(hours=4),
+        duplicate_code="duplicate_gym_room_code",
+        occupied_code="gym_room_full",
+        deposits=False,
+    )
+    assert gym.not_finished_code == ""
+    assert gym.not_completed_code == "gym_booking_not_completed"
+
+
+def test_quantity_lines_skip_zero_quantities(seeded: sqlite3.Connection) -> None:
+    lines = venue_bookings.quantity_lines(
+        ("Racket hire", "rackets", "racket_cents"),
+        ("Balls (tube)", "ball_tubes", "ball_cents"),
+    )
+    booking = {"rackets": 2, "racket_cents": 500, "ball_tubes": 0, "ball_cents": 700}
+    assert lines(seeded, booking) == [("Racket hire", 2, 500)]
+
+
+def test_bound_venue_refuses_unknown_booking_column_and_filter(
+    seeded: sqlite3.Connection,
+) -> None:
+    venue = venue_bookings.VenueBookings(
+        venue_bookings.venue_spec("picnic", "area", timedelta(hours=8))
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        venue.list_venues(seeded, filters=(("bogus", "x", ("x",)),))
+    assert exc.value.code == "unknown_table"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.insert_booking(
+            seeded,
+            ACTOR,
+            {"code": "P1", "hourly_cents": 100, "deposit_cents": 0},
+            venue_id=1,
+            customer_id=1,
+            starts_at="2027-01-01T10:00",
+            ends_at="2027-01-01T11:00",
+            guests=2,
+            extra=(("bogus", 1),),
+        )
+    assert exc.value.code == "unknown_table"

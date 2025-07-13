@@ -28,31 +28,7 @@ DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
 PURPOSES = ("stargazing", "event", "photography", "private")
 MAX_BOOKING = timedelta(hours=6)
 
-_SPEC = venue_common.VenueSpec(
-    venue_table="observatory_decks",
-    booking_table="observatory_bookings",
-    parent_key="deck_id",
-    venue_entity="observatory_deck",
-    booking_entity="observatory_booking",
-    id_field="deck_id",
-    code_alias="deck_code",
-    label="observatory deck",
-    booking_label="observatory booking",
-    duplicate_code="duplicate_observatory_code",
-    not_available_code="observatory_deck_not_available",
-    occupied_code="observatory_deck_occupied",
-    has_future_code="observatory_deck_has_future_bookings",
-    invalid_transition_code="invalid_observatory_transition",
-    interval_code="invalid_observatory_interval",
-    too_long_code="observatory_booking_too_long",
-    max_booking=MAX_BOOKING,
-    invoice_label="Observatory deck",
-    not_finished_code="observatory_booking_not_finished",
-    deposit_settled_code="observatory_deposit_already_settled",
-    forfeit_code="observatory_deposit_forfeit_needs_completed",
-    not_completed_code="observatory_booking_not_completed",
-    already_invoiced_code="observatory_booking_already_invoiced",
-)
+_SPEC = venue_bookings.venue_spec("observatory", "deck", MAX_BOOKING)
 
 
 def _guide_lines(
@@ -147,40 +123,22 @@ def book_deck(
                 f"{telescopes} telescopes exceed deck {deck['code']} "
                 f"count {deck['telescopes']}",
             )
-        booking_common.require_window_free(
+        return _VENUE.insert_booking(
             conn,
-            table=_SPEC.booking_table,
-            parent_key=_SPEC.parent_key,
-            parent_id=deck_id,
+            actor,
+            deck,
+            venue_id=deck_id,
+            customer_id=customer_id,
             starts_at=starts_at,
             ends_at=ends_at,
-            code=_SPEC.occupied_code,
-            message=f"observatory deck {deck['code']} already has booking "
-            "{clash} in that window",
-        )
-        booking_id = store.insert_row(
-            conn,
-            "INSERT INTO observatory_bookings (deck_id, customer_id, starts_at, "
-            "ends_at, guests, purpose, telescopes, guide_requested, hourly_cents, "
-            "guide_hourly_cents, deposit_cents, deposit_status, status, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'held', 'booked', ?)",
-            (
-                deck_id,
-                customer_id,
-                starts_at,
-                ends_at,
-                guests,
-                purpose,
-                telescopes,
-                1 if guide else 0,
-                store.as_int(deck["hourly_cents"]),
-                store.as_int(deck["guide_hourly_cents"]) if guide else 0,
-                store.as_int(deck["deposit_cents"]),
-                store.utc_now(),
+            guests=guests,
+            extra=(
+                ("purpose", purpose),
+                ("telescopes", telescopes),
+                ("guide_requested", 1 if guide else 0),
+                ("guide_hourly_cents", store.as_int(deck["guide_hourly_cents"]) if guide else 0),
             ),
         )
-        store.audit(conn, actor, "book", _SPEC.booking_entity, booking_id, str(deck["code"]))
-    return get_booking(conn, booking_id)
 
 
 get_booking = _VENUE.get_booking
