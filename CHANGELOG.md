@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-23
+
+### Changed
+
+- Shared facades and splits; duplication 35.28%, ceiling 35.3.
+
 ## [0.44.0] - 2026-12-23
 
 ### Added
