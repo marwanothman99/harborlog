@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-23
+
+### Added
+
+- Karaoke, yoga, battery lockers and coworking.
+
 ## [0.45.0] - 2026-12-23
 
 ### Changed
