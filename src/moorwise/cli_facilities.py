@@ -457,3 +457,32 @@ def add_facilities_commands(
     optional_int(book_library, "--reserved-items", default=0)
     optional_int(book_library, "--printing-pages", default=0)
     booking_leaves(library, "library")
+
+    coworking = actions(subcommand(commands, "coworking", "coworking desk zones"))
+    add_zone = coworking.add_parser("add-zone", help="add a coworking desk zone")
+    required(add_zone, "--code", "--name")
+    choice(add_zone, "--kind", ["open", "focus", "team"], default="open")
+    required_int(
+        add_zone,
+        "--capacity",
+        "--desks",
+        "--monitors",
+        "--phone-booths",
+        "--lockers",
+        "--hourly-cents",
+        "--deposit-cents",
+    )
+    optional_int(add_zone, "--monitor-cents", default=0)
+    optional_int(add_zone, "--locker-cents", default=0)
+    zones = list_action(coworking, "zones", "list coworking desk zones")
+    optional(zones, "--status", "--kind")
+    id_leaf(coworking, "show-zone", "show one coworking desk zone")
+    status_leaf(coworking, "zone-status", "set coworking zone status")
+    book_zone = coworking.add_parser("book", help="book a coworking desk zone")
+    required_int(book_zone, "--zone", "--customer", "--workers", "--desks-used")
+    required(book_zone, "--starts", "--ends")
+    choice(book_zone, "--purpose", ["solo", "team", "calls"], default="solo")
+    optional_int(book_zone, "--monitors-used", default=0)
+    optional_int(book_zone, "--booths-used", default=0)
+    optional_int(book_zone, "--lockers-used", default=0)
+    booking_leaves(coworking, "coworking")

@@ -10,6 +10,9 @@ import sqlite3
 
 from moorwise import (
     baitfreezers,
+    battery_locker_reports,
+    battery_lockers,
+    battery_sessions,
     brokerage,
     credit_limits,
     credits,
@@ -28,7 +31,8 @@ from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route
 
 COMMANDS = frozenset(
-    "credit winter trailer bait-freezer kennel regatta deposit dunning stack document "
+    "credit winter trailer bait-freezer kennel battery-locker regatta deposit dunning "
+    "stack document "
     "credit-limit pedestal brokerage plan".split()
 )
 
@@ -157,6 +161,64 @@ _ROUTES = {
     ("kennel", "care-logs"): route(kennels.list_care_logs, same="booking_id kind limit"),
     ("kennel", "overdue"): route(kennels.overdue_bookings, "@today", limit="limit"),
     ("kennel", "report"): route(kennels.kennels_report, "@today"),
+    ("battery-locker", "add"): route(
+        battery_lockers.create_locker,
+        "@actor",
+        same=(
+            "code location connector max_watts max_battery_wh session_cents "
+            "energy_cents_per_kwh deposit_cents"
+        ),
+    ),
+    ("battery-locker", "list"): route(battery_lockers.list_lockers, same="status connector limit"),
+    ("battery-locker", "show"): route(battery_lockers.get_locker, "id"),
+    ("battery-locker", "status"): route(
+        battery_lockers.set_locker_status, "@actor", "id", "status"
+    ),
+    ("battery-locker", "reprice"): route(
+        battery_lockers.reprice_locker,
+        "@actor",
+        "id",
+        same="session_cents energy_cents_per_kwh deposit_cents",
+    ),
+    ("battery-locker", "quote"): route(
+        battery_lockers.quote_session,
+        same="locker_id connector battery_wh start_percent target_percent",
+    ),
+    ("battery-locker", "book"): route(
+        battery_sessions.book_session,
+        "@actor",
+        same=(
+            "locker_id customer_id battery_serial connector battery_wh "
+            "start_percent target_percent"
+        ),
+        starts_at="starts",
+        ends_at="ends",
+    ),
+    ("battery-locker", "sessions"): route(
+        battery_sessions.list_sessions, same="locker_id customer_id status limit"
+    ),
+    ("battery-locker", "show-session"): route(battery_sessions.get_session, "id"),
+    ("battery-locker", "start"): route(battery_sessions.start_session, "@actor", "id"),
+    ("battery-locker", "complete"): route(
+        battery_sessions.complete_session, "@actor", "id", same="actual_wh final_percent"
+    ),
+    ("battery-locker", "cancel"): route(battery_sessions.cancel_session, "@actor", "id"),
+    ("battery-locker", "return-deposit"): route(battery_sessions.return_deposit, "@actor", "id"),
+    ("battery-locker", "forfeit-deposit"): route(battery_sessions.forfeit_deposit, "@actor", "id"),
+    ("battery-locker", "invoice"): route(
+        battery_sessions.invoice_session, "@actor", session_id="id", due_date="due"
+    ),
+    ("battery-locker", "record-reading"): route(
+        battery_locker_reports.record_reading,
+        "@actor",
+        same="session_id percent temperature_c_x10 voltage_mv",
+        recorded_at="at",
+    ),
+    ("battery-locker", "readings"): route(
+        battery_locker_reports.list_readings, same="session_id alerts_only limit"
+    ),
+    ("battery-locker", "overdue"): route(battery_locker_reports.overdue_sessions, limit="limit"),
+    ("battery-locker", "report"): route(battery_locker_reports.battery_lockers_report),
     ("regatta", "create"): route(
         regattas.create_regatta, "@actor", same="name entry_fee_cents max_entries", race_date="date"
     ),

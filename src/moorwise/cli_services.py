@@ -6,6 +6,7 @@ import argparse
 
 from moorwise.cli_common import (
     actions,
+    booking_leaves,
     choice,
     flag,
     id_argument,
@@ -341,6 +342,96 @@ def add_services_commands(
     list_action(loyalty, "accounts", "list accounts")
     list_action(loyalty, "events", "list events")
     loyalty.add_parser("report", help="loyalty report")
+
+    yoga = actions(subcommand(commands, "yoga", "yoga studios"))
+    add_yoga_studio = yoga.add_parser("add-studio", help="add a yoga studio")
+    required(add_yoga_studio, "--code", "--name")
+    choice(add_yoga_studio, "--kind", ["indoor", "outdoor", "rooftop"], default="indoor")
+    required_int(add_yoga_studio, "--capacity", "--mats", "--hourly-cents", "--deposit-cents")
+    optional_int(add_yoga_studio, "--props", default=0)
+    flag(add_yoga_studio, "--heated")
+    optional_int(add_yoga_studio, "--temperature-c", default=21)
+    optional_int(add_yoga_studio, "--mat-cents", default=0)
+    yoga_studios = list_action(yoga, "studios", "list yoga studios")
+    optional(yoga_studios, "--status", "--kind")
+    id_leaf(yoga, "show-studio", "show one yoga studio")
+    status_leaf(yoga, "studio-status", "set yoga studio status")
+    book_yoga = yoga.add_parser("book", help="book a yoga studio")
+    required_int(book_yoga, "--studio", "--customer", "--participants")
+    required(book_yoga, "--starts", "--ends")
+    choice(
+        book_yoga,
+        "--style",
+        ["hatha", "vinyasa", "yin", "restorative", "hot", "prenatal"],
+        default="hatha",
+    )
+    choice(
+        book_yoga,
+        "--level",
+        ["beginner", "intermediate", "advanced", "all-levels"],
+        default="all-levels",
+    )
+    optional(book_yoga, "--instructor")
+    optional_int(book_yoga, "--mats-used", default=0)
+    optional_int(book_yoga, "--props-used", default=0)
+    booking_leaves(yoga, "yoga")
+
+    battery = actions(subcommand(commands, "battery-locker", "battery charging lockers"))
+    add_battery = battery.add_parser("add", help="add a battery charging locker")
+    required(add_battery, "--code", "--location")
+    required_choice(add_battery, "--connector", ["usb_c", "barrel", "xt60", "anderson", "mains"])
+    required_int(
+        add_battery,
+        "--max-watts",
+        "--max-battery-wh",
+        "--session-cents",
+        "--energy-cents-per-kwh",
+        "--deposit-cents",
+    )
+    battery_list = list_action(battery, "list", "list battery charging lockers")
+    optional(battery_list, "--status", "--connector")
+    id_leaf(battery, "show", "show one battery charging locker")
+    status_leaf(battery, "status", "set battery charging locker status")
+    reprice_battery = id_leaf(battery, "reprice", "reprice a battery charging locker")
+    required_int(reprice_battery, "--session-cents", "--energy-cents-per-kwh", "--deposit-cents")
+    quote_battery = battery.add_parser("quote", help="quote a charging session")
+    required_int(
+        quote_battery, "--locker-id", "--battery-wh", "--start-percent", "--target-percent"
+    )
+    required_choice(quote_battery, "--connector", ["usb_c", "barrel", "xt60", "anderson", "mains"])
+    book_battery = battery.add_parser("book", help="book a charging session")
+    required_int(
+        book_battery,
+        "--locker-id",
+        "--customer-id",
+        "--battery-wh",
+        "--start-percent",
+        "--target-percent",
+    )
+    required(book_battery, "--battery-serial")
+    required_choice(book_battery, "--connector", ["usb_c", "barrel", "xt60", "anderson", "mains"])
+    book_battery.add_argument("--starts", required=True, help="YYYY-MM-DDTHH:MM")
+    book_battery.add_argument("--ends", required=True, help="YYYY-MM-DDTHH:MM")
+    battery_sessions = list_action(battery, "sessions", "list charging sessions")
+    optional_int(battery_sessions, "--locker-id", "--customer-id", default=0)
+    optional(battery_sessions, "--status")
+    id_leaf(battery, "show-session", "show one charging session")
+    for name in ("start", "cancel", "return-deposit", "forfeit-deposit"):
+        item = battery.add_parser(name, help=f"{name} a charging session")
+        id_argument(item)
+    complete_battery = id_leaf(battery, "complete", "complete a charging session")
+    required_int(complete_battery, "--actual-wh", "--final-percent")
+    bill_battery = id_leaf(battery, "invoice", "invoice a completed charging session")
+    required(bill_battery, "--due")
+    reading_battery = battery.add_parser("record-reading", help="record a charge reading")
+    required_int(reading_battery, "--session-id", "--percent", "--temperature-c-x10")
+    optional_int(reading_battery, "--voltage-mv", default=0)
+    reading_battery.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
+    battery_readings = list_action(battery, "readings", "list charge readings")
+    optional_int(battery_readings, "--session-id", default=0)
+    flag(battery_readings, "--alerts-only")
+    list_action(battery, "overdue", "list overdue charging sessions")
+    battery.add_parser("report", help="battery locker counts, energy and alerts")
 
     weather = actions(subcommand(commands, "weather", "harbour weather"))
     record = weather.add_parser("record", help="record a reading")

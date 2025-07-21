@@ -4470,6 +4470,455 @@ maximum rows to return (default 500)
 \fBmoorwise loyalty report\fR
 loyalty report.
 .TP
+\fBmoorwise yoga add-studio\fR
+add a yoga studio.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor, rooftop.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--mats\fR \fIMATS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--props\fR \fIPROPS\fR
+.RE
+.RS
+.TP
+\fB--heated\fR
+.RE
+.RS
+.TP
+\fB--temperature-c\fR \fITEMPERATURE_C\fR
+.RE
+.RS
+.TP
+\fB--mat-cents\fR \fIMAT_CENTS\fR
+.RE
+.TP
+\fBmoorwise yoga studios\fR
+list yoga studios.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise yoga show-studio\fR
+show one yoga studio.
+Argument \fIid\fR.
+.TP
+\fBmoorwise yoga studio-status\fR
+set yoga studio status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise yoga book\fR
+book a yoga studio.
+.RS
+.TP
+\fB--studio\fR \fISTUDIO\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--participants\fR \fIPARTICIPANTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--style\fR \fISTYLE\fR
+One of: hatha, vinyasa, yin, restorative, hot, prenatal.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--instructor\fR \fIINSTRUCTOR\fR
+.RE
+.RS
+.TP
+\fB--mats-used\fR \fIMATS_USED\fR
+.RE
+.RS
+.TP
+\fB--props-used\fR \fIPROPS_USED\fR
+.RE
+.TP
+\fBmoorwise yoga list\fR
+list yoga bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise yoga show\fR
+show one yoga booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise yoga cancel\fR
+cancel a yoga booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise yoga complete\fR
+complete a yoga booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise yoga return-deposit\fR
+return a yoga deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise yoga forfeit-deposit\fR
+forfeit a yoga deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise yoga invoice\fR
+invoice a yoga booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise yoga report\fR
+yoga report.
+.TP
+\fBmoorwise battery-locker add\fR
+add a battery charging locker.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--location\fR \fILOCATION\fR
+Required.
+.RE
+.RS
+.TP
+\fB--connector\fR \fICONNECTOR\fR
+One of: usb_c, barrel, xt60, anderson, mains. Required.
+.RE
+.RS
+.TP
+\fB--max-watts\fR \fIMAX_WATTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-battery-wh\fR \fIMAX_BATTERY_WH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--session-cents\fR \fISESSION_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--energy-cents-per-kwh\fR \fIENERGY_CENTS_PER_KWH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise battery-locker list\fR
+list battery charging lockers.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--connector\fR \fICONNECTOR\fR
+.RE
+.TP
+\fBmoorwise battery-locker show\fR
+show one battery charging locker.
+Argument \fIid\fR.
+.TP
+\fBmoorwise battery-locker status\fR
+set battery charging locker status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise battery-locker reprice\fR
+reprice a battery charging locker.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--session-cents\fR \fISESSION_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--energy-cents-per-kwh\fR \fIENERGY_CENTS_PER_KWH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.TP
+\fBmoorwise battery-locker quote\fR
+quote a charging session.
+.RS
+.TP
+\fB--locker-id\fR \fILOCKER_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--battery-wh\fR \fIBATTERY_WH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--start-percent\fR \fISTART_PERCENT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--target-percent\fR \fITARGET_PERCENT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--connector\fR \fICONNECTOR\fR
+One of: usb_c, barrel, xt60, anderson, mains. Required.
+.RE
+.TP
+\fBmoorwise battery-locker book\fR
+book a charging session.
+.RS
+.TP
+\fB--locker-id\fR \fILOCKER_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer-id\fR \fICUSTOMER_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--battery-wh\fR \fIBATTERY_WH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--start-percent\fR \fISTART_PERCENT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--target-percent\fR \fITARGET_PERCENT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--battery-serial\fR \fIBATTERY_SERIAL\fR
+Required.
+.RE
+.RS
+.TP
+\fB--connector\fR \fICONNECTOR\fR
+One of: usb_c, barrel, xt60, anderson, mains. Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+YYYY-MM-DDTHH:MM Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+YYYY-MM-DDTHH:MM Required.
+.RE
+.TP
+\fBmoorwise battery-locker sessions\fR
+list charging sessions.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--locker-id\fR \fILOCKER_ID\fR
+.RE
+.RS
+.TP
+\fB--customer-id\fR \fICUSTOMER_ID\fR
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.TP
+\fBmoorwise battery-locker show-session\fR
+show one charging session.
+Argument \fIid\fR.
+.TP
+\fBmoorwise battery-locker start\fR
+start a charging session.
+Argument \fIid\fR.
+.TP
+\fBmoorwise battery-locker cancel\fR
+cancel a charging session.
+Argument \fIid\fR.
+.TP
+\fBmoorwise battery-locker return-deposit\fR
+return-deposit a charging session.
+Argument \fIid\fR.
+.TP
+\fBmoorwise battery-locker forfeit-deposit\fR
+forfeit-deposit a charging session.
+Argument \fIid\fR.
+.TP
+\fBmoorwise battery-locker complete\fR
+complete a charging session.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--actual-wh\fR \fIACTUAL_WH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--final-percent\fR \fIFINAL_PERCENT\fR
+Required.
+.RE
+.TP
+\fBmoorwise battery-locker invoice\fR
+invoice a completed charging session.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise battery-locker record-reading\fR
+record a charge reading.
+.RS
+.TP
+\fB--session-id\fR \fISESSION_ID\fR
+Required.
+.RE
+.RS
+.TP
+\fB--percent\fR \fIPERCENT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--temperature-c-x10\fR \fITEMPERATURE_C_X10\fR
+Required.
+.RE
+.RS
+.TP
+\fB--voltage-mv\fR \fIVOLTAGE_MV\fR
+.RE
+.RS
+.TP
+\fB--at\fR \fIAT\fR
+YYYY-MM-DDTHH:MM Required.
+.RE
+.TP
+\fBmoorwise battery-locker readings\fR
+list charge readings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--session-id\fR \fISESSION_ID\fR
+.RE
+.RS
+.TP
+\fB--alerts-only\fR
+.RE
+.TP
+\fBmoorwise battery-locker overdue\fR
+list overdue charging sessions.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise battery-locker report\fR
+battery locker counts, energy and alerts.
+.TP
 \fBmoorwise weather record\fR
 record a reading.
 .RS
@@ -6563,6 +7012,182 @@ Required.
 .TP
 \fBmoorwise library report\fR
 library report.
+.TP
+\fBmoorwise coworking add-zone\fR
+add a coworking desk zone.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: open, focus, team.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--desks\fR \fIDESKS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--monitors\fR \fIMONITORS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--phone-booths\fR \fIPHONE_BOOTHS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--lockers\fR \fILOCKERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--monitor-cents\fR \fIMONITOR_CENTS\fR
+.RE
+.RS
+.TP
+\fB--locker-cents\fR \fILOCKER_CENTS\fR
+.RE
+.TP
+\fBmoorwise coworking zones\fR
+list coworking desk zones.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise coworking show-zone\fR
+show one coworking desk zone.
+Argument \fIid\fR.
+.TP
+\fBmoorwise coworking zone-status\fR
+set coworking zone status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise coworking book\fR
+book a coworking desk zone.
+.RS
+.TP
+\fB--zone\fR \fIZONE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--workers\fR \fIWORKERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--desks-used\fR \fIDESKS_USED\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: solo, team, calls.
+.RE
+.RS
+.TP
+\fB--monitors-used\fR \fIMONITORS_USED\fR
+.RE
+.RS
+.TP
+\fB--booths-used\fR \fIBOOTHS_USED\fR
+.RE
+.RS
+.TP
+\fB--lockers-used\fR \fILOCKERS_USED\fR
+.RE
+.TP
+\fBmoorwise coworking list\fR
+list coworking bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise coworking show\fR
+show one coworking booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise coworking cancel\fR
+cancel a coworking booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise coworking complete\fR
+complete a coworking booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise coworking return-deposit\fR
+return a coworking deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise coworking forfeit-deposit\fR
+forfeit a coworking deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise coworking invoice\fR
+invoice a coworking booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise coworking report\fR
+coworking report.
 .TP
 \fBmoorwise engine schedule-job\fR
 schedule.
@@ -10881,6 +11506,165 @@ Required.
 .TP
 \fBmoorwise arcade report\fR
 arcade report.
+.TP
+\fBmoorwise karaoke add-room\fR
+add a karaoke room.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: standard, party, vip.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--microphones\fR \fIMICROPHONES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--screens\fR \fISCREENS\fR
+.RE
+.RS
+.TP
+\fB--songs\fR \fISONGS\fR
+.RE
+.RS
+.TP
+\fB--refreshment-cents\fR \fIREFRESHMENT_CENTS\fR
+.RE
+.RS
+.TP
+\fB--soundproof\fR
+.RE
+.TP
+\fBmoorwise karaoke rooms\fR
+list karaoke rooms.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise karaoke show-room\fR
+show one karaoke room.
+Argument \fIid\fR.
+.TP
+\fBmoorwise karaoke room-status\fR
+set karaoke room status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise karaoke book\fR
+book a karaoke room.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--singers\fR \fISINGERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--microphones-used\fR \fIMICROPHONES_USED\fR
+.RE
+.RS
+.TP
+\fB--song-requests\fR \fISONG_REQUESTS\fR
+.RE
+.RS
+.TP
+\fB--refreshment-packs\fR \fIREFRESHMENT_PACKS\fR
+.RE
+.TP
+\fBmoorwise karaoke list\fR
+list karaoke bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise karaoke show\fR
+show one karaoke booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise karaoke cancel\fR
+cancel a karaoke booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise karaoke complete\fR
+complete a karaoke booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise karaoke return-deposit\fR
+return a karaoke deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise karaoke forfeit-deposit\fR
+forfeit a karaoke deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise karaoke invoice\fR
+invoice a karaoke booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise karaoke report\fR
+karaoke report.
 .TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.
