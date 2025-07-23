@@ -221,4 +221,248 @@ CREATE INDEX kennel_care_logs_booking
 CREATE INDEX kennel_care_logs_kind ON kennel_care_logs (kind, recorded_at);
         """,
     ),
+    (
+        114,
+        """
+CREATE TABLE coworking_zones (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('open', 'focus', 'team')),
+    desks INTEGER NOT NULL CHECK (desks >= 1 AND desks <= capacity),
+    monitors INTEGER NOT NULL DEFAULT 0 CHECK (monitors >= 0 AND monitors <= desks),
+    phone_booths INTEGER NOT NULL DEFAULT 0
+        CHECK (phone_booths >= 0 AND phone_booths <= capacity),
+    lockers INTEGER NOT NULL DEFAULT 0 CHECK (lockers >= 0 AND lockers <= capacity),
+    monitor_cents INTEGER NOT NULL DEFAULT 0 CHECK (monitor_cents >= 0),
+    locker_cents INTEGER NOT NULL DEFAULT 0 CHECK (locker_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX coworking_zones_kind_status ON coworking_zones (kind, status, code);
+CREATE TABLE coworking_bookings (
+    id INTEGER PRIMARY KEY,
+    zone_id INTEGER NOT NULL REFERENCES coworking_zones(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    purpose TEXT NOT NULL DEFAULT 'solo'
+        CHECK (purpose IN ('solo', 'team', 'calls')),
+    desks_used INTEGER NOT NULL CHECK (desks_used >= 1 AND desks_used <= guests),
+    monitors_used INTEGER NOT NULL DEFAULT 0
+        CHECK (monitors_used >= 0 AND monitors_used <= desks_used),
+    booths_used INTEGER NOT NULL DEFAULT 0
+        CHECK (booths_used >= 0 AND booths_used <= guests),
+    lockers_used INTEGER NOT NULL DEFAULT 0
+        CHECK (lockers_used >= 0 AND lockers_used <= guests),
+    monitor_cents INTEGER NOT NULL DEFAULT 0 CHECK (monitor_cents >= 0),
+    locker_cents INTEGER NOT NULL DEFAULT 0 CHECK (locker_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (purpose <> 'team' OR guests >= 2),
+    CHECK (purpose <> 'calls' OR booths_used >= 1)
+);
+CREATE INDEX coworking_bookings_zone_window
+    ON coworking_bookings (zone_id, status, starts_at, ends_at);
+CREATE INDEX coworking_bookings_customer
+    ON coworking_bookings (customer_id, status);
+        """,
+    ),
+    (
+        115,
+        """
+CREATE TABLE karaoke_rooms (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('standard', 'party', 'vip')),
+    microphones INTEGER NOT NULL CHECK (microphones BETWEEN 1 AND 12),
+    screens INTEGER NOT NULL DEFAULT 1 CHECK (screens BETWEEN 1 AND 4),
+    songs INTEGER NOT NULL DEFAULT 0 CHECK (songs BETWEEN 0 AND 100000),
+    soundproof INTEGER NOT NULL DEFAULT 0 CHECK (soundproof IN (0, 1)),
+    refreshment_cents INTEGER NOT NULL DEFAULT 0 CHECK (refreshment_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL,
+    CHECK (microphones <= capacity)
+);
+CREATE INDEX karaoke_rooms_kind_status ON karaoke_rooms (kind, status, code);
+CREATE TABLE karaoke_bookings (
+    id INTEGER PRIMARY KEY,
+    room_id INTEGER NOT NULL REFERENCES karaoke_rooms(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    microphones_used INTEGER NOT NULL DEFAULT 1
+        CHECK (microphones_used BETWEEN 1 AND 12),
+    song_requests INTEGER NOT NULL DEFAULT 0
+        CHECK (song_requests BETWEEN 0 AND 100),
+    refreshment_packs INTEGER NOT NULL DEFAULT 0 CHECK (refreshment_packs >= 0),
+    refreshment_cents INTEGER NOT NULL DEFAULT 0 CHECK (refreshment_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (microphones_used <= guests),
+    CHECK (refreshment_packs <= guests)
+);
+CREATE INDEX karaoke_bookings_room_window
+    ON karaoke_bookings (room_id, status, starts_at, ends_at);
+CREATE INDEX karaoke_bookings_customer
+    ON karaoke_bookings (customer_id, status);
+        """,
+    ),
+    (
+        116,
+        """
+CREATE TABLE yoga_studios (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('indoor', 'outdoor', 'rooftop')),
+    mats INTEGER NOT NULL DEFAULT 0 CHECK (mats BETWEEN 0 AND 200),
+    props INTEGER NOT NULL DEFAULT 0 CHECK (props >= 0 AND props <= capacity),
+    heated INTEGER NOT NULL DEFAULT 0 CHECK (heated IN (0, 1)),
+    temperature_c INTEGER NOT NULL DEFAULT 21
+        CHECK ((heated = 1 AND temperature_c BETWEEN 30 AND 42)
+            OR (heated = 0 AND temperature_c BETWEEN 10 AND 29)),
+    mat_cents INTEGER NOT NULL DEFAULT 0 CHECK (mat_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX yoga_studios_kind_status ON yoga_studios (kind, status, code);
+CREATE TABLE yoga_bookings (
+    id INTEGER PRIMARY KEY,
+    studio_id INTEGER NOT NULL REFERENCES yoga_studios(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    style TEXT NOT NULL DEFAULT 'hatha'
+        CHECK (style IN ('hatha', 'vinyasa', 'yin', 'restorative', 'hot', 'prenatal')),
+    level TEXT NOT NULL DEFAULT 'all-levels'
+        CHECK (level IN ('beginner', 'intermediate', 'advanced', 'all-levels')),
+    instructor TEXT NOT NULL DEFAULT '',
+    mats_used INTEGER NOT NULL DEFAULT 0
+        CHECK (mats_used >= 0 AND mats_used <= guests),
+    props_used INTEGER NOT NULL DEFAULT 0
+        CHECK (props_used >= 0 AND props_used <= guests),
+    mat_cents INTEGER NOT NULL DEFAULT 0 CHECK (mat_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX yoga_bookings_studio_window
+    ON yoga_bookings (studio_id, status, starts_at, ends_at);
+CREATE INDEX yoga_bookings_customer
+    ON yoga_bookings (customer_id, status);
+        """,
+    ),
+    (
+        117,
+        """
+CREATE TABLE battery_lockers (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    location TEXT NOT NULL,
+    connector TEXT NOT NULL
+        CHECK (connector IN ('usb_c', 'barrel', 'xt60', 'anderson', 'mains')),
+    max_watts INTEGER NOT NULL CHECK (max_watts BETWEEN 1 AND 10000),
+    max_battery_wh INTEGER NOT NULL
+        CHECK (max_battery_wh BETWEEN 1 AND 100000),
+    session_cents INTEGER NOT NULL CHECK (session_cents >= 0),
+    energy_cents_per_kwh INTEGER NOT NULL CHECK (energy_cents_per_kwh >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL
+);
+CREATE INDEX battery_lockers_connector_status
+    ON battery_lockers (connector, status, code);
+CREATE TABLE battery_sessions (
+    id INTEGER PRIMARY KEY,
+    locker_id INTEGER NOT NULL REFERENCES battery_lockers(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    battery_serial TEXT NOT NULL,
+    connector TEXT NOT NULL
+        CHECK (connector IN ('usb_c', 'barrel', 'xt60', 'anderson', 'mains')),
+    battery_wh INTEGER NOT NULL CHECK (battery_wh BETWEEN 1 AND 100000),
+    start_percent INTEGER NOT NULL CHECK (start_percent BETWEEN 0 AND 100),
+    target_percent INTEGER NOT NULL
+        CHECK (target_percent BETWEEN 0 AND 100 AND target_percent > start_percent),
+    estimated_wh INTEGER NOT NULL CHECK (estimated_wh > 0),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'charging', 'completed', 'cancelled')),
+    session_cents INTEGER NOT NULL CHECK (session_cents >= 0),
+    energy_cents_per_kwh INTEGER NOT NULL CHECK (energy_cents_per_kwh >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    actual_wh INTEGER CHECK (actual_wh >= 0 AND actual_wh <= battery_wh),
+    final_percent INTEGER
+        CHECK (final_percent BETWEEN 0 AND 100 AND final_percent >= start_percent),
+    energy_cents INTEGER CHECK (energy_cents >= 0),
+    total_cents INTEGER CHECK (total_cents >= 0),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK ((status = 'completed') = (actual_wh IS NOT NULL)),
+    CHECK ((status = 'completed') = (final_percent IS NOT NULL)),
+    CHECK ((status = 'completed') = (energy_cents IS NOT NULL)),
+    CHECK ((status = 'completed') = (total_cents IS NOT NULL)),
+    CHECK (total_cents IS NULL OR total_cents = session_cents + energy_cents)
+);
+CREATE INDEX battery_sessions_locker_window
+    ON battery_sessions (locker_id, status, starts_at, ends_at);
+CREATE INDEX battery_sessions_serial_window
+    ON battery_sessions (battery_serial, status, starts_at, ends_at);
+CREATE INDEX battery_sessions_customer
+    ON battery_sessions (customer_id, status);
+CREATE TABLE battery_readings (
+    id INTEGER PRIMARY KEY,
+    session_id INTEGER NOT NULL REFERENCES battery_sessions(id),
+    recorded_at TEXT NOT NULL,
+    percent INTEGER NOT NULL CHECK (percent BETWEEN 0 AND 100),
+    temperature_c_x10 INTEGER NOT NULL
+        CHECK (temperature_c_x10 BETWEEN -200 AND 800),
+    voltage_mv INTEGER NOT NULL DEFAULT 0
+        CHECK (voltage_mv BETWEEN 0 AND 100000),
+    alert INTEGER NOT NULL DEFAULT 0 CHECK (alert IN (0, 1)),
+    created_at TEXT NOT NULL,
+    UNIQUE (session_id, recorded_at)
+);
+CREATE INDEX battery_readings_session
+    ON battery_readings (session_id, recorded_at);
+CREATE INDEX battery_readings_alert ON battery_readings (alert, recorded_at);
+        """,
+    ),
 )

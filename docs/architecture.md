@@ -168,6 +168,9 @@ docstring stating its invariants; that docstring is the contract.
 - `baitfreezers.py` — Bait freezer lockers: monthly rentals, deposits, temperature excursions.
 - `kennels.py` — Pet boarding kennels: species/weight-rated runs, nightly stays, care logs.
 - `kennel_reports.py` — Kennel overdue stays and occupancy/revenue report.
+- `battery_lockers.py` — Battery charging lockers: connector/power-rated compartments, pricing, quotes.
+- `battery_sessions.py` — Charging sessions: booking gates, lifecycle, deposits, metered invoicing.
+- `battery_locker_reports.py` — Charge readings with safety alerts, overdue sessions, report.
 - `drystack.py` — Dry-stack storage: racked slots by level, billed by the month.
 - `pedestals.py` — Shore-power pedestals: rated supply points assigned to vessels by the day.
 - `tenders.py` — Tender dock spots rented by the month to a customer's small boats.
@@ -256,7 +259,10 @@ docstring stating its invariants; that docstring is the contract.
 - `courts.py` — Tennis and padel courts: kind-checked surfaces, player-count and floodlight gates, equipment hire, exclusive bookings with held deposits.
 - `bowling.py` — Bowling lanes: tenpin/duckpin lanes, player/game/shoe/bumper gates, exclusive bookings with held deposits.
 - `arcade.py` — Arcade and game rooms: kind/machine/minimum-age gates, token packs, exclusive bookings with held deposits.
+- `karaoke.py` — Karaoke rooms: kind/microphone/screen gates, soundproof curfew, refreshment packs, exclusive bookings with held deposits.
 - `library.py` — Library reading rooms: kind/desk/outlet/collection gates, purpose and printing lines, exclusive bookings with held deposits.
+- `yoga.py` — Yoga studios: kind/heated-temperature/mat/prop gates, style and level, mat hire lines, exclusive bookings with held deposits.
+- `coworking.py` — Coworking desk zones: kind/desk/monitor/booth/locker gates, purpose rules and hire lines, exclusive bookings with held deposits.
 - `cinema.py` — Marina cinema: screening rooms, film screenings and seat bookings with an accessible-seat subset.
 - `cinema_reports.py` — Cinema invoicing and occupancy/revenue reporting.
 - `observatory.py` — Observatory deck hire: exclusive bookings, telescope reservations, optional guide, held deposits.
@@ -274,7 +280,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
 - `seat_bookings.py` — Seat-departure transitions bound to one crossing family.
 - `window_common.py` — Shared mechanics for timed window bookings and coded fleets.

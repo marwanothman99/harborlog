@@ -34,6 +34,9 @@ _VENUE_TABLES = {
     "bowling_lanes",
     "arcade_rooms",
     "library_rooms",
+    "yoga_studios",
+    "coworking_zones",
+    "karaoke_rooms",
 }
 
 # Venue columns a filtered list may match on.
@@ -62,6 +65,21 @@ _BOOKING_COLUMNS = {
     "telescopes",
     "guide_requested",
     "guide_hourly_cents",
+    "style",
+    "level",
+    "instructor",
+    "mats_used",
+    "props_used",
+    "mat_cents",
+    "monitors_used",
+    "booths_used",
+    "lockers_used",
+    "monitor_cents",
+    "locker_cents",
+    "microphones_used",
+    "song_requests",
+    "refreshment_packs",
+    "refreshment_cents",
 }
 
 Decorator = Callable[[sqlite3.Connection, dict[str, object]], dict[str, object]]

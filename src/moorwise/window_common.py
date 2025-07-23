@@ -32,6 +32,7 @@ _LIST_TABLES = {
     "courtesy_cars",
     "catering_items",
     "helipads",
+    "battery_lockers",
 }
 # (table, parent key) pairs whose live rows occupy a time window.
 _WINDOW_TABLES = {
@@ -40,9 +41,10 @@ _WINDOW_TABLES = {
     ("crane_lifts", "crane_id"),
     ("crane_lifts", "vessel_id"),
     ("helipad_bookings", "pad_id"),
+    ("battery_sessions", "locker_id"),
 }
 # Statuses a window row may hold while still occupying its window.
-_LIVE_STATUSES = {"scheduled", "in_progress", "booked", "out", "landed"}
+_LIVE_STATUSES = {"scheduled", "in_progress", "booked", "out", "landed", "charging"}
 # (table, column) pairs checked for a duplicate code or plate.
 _UNIQUE_COLUMNS = {
     ("ramp_lanes", "code"),
@@ -50,6 +52,7 @@ _UNIQUE_COLUMNS = {
     ("courtesy_cars", "code"),
     ("courtesy_cars", "plate"),
     ("helipads", "code"),
+    ("battery_lockers", "code"),
 }
 # Tables whose status column the generic writer may move, with the
 # audit entity each table's rows are recorded under.
@@ -62,6 +65,8 @@ _STATUS_ENTITIES = {
     "courtesy_bookings": "courtesy_booking",
     "helipads": "helipad",
     "helipad_bookings": "helipad_booking",
+    "battery_lockers": "battery_locker",
+    "battery_sessions": "battery_session",
 }
 # (table, invoice column) pairs the fixed-fee invoicer may link.
 _INVOICE_COLUMNS = {

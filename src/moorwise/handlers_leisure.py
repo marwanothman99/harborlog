@@ -14,8 +14,10 @@ from moorwise import (
     courtesy,
     courtesy_reports,
     courts,
+    coworking,
     gym,
     jetski,
+    karaoke,
     library,
     observatory,
     parasailing,
@@ -24,13 +26,14 @@ from moorwise import (
     ramp,
     sauna,
     tours,
+    yoga,
 )
 from moorwise.errors import ValidationError
 from moorwise.handlers_common import dispatch_route, route, venue_routes
 
 COMMANDS = frozenset(
     "courtesy tour boat-show jetski parasail picnic ramp gym clubhouse observatory "
-    "sauna pool court bowling arcade library".split()
+    "sauna pool court bowling arcade library coworking karaoke yoga".split()
 )
 
 
@@ -180,6 +183,33 @@ _ROUTES = {
         book_same="readers desks_used purpose outlets_used reserved_items printing_pages",
         list_same="status kind limit",
     ),
+    **venue_routes(
+        "yoga",
+        yoga,
+        "studio",
+        create_same="code name kind capacity mats props heated temperature_c hourly_cents "
+        "deposit_cents mat_cents",
+        book_same="participants style level instructor mats_used props_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "coworking",
+        coworking,
+        "zone",
+        create_same="code name kind capacity desks monitors phone_booths lockers hourly_cents "
+        "deposit_cents monitor_cents locker_cents",
+        book_same="workers desks_used purpose monitors_used booths_used lockers_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "karaoke",
+        karaoke,
+        "room",
+        create_same="code name kind capacity microphones screens songs soundproof "
+        "hourly_cents deposit_cents refreshment_cents",
+        book_same="singers microphones_used song_requests refreshment_packs",
+        list_same="status kind limit",
+    ),
     ("ramp", "add"): route(ramp.create_lane, "@actor", same="code name max_length_cm fee_cents"),
     ("ramp", "list"): route(ramp.list_lanes, limit="limit"),
     ("ramp", "show"): route(ramp.get_lane, "id"),
@@ -280,6 +310,9 @@ _TRANSITIONS = {
     "bowling": bowling,
     "arcade": arcade,
     "library": library,
+    "yoga": yoga,
+    "coworking": coworking,
+    "karaoke": karaoke,
 }
 _DEPOSITS = {
     "picnic": picnic,
@@ -291,6 +324,9 @@ _DEPOSITS = {
     "bowling": bowling,
     "arcade": arcade,
     "library": library,
+    "yoga": yoga,
+    "coworking": coworking,
+    "karaoke": karaoke,
 }
 
 
