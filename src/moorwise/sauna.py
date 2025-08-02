@@ -33,7 +33,10 @@ TEMPERATURE_RANGES = {"sauna": (60, 110), "steam": (35, 55)}
 
 _SPEC = venue_bookings.venue_spec("sauna", "room", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(_SPEC)
+_VENUE = venue_bookings.VenueBookings(
+    _SPEC,
+    venue_filters=(("kind", ROOM_KINDS),),
+)
 
 
 def _require_temperature(kind: str, temperature_c: int) -> None:
@@ -80,12 +83,7 @@ def create_room(
 get_room = _VENUE.get_venue
 
 
-def list_rooms(
-    conn: sqlite3.Connection, *, status: str = "", kind: str = "", limit: int = 500
-) -> list[dict[str, object]]:
-    return _VENUE.list_venues(
-        conn, status=status, limit=limit, filters=(("kind", kind, ROOM_KINDS),)
-    )
+list_rooms = _VENUE.list_venues
 
 
 set_room_status = _VENUE.set_venue_status

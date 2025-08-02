@@ -29,7 +29,26 @@ _JOB_SELECT = (
 )
 
 
-_JOBS = job_bookings.JobBookings("antifouling_jobs", "antifouling_job", _JOB_SELECT)
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """One line at the booked price; a zero price is refused whole."""
+    del conn  # the booked price rides on the job row
+    price = jobs_common.require_charge(
+        store.as_int(job["price_cents"]),
+        "no_antifouling_fee",
+        f"antifouling job {job_id} has a zero price",
+    )
+    line = f"Antifouling {job['coats']} coats {job['vessel_name']} {job['scheduled_on']}"
+    return [(line, 1, price)]
+
+
+_JOBS = job_bookings.JobBookings(
+    "antifouling_jobs",
+    "antifouling_job",
+    _JOB_SELECT,
+    invoice_lines=_invoice_lines,
+)
 
 
 def schedule_job(
@@ -94,22 +113,7 @@ def schedule_job(
 get_job = _JOBS.get_job
 
 
-def list_jobs(
-    conn: sqlite3.Connection,
-    *,
-    vessel_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", JOB_STATUSES))
-    return jobs_common.list_filtered(
-        conn,
-        _JOB_SELECT,
-        [("j.vessel_id", vessel_id), ("j.customer_id", customer_id), ("j.status", status)],
-        "j.scheduled_on, j.id",
-        limit,
-    )
+list_jobs = _JOBS.list_jobs
 
 
 complete_job = _JOBS.complete_job
@@ -118,30 +122,7 @@ complete_job = _JOBS.complete_job
 cancel_job = _JOBS.cancel_job
 
 
-def invoice_job(
-    conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
-) -> dict[str, object]:
-    """Invoice a completed job once, at its booked price, as a draft."""
-    with jobs_common.invoicing(
-        conn, "antifouling_job", job_id, get_job, due_date, "done", "antifouling_job_not_done"
-    ) as job:
-        price = jobs_common.require_charge(
-            store.as_int(job["price_cents"]),
-            "no_antifouling_fee",
-            f"antifouling job {job_id} has a zero price",
-        )
-        line = f"Antifouling {job['coats']} coats {job['vessel_name']} {job['scheduled_on']}"
-        jobs_common.link_invoice(
-            conn,
-            actor,
-            "antifouling_jobs",
-            "antifouling_job",
-            job_id,
-            store.as_int(job["customer_id"]),
-            due_date,
-            [(line, 1, price)],
-        )
-    return get_job(conn, job_id)
+invoice_job = _JOBS.invoice_job
 
 
 overdue_jobs = _JOBS.overdue_jobs

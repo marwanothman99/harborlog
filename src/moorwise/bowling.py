@@ -41,6 +41,7 @@ _SPEC = venue_bookings.venue_spec("bowling", "lane", MAX_BOOKING)
 _VENUE = venue_bookings.VenueBookings(
     _SPEC,
     invoice_extra_lines=venue_bookings.quantity_lines(("Shoe hire", "shoes", "shoe_cents")),
+    venue_filters=(("kind", LANE_KINDS), ("pinsetter", PINSETTERS)),
 )
 
 
@@ -81,20 +82,7 @@ def create_lane(
 get_lane = _VENUE.get_venue
 
 
-def list_lanes(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    kind: str = "",
-    pinsetter: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return _VENUE.list_venues(
-        conn,
-        status=status,
-        limit=limit,
-        filters=(("kind", kind, LANE_KINDS), ("pinsetter", pinsetter, PINSETTERS)),
-    )
+list_lanes = _VENUE.list_venues
 
 
 set_lane_status = _VENUE.set_venue_status

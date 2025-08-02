@@ -19,7 +19,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 
 DINGHY_STATUSES = hire_common.FLEET_STATUSES
 MANUAL_DINGHY_STATUSES = hire_common.MANUAL_FLEET_STATUSES
@@ -29,6 +29,10 @@ _HIRE_SELECT = (
     "SELECT h.*, d.code AS dinghy_code, c.name AS customer_name "
     "FROM dinghy_hires h JOIN dinghies d ON d.id = h.dinghy_id "
     "JOIN customers c ON c.id = h.customer_id "
+)
+
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC, _HIRE_SELECT, order_column="starts_on", statuses=HIRE_STATUSES
 )
 
 
@@ -50,8 +54,7 @@ def create_dinghy(
     return get_dinghy(conn, dinghy_id)
 
 
-def get_dinghy(conn: sqlite3.Connection, dinghy_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, dinghy_id, "dinghy_id")
+get_dinghy = _FLEET.get_item
 
 
 def list_dinghies(
@@ -160,25 +163,7 @@ def get_hire(conn: sqlite3.Connection, hire_id: int) -> dict[str, object]:
     return hire
 
 
-def list_hires(
-    conn: sqlite3.Connection,
-    *,
-    dinghy_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return hire_common.list_hires(
-        conn,
-        _SPEC,
-        _HIRE_SELECT,
-        order_column="starts_on",
-        item_id=dinghy_id,
-        customer_id=customer_id,
-        status=status,
-        statuses=HIRE_STATUSES,
-        limit=limit,
-    )
+list_hires = _FLEET.list_hires
 
 
 def pickup_hire(conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:

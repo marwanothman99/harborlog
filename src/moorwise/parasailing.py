@@ -248,24 +248,6 @@ def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
     )
 
 
-def list_bookings(
-    conn: sqlite3.Connection,
-    *,
-    slot_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return store.fetch_all(
-        conn,
-        _BOOKING_SELECT + " WHERE (? = 0 OR b.slot_id = ?) "
-        "AND (? = 0 OR b.customer_id = ?) AND (? = '' OR b.status = ?) "
-        "ORDER BY s.departs_at, b.id LIMIT ?",
-        (slot_id, slot_id, customer_id, customer_id, status, status, limit),
-    )
-
-
 _SEATS = seat_bookings.SeatBookings(
     seat_bookings.SeatSpec(
         departure_table="parasail_slots",
@@ -282,12 +264,16 @@ _SEATS = seat_bookings.SeatBookings(
     ),
     get_departure=get_slot,
     get_booking=get_booking,
+    booking_select=_BOOKING_SELECT,
+    booking_parent_column="b.slot_id",
+    booking_order="s.departs_at, b.id",
 )
 
 complete_slot = _SEATS.complete
 cancel_slot = _SEATS.cancel_departure
 board_booking = _SEATS.board
 cancel_booking = _SEATS.cancel_booking
+list_bookings = _SEATS.list_bookings
 
 
 def parasailing_report(conn: sqlite3.Connection) -> dict[str, object]:

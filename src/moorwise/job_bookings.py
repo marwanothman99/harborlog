@@ -3,28 +3,37 @@
 The scheduled-job families (antifouling, carpentry, diving, engine,
 plumbing, rigging, electronics and valeting work) share one shape:
 a job is scheduled against a vessel, completed or cancelled from
-``scheduled``, invoiced once afterwards, and overdue while still
-scheduled past its date. Each module binds its table, entity and
-joined select once in a :class:`JobBookings` and re-exports the
-bound methods under its own public names, so the forwarding
-wrappers live here exactly once instead of being copied per family.
-Family-specific shape hooks in explicitly: ``decorate`` enriches a
-fetched job (electronics warranty fields), and the overdue select
-and ordering can differ from the plain joined select (engine totals,
-plumbing urgency). Scheduling, listing and invoicing keep their
-family signatures and stay in the modules; the unbound mechanics
-stay in ``jobs_common``.
+``scheduled``, listed by vessel, customer, kind and status,
+invoiced once afterwards, and overdue while still scheduled past
+its date. Each module binds its table, entity and joined select
+once in a :class:`JobBookings` and re-exports the bound methods
+under its own public names, so the forwarding wrappers live here
+exactly once instead of being copied per family. Family-specific
+shape hooks in explicitly: ``decorate`` enriches a fetched job
+(electronics warranty fields), ``kinds`` names the kind choices a
+kind-filtered list validates against, ``extra_filter`` binds one
+family list filter (plumbing urgency, valeting package),
+``invoice_lines`` prices a
+completed job (refusing a zero charge with the family's own error
+code), and the overdue select and ordering can differ from the
+plain joined select (engine totals, plumbing urgency). Scheduling
+keeps its family signature and stays in the modules; the unbound
+mechanics stay in ``jobs_common``.
 """
 
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 
-from moorwise import jobs_common
+from moorwise import jobs_common, store
+from moorwise.errors import ValidationError
 
 Decorator = Callable[[dict[str, object]], dict[str, object]]
+InvoiceLines = Callable[[sqlite3.Connection, int, dict[str, object]], list[tuple[str, int, int]]]
+
+JOB_STATUSES = ("scheduled", "done", "cancelled")
 
 
 class JobBookings:
@@ -37,6 +46,9 @@ class JobBookings:
         select: str,
         *,
         decorate: Decorator | None = None,
+        kinds: Sequence[str] = (),
+        extra_filter: tuple[str, str, str] | None = None,
+        invoice_lines: InvoiceLines | None = None,
         overdue_select: str = "",
         overdue_order: str = "j.scheduled_on, j.id",
     ) -> None:
@@ -44,6 +56,9 @@ class JobBookings:
         self._entity = entity
         self._select = select
         self._decorate = decorate
+        self._kinds = tuple(kinds)
+        self._extra_filter = extra_filter
+        self._invoice_lines = invoice_lines
         self._overdue_select = overdue_select or select
         self._overdue_order = overdue_order
 
@@ -52,6 +67,96 @@ class JobBookings:
         if self._decorate is not None:
             job = self._decorate(job)
         return job
+
+    def _extra(self, extra: dict[str, object]) -> list[tuple[str, int | str]]:
+        if self._extra_filter is None:
+            if extra:
+                name = sorted(extra)[0]
+                raise TypeError(f"list_jobs() got an unexpected keyword argument {name!r}")
+            return []
+        name, column, kind = self._extra_filter
+        unexpected = sorted(set(extra) - {name})
+        if unexpected:
+            raise TypeError(f"list_jobs() got an unexpected keyword argument {unexpected[0]!r}")
+        value = extra.get(name, False if kind == "bool" else 0)
+        if kind == "bool":
+            if not isinstance(value, bool):
+                raise ValidationError("invalid_boolean", f"{name} must be a boolean")
+            return [(column, int(value))]
+        if not isinstance(value, int):
+            raise TypeError(f"list_jobs() {name} must be an integer")
+        return [(column, value)]
+
+    def _list(
+        self,
+        conn: sqlite3.Connection,
+        filters: list[tuple[str, int | str]],
+        options: tuple[tuple[str, str, tuple[str, ...]], ...],
+        limit: int,
+    ) -> list[dict[str, object]]:
+        store.require_list_options(limit, *options)
+        rows = jobs_common.list_filtered(conn, self._select, filters, "j.scheduled_on, j.id", limit)
+        if self._decorate is not None:
+            rows = [self._decorate(row) for row in rows]
+        return rows
+
+    def list_jobs(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        vessel_id: int = 0,
+        customer_id: int = 0,
+        status: str = "",
+        limit: int = 500,
+        **extra: object,
+    ) -> list[dict[str, object]]:
+        """Jobs filtered by vessel, customer and status, oldest first.
+
+        A zero id or empty status means "no filter", matching the
+        CLI's optional flags; an unknown status is refused rather
+        than silently matching nothing. A family may bind one extra
+        filter (valeting package), passed under its own name.
+        """
+        return self._list(
+            conn,
+            [
+                *self._extra(extra),
+                ("j.vessel_id", vessel_id),
+                ("j.customer_id", customer_id),
+                ("j.status", status),
+            ],
+            ((status, "status", JOB_STATUSES),),
+            limit,
+        )
+
+    def list_jobs_by_kind(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        vessel_id: int = 0,
+        customer_id: int = 0,
+        kind: str = "",
+        status: str = "",
+        limit: int = 500,
+        **extra: object,
+    ) -> list[dict[str, object]]:
+        """Jobs filtered by vessel, customer, kind and status.
+
+        A family may bind one extra filter (plumbing urgency),
+        passed under its own name.
+        """
+        return self._list(
+            conn,
+            [
+                ("j.vessel_id", vessel_id),
+                ("j.customer_id", customer_id),
+                ("j.kind", kind),
+                ("j.status", status),
+                *self._extra(extra),
+            ],
+            ((kind, "kind", self._kinds), (status, "status", JOB_STATUSES)),
+            limit,
+        )
 
     def _transition(
         self, conn: sqlite3.Connection, actor: str, job_id: int, target: str, action: str
@@ -75,6 +180,34 @@ class JobBookings:
     def cancel_job(self, conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
         """Cancel a scheduled job; it is never billed and frees the slot."""
         return self._transition(conn, actor, job_id, "cancelled", "cancel")
+
+    def invoice_job(
+        self, conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
+    ) -> dict[str, object]:
+        """Invoice a completed job once, as a draft, at its booked price.
+
+        The family's ``invoice_lines`` prices the job inside the
+        invoice-once transaction and refuses a zero charge whole;
+        the link and audit land in the same transaction, so a second
+        invoicing cannot slip between check and link.
+        """
+        if self._invoice_lines is None:
+            raise RuntimeError("invoice_job bound without invoice lines")
+        with jobs_common.invoicing(
+            conn, self._entity, job_id, self.get_job, due_date, "done", f"{self._entity}_not_done"
+        ) as job:
+            lines = self._invoice_lines(conn, job_id, job)
+            jobs_common.link_invoice(
+                conn,
+                actor,
+                self._table,
+                self._entity,
+                job_id,
+                store.as_int(job["customer_id"]),
+                due_date,
+                lines,
+            )
+        return self.get_job(conn, job_id)
 
     def overdue_jobs(
         self, conn: sqlite3.Connection, today: date | None = None

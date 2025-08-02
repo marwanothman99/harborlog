@@ -46,6 +46,7 @@ _FLEET = hire_bookings.FleetBookings(
     minimum_hours=None,
     alias="co",
     field="checkout_id",
+    order_column="checked_out_at",
     overdue_after=OVERDUE_AFTER,
 )
 
@@ -118,27 +119,7 @@ def checkout_cart(
 get_checkout = _FLEET.get_hire
 
 
-def list_checkouts(
-    conn: sqlite3.Connection,
-    *,
-    cart_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return hire_common.list_hires(
-        conn,
-        _SPEC,
-        _CHECKOUT_SELECT,
-        alias="co",
-        order_column="checked_out_at",
-        item_id=cart_id,
-        customer_id=customer_id,
-        status=status,
-        statuses=CHECKOUT_STATUSES,
-        limit=limit,
-        minimum_hours=None,
-    )
+list_checkouts = _FLEET.list_hires
 
 
 def return_cart(

@@ -43,6 +43,7 @@ _VENUE = venue_bookings.VenueBookings(
         ("Monitor hire", "monitors_used", "monitor_cents"),
         ("Locker hire", "lockers_used", "locker_cents"),
     ),
+    venue_filters=(("kind", ZONE_KINDS),),
 )
 
 
@@ -122,16 +123,7 @@ def create_zone(
 get_zone = _VENUE.get_venue
 
 
-def list_zones(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    kind: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return _VENUE.list_venues(
-        conn, status=status, limit=limit, filters=(("kind", kind, ZONE_KINDS),)
-    )
+list_zones = _VENUE.list_venues
 
 
 set_zone_status = _VENUE.set_venue_status

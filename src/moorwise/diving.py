@@ -36,7 +36,30 @@ _JOB_SELECT = (
 )
 
 
-_JOBS = job_bookings.JobBookings("dive_jobs", "dive_job", _JOB_SELECT)
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """One line at the booked price; a zero price is refused whole."""
+    del conn  # the booked price rides on the job row
+    price = store.as_int(job["price_cents"])
+    if price == 0:
+        raise StateError("no_dive_fee", f"dive job {job_id} has a zero price")
+    return [
+        (
+            f"Diving {_KIND_LABELS[str(job['kind'])]} {job['vessel_name']} {job['scheduled_on']}",
+            1,
+            price,
+        )
+    ]
+
+
+_JOBS = job_bookings.JobBookings(
+    "dive_jobs",
+    "dive_job",
+    _JOB_SELECT,
+    kinds=JOB_KINDS,
+    invoice_lines=_invoice_lines,
+)
 
 
 def schedule_job(
@@ -97,32 +120,7 @@ def schedule_job(
 get_job = _JOBS.get_job
 
 
-def list_jobs(
-    conn: sqlite3.Connection,
-    *,
-    vessel_id: int = 0,
-    customer_id: int = 0,
-    kind: str = "",
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (kind, "kind", JOB_KINDS),
-        (status, "status", JOB_STATUSES),
-    )
-    return jobs_common.list_filtered(
-        conn,
-        _JOB_SELECT,
-        [
-            ("j.vessel_id", vessel_id),
-            ("j.customer_id", customer_id),
-            ("j.kind", kind),
-            ("j.status", status),
-        ],
-        "j.scheduled_on, j.id",
-        limit,
-    )
+list_jobs = _JOBS.list_jobs_by_kind
 
 
 complete_job = _JOBS.complete_job
@@ -131,34 +129,7 @@ complete_job = _JOBS.complete_job
 cancel_job = _JOBS.cancel_job
 
 
-def invoice_job(
-    conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
-) -> dict[str, object]:
-    """Invoice a completed job once, at its booked price, as a draft."""
-    with jobs_common.invoicing(
-        conn, "dive_job", job_id, get_job, due_date, "done", "dive_job_not_done"
-    ) as job:
-        price = store.as_int(job["price_cents"])
-        if price == 0:
-            raise StateError("no_dive_fee", f"dive job {job_id} has a zero price")
-        jobs_common.link_invoice(
-            conn,
-            actor,
-            "dive_jobs",
-            "dive_job",
-            job_id,
-            store.as_int(job["customer_id"]),
-            due_date,
-            [
-                (
-                    f"Diving {_KIND_LABELS[str(job['kind'])]} "
-                    f"{job['vessel_name']} {job['scheduled_on']}",
-                    1,
-                    price,
-                )
-            ],
-        )
-    return get_job(conn, job_id)
+invoice_job = _JOBS.invoice_job
 
 
 overdue_jobs = _JOBS.overdue_jobs

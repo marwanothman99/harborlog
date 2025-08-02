@@ -134,25 +134,7 @@ def hire_bike(
 get_hire = _FLEET.get_hire
 
 
-def list_hires(
-    conn: sqlite3.Connection,
-    *,
-    bike_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return hire_common.list_hires(
-        conn,
-        _SPEC,
-        _HIRE_SELECT,
-        order_column="hired_at",
-        item_id=bike_id,
-        customer_id=customer_id,
-        status=status,
-        limit=limit,
-        minimum_hours=0,
-    )
+list_hires = _FLEET.list_hires
 
 
 def return_bike(

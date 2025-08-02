@@ -35,6 +35,23 @@ _JOB_SELECT = (
 )
 
 
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """One line at the snapshot price; a zero price is refused whole."""
+    del conn  # the snapshot price rides on the job row
+    price = store.as_int(job["price_cents"])
+    if price == 0:
+        raise StateError("no_valeting_fee", f"valeting job {job_id} has a zero price")
+    return [
+        (
+            f"Valeting {job['package_name']} {job['vessel_name']} {job['scheduled_on']}",
+            1,
+            price,
+        )
+    ]
+
+
 _JOBS = job_bookings.JobBookings(
     "valeting_jobs",
     "valeting_job",
@@ -46,6 +63,8 @@ _JOBS = job_bookings.JobBookings(
         "JOIN vessels v ON v.id = j.vessel_id "
         "JOIN customers c ON c.id = j.customer_id"
     ),
+    extra_filter=("package_id", "j.package_id", "int"),
+    invoice_lines=_invoice_lines,
 )
 
 
@@ -185,28 +204,7 @@ def book_job(
 get_job = _JOBS.get_job
 
 
-def list_jobs(
-    conn: sqlite3.Connection,
-    *,
-    package_id: int = 0,
-    vessel_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", JOB_STATUSES))
-    return jobs_common.list_filtered(
-        conn,
-        _JOB_SELECT,
-        [
-            ("j.package_id", package_id),
-            ("j.vessel_id", vessel_id),
-            ("j.customer_id", customer_id),
-            ("j.status", status),
-        ],
-        "j.scheduled_on, j.id",
-        limit,
-    )
+list_jobs = _JOBS.list_jobs
 
 
 complete_job = _JOBS.complete_job
@@ -215,34 +213,7 @@ complete_job = _JOBS.complete_job
 cancel_job = _JOBS.cancel_job
 
 
-def invoice_job(
-    conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
-) -> dict[str, object]:
-    """Invoice a completed job once, at its snapshot price, as a draft."""
-    with jobs_common.invoicing(
-        conn, "valeting_job", job_id, get_job, due_date, "done", "valeting_job_not_done"
-    ) as job:
-        price = store.as_int(job["price_cents"])
-        if price == 0:
-            raise StateError("no_valeting_fee", f"valeting job {job_id} has a zero price")
-        jobs_common.link_invoice(
-            conn,
-            actor,
-            "valeting_jobs",
-            "valeting_job",
-            job_id,
-            store.as_int(job["customer_id"]),
-            due_date,
-            [
-                (
-                    f"Valeting {job['package_name']} "
-                    f"{job['vessel_name']} {job['scheduled_on']}",
-                    1,
-                    price,
-                )
-            ],
-        )
-    return get_job(conn, job_id)
+invoice_job = _JOBS.invoice_job
 
 
 overdue_jobs = _JOBS.overdue_jobs

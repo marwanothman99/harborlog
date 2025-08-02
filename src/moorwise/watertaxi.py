@@ -284,24 +284,6 @@ def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
     )
 
 
-def list_bookings(
-    conn: sqlite3.Connection,
-    *,
-    trip_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return window_common.list_filtered(
-        conn,
-        _BOOKING_SELECT,
-        [("bk.trip_id", trip_id), ("bk.customer_id", customer_id), ("bk.status", status)],
-        "t.departs_at, bk.id",
-        limit,
-    )
-
-
 _SEATS = seat_bookings.SeatBookings(
     seat_bookings.SeatSpec(
         departure_table="taxi_trips",
@@ -318,12 +300,16 @@ _SEATS = seat_bookings.SeatBookings(
     ),
     get_departure=get_trip,
     get_booking=get_booking,
+    booking_select=_BOOKING_SELECT,
+    booking_parent_column="bk.trip_id",
+    booking_order="t.departs_at, bk.id",
 )
 depart_trip = _SEATS.depart
 complete_trip = _SEATS.complete
 cancel_trip = _SEATS.cancel_departure
 board_booking = _SEATS.board
 cancel_booking = _SEATS.cancel_booking
+list_bookings = _SEATS.list_bookings
 
 
 def invoice_booking(

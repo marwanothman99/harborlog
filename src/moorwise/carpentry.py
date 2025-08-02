@@ -31,7 +31,37 @@ _JOB_SELECT = (
 )
 
 
-_JOBS = job_bookings.JobBookings("carpentry_jobs", "carpentry_job", _JOB_SELECT)
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """Labour and materials apart; a zero component gets no line.
+
+    The invoice shows exactly what was charged for, and a job with
+    neither component priced has nothing to bill.
+    """
+    del conn  # labour and materials ride on the job row
+    labour = store.as_int(job["labour_cents"])
+    materials = store.as_int(job["materials_cents"])
+    if labour + materials == 0:
+        raise StateError(
+            "no_carpentry_charge", f"carpentry job {job_id} has no labour or materials charge"
+        )
+    lines = []
+    if labour > 0:
+        lines.append((f"Carpentry labour {job['vessel_name']} {job['scheduled_on']}", 1, labour))
+    if materials > 0:
+        lines.append(
+            (f"Carpentry materials {job['vessel_name']} {job['scheduled_on']}", 1, materials)
+        )
+    return lines
+
+
+_JOBS = job_bookings.JobBookings(
+    "carpentry_jobs",
+    "carpentry_job",
+    _JOB_SELECT,
+    invoice_lines=_invoice_lines,
+)
 
 
 def schedule_job(
@@ -81,22 +111,7 @@ def schedule_job(
 get_job = _JOBS.get_job
 
 
-def list_jobs(
-    conn: sqlite3.Connection,
-    *,
-    vessel_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", JOB_STATUSES))
-    return jobs_common.list_filtered(
-        conn,
-        _JOB_SELECT,
-        [("j.vessel_id", vessel_id), ("j.customer_id", customer_id), ("j.status", status)],
-        "j.scheduled_on, j.id",
-        limit,
-    )
+list_jobs = _JOBS.list_jobs
 
 
 complete_job = _JOBS.complete_job
@@ -105,43 +120,7 @@ complete_job = _JOBS.complete_job
 cancel_job = _JOBS.cancel_job
 
 
-def invoice_job(
-    conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
-) -> dict[str, object]:
-    """Invoice a completed job once, labour and materials apart, as a draft.
-
-    A component priced at zero gets no line at all rather than a
-    zero line, so the invoice shows exactly what was charged for.
-    """
-    with jobs_common.invoicing(
-        conn, "carpentry_job", job_id, get_job, due_date, "done", "carpentry_job_not_done"
-    ) as job:
-        labour = store.as_int(job["labour_cents"])
-        materials = store.as_int(job["materials_cents"])
-        if labour + materials == 0:
-            raise StateError(
-                "no_carpentry_charge", f"carpentry job {job_id} has no labour or materials charge"
-            )
-        lines = []
-        if labour > 0:
-            lines.append(
-                (f"Carpentry labour {job['vessel_name']} {job['scheduled_on']}", 1, labour)
-            )
-        if materials > 0:
-            lines.append(
-                (f"Carpentry materials {job['vessel_name']} {job['scheduled_on']}", 1, materials)
-            )
-        jobs_common.link_invoice(
-            conn,
-            actor,
-            "carpentry_jobs",
-            "carpentry_job",
-            job_id,
-            store.as_int(job["customer_id"]),
-            due_date,
-            lines,
-        )
-    return get_job(conn, job_id)
+invoice_job = _JOBS.invoice_job
 
 
 overdue_jobs = _JOBS.overdue_jobs

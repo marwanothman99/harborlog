@@ -45,6 +45,7 @@ _SPEC = venue_bookings.venue_spec("yoga", "studio", MAX_BOOKING)
 _VENUE = venue_bookings.VenueBookings(
     _SPEC,
     invoice_extra_lines=venue_bookings.quantity_lines(("Mat hire", "mats_used", "mat_cents")),
+    venue_filters=(("kind", STUDIO_KINDS),),
 )
 
 
@@ -116,16 +117,7 @@ def create_studio(
 get_studio = _VENUE.get_venue
 
 
-def list_studios(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    kind: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return _VENUE.list_venues(
-        conn, status=status, limit=limit, filters=(("kind", kind, STUDIO_KINDS),)
-    )
+list_studios = _VENUE.list_venues
 
 
 set_studio_status = _VENUE.set_venue_status
