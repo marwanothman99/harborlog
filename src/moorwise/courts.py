@@ -61,6 +61,7 @@ _VENUE = venue_bookings.VenueBookings(
         ("Racket hire", "rackets", "racket_cents"),
         ("Balls (tube)", "ball_tubes", "ball_cents"),
     ),
+    venue_filters=(("kind", COURT_KINDS), ("surface", SURFACES)),
 )
 
 
@@ -113,20 +114,7 @@ def create_court(
 get_court = _VENUE.get_venue
 
 
-def list_courts(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    kind: str = "",
-    surface: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return _VENUE.list_venues(
-        conn,
-        status=status,
-        limit=limit,
-        filters=(("kind", kind, COURT_KINDS), ("surface", surface, SURFACES)),
-    )
+list_courts = _VENUE.list_venues
 
 
 set_court_status = _VENUE.set_venue_status

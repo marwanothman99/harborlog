@@ -43,6 +43,34 @@ _JOB_SELECT = (
 )
 
 
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """Labour plus each fitted item; a zero total is refused whole."""
+    if store.as_int(job["total_cents"]) == 0:
+        raise StateError("no_rigging_fee", f"rigging job {job_id} has a zero total")
+    lines: list[tuple[str, int, int]] = []
+    price = store.as_int(job["price_cents"])
+    if price > 0:
+        lines.append(
+            (
+                f"Rigging {_KIND_LABELS[str(job['kind'])]} "
+                f"{job['vessel_name']} {job['scheduled_on']}",
+                1,
+                price,
+            )
+        )
+    for item in list_items(conn, job_id=job_id):
+        lines.append(
+            (
+                str(item["description"]),
+                store.as_int(item["quantity"]),
+                store.as_int(item["unit_cents"]),
+            )
+        )
+    return lines
+
+
 _JOBS = job_bookings.JobBookings(
     "rigging_jobs",
     "rigging_job",
@@ -52,6 +80,8 @@ _JOBS = job_bookings.JobBookings(
         "FROM rigging_jobs j JOIN vessels v ON v.id = j.vessel_id "
         "JOIN customers c ON c.id = j.customer_id"
     ),
+    kinds=JOB_KINDS,
+    invoice_lines=_invoice_lines,
 )
 
 
@@ -113,32 +143,7 @@ def schedule_job(
 get_job = _JOBS.get_job
 
 
-def list_jobs(
-    conn: sqlite3.Connection,
-    *,
-    vessel_id: int = 0,
-    customer_id: int = 0,
-    kind: str = "",
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (kind, "kind", JOB_KINDS),
-        (status, "status", JOB_STATUSES),
-    )
-    return jobs_common.list_filtered(
-        conn,
-        _JOB_SELECT,
-        [
-            ("j.vessel_id", vessel_id),
-            ("j.customer_id", customer_id),
-            ("j.kind", kind),
-            ("j.status", status),
-        ],
-        "j.scheduled_on, j.id",
-        limit,
-    )
+list_jobs = _JOBS.list_jobs_by_kind
 
 
 def add_item(
@@ -222,45 +227,7 @@ complete_job = _JOBS.complete_job
 cancel_job = _JOBS.cancel_job
 
 
-def invoice_job(
-    conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
-) -> dict[str, object]:
-    """Invoice a completed job once, labour plus items, as a draft."""
-    with jobs_common.invoicing(
-        conn, "rigging_job", job_id, get_job, due_date, "done", "rigging_job_not_done"
-    ) as job:
-        if store.as_int(job["total_cents"]) == 0:
-            raise StateError("no_rigging_fee", f"rigging job {job_id} has a zero total")
-        lines: list[tuple[str, int, int]] = []
-        price = store.as_int(job["price_cents"])
-        if price > 0:
-            lines.append(
-                (
-                    f"Rigging {_KIND_LABELS[str(job['kind'])]} "
-                    f"{job['vessel_name']} {job['scheduled_on']}",
-                    1,
-                    price,
-                )
-            )
-        for item in list_items(conn, job_id=job_id):
-            lines.append(
-                (
-                    str(item["description"]),
-                    store.as_int(item["quantity"]),
-                    store.as_int(item["unit_cents"]),
-                )
-            )
-        jobs_common.link_invoice(
-            conn,
-            actor,
-            "rigging_jobs",
-            "rigging_job",
-            job_id,
-            store.as_int(job["customer_id"]),
-            due_date,
-            lines,
-        )
-    return get_job(conn, job_id)
+invoice_job = _JOBS.invoice_job
 
 
 overdue_jobs = _JOBS.overdue_jobs

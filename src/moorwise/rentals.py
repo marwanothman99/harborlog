@@ -21,7 +21,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 from moorwise.billing import create_invoice
 from moorwise.errors import ConflictError, StateError
 
@@ -35,6 +35,14 @@ _RENTAL_SELECT = (
     "c.name AS customer_name FROM equipment_rentals r "
     "JOIN equipment e ON e.id = r.equipment_id "
     "JOIN customers c ON c.id = r.customer_id "
+)
+
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC,
+    _RENTAL_SELECT,
+    alias="r",
+    order_column="starts_on",
+    statuses=RENTAL_STATUSES,
 )
 
 
@@ -65,8 +73,7 @@ def create_equipment(
     return get_equipment(conn, equipment_id)
 
 
-def get_equipment(conn: sqlite3.Connection, equipment_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, equipment_id, "equipment_id")
+get_equipment = _FLEET.get_item
 
 
 def list_equipment(
@@ -189,26 +196,7 @@ def get_rental(conn: sqlite3.Connection, rental_id: int) -> dict[str, object]:
     return rental
 
 
-def list_rentals(
-    conn: sqlite3.Connection,
-    *,
-    equipment_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return hire_common.list_hires(
-        conn,
-        _SPEC,
-        _RENTAL_SELECT,
-        alias="r",
-        order_column="starts_on",
-        item_id=equipment_id,
-        customer_id=customer_id,
-        status=status,
-        statuses=RENTAL_STATUSES,
-        limit=limit,
-    )
+list_rentals = _FLEET.list_hires
 
 
 def _require_deposit_return(rental: dict[str, object], amount_cents: int) -> None:

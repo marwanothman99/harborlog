@@ -41,6 +41,7 @@ _VENUE = venue_bookings.VenueBookings(
     invoice_extra_lines=venue_bookings.quantity_lines(
         ("Token packs", "token_packs", "token_pack_cents")
     ),
+    venue_filters=(("kind", ROOM_KINDS),),
 )
 
 
@@ -95,16 +96,7 @@ def create_room(
 get_room = _VENUE.get_venue
 
 
-def list_rooms(
-    conn: sqlite3.Connection,
-    *,
-    status: str = "",
-    kind: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return _VENUE.list_venues(
-        conn, status=status, limit=limit, filters=(("kind", kind, ROOM_KINDS),)
-    )
+list_rooms = _VENUE.list_venues
 
 
 set_room_status = _VENUE.set_venue_status

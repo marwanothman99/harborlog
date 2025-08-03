@@ -46,6 +46,24 @@ _JOB_SELECT = (
 )
 
 
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """Labour and parts as separate lines; a zero component gets none.
+
+    A job with both components at zero has nothing to bill and is
+    refused whole.
+    """
+    del conn  # labour and parts ride on the job row
+    labour = store.as_int(job["labour_cents"])
+    parts = store.as_int(job["parts_cents"])
+    if labour + parts == 0:
+        raise StateError("no_engine_charge", f"engine job {job_id} has no charge")
+    label = f"Engine {_KIND_LABELS[str(job['kind'])]} {job['vessel_name']} {job['scheduled_on']}"
+    lines = [(f"{label} labour", 1, labour), (f"{label} parts", 1, parts)]
+    return [line for line in lines if line[2] > 0]
+
+
 _JOBS = job_bookings.JobBookings(
     "engine_jobs",
     "engine_job",
@@ -56,6 +74,8 @@ _JOBS = job_bookings.JobBookings(
         "FROM engine_jobs j JOIN vessels v ON v.id = j.vessel_id "
         "JOIN customers c ON c.id = j.customer_id"
     ),
+    kinds=JOB_KINDS,
+    invoice_lines=_invoice_lines,
 )
 
 
@@ -109,32 +129,7 @@ def schedule_job(
 get_job = _JOBS.get_job
 
 
-def list_jobs(
-    conn: sqlite3.Connection,
-    *,
-    vessel_id: int = 0,
-    customer_id: int = 0,
-    kind: str = "",
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (kind, "kind", JOB_KINDS),
-        (status, "status", JOB_STATUSES),
-    )
-    return jobs_common.list_filtered(
-        conn,
-        _JOB_SELECT,
-        [
-            ("j.vessel_id", vessel_id),
-            ("j.customer_id", customer_id),
-            ("j.kind", kind),
-            ("j.status", status),
-        ],
-        "j.scheduled_on, j.id",
-        limit,
-    )
+list_jobs = _JOBS.list_jobs_by_kind
 
 
 complete_job = _JOBS.complete_job
@@ -143,40 +138,7 @@ complete_job = _JOBS.complete_job
 cancel_job = _JOBS.cancel_job
 
 
-def invoice_job(
-    conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
-) -> dict[str, object]:
-    """Invoice a completed job once, labour and parts as separate lines.
-
-    A zero component raises no line; a job with both components at
-    zero has nothing to bill and is refused whole.
-    """
-    with jobs_common.invoicing(
-        conn, "engine_job", job_id, get_job, due_date, "done", "engine_job_not_done"
-    ) as job:
-        labour = store.as_int(job["labour_cents"])
-        parts = store.as_int(job["parts_cents"])
-        if labour + parts == 0:
-            raise StateError("no_engine_charge", f"engine job {job_id} has no charge")
-        label = (
-            f"Engine {_KIND_LABELS[str(job['kind'])]} "
-            f"{job['vessel_name']} {job['scheduled_on']}"
-        )
-        lines = [
-            (f"{label} labour", 1, labour),
-            (f"{label} parts", 1, parts),
-        ]
-        jobs_common.link_invoice(
-            conn,
-            actor,
-            "engine_jobs",
-            "engine_job",
-            job_id,
-            store.as_int(job["customer_id"]),
-            due_date,
-            [line for line in lines if line[2] > 0],
-        )
-    return get_job(conn, job_id)
+invoice_job = _JOBS.invoice_job
 
 
 def next_service_due(conn: sqlite3.Connection, vessel_id: int) -> dict[str, object] | None:

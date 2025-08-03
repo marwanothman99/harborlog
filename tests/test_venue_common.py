@@ -213,11 +213,14 @@ def test_bound_venue_refuses_unknown_booking_column_and_filter(
     seeded: sqlite3.Connection,
 ) -> None:
     venue = venue_bookings.VenueBookings(
-        venue_bookings.venue_spec("picnic", "area", timedelta(hours=8))
+        venue_bookings.venue_spec("picnic", "area", timedelta(hours=8)),
+        venue_filters=(("bogus", ("x",)),),
     )
     with pytest.raises(MoorwiseError) as exc:
-        venue.list_venues(seeded, filters=(("bogus", "x", ("x",)),))
+        venue.list_venues(seeded, bogus="x")
     assert exc.value.code == "unknown_table"
+    with pytest.raises(TypeError):
+        venue.list_venues(seeded, kind="x")
     with pytest.raises(MoorwiseError) as exc:
         venue.insert_booking(
             seeded,

@@ -4,8 +4,9 @@ Ferries, the marina shuttle, harbour tours, parasailing slots and
 the water taxi all run the same lifecycle: a scheduled departure
 departs, completes, or is cancelled with every seat booking still
 holding seats; a booked passenger boards before departure or
-cancels to free the seat. Each module binds its tables, codes,
-labels and getters once in a :class:`SeatBookings` and re-exports
+cancels to free the seat, and bookings list by departure, customer
+and status. Each module binds its tables, codes, labels, getters
+and booking select once in a :class:`SeatBookings` and re-exports
 the bound methods under its own public names, so the forwarding
 wrappers live here exactly once. The unbound mechanics stay in
 ``booking_common``.
@@ -17,7 +18,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from moorwise import booking_common
+from moorwise import booking_common, store, window_common
 
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
 
@@ -50,10 +51,49 @@ class SeatBookings:
         *,
         get_departure: Getter,
         get_booking: Getter,
+        booking_select: str = "",
+        booking_parent_column: str = "",
+        booking_order: str = "",
     ) -> None:
         self.spec = spec
         self._get_departure = get_departure
         self._get_booking = get_booking
+        self._booking_select = booking_select
+        self._booking_parent_column = booking_parent_column
+        self._booking_order = booking_order
+
+    def list_bookings(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        customer_id: int = 0,
+        status: str = "",
+        limit: int = 500,
+        **parent: int,
+    ) -> list[dict[str, object]]:
+        """Seat bookings filtered by departure, customer and status,
+        in departure order. The departure filter keeps the family's
+        own keyword (``trip_id``, ``run_id``, ...); a zero id or
+        empty status means "no filter" and an unknown status is
+        refused."""
+        if not self._booking_select:
+            raise RuntimeError("list_bookings bound without a booking select")
+        unexpected = sorted(set(parent) - {self.spec.parent_id_key})
+        if unexpected:
+            raise TypeError(f"list_bookings() got an unexpected keyword argument {unexpected[0]!r}")
+        store.require_list_options(limit, (status, "status", booking_common.TICKET_STATUSES))
+        alias = self._booking_parent_column.split(".", 1)[0]
+        return window_common.list_filtered(
+            conn,
+            self._booking_select,
+            [
+                (self._booking_parent_column, parent.get(self.spec.parent_id_key, 0)),
+                (f"{alias}.customer_id", customer_id),
+                (f"{alias}.status", status),
+            ],
+            self._booking_order,
+            limit,
+        )
 
     def depart(self, conn: sqlite3.Connection, actor: str, record_id: int) -> dict[str, object]:
         return booking_common.transition_departure(

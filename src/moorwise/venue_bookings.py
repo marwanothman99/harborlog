@@ -174,11 +174,13 @@ class VenueBookings:
         decorate_booking: Decorator | None = None,
         list_extra_select: str = "",
         invoice_extra_lines: ExtraLines | None = None,
+        venue_filters: tuple[tuple[str, tuple[str, ...]], ...] = (),
     ) -> None:
         self.spec = spec
         self._decorate = decorate_booking
         self._list_extra_select = list_extra_select
         self._invoice_extra_lines = invoice_extra_lines
+        self._venue_filters = venue_filters
 
     def create(
         self,
@@ -213,24 +215,31 @@ class VenueBookings:
         *,
         status: str = "",
         limit: int = 500,
-        filters: tuple[tuple[str, str, tuple[str, ...]], ...] = (),
+        **filters: str,
     ) -> list[dict[str, object]]:
-        """Coded venues of this family, filtered by status and any
-        family columns (kind, surface, ...) named in ``filters`` as
-        ``(column, value, choices)``; empty values match everything."""
+        """Coded venues of this family, filtered by status and the
+        family columns bound as ``venue_filters`` (kind, surface,
+        ...), passed under their own names; empty values match
+        everything and unknown choices are refused."""
         if self.spec.venue_table not in _VENUE_TABLES:
             raise ValidationError("unknown_table", f"no venue writer for {self.spec.venue_table}")
-        for column, _value, _choices in filters:
+        unexpected = sorted(set(filters) - {column for column, _ in self._venue_filters})
+        if unexpected:
+            raise TypeError(f"list_venues() got an unexpected keyword argument {unexpected[0]!r}")
+        for column, _choices in self._venue_filters:
             if column not in _FILTER_COLUMNS:
                 raise ValidationError("unknown_table", f"no venue writer for {column}")
+        bound = tuple(
+            (column, filters.get(column, ""), choices) for column, choices in self._venue_filters
+        )
         store.require_list_options(
             limit,
             (status, "status", venue_common.VENUE_STATUSES),
-            *((value, column, choices) for column, value, choices in filters),
+            *((value, column, choices) for column, value, choices in bound),
         )
         clauses = ["(? = '' OR status = ?)"]
         params: list[object] = [status, status]
-        for column, value, _choices in filters:
+        for column, value, _choices in bound:
             clauses.append(f"(? = '' OR {column} = ?)")
             params.extend((value, value))
         query = (

@@ -282,7 +282,7 @@ docstring stating its invariants; that docstring is the contract.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
 - `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
-- `seat_bookings.py` — Seat-departure transitions bound to one crossing family.
+- `seat_bookings.py` — Seat-departure transitions and booking lists bound to one crossing family.
 - `window_common.py` — Shared mechanics for timed window bookings and coded fleets.
 - `pricing.py` — Money and pricing arithmetic.
 - `scheduling.py` — Berth scheduling: half-open reservation intervals and physical fit.

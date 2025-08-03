@@ -1,18 +1,20 @@
 """Bound hire mechanics: one fleet's spec, its public operations.
 
-The hourly hire fleets (bikes, kayaks, paddleboards, jet skis and
-dock carts) share one shape: a coded fleet item, a hire row joined
-back to the item and customer, a lost write-off that retires the
-item, and an overdue sweep past a family threshold. Each module
-binds its spec and joined select once in a :class:`FleetBookings`
-and re-exports the bound methods under its own public names, so
-the forwarding wrappers live here exactly once. Family-specific
-shape hooks in explicitly: ``decorate`` enriches a fetched hire
-(jet-ski fuel figures), and the minimum billed hours, overdue
-threshold and lost audit wording are bound per family. Creating,
-hiring, returning and reporting keep their family signatures and
-stay in the modules; the unbound mechanics stay in
-``hire_common``.
+The hire fleets (bikes, kayaks, paddleboards, jet skis, dock
+carts, dinghies, laundry machines and rental equipment) share one
+shape: a coded fleet item and a hire row joined back to the item
+and customer, listed by item, customer and status. The hourly
+fleets add a lost write-off that retires the item and an overdue
+sweep past a family threshold. Each module binds its spec and
+joined select once in a :class:`FleetBookings` and re-exports the
+bound methods under its own public names, so the forwarding
+wrappers live here exactly once. Family-specific shape hooks in
+explicitly: ``decorate`` enriches a fetched hire (jet-ski fuel
+figures), and the list ordering, hire statuses, minimum billed
+hours, overdue threshold and lost audit wording are bound per
+family. Creating, hiring, returning and reporting keep their
+family signatures and stay in the modules; the unbound mechanics
+stay in ``hire_common``.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from moorwise import hire_common
-from moorwise.hire_spec import FleetSpec
+from moorwise.hire_spec import HIRE_STATUSES, FleetSpec
 
 Decorator = Callable[[dict[str, object]], dict[str, object]]
 
@@ -35,11 +37,13 @@ class FleetBookings:
         spec: FleetSpec,
         select: str,
         *,
-        code_key: str,
-        lost_detail: str,
+        code_key: str = "",
+        lost_detail: str = "",
         minimum_hours: int | None = 1,
         alias: str = "h",
         field: str = "hire_id",
+        order_column: str = "hired_at",
+        statuses: tuple[str, ...] = HIRE_STATUSES,
         overdue_after: timedelta | None = None,
         decorate: Decorator | None = None,
     ) -> None:
@@ -50,6 +54,8 @@ class FleetBookings:
         self._minimum_hours = minimum_hours
         self._alias = alias
         self._field = field
+        self._order_column = order_column
+        self._statuses = statuses
         self._overdue_after = overdue_after
         self._decorate = decorate
 
@@ -70,8 +76,46 @@ class FleetBookings:
             hire = self._decorate(hire)
         return hire
 
+    def list_hires(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        customer_id: int = 0,
+        status: str = "",
+        limit: int = 500,
+        **item: int,
+    ) -> list[dict[str, object]]:
+        """Hires filtered by item, customer and status, oldest first.
+
+        The item filter keeps the family's own keyword (``bike_id``,
+        ``cart_id``, ...), taken from the spec's hire foreign key; a
+        zero id or empty status means "no filter", matching the
+        CLI's optional flags, and an unknown status is refused.
+        """
+        unexpected = sorted(set(item) - {self._spec.hire_fk})
+        if unexpected:
+            raise TypeError(f"list_hires() got an unexpected keyword argument {unexpected[0]!r}")
+        rows = hire_common.list_hires(
+            conn,
+            self._spec,
+            self._select,
+            alias=self._alias,
+            order_column=self._order_column,
+            item_id=item.get(self._spec.hire_fk, 0),
+            customer_id=customer_id,
+            status=status,
+            statuses=self._statuses,
+            limit=limit,
+            minimum_hours=self._minimum_hours,
+        )
+        if self._decorate is not None:
+            rows = [self._decorate(row) for row in rows]
+        return rows
+
     def mark_lost(self, conn: sqlite3.Connection, actor: str, hire_id: int) -> dict[str, object]:
         """Write off an item that never came back; it is retired."""
+        if not self._code_key:
+            raise RuntimeError("mark_lost bound without a code key")
         hire_common.mark_lost(
             conn,
             actor,

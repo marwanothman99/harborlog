@@ -19,7 +19,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timedelta
 
-from moorwise import hire_common, store, validate
+from moorwise import hire_bookings, hire_common, store, validate
 from moorwise.billing import create_invoice
 from moorwise.errors import StateError
 from moorwise.registry import get_customer
@@ -40,6 +40,14 @@ _CYCLE_SELECT = (
     "c.name AS customer_name FROM laundry_cycles cy "
     "JOIN machines m ON m.id = cy.machine_id "
     "JOIN customers c ON c.id = cy.customer_id "
+)
+
+_FLEET = hire_bookings.FleetBookings(
+    _SPEC,
+    _CYCLE_SELECT,
+    alias="cy",
+    order_column="started_at",
+    statuses=CYCLE_STATUSES,
 )
 
 
@@ -68,8 +76,7 @@ def create_machine(
     return get_machine(conn, machine_id)
 
 
-def get_machine(conn: sqlite3.Connection, machine_id: int) -> dict[str, object]:
-    return hire_common.get_item(conn, _SPEC, machine_id, "machine_id")
+get_machine = _FLEET.get_item
 
 
 def list_machines(
@@ -172,26 +179,7 @@ def get_cycle(conn: sqlite3.Connection, cycle_id: int) -> dict[str, object]:
     )
 
 
-def list_cycles(
-    conn: sqlite3.Connection,
-    *,
-    machine_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    return hire_common.list_hires(
-        conn,
-        _SPEC,
-        _CYCLE_SELECT,
-        alias="cy",
-        order_column="started_at",
-        item_id=machine_id,
-        customer_id=customer_id,
-        status=status,
-        statuses=CYCLE_STATUSES,
-        limit=limit,
-    )
+list_cycles = _FLEET.list_hires
 
 
 def _transition(

@@ -279,24 +279,6 @@ def get_ticket(conn: sqlite3.Connection, ticket_id: int) -> dict[str, object]:
     )
 
 
-def list_tickets(
-    conn: sqlite3.Connection,
-    *,
-    departure_id: int = 0,
-    customer_id: int = 0,
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", TICKET_STATUSES))
-    return store.fetch_all(
-        conn,
-        _TICKET_SELECT + " WHERE (? = 0 OR tk.departure_id = ?) "
-        "AND (? = 0 OR tk.customer_id = ?) AND (? = '' OR tk.status = ?) "
-        "ORDER BY d.departs_at, tk.id LIMIT ?",
-        (departure_id, departure_id, customer_id, customer_id, status, status, limit),
-    )
-
-
 _SEATS = seat_bookings.SeatBookings(
     seat_bookings.SeatSpec(
         departure_table="tour_departures",
@@ -313,12 +295,16 @@ _SEATS = seat_bookings.SeatBookings(
     ),
     get_departure=get_departure,
     get_booking=get_ticket,
+    booking_select=_TICKET_SELECT,
+    booking_parent_column="tk.departure_id",
+    booking_order="d.departs_at, tk.id",
 )
 depart_departure = _SEATS.depart
 complete_departure = _SEATS.complete
 cancel_departure = _SEATS.cancel_departure
 board_ticket = _SEATS.board
 cancel_ticket = _SEATS.cancel_booking
+list_tickets = _SEATS.list_bookings
 
 
 def tour_report(conn: sqlite3.Connection) -> dict[str, object]:

@@ -50,8 +50,31 @@ def _decorate(job: dict[str, object]) -> dict[str, object]:
     return job
 
 
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """One line at the booked price; a zero price is refused whole."""
+    del conn  # the booked price rides on the job row
+    price = store.as_int(job["price_cents"])
+    if price == 0:
+        raise StateError("no_electronics_fee", f"electronics job {job_id} has a zero price")
+    return [
+        (
+            f"Electronics {_KIND_LABELS[str(job['kind'])]} {job['device']} "
+            f"{job['vessel_name']} {job['completed_on']}",
+            1,
+            price,
+        )
+    ]
+
+
 _JOBS = job_bookings.JobBookings(
-    "electronics_jobs", "electronics_job", _JOB_SELECT, decorate=_decorate
+    "electronics_jobs",
+    "electronics_job",
+    _JOB_SELECT,
+    decorate=_decorate,
+    kinds=JOB_KINDS,
+    invoice_lines=_invoice_lines,
 )
 
 
@@ -120,33 +143,7 @@ def schedule_job(
 get_job = _JOBS.get_job
 
 
-def list_jobs(
-    conn: sqlite3.Connection,
-    *,
-    vessel_id: int = 0,
-    customer_id: int = 0,
-    kind: str = "",
-    status: str = "",
-    limit: int = 500,
-) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit,
-        (kind, "kind", JOB_KINDS),
-        (status, "status", JOB_STATUSES),
-    )
-    rows = jobs_common.list_filtered(
-        conn,
-        _JOB_SELECT,
-        [
-            ("j.vessel_id", vessel_id),
-            ("j.customer_id", customer_id),
-            ("j.kind", kind),
-            ("j.status", status),
-        ],
-        "j.scheduled_on, j.id",
-        limit,
-    )
-    return [_decorate(row) for row in rows]
+list_jobs = _JOBS.list_jobs_by_kind
 
 
 def complete_job(
@@ -212,34 +209,7 @@ def warranty_check(
     }
 
 
-def invoice_job(
-    conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
-) -> dict[str, object]:
-    """Invoice a completed job once, at its booked price, as a draft."""
-    with jobs_common.invoicing(
-        conn, "electronics_job", job_id, get_job, due_date, "done", "electronics_job_not_done"
-    ) as job:
-        price = store.as_int(job["price_cents"])
-        if price == 0:
-            raise StateError("no_electronics_fee", f"electronics job {job_id} has a zero price")
-        jobs_common.link_invoice(
-            conn,
-            actor,
-            "electronics_jobs",
-            "electronics_job",
-            job_id,
-            store.as_int(job["customer_id"]),
-            due_date,
-            [
-                (
-                    f"Electronics {_KIND_LABELS[str(job['kind'])]} {job['device']} "
-                    f"{job['vessel_name']} {job['completed_on']}",
-                    1,
-                    price,
-                )
-            ],
-        )
-    return get_job(conn, job_id)
+invoice_job = _JOBS.invoice_job
 
 
 overdue_jobs = _JOBS.overdue_jobs
