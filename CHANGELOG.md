@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-23
+
+### Changed
+
+- Facade bindings; duplication 34.95%, ceiling 35.0.
+
 ## [0.46.0] - 2026-12-23
 
 ### Added
