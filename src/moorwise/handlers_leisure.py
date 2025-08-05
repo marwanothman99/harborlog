@@ -15,15 +15,19 @@ from moorwise import (
     courtesy_reports,
     courts,
     coworking,
+    escape,
     gym,
+    hottubs,
     jetski,
     karaoke,
     library,
     observatory,
     parasailing,
     picnic,
+    pilates,
     pool,
     ramp,
+    recording,
     sauna,
     tours,
     yoga,
@@ -33,7 +37,8 @@ from moorwise.handlers_common import dispatch_route, route, venue_routes
 
 COMMANDS = frozenset(
     "courtesy tour boat-show jetski parasail picnic ramp gym clubhouse observatory "
-    "sauna pool court bowling arcade library coworking karaoke yoga".split()
+    "sauna pool court bowling arcade library coworking karaoke yoga pilates escape-room "
+    "recording hot-tub".split()
 )
 
 
@@ -210,6 +215,42 @@ _ROUTES = {
         book_same="singers microphones_used song_requests refreshment_packs",
         list_same="status kind limit",
     ),
+    **venue_routes(
+        "recording",
+        recording,
+        "studio",
+        create_same="code name kind capacity input_channels headphone_mixes "
+        "isolation_booths hourly_cents deposit_cents engineer_hourly_cents mix_cents",
+        book_same="musicians purpose channels_used mixes_used booths_used engineer tracks",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "pilates",
+        pilates,
+        "studio",
+        create_same="code name kind capacity reformers chairs barrels hourly_cents "
+        "deposit_cents reformer_cents",
+        book_same="participants focus level instructor reformers_used chairs_used " "barrels_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "escape-room",
+        escape,
+        "room",
+        create_same="code name kind capacity difficulty puzzles duration_minutes min_players "
+        "minimum_age live_actor hourly_cents deposit_cents hint_cents photo_cents actor_cents",
+        book_same="players youngest_age experience hints_bought photo_packs actor_requested",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "hot-tub",
+        hottubs,
+        "tub",
+        create_same="code name kind capacity volume_litres hourly_cents deposit_cents "
+        "jet_seats jets towel_cents max_temperature_c cover",
+        book_same="guests youngest_age jets_used towels temperature_c",
+        list_same="status kind limit",
+    ),
     ("ramp", "add"): route(ramp.create_lane, "@actor", same="code name max_length_cm fee_cents"),
     ("ramp", "list"): route(ramp.list_lanes, limit="limit"),
     ("ramp", "show"): route(ramp.get_lane, "id"),
@@ -313,6 +354,10 @@ _TRANSITIONS = {
     "yoga": yoga,
     "coworking": coworking,
     "karaoke": karaoke,
+    "hot-tub": hottubs,
+    "recording": recording,
+    "pilates": pilates,
+    "escape-room": escape,
 }
 _DEPOSITS = {
     "picnic": picnic,
@@ -327,6 +372,10 @@ _DEPOSITS = {
     "yoga": yoga,
     "coworking": coworking,
     "karaoke": karaoke,
+    "hot-tub": hottubs,
+    "recording": recording,
+    "pilates": pilates,
+    "escape-room": escape,
 }
 
 

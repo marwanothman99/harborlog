@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_9`, concatenated in order
+`schema_migrations_1` … `schema_migrations_10`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -260,8 +260,12 @@ docstring stating its invariants; that docstring is the contract.
 - `bowling.py` — Bowling lanes: tenpin/duckpin lanes, player/game/shoe/bumper gates, exclusive bookings with held deposits.
 - `arcade.py` — Arcade and game rooms: kind/machine/minimum-age gates, token packs, exclusive bookings with held deposits.
 - `karaoke.py` — Karaoke rooms: kind/microphone/screen gates, soundproof curfew, refreshment packs, exclusive bookings with held deposits.
+- `hottubs.py` — Hot tubs: kind/jet-seat/volume/temperature/cover gates, youngest-age and requested-temperature gates, towel hire lines, exclusive bookings with held deposits.
+- `escape.py` — Escape rooms: kind/difficulty/puzzle gates, fixed session length, party/age/experience gates, hint/photo/live-actor lines, exclusive bookings with held deposits.
+- `recording.py` — Recording studios: kind/channel/mix/booth gates, purpose rules, engineer and finished-track lines, exclusive bookings with held deposits.
 - `library.py` — Library reading rooms: kind/desk/outlet/collection gates, purpose and printing lines, exclusive bookings with held deposits.
 - `yoga.py` — Yoga studios: kind/heated-temperature/mat/prop gates, style and level, mat hire lines, exclusive bookings with held deposits.
+- `pilates.py` — Pilates studios: kind/apparatus gates, focus and level, reformer hire lines, exclusive bookings with held deposits.
 - `coworking.py` — Coworking desk zones: kind/desk/monitor/booth/locker gates, purpose rules and hire lines, exclusive bookings with held deposits.
 - `cinema.py` — Marina cinema: screening rooms, film screenings and seat bookings with an accessible-seat subset.
 - `cinema_reports.py` — Cinema invoicing and occupancy/revenue reporting.
@@ -280,7 +284,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
 - `seat_bookings.py` — Seat-departure transitions and booking lists bound to one crossing family.
 - `window_common.py` — Shared mechanics for timed window bookings and coded fleets.
@@ -305,7 +309,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_6.py` — Append-only migrations 80-93.
 - `schema_migrations_7.py` — Append-only migrations 94-100.
 - `schema_migrations_8.py` — Append-only migrations 101-109.
-- `schema_migrations_9.py` — Append-only migrations 110 onwards.
+- `schema_migrations_9.py` — Append-only migrations 110-117.
+- `schema_migrations_10.py` — Append-only migrations 118 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

@@ -3094,6 +3094,192 @@ overdue key issues.
 \fBmoorwise key report\fR
 keys report.
 .TP
+\fBmoorwise escape-room add-room\fR
+add an escape room.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: mystery, horror, adventure, family.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--difficulty\fR \fIDIFFICULTY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--puzzles\fR \fIPUZZLES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--duration-minutes\fR \fIDURATION_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--min-players\fR \fIMIN_PLAYERS\fR
+.RE
+.RS
+.TP
+\fB--minimum-age\fR \fIMINIMUM_AGE\fR
+.RE
+.RS
+.TP
+\fB--hint-cents\fR \fIHINT_CENTS\fR
+.RE
+.RS
+.TP
+\fB--photo-cents\fR \fIPHOTO_CENTS\fR
+.RE
+.RS
+.TP
+\fB--actor-cents\fR \fIACTOR_CENTS\fR
+.RE
+.RS
+.TP
+\fB--live-actor\fR
+.RE
+.TP
+\fBmoorwise escape-room rooms\fR
+list escape rooms.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise escape-room show-room\fR
+show one escape room.
+Argument \fIid\fR.
+.TP
+\fBmoorwise escape-room room-status\fR
+set escape room status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise escape-room book\fR
+book an escape room.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--experience\fR \fIEXPERIENCE\fR
+One of: first-time, casual, experienced.
+.RE
+.RS
+.TP
+\fB--hints-bought\fR \fIHINTS_BOUGHT\fR
+.RE
+.RS
+.TP
+\fB--photo-packs\fR \fIPHOTO_PACKS\fR
+.RE
+.RS
+.TP
+\fB--actor-requested\fR
+.RE
+.TP
+\fBmoorwise escape-room list\fR
+list escape room bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise escape-room show\fR
+show one escape room booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise escape-room cancel\fR
+cancel a escape room booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise escape-room complete\fR
+complete a escape room booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise escape-room return-deposit\fR
+return a escape room deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise escape-room forfeit-deposit\fR
+forfeit a escape room deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise escape-room invoice\fR
+invoice a escape room booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise escape-room report\fR
+escape room report.
+.TP
 \fBmoorwise charter boat-add\fR
 add a charter boat.
 .RS
@@ -4638,6 +4824,174 @@ Required.
 .TP
 \fBmoorwise yoga report\fR
 yoga report.
+.TP
+\fBmoorwise pilates add-studio\fR
+add a pilates studio.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: mat, reformer, mixed.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--reformers\fR \fIREFORMERS\fR
+.RE
+.RS
+.TP
+\fB--chairs\fR \fICHAIRS\fR
+.RE
+.RS
+.TP
+\fB--barrels\fR \fIBARRELS\fR
+.RE
+.RS
+.TP
+\fB--reformer-cents\fR \fIREFORMER_CENTS\fR
+.RE
+.TP
+\fBmoorwise pilates studios\fR
+list pilates studios.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise pilates show-studio\fR
+show one pilates studio.
+Argument \fIid\fR.
+.TP
+\fBmoorwise pilates studio-status\fR
+set pilates studio status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise pilates book\fR
+book a pilates studio.
+.RS
+.TP
+\fB--studio\fR \fISTUDIO\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--participants\fR \fIPARTICIPANTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--focus\fR \fIFOCUS\fR
+One of: mat, reformer, chair, barrel.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--instructor\fR \fIINSTRUCTOR\fR
+.RE
+.RS
+.TP
+\fB--reformers-used\fR \fIREFORMERS_USED\fR
+.RE
+.RS
+.TP
+\fB--chairs-used\fR \fICHAIRS_USED\fR
+.RE
+.RS
+.TP
+\fB--barrels-used\fR \fIBARRELS_USED\fR
+.RE
+.TP
+\fBmoorwise pilates list\fR
+list pilates bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise pilates show\fR
+show one pilates booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise pilates cancel\fR
+cancel a pilates booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise pilates complete\fR
+complete a pilates booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise pilates return-deposit\fR
+return a pilates deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise pilates forfeit-deposit\fR
+forfeit a pilates deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise pilates invoice\fR
+invoice a pilates booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise pilates report\fR
+pilates report.
 .TP
 \fBmoorwise battery-locker add\fR
 add a battery charging locker.
@@ -8954,6 +9308,347 @@ overdue solar cleaning jobs.
 .TP
 \fBmoorwise solar-clean report\fR
 solar cleaning report.
+.TP
+\fBmoorwise hot-tub add-tub\fR
+add a hot tub.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: cedar, acrylic, inflatable.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--volume-litres\fR \fIVOLUME_LITRES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--jet-seats\fR \fIJET_SEATS\fR
+.RE
+.RS
+.TP
+\fB--jets\fR \fIJETS\fR
+.RE
+.RS
+.TP
+\fB--towel-cents\fR \fITOWEL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--max-temperature-c\fR \fIMAX_TEMPERATURE_C\fR
+.RE
+.RS
+.TP
+\fB--cover\fR \fICOVER\fR
+One of: hard, soft, none.
+.RE
+.TP
+\fBmoorwise hot-tub tubs\fR
+list hot tubs.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise hot-tub show-tub\fR
+show one hot tub.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hot-tub tub-status\fR
+set hot tub status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise hot-tub book\fR
+book a hot tub.
+.RS
+.TP
+\fB--tub\fR \fITUB\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--guests\fR \fIGUESTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--jets-used\fR \fIJETS_USED\fR
+.RE
+.RS
+.TP
+\fB--towels\fR \fITOWELS\fR
+.RE
+.RS
+.TP
+\fB--temperature-c\fR \fITEMPERATURE_C\fR
+.RE
+.TP
+\fBmoorwise hot-tub list\fR
+list hot tub bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise hot-tub show\fR
+show one hot tub booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hot-tub cancel\fR
+cancel a hot tub booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hot-tub complete\fR
+complete a hot tub booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hot-tub return-deposit\fR
+return a hot tub deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hot-tub forfeit-deposit\fR
+forfeit a hot tub deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hot-tub invoice\fR
+invoice a hot tub booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise hot-tub report\fR
+hot tub report.
+.TP
+\fBmoorwise recording add-studio\fR
+add a recording studio.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: live, vocal, podcast, production.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--input-channels\fR \fIINPUT_CHANNELS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--headphone-mixes\fR \fIHEADPHONE_MIXES\fR
+.RE
+.RS
+.TP
+\fB--isolation-booths\fR \fIISOLATION_BOOTHS\fR
+.RE
+.RS
+.TP
+\fB--engineer-hourly-cents\fR \fIENGINEER_HOURLY_CENTS\fR
+.RE
+.RS
+.TP
+\fB--mix-cents\fR \fIMIX_CENTS\fR
+.RE
+.TP
+\fBmoorwise recording studios\fR
+list recording studios.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise recording show-studio\fR
+show one recording studio.
+Argument \fIid\fR.
+.TP
+\fBmoorwise recording studio-status\fR
+set recording studio status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise recording book\fR
+book a recording studio.
+.RS
+.TP
+\fB--studio\fR \fISTUDIO\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--musicians\fR \fIMUSICIANS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: tracking, overdub, mixing, mastering, podcast.
+.RE
+.RS
+.TP
+\fB--channels-used\fR \fICHANNELS_USED\fR
+.RE
+.RS
+.TP
+\fB--mixes-used\fR \fIMIXES_USED\fR
+.RE
+.RS
+.TP
+\fB--booths-used\fR \fIBOOTHS_USED\fR
+.RE
+.RS
+.TP
+\fB--tracks\fR \fITRACKS\fR
+.RE
+.RS
+.TP
+\fB--engineer\fR
+.RE
+.TP
+\fBmoorwise recording list\fR
+list recording bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise recording show\fR
+show one recording booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise recording cancel\fR
+cancel a recording booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise recording complete\fR
+complete a recording booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise recording return-deposit\fR
+return a recording deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise recording forfeit-deposit\fR
+forfeit a recording deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise recording invoice\fR
+invoice a recording booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise recording report\fR
+recording report.
 .TP
 \fBmoorwise shuttle schedule-run\fR
 schedule.
