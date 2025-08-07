@@ -123,5 +123,5 @@ def venue_routes(
         (command, "invoice"): route(
             handler("invoice_booking"), "@actor", booking_id="id", due_date="due"
         ),
-        (command, "report"): route(handler(f"{command}_report")),
+        (command, "report"): route(handler(f"{command.replace('-', '_')}_report")),
     }

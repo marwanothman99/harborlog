@@ -6,6 +6,8 @@ import argparse
 
 from moorwise.cli_common import (
     actions,
+    booking_leaves,
+    choice,
     flag,
     id_argument,
     id_leaf,
@@ -15,6 +17,7 @@ from moorwise.cli_common import (
     required,
     required_choice,
     required_int,
+    status_leaf,
     subcommand,
 )
 
@@ -405,3 +408,50 @@ def add_jobs_commands(
     required(invoice_solar, "--due")
     solar.add_parser("overdue", help="overdue solar cleaning jobs")
     solar.add_parser("report", help="solar cleaning report")
+
+    hot_tub = actions(subcommand(commands, "hot-tub", "hot tub bookings"))
+    add_tub = hot_tub.add_parser("add-tub", help="add a hot tub")
+    required(add_tub, "--code", "--name")
+    choice(add_tub, "--kind", ["cedar", "acrylic", "inflatable"], default="acrylic")
+    required_int(add_tub, "--capacity", "--volume-litres", "--hourly-cents", "--deposit-cents")
+    optional_int(add_tub, "--jet-seats", "--jets", "--towel-cents", default=0)
+    optional_int(add_tub, "--max-temperature-c", default=38)
+    choice(add_tub, "--cover", ["hard", "soft", "none"], default="hard")
+    tubs = list_action(hot_tub, "tubs", "list hot tubs")
+    optional(tubs, "--status", "--kind")
+    id_leaf(hot_tub, "show-tub", "show one hot tub")
+    status_leaf(hot_tub, "tub-status", "set hot tub status")
+    book_tub = hot_tub.add_parser("book", help="book a hot tub")
+    required_int(book_tub, "--tub", "--customer", "--guests", "--youngest-age")
+    required(book_tub, "--starts", "--ends")
+    optional_int(book_tub, "--jets-used", "--towels", default=0)
+    optional_int(book_tub, "--temperature-c", default=38)
+    booking_leaves(hot_tub, "hot tub")
+
+    recording = actions(subcommand(commands, "recording", "recording studios"))
+    add_recording_studio = recording.add_parser("add-studio", help="add a recording studio")
+    required(add_recording_studio, "--code", "--name")
+    choice(
+        add_recording_studio, "--kind", ["live", "vocal", "podcast", "production"], default="live"
+    )
+    required_int(add_recording_studio, "--capacity", "--input-channels")
+    required_int(add_recording_studio, "--hourly-cents", "--deposit-cents")
+    optional_int(add_recording_studio, "--headphone-mixes", "--isolation-booths", default=0)
+    optional_int(add_recording_studio, "--engineer-hourly-cents", "--mix-cents", default=0)
+    recording_studios = list_action(recording, "studios", "list recording studios")
+    optional(recording_studios, "--status", "--kind")
+    id_leaf(recording, "show-studio", "show one recording studio")
+    status_leaf(recording, "studio-status", "set recording studio status")
+    book_recording = recording.add_parser("book", help="book a recording studio")
+    required_int(book_recording, "--studio", "--customer", "--musicians")
+    required(book_recording, "--starts", "--ends")
+    choice(
+        book_recording,
+        "--purpose",
+        ["tracking", "overdub", "mixing", "mastering", "podcast"],
+        default="tracking",
+    )
+    optional_int(book_recording, "--channels-used", default=1)
+    optional_int(book_recording, "--mixes-used", "--booths-used", "--tracks", default=0)
+    flag(book_recording, "--engineer")
+    booking_leaves(recording, "recording")

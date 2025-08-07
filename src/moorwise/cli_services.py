@@ -376,6 +376,31 @@ def add_services_commands(
     optional_int(book_yoga, "--props-used", default=0)
     booking_leaves(yoga, "yoga")
 
+    pilates = actions(subcommand(commands, "pilates", "pilates studios"))
+    add_pilates_studio = pilates.add_parser("add-studio", help="add a pilates studio")
+    required(add_pilates_studio, "--code", "--name")
+    choice(add_pilates_studio, "--kind", ["mat", "reformer", "mixed"], default="mat")
+    required_int(add_pilates_studio, "--capacity", "--hourly-cents", "--deposit-cents")
+    optional_int(add_pilates_studio, "--reformers", "--chairs", "--barrels", default=0)
+    optional_int(add_pilates_studio, "--reformer-cents", default=0)
+    pilates_studios = list_action(pilates, "studios", "list pilates studios")
+    optional(pilates_studios, "--status", "--kind")
+    id_leaf(pilates, "show-studio", "show one pilates studio")
+    status_leaf(pilates, "studio-status", "set pilates studio status")
+    book_pilates = pilates.add_parser("book", help="book a pilates studio")
+    required_int(book_pilates, "--studio", "--customer", "--participants")
+    required(book_pilates, "--starts", "--ends")
+    choice(book_pilates, "--focus", ["mat", "reformer", "chair", "barrel"], default="mat")
+    choice(
+        book_pilates,
+        "--level",
+        ["beginner", "intermediate", "advanced", "all-levels"],
+        default="all-levels",
+    )
+    optional(book_pilates, "--instructor")
+    optional_int(book_pilates, "--reformers-used", "--chairs-used", "--barrels-used", default=0)
+    booking_leaves(pilates, "pilates")
+
     battery = actions(subcommand(commands, "battery-locker", "battery charging lockers"))
     add_battery = battery.add_parser("add", help="add a battery charging locker")
     required(add_battery, "--code", "--location")

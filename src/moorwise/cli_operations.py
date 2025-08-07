@@ -6,6 +6,7 @@ import argparse
 
 from moorwise.cli_common import (
     actions,
+    booking_leaves,
     choice,
     flag,
     id_argument,
@@ -448,3 +449,36 @@ def add_operations_commands(
     id_leaf(key, "retire", "retire a key")
     key.add_parser("overdue", help="overdue key issues")
     key.add_parser("report", help="keys report")
+
+    escape = actions(subcommand(commands, "escape-room", "escape rooms"))
+    add_escape_room = escape.add_parser("add-room", help="add an escape room")
+    required(add_escape_room, "--code", "--name")
+    choice(
+        add_escape_room,
+        "--kind",
+        ["mystery", "horror", "adventure", "family"],
+        default="mystery",
+    )
+    required_int(add_escape_room, "--capacity", "--difficulty", "--puzzles")
+    required_int(add_escape_room, "--hourly-cents", "--deposit-cents")
+    optional_int(add_escape_room, "--duration-minutes", default=60)
+    optional_int(add_escape_room, "--min-players", default=2)
+    optional_int(add_escape_room, "--minimum-age", default=0)
+    optional_int(add_escape_room, "--hint-cents", "--photo-cents", "--actor-cents", default=0)
+    flag(add_escape_room, "--live-actor")
+    escape_rooms = list_action(escape, "rooms", "list escape rooms")
+    optional(escape_rooms, "--status", "--kind")
+    id_leaf(escape, "show-room", "show one escape room")
+    status_leaf(escape, "room-status", "set escape room status")
+    book_escape = escape.add_parser("book", help="book an escape room")
+    required_int(book_escape, "--room", "--customer", "--players", "--youngest-age")
+    required(book_escape, "--starts", "--ends")
+    choice(
+        book_escape,
+        "--experience",
+        ["first-time", "casual", "experienced"],
+        default="first-time",
+    )
+    optional_int(book_escape, "--hints-bought", "--photo-packs", default=0)
+    flag(book_escape, "--actor-requested")
+    booking_leaves(escape, "escape room")

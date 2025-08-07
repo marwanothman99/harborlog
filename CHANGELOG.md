@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-23
+
+### Added
+
+- Pilates, escape rooms, recording studios and hot tubs.
+
 ## [0.47.0] - 2026-12-23
 
 ### Changed
