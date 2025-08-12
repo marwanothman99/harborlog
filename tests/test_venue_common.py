@@ -234,3 +234,17 @@ def test_bound_venue_refuses_unknown_booking_column_and_filter(
             extra=(("bogus", 1),),
         )
     assert exc.value.code == "unknown_table"
+
+
+def test_bound_methods_reexport_in_order(seeded: sqlite3.Connection) -> None:
+    venue = venue_bookings.VenueBookings(
+        venue_bookings.venue_spec("arcade", "room", timedelta(hours=4)),
+        venue_filters=(("kind", ("arcade", "games", "vr")),),
+    )
+    get_room, list_rooms, set_room_status = venue.venue_methods()
+    assert list_rooms(seeded) == []
+    assert list_rooms(seeded, kind="arcade") == []
+    get_booking, list_bookings, transition, settle, invoice = venue.booking_methods()
+    assert list_bookings(seeded) == []
+    for method in (get_room, set_room_status, get_booking, transition, settle, invoice):
+        assert callable(method)

@@ -150,22 +150,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-get_job = _JOBS.get_job
-
-
-list_jobs = _JOBS.list_jobs_by_kind
-
-
-complete_job = _JOBS.complete_job
-
-
-cancel_job = _JOBS.cancel_job
-
-
-invoice_job = _JOBS.invoice_job
-
-
-overdue_jobs = _JOBS.overdue_jobs
+get_job, list_jobs, complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
 
 
 def plumbing_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
@@ -188,15 +173,6 @@ def plumbing_report(conn: sqlite3.Connection, today: date | None = None) -> dict
         "j.price_cents + j.urgent * (j.price_cents * 25 / 100)",
         [("urgent_jobs", "SUM(j.urgent)")],
     )
-    totals = jobs_common.breakdown_totals(
-        by_kind,
-        (
-            "invoiced_jobs",
-            "invoiced_revenue_cents",
-            "uninvoiced_done_jobs",
-            "uninvoiced_done_cents",
-        ),
-    )
     return {
         "jobs_by_status": jobs_by_status,
         "jobs_by_kind": {kind: by_kind[kind]["jobs"] for kind in JOB_KINDS},
@@ -207,8 +183,5 @@ def plumbing_report(conn: sqlite3.Connection, today: date | None = None) -> dict
             "SELECT COUNT(*) FROM plumbing_jobs WHERE urgent = 1 AND status = 'scheduled'",
         ),
         "overdue_jobs": jobs_common.overdue_count(conn, "plumbing_jobs", checked),
-        "invoiced_jobs": totals["invoiced_jobs"],
-        "invoiced_revenue_cents": totals["invoiced_revenue_cents"],
-        "uninvoiced_done_jobs": totals["uninvoiced_done_jobs"],
-        "uninvoiced_done_cents": totals["uninvoiced_done_cents"],
+        **jobs_common.invoice_totals(by_kind),
     }

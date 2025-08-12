@@ -49,9 +49,7 @@ def create_area(
     )
 
 
-get_area = _VENUE.get_venue
-list_areas = _VENUE.list_venues
-set_area_status = _VENUE.set_venue_status
+get_area, list_areas, set_area_status = _VENUE.venue_methods()
 
 
 def book_area(
@@ -75,11 +73,9 @@ def book_area(
     )
 
 
-get_booking = _VENUE.get_booking
-list_bookings = _VENUE.list_bookings
-transition_booking = _VENUE.transition_booking
-settle_deposit = _VENUE.settle_deposit
-invoice_booking = _VENUE.invoice_booking
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
+    _VENUE.booking_methods()
+)
 
 
 def picnic_report(conn: sqlite3.Connection) -> dict[str, object]:

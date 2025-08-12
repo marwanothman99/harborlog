@@ -143,13 +143,7 @@ def create_tub(
     )
 
 
-get_tub = _VENUE.get_venue
-
-
-list_tubs = _VENUE.list_venues
-
-
-set_tub_status = _VENUE.set_venue_status
+get_tub, list_tubs, set_tub_status = _VENUE.venue_methods()
 
 
 def book_tub(
@@ -245,11 +239,9 @@ def book_tub(
         )
 
 
-get_booking = _VENUE.get_booking
-list_bookings = _VENUE.list_bookings
-transition_booking = _VENUE.transition_booking
-settle_deposit = _VENUE.settle_deposit
-invoice_booking = _VENUE.invoice_booking
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
+    _VENUE.booking_methods()
+)
 
 
 def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:

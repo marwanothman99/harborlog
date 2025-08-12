@@ -117,22 +117,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-get_job = _JOBS.get_job
-
-
-list_jobs = _JOBS.list_jobs_by_kind
-
-
-complete_job = _JOBS.complete_job
-
-
-cancel_job = _JOBS.cancel_job
-
-
-invoice_job = _JOBS.invoice_job
-
-
-overdue_jobs = _JOBS.overdue_jobs
+get_job, list_jobs, complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
 
 
 def diving_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
@@ -146,22 +131,10 @@ def diving_report(conn: sqlite3.Connection, today: date | None = None) -> dict[s
     checked = jobs_common.require_today(today)
     jobs_by_status = jobs_common.status_counts(conn, "dive_jobs", JOB_STATUSES)
     by_kind = jobs_common.kind_breakdown(conn, "dive_jobs", JOB_KINDS, "j.price_cents")
-    totals = jobs_common.breakdown_totals(
-        by_kind,
-        (
-            "invoiced_jobs",
-            "invoiced_revenue_cents",
-            "uninvoiced_done_jobs",
-            "uninvoiced_done_cents",
-        ),
-    )
     return {
         "jobs_by_status": jobs_by_status,
         "jobs_by_kind": {kind: by_kind[kind]["jobs"] for kind in JOB_KINDS},
         "by_kind": by_kind,
         "overdue_jobs": jobs_common.overdue_count(conn, "dive_jobs", checked),
-        "invoiced_jobs": totals["invoiced_jobs"],
-        "invoiced_revenue_cents": totals["invoiced_revenue_cents"],
-        "uninvoiced_done_jobs": totals["uninvoiced_done_jobs"],
-        "uninvoiced_done_cents": totals["uninvoiced_done_cents"],
+        **jobs_common.invoice_totals(by_kind),
     }

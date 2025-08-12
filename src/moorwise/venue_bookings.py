@@ -17,99 +17,73 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import NamedTuple, Protocol
 
 from moorwise import booking_common, store, venue_common
 from moorwise.errors import ValidationError
 from moorwise.venue_common import VenueSpec
-
-# Venue tables the bound facade may list by status.
-_VENUE_TABLES = {
-    "picnic_areas",
-    "clubhouse_rooms",
-    "gym_rooms",
-    "observatory_decks",
-    "sauna_rooms",
-    "pool_lanes",
-    "courts",
-    "bowling_lanes",
-    "arcade_rooms",
-    "library_rooms",
-    "yoga_studios",
-    "coworking_zones",
-    "karaoke_rooms",
-    "recording_studios",
-    "hot_tubs",
-    "pilates_studios",
-    "escape_rooms",
-}
-
-# Venue columns a filtered list may match on.
-_FILTER_COLUMNS = {"kind", "pinsetter", "surface"}
-
-# Extra booking columns a custom booking may set, beyond the shared
-# shell (parent, customer, window, guests, snapshotted rates).
-_BOOKING_COLUMNS = {
-    "youngest_age",
-    "token_packs",
-    "token_pack_cents",
-    "games",
-    "shoes",
-    "bumpers",
-    "shoe_cents",
-    "rackets",
-    "ball_tubes",
-    "racket_cents",
-    "ball_cents",
-    "purpose",
-    "desks_used",
-    "outlets_used",
-    "reserved_items",
-    "printing_pages",
-    "printing_cents",
-    "telescopes",
-    "guide_requested",
-    "guide_hourly_cents",
-    "style",
-    "level",
-    "instructor",
-    "mats_used",
-    "props_used",
-    "mat_cents",
-    "monitors_used",
-    "booths_used",
-    "lockers_used",
-    "monitor_cents",
-    "locker_cents",
-    "microphones_used",
-    "song_requests",
-    "refreshment_packs",
-    "refreshment_cents",
-    "channels_used",
-    "mixes_used",
-    "engineer",
-    "tracks",
-    "engineer_hourly_cents",
-    "mix_cents",
-    "jets_used",
-    "towels",
-    "temperature_c",
-    "towel_cents",
-    "focus",
-    "reformers_used",
-    "chairs_used",
-    "barrels_used",
-    "reformer_cents",
-    "experience",
-    "hints_bought",
-    "hint_cents",
-    "photo_packs",
-    "photo_cents",
-    "actor_requested",
-    "actor_cents",
-}
+from moorwise.venue_tables import BOOKING_COLUMNS, FILTER_COLUMNS, VENUE_TABLES
 
 Decorator = Callable[[sqlite3.Connection, dict[str, object]], dict[str, object]]
 ExtraLines = Callable[[sqlite3.Connection, dict[str, object]], list[tuple[str, int, int]]]
+Row = dict[str, object]
+Getter = Callable[[sqlite3.Connection, int], Row]
+Transition = Callable[[sqlite3.Connection, str, int, str], Row]
+
+
+class ListVenues(Protocol):
+    """Coded venues filtered by status and the bound family columns."""
+
+    def __call__(
+        self, conn: sqlite3.Connection, *, status: str = "", limit: int = 500, **filters: str
+    ) -> list[Row]: ...
+
+
+class SetVenueStatus(Protocol):
+    """Move a venue to a new status, guarding future bookings."""
+
+    def __call__(
+        self,
+        conn: sqlite3.Connection,
+        actor: str,
+        venue_id: int,
+        status: str,
+        now: datetime | None = None,
+    ) -> Row: ...
+
+
+class ListBookings(Protocol):
+    """Bookings filtered by status, newest window first."""
+
+    def __call__(
+        self, conn: sqlite3.Connection, *, status: str = "", limit: int = 500
+    ) -> list[Row]: ...
+
+
+class InvoiceBooking(Protocol):
+    """Draft invoice for a completed booking, once only."""
+
+    def __call__(
+        self, conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
+    ) -> Row: ...
+
+
+class VenueMethods(NamedTuple):
+    """The venue-side operations a family re-exports under its own names."""
+
+    get_venue: Getter
+    list_venues: ListVenues
+    set_venue_status: SetVenueStatus
+
+
+class BookingMethods(NamedTuple):
+    """The booking-side operations a family re-exports under its own names."""
+
+    get_booking: Getter
+    list_bookings: ListBookings
+    transition_booking: Transition
+    settle_deposit: Transition
+    invoice_booking: InvoiceBooking
 
 
 def venue_spec(
@@ -247,13 +221,13 @@ class VenueBookings:
         family columns bound as ``venue_filters`` (kind, surface,
         ...), passed under their own names; empty values match
         everything and unknown choices are refused."""
-        if self.spec.venue_table not in _VENUE_TABLES:
+        if self.spec.venue_table not in VENUE_TABLES:
             raise ValidationError("unknown_table", f"no venue writer for {self.spec.venue_table}")
         unexpected = sorted(set(filters) - {column for column, _ in self._venue_filters})
         if unexpected:
             raise TypeError(f"list_venues() got an unexpected keyword argument {unexpected[0]!r}")
         for column, _choices in self._venue_filters:
-            if column not in _FILTER_COLUMNS:
+            if column not in FILTER_COLUMNS:
                 raise ValidationError("unknown_table", f"no venue writer for {column}")
         bound = tuple(
             (column, filters.get(column, ""), choices) for column, choices in self._venue_filters
@@ -330,7 +304,7 @@ class VenueBookings:
         included, and are restricted to the allowlist above.
         """
         for column, _value in extra:
-            if column not in _BOOKING_COLUMNS:
+            if column not in BOOKING_COLUMNS:
                 raise ValidationError("unknown_table", f"no venue writer for {column}")
         spec = self.spec
         booking_common.require_window_free(
@@ -430,3 +404,17 @@ class VenueBookings:
             tail["deposits_forfeited_cents"] = forfeited
         tail["revenue_by_month"] = venue_common.revenue_by_month(conn, self.spec)
         return {**head, **tail}
+
+    def venue_methods(self) -> VenueMethods:
+        """Bound venue operations, for one-line re-export by the family."""
+        return VenueMethods(self.get_venue, self.list_venues, self.set_venue_status)
+
+    def booking_methods(self) -> BookingMethods:
+        """Bound booking operations, for one-line re-export by the family."""
+        return BookingMethods(
+            self.get_booking,
+            self.list_bookings,
+            self.transition_booking,
+            self.settle_deposit,
+            self.invoice_booking,
+        )

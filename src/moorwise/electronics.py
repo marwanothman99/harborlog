@@ -140,10 +140,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-get_job = _JOBS.get_job
-
-
-list_jobs = _JOBS.list_jobs_by_kind
+get_job, list_jobs, _complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
 
 
 def complete_job(
@@ -169,9 +166,6 @@ def complete_job(
         detail=completed.isoformat(),
         extra={"completed_on": completed.isoformat()},
     )
-
-
-cancel_job = _JOBS.cancel_job
 
 
 def warranty_check(
@@ -209,12 +203,6 @@ def warranty_check(
     }
 
 
-invoice_job = _JOBS.invoice_job
-
-
-overdue_jobs = _JOBS.overdue_jobs
-
-
 def electronics_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
     """Job counts, warranty cover, and revenue broken down by kind.
 
@@ -230,15 +218,6 @@ def electronics_report(conn: sqlite3.Connection, today: date | None = None) -> d
     checked = jobs_common.require_today(today)
     jobs_by_status = jobs_common.status_counts(conn, "electronics_jobs", JOB_STATUSES)
     by_kind = jobs_common.kind_breakdown(conn, "electronics_jobs", JOB_KINDS, "j.price_cents")
-    totals = jobs_common.breakdown_totals(
-        by_kind,
-        (
-            "invoiced_jobs",
-            "invoiced_revenue_cents",
-            "uninvoiced_done_jobs",
-            "uninvoiced_done_cents",
-        ),
-    )
     in_warranty = 0
     expiring_soon = 0
     horizon = checked + timedelta(days=30)
@@ -259,8 +238,5 @@ def electronics_report(conn: sqlite3.Connection, today: date | None = None) -> d
         "overdue_jobs": jobs_common.overdue_count(conn, "electronics_jobs", checked),
         "in_warranty_jobs": in_warranty,
         "warranty_expiring_within_30_days": expiring_soon,
-        "invoiced_jobs": totals["invoiced_jobs"],
-        "invoiced_revenue_cents": totals["invoiced_revenue_cents"],
-        "uninvoiced_done_jobs": totals["uninvoiced_done_jobs"],
-        "uninvoiced_done_cents": totals["uninvoiced_done_cents"],
+        **jobs_common.invoice_totals(by_kind),
     }

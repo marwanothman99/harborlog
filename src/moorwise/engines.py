@@ -126,19 +126,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-get_job = _JOBS.get_job
-
-
-list_jobs = _JOBS.list_jobs_by_kind
-
-
-complete_job = _JOBS.complete_job
-
-
-cancel_job = _JOBS.cancel_job
-
-
-invoice_job = _JOBS.invoice_job
+get_job, list_jobs, complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
 
 
 def next_service_due(conn: sqlite3.Connection, vessel_id: int) -> dict[str, object] | None:
@@ -191,9 +179,6 @@ def service_due_report(conn: sqlite3.Connection) -> list[dict[str, object]]:
     )
 
 
-overdue_jobs = _JOBS.overdue_jobs
-
-
 def engines_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
     """Job counts, overdue jobs, and revenue broken down by kind.
 
@@ -208,23 +193,11 @@ def engines_report(conn: sqlite3.Connection, today: date | None = None) -> dict[
     by_kind = jobs_common.kind_breakdown(
         conn, "engine_jobs", JOB_KINDS, "j.labour_cents + j.parts_cents"
     )
-    totals = jobs_common.breakdown_totals(
-        by_kind,
-        (
-            "invoiced_jobs",
-            "invoiced_revenue_cents",
-            "uninvoiced_done_jobs",
-            "uninvoiced_done_cents",
-        ),
-    )
     return {
         "jobs_by_status": jobs_by_status,
         "jobs_by_kind": {kind: by_kind[kind]["jobs"] for kind in JOB_KINDS},
         "by_kind": by_kind,
         "overdue_jobs": jobs_common.overdue_count(conn, "engine_jobs", checked),
-        "invoiced_jobs": totals["invoiced_jobs"],
-        "invoiced_revenue_cents": totals["invoiced_revenue_cents"],
-        "uninvoiced_done_jobs": totals["uninvoiced_done_jobs"],
-        "uninvoiced_done_cents": totals["uninvoiced_done_cents"],
+        **jobs_common.invoice_totals(by_kind),
         "service_due": service_due_report(conn),
     }

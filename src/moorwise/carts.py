@@ -57,7 +57,7 @@ def create_cart(conn: sqlite3.Connection, actor: str, *, code: str) -> dict[str,
     return get_cart(conn, cart_id)
 
 
-get_cart = _FLEET.get_item
+get_cart, get_checkout, list_checkouts, mark_lost, overdue_checkouts = _FLEET.bound_methods()
 
 
 def list_carts(
@@ -116,12 +116,6 @@ def checkout_cart(
     return get_checkout(conn, checkout_id)
 
 
-get_checkout = _FLEET.get_hire
-
-
-list_checkouts = _FLEET.list_hires
-
-
 def return_cart(
     conn: sqlite3.Connection, actor: str, checkout_id: int, *, returned_at: str = ""
 ) -> dict[str, object]:
@@ -153,12 +147,6 @@ def return_cart(
             fleet_status="available",
         )
     return get_checkout(conn, checkout_id)
-
-
-mark_lost = _FLEET.mark_lost
-
-
-overdue_checkouts = _FLEET.overdue_hires
 
 
 def carts_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

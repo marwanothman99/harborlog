@@ -299,12 +299,14 @@ _SEATS = seat_bookings.SeatBookings(
     booking_parent_column="tk.departure_id",
     booking_order="d.departs_at, tk.id",
 )
-depart_departure = _SEATS.depart
-complete_departure = _SEATS.complete
-cancel_departure = _SEATS.cancel_departure
-board_ticket = _SEATS.board
-cancel_ticket = _SEATS.cancel_booking
-list_tickets = _SEATS.list_bookings
+(
+    depart_departure,
+    complete_departure,
+    cancel_departure,
+    board_ticket,
+    cancel_ticket,
+    list_tickets,
+) = _SEATS.bound_methods()
 
 
 def tour_report(conn: sqlite3.Connection) -> dict[str, object]:

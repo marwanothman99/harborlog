@@ -76,9 +76,7 @@ def create_room(
     )
 
 
-get_room = _VENUE.get_venue
-list_rooms = _VENUE.list_venues
-set_room_status = _VENUE.set_venue_status
+get_room, list_rooms, set_room_status = _VENUE.venue_methods()
 
 
 def add_equipment(
@@ -284,10 +282,9 @@ def book_room(
     return get_booking(conn, booking_id)
 
 
-get_booking = _VENUE.get_booking
-list_bookings = _VENUE.list_bookings
-transition_booking = _VENUE.transition_booking
-invoice_booking = _VENUE.invoice_booking
+get_booking, list_bookings, transition_booking, _settle_deposit, invoice_booking = (
+    _VENUE.booking_methods()
+)
 
 
 def gym_report(conn: sqlite3.Connection) -> dict[str, object]:

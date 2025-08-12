@@ -304,12 +304,9 @@ _SEATS = seat_bookings.SeatBookings(
     booking_parent_column="bk.trip_id",
     booking_order="t.departs_at, bk.id",
 )
-depart_trip = _SEATS.depart
-complete_trip = _SEATS.complete
-cancel_trip = _SEATS.cancel_departure
-board_booking = _SEATS.board
-cancel_booking = _SEATS.cancel_booking
-list_bookings = _SEATS.list_bookings
+depart_trip, complete_trip, cancel_trip, board_booking, cancel_booking, list_bookings = (
+    _SEATS.bound_methods()
+)
 
 
 def invoice_booking(

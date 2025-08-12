@@ -80,7 +80,7 @@ def create_board(
     return get_board(conn, board_id)
 
 
-get_board = _FLEET.get_item
+get_board, get_hire, list_hires, mark_lost, overdue_hires = _FLEET.bound_methods()
 
 
 def list_boards(
@@ -167,12 +167,6 @@ def hire_board(
     return get_hire(conn, hire_id)
 
 
-get_hire = _FLEET.get_hire
-
-
-list_hires = _FLEET.list_hires
-
-
 def return_board(
     conn: sqlite3.Connection, actor: str, hire_id: int, *, returned_at: str = ""
 ) -> dict[str, object]:
@@ -202,12 +196,6 @@ def return_board(
             fleet_status="available",
         )
     return get_hire(conn, hire_id)
-
-
-mark_lost = _FLEET.mark_lost
-
-
-overdue_hires = _FLEET.overdue_hires
 
 
 def paddleboards_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

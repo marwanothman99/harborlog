@@ -70,7 +70,7 @@ def create_kayak(
     return get_kayak(conn, kayak_id)
 
 
-get_kayak = _FLEET.get_item
+get_kayak, get_hire, list_hires, mark_lost, _overdue_hires = _FLEET.bound_methods()
 
 
 def list_kayaks(
@@ -144,12 +144,6 @@ def hire_kayak(
     return get_hire(conn, hire_id)
 
 
-get_hire = _FLEET.get_hire
-
-
-list_hires = _FLEET.list_hires
-
-
 def return_kayak(
     conn: sqlite3.Connection, actor: str, hire_id: int, *, returned_at: str = ""
 ) -> dict[str, object]:
@@ -179,9 +173,6 @@ def return_kayak(
             fleet_status="available",
         )
     return get_hire(conn, hire_id)
-
-
-mark_lost = _FLEET.mark_lost
 
 
 def kayaks_report(conn: sqlite3.Connection) -> dict[str, object]:
