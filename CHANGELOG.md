@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-23
+
+### Changed
+
+- Facade tuples; duplication 34.87%, ceiling 34.9.
+
 ## [0.48.0] - 2026-12-23
 
 ### Added
