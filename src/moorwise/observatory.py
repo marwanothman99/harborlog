@@ -80,9 +80,7 @@ def create_deck(
     )
 
 
-get_deck = _VENUE.get_venue
-list_decks = _VENUE.list_venues
-set_deck_status = _VENUE.set_venue_status
+get_deck, list_decks, set_deck_status = _VENUE.venue_methods()
 
 
 def book_deck(
@@ -141,11 +139,9 @@ def book_deck(
         )
 
 
-get_booking = _VENUE.get_booking
-list_bookings = _VENUE.list_bookings
-transition_booking = _VENUE.transition_booking
-settle_deposit = _VENUE.settle_deposit
-invoice_booking = _VENUE.invoice_booking
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
+    _VENUE.booking_methods()
+)
 
 
 def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:

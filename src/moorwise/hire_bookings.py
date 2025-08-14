@@ -22,11 +22,45 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import NamedTuple, Protocol
 
 from moorwise import hire_common
 from moorwise.hire_spec import HIRE_STATUSES, FleetSpec
 
 Decorator = Callable[[dict[str, object]], dict[str, object]]
+Row = dict[str, object]
+Getter = Callable[[sqlite3.Connection, int], Row]
+MarkLost = Callable[[sqlite3.Connection, str, int], Row]
+
+
+class ListHires(Protocol):
+    """Hires filtered by item, customer and status."""
+
+    def __call__(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        customer_id: int = 0,
+        status: str = "",
+        limit: int = 500,
+        **item: int,
+    ) -> list[Row]: ...
+
+
+class OverdueHires(Protocol):
+    """Hires still out strictly past the family's threshold."""
+
+    def __call__(self, conn: sqlite3.Connection, now: datetime | None = None) -> list[Row]: ...
+
+
+class FleetMethods(NamedTuple):
+    """The operations a hire fleet re-exports under its own names."""
+
+    get_item: Getter
+    get_hire: Getter
+    list_hires: ListHires
+    mark_lost: MarkLost
+    overdue_hires: OverdueHires
 
 
 class FleetBookings:
@@ -148,3 +182,13 @@ class FleetBookings:
         if self._decorate is not None:
             rows = [self._decorate(row) for row in rows]
         return rows
+
+    def bound_methods(self) -> FleetMethods:
+        """Bound operations, for one-line re-export by the fleet."""
+        return FleetMethods(
+            self.get_item,
+            self.get_hire,
+            self.list_hires,
+            self.mark_lost,
+            self.overdue_hires,
+        )

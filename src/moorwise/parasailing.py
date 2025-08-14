@@ -269,11 +269,9 @@ _SEATS = seat_bookings.SeatBookings(
     booking_order="s.departs_at, b.id",
 )
 
-complete_slot = _SEATS.complete
-cancel_slot = _SEATS.cancel_departure
-board_booking = _SEATS.board
-cancel_booking = _SEATS.cancel_booking
-list_bookings = _SEATS.list_bookings
+_depart_slot, complete_slot, cancel_slot, board_booking, cancel_booking, list_bookings = (
+    _SEATS.bound_methods()
+)
 
 
 def parasailing_report(conn: sqlite3.Connection) -> dict[str, object]:

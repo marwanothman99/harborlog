@@ -10,7 +10,7 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise import jobs_common
+from moorwise import job_bookings, jobs_common
 from moorwise.errors import (
     ConflictError,
     EnvironmentProblem,
@@ -449,3 +449,36 @@ def test_table_allowlist_refusals(seeded: sqlite3.Connection, call: object) -> N
     assert caught.value.exit_status == 2
     # Nothing was written on the way to the refusal.
     assert seeded.execute("SELECT status FROM customers WHERE id = 1").fetchone()[0] == "active"
+
+
+def test_invoice_totals_and_bound_methods(seeded: sqlite3.Connection) -> None:
+    breakdown = {
+        "a": {
+            "invoiced_jobs": 1,
+            "invoiced_revenue_cents": 500,
+            "uninvoiced_done_jobs": 2,
+            "uninvoiced_done_cents": 700,
+        },
+        "b": {
+            "invoiced_jobs": 0,
+            "invoiced_revenue_cents": 0,
+            "uninvoiced_done_jobs": 1,
+            "uninvoiced_done_cents": 300,
+        },
+    }
+    assert jobs_common.invoice_totals(breakdown) == {
+        "invoiced_jobs": 1,
+        "invoiced_revenue_cents": 500,
+        "uninvoiced_done_jobs": 3,
+        "uninvoiced_done_cents": 1000,
+    }
+    assert jobs_common.invoice_totals({}) == dict.fromkeys(jobs_common.INVOICE_TOTAL_FIELDS, 0)
+
+    jobs = job_bookings.JobBookings("antifouling_jobs", "antifouling_job", SELECT)
+    get_job, list_jobs, complete, cancel, invoice, overdue = jobs.bound_methods()
+    assert list_jobs(seeded) == []
+    assert overdue(seeded, date(2027, 3, 1)) == []
+    with pytest.raises(TypeError, match="unexpected keyword argument 'kind'"):
+        list_jobs(seeded, kind="full")
+    for method in (get_job, complete, cancel, invoice):
+        assert callable(method)

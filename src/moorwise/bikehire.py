@@ -71,7 +71,7 @@ def create_bike(
     return get_bike(conn, bike_id)
 
 
-get_bike = _FLEET.get_item
+get_bike, get_hire, list_hires, mark_lost, overdue_hires = _FLEET.bound_methods()
 
 
 def list_bikes(
@@ -131,12 +131,6 @@ def hire_bike(
     return get_hire(conn, hire_id)
 
 
-get_hire = _FLEET.get_hire
-
-
-list_hires = _FLEET.list_hires
-
-
 def return_bike(
     conn: sqlite3.Connection, actor: str, hire_id: int, *, returned_at: str = ""
 ) -> dict[str, object]:
@@ -167,12 +161,6 @@ def return_bike(
             fleet_status="available",
         )
     return get_hire(conn, hire_id)
-
-
-mark_lost = _FLEET.mark_lost
-
-
-overdue_hires = _FLEET.overdue_hires
 
 
 def bikehire_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

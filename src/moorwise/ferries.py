@@ -265,12 +265,9 @@ _SEATS = seat_bookings.SeatBookings(
     booking_parent_column="tk.trip_id",
     booking_order="t.departs_at, tk.id",
 )
-depart_trip = _SEATS.depart
-complete_trip = _SEATS.complete
-cancel_trip = _SEATS.cancel_departure
-board_ticket = _SEATS.board
-cancel_ticket = _SEATS.cancel_booking
-list_tickets = _SEATS.list_bookings
+depart_trip, complete_trip, cancel_trip, board_ticket, cancel_ticket, list_tickets = (
+    _SEATS.bound_methods()
+)
 
 
 def ferry_report(conn: sqlite3.Connection) -> dict[str, object]:

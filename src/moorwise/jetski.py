@@ -109,7 +109,7 @@ _FLEET = hire_bookings.FleetBookings(
     overdue_after=OVERDUE_AFTER,
     decorate=_with_fuel,
 )
-get_jetski = _FLEET.get_item
+get_jetski, get_hire, list_hires, mark_lost, overdue_hires = _FLEET.bound_methods()
 
 
 def list_jetskis(
@@ -202,12 +202,6 @@ def hire_jetski(
     return get_hire(conn, hire_id)
 
 
-get_hire = _FLEET.get_hire
-
-
-list_hires = _FLEET.list_hires
-
-
 def return_jetski(
     conn: sqlite3.Connection,
     actor: str,
@@ -249,12 +243,6 @@ def return_jetski(
             fleet_assignments=(("fuel_percent", fuel_in_percent),),
         )
     return get_hire(conn, hire_id)
-
-
-mark_lost = _FLEET.mark_lost
-
-
-overdue_hires = _FLEET.overdue_hires
 
 
 def jetski_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:

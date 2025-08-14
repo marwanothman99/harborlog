@@ -17,10 +17,38 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NamedTuple, Protocol
 
 from moorwise import booking_common, store, window_common
 
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
+Row = dict[str, object]
+Transition = Callable[[sqlite3.Connection, str, int], Row]
+
+
+class ListSeatBookings(Protocol):
+    """Seat bookings filtered by departure, customer and status."""
+
+    def __call__(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        customer_id: int = 0,
+        status: str = "",
+        limit: int = 500,
+        **parent: int,
+    ) -> list[Row]: ...
+
+
+class SeatMethods(NamedTuple):
+    """The operations a crossing family re-exports under its own names."""
+
+    depart: Transition
+    complete: Transition
+    cancel_departure: Transition
+    board: Transition
+    cancel_booking: Transition
+    list_bookings: ListSeatBookings
 
 
 @dataclass(frozen=True)
@@ -170,4 +198,15 @@ class SeatBookings:
             booking_id=booking_id,
             code=self.spec.booking_code,
             label=self.spec.booking_label,
+        )
+
+    def bound_methods(self) -> SeatMethods:
+        """Bound operations, for one-line re-export by the family."""
+        return SeatMethods(
+            self.depart,
+            self.complete,
+            self.cancel_departure,
+            self.board,
+            self.cancel_booking,
+            self.list_bookings,
         )

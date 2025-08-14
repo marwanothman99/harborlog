@@ -30,6 +30,7 @@ __all__ = [
     "aggregate",
     "breakdown_totals",
     "get_record",
+    "invoice_totals",
     "invoiced_count",
     "invoiced_revenue",
     "invoicing",
@@ -430,3 +431,21 @@ def kind_breakdown(
 def breakdown_totals(by_group: dict[str, dict[str, int]], fields: Sequence[str]) -> dict[str, int]:
     """Column totals over a per-group breakdown."""
     return {field: sum(entry[field] for entry in by_group.values()) for field in fields}
+
+
+INVOICE_TOTAL_FIELDS = (
+    "invoiced_jobs",
+    "invoiced_revenue_cents",
+    "uninvoiced_done_jobs",
+    "uninvoiced_done_cents",
+)
+
+
+def invoice_totals(by_group: dict[str, dict[str, int]]) -> dict[str, int]:
+    """Invoiced/uninvoiced totals over a per-kind job breakdown.
+
+    The scheduled-job reports all carry the same four totals after
+    their per-kind breakdown; naming them here once keeps the
+    report keys identical across families.
+    """
+    return breakdown_totals(by_group, INVOICE_TOTAL_FIELDS)

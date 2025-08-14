@@ -140,10 +140,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-get_job = _JOBS.get_job
-
-
-list_jobs = _JOBS.list_jobs_by_kind
+get_job, list_jobs, complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
 
 
 def add_item(
@@ -221,18 +218,6 @@ def remove_item(conn: sqlite3.Connection, actor: str, item_id: int) -> dict[str,
     return item
 
 
-complete_job = _JOBS.complete_job
-
-
-cancel_job = _JOBS.cancel_job
-
-
-invoice_job = _JOBS.invoice_job
-
-
-overdue_jobs = _JOBS.overdue_jobs
-
-
 def rigging_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
     """Job counts, overdue jobs, and revenue broken down by kind.
 
@@ -250,22 +235,10 @@ def rigging_report(conn: sqlite3.Connection, today: date | None = None) -> dict[
         "j.price_cents + (SELECT COALESCE(SUM(i.quantity * i.unit_cents), 0) "
         "FROM rigging_items i WHERE i.job_id = j.id)",
     )
-    totals = jobs_common.breakdown_totals(
-        by_kind,
-        (
-            "invoiced_jobs",
-            "invoiced_revenue_cents",
-            "uninvoiced_done_jobs",
-            "uninvoiced_done_cents",
-        ),
-    )
     return {
         "jobs_by_status": jobs_by_status,
         "jobs_by_kind": {kind: by_kind[kind]["jobs"] for kind in JOB_KINDS},
         "by_kind": by_kind,
         "overdue_jobs": jobs_common.overdue_count(conn, "rigging_jobs", checked),
-        "invoiced_jobs": totals["invoiced_jobs"],
-        "invoiced_revenue_cents": totals["invoiced_revenue_cents"],
-        "uninvoiced_done_jobs": totals["uninvoiced_done_jobs"],
-        "uninvoiced_done_cents": totals["uninvoiced_done_cents"],
+        **jobs_common.invoice_totals(by_kind),
     }

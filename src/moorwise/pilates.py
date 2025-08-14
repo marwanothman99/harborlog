@@ -114,13 +114,7 @@ def create_studio(
     )
 
 
-get_studio = _VENUE.get_venue
-
-
-list_studios = _VENUE.list_venues
-
-
-set_studio_status = _VENUE.set_venue_status
+get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
 
 
 def _require_used(value: int, participants: int, field: str) -> None:
@@ -222,11 +216,9 @@ def book_studio(
         )
 
 
-get_booking = _VENUE.get_booking
-list_bookings = _VENUE.list_bookings
-transition_booking = _VENUE.transition_booking
-settle_deposit = _VENUE.settle_deposit
-invoice_booking = _VENUE.invoice_booking
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
+    _VENUE.booking_methods()
+)
 
 
 def pilates_report(conn: sqlite3.Connection) -> dict[str, object]:

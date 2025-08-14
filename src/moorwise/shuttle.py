@@ -177,12 +177,9 @@ _SEATS = seat_bookings.SeatBookings(
     booking_parent_column="b.run_id",
     booking_order="r.departs_at, b.id",
 )
-depart_run = _SEATS.depart
-complete_run = _SEATS.complete
-cancel_run = _SEATS.cancel_departure
-board_booking = _SEATS.board
-cancel_booking = _SEATS.cancel_booking
-list_bookings = _SEATS.list_bookings
+depart_run, complete_run, cancel_run, board_booking, cancel_booking, list_bookings = (
+    _SEATS.bound_methods()
+)
 
 
 def shuttle_report(conn: sqlite3.Connection) -> dict[str, object]:

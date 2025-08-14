@@ -108,22 +108,7 @@ def schedule_job(
     return get_job(conn, job_id)
 
 
-get_job = _JOBS.get_job
-
-
-list_jobs = _JOBS.list_jobs
-
-
-complete_job = _JOBS.complete_job
-
-
-cancel_job = _JOBS.cancel_job
-
-
-invoice_job = _JOBS.invoice_job
-
-
-overdue_jobs = _JOBS.overdue_jobs
+get_job, list_jobs, complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
 
 
 def carpentry_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:

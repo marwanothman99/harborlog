@@ -26,12 +26,58 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import date
+from typing import NamedTuple, Protocol
 
 from moorwise import jobs_common, store
 from moorwise.errors import ValidationError
 
 Decorator = Callable[[dict[str, object]], dict[str, object]]
 InvoiceLines = Callable[[sqlite3.Connection, int, dict[str, object]], list[tuple[str, int, int]]]
+Row = dict[str, object]
+Getter = Callable[[sqlite3.Connection, int], Row]
+Transition = Callable[[sqlite3.Connection, str, int], Row]
+
+
+class ListJobs(Protocol):
+    """Jobs filtered by vessel, customer, kind and status."""
+
+    def __call__(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        vessel_id: int = 0,
+        customer_id: int = 0,
+        kind: str = "",
+        status: str = "",
+        limit: int = 500,
+        **extra: object,
+    ) -> list[Row]: ...
+
+
+class InvoiceJob(Protocol):
+    """Invoice a completed job once, as a draft."""
+
+    def __call__(
+        self, conn: sqlite3.Connection, actor: str, *, job_id: int, due_date: str
+    ) -> Row: ...
+
+
+class OverdueJobs(Protocol):
+    """Scheduled jobs whose date is strictly before today."""
+
+    def __call__(self, conn: sqlite3.Connection, today: date | None = None) -> list[Row]: ...
+
+
+class JobMethods(NamedTuple):
+    """The operations a job family re-exports under its own names."""
+
+    get_job: Getter
+    list_jobs: ListJobs
+    complete_job: Transition
+    cancel_job: Transition
+    invoice_job: InvoiceJob
+    overdue_jobs: OverdueJobs
+
 
 JOB_STATUSES = ("scheduled", "done", "cancelled")
 
@@ -106,57 +152,35 @@ class JobBookings:
         *,
         vessel_id: int = 0,
         customer_id: int = 0,
-        status: str = "",
-        limit: int = 500,
-        **extra: object,
-    ) -> list[dict[str, object]]:
-        """Jobs filtered by vessel, customer and status, oldest first.
-
-        A zero id or empty status means "no filter", matching the
-        CLI's optional flags; an unknown status is refused rather
-        than silently matching nothing. A family may bind one extra
-        filter (valeting package), passed under its own name.
-        """
-        return self._list(
-            conn,
-            [
-                *self._extra(extra),
-                ("j.vessel_id", vessel_id),
-                ("j.customer_id", customer_id),
-                ("j.status", status),
-            ],
-            ((status, "status", JOB_STATUSES),),
-            limit,
-        )
-
-    def list_jobs_by_kind(
-        self,
-        conn: sqlite3.Connection,
-        *,
-        vessel_id: int = 0,
-        customer_id: int = 0,
         kind: str = "",
         status: str = "",
         limit: int = 500,
         **extra: object,
     ) -> list[dict[str, object]]:
-        """Jobs filtered by vessel, customer, kind and status.
+        """Jobs filtered by vessel, customer, kind and status, oldest first.
 
-        A family may bind one extra filter (plumbing urgency),
-        passed under its own name.
+        A zero id or empty status/kind means "no filter", matching
+        the CLI's optional flags; an unknown status or kind is
+        refused rather than silently matching nothing. Kind only
+        filters families that bound ``kinds``; passing it to a
+        kindless family is refused like any unexpected keyword. A
+        family may bind one extra filter (plumbing urgency,
+        valeting package), passed under its own name.
         """
-        return self._list(
-            conn,
-            [
-                ("j.vessel_id", vessel_id),
-                ("j.customer_id", customer_id),
-                ("j.kind", kind),
-                ("j.status", status),
-                *self._extra(extra),
-            ],
-            ((kind, "kind", self._kinds), (status, "status", JOB_STATUSES)),
-            limit,
-        )
+        if kind and not self._kinds:
+            raise TypeError("list_jobs() got an unexpected keyword argument 'kind'")
+        filters: list[tuple[str, int | str]] = [
+            ("j.vessel_id", vessel_id),
+            ("j.customer_id", customer_id),
+        ]
+        options: list[tuple[str, str, tuple[str, ...]]] = []
+        if self._kinds:
+            filters.append(("j.kind", kind))
+            options.append((kind, "kind", self._kinds))
+        filters.append(("j.status", status))
+        filters.extend(self._extra(extra))
+        options.append((status, "status", JOB_STATUSES))
+        return self._list(conn, filters, tuple(options), limit)
 
     def _transition(
         self, conn: sqlite3.Connection, actor: str, job_id: int, target: str, action: str
@@ -224,3 +248,14 @@ class JobBookings:
         if self._decorate is not None:
             rows = [self._decorate(row) for row in rows]
         return rows
+
+    def bound_methods(self) -> JobMethods:
+        """Bound operations, for one-line re-export by the family."""
+        return JobMethods(
+            self.get_job,
+            self.list_jobs,
+            self.complete_job,
+            self.cancel_job,
+            self.invoice_job,
+            self.overdue_jobs,
+        )
