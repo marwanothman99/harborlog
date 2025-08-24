@@ -18,6 +18,7 @@ from moorwise.schema_migrations_7 import MIGRATIONS_7
 from moorwise.schema_migrations_8 import MIGRATIONS_8
 from moorwise.schema_migrations_9 import MIGRATIONS_9
 from moorwise.schema_migrations_10 import MIGRATIONS_10
+from moorwise.schema_migrations_11 import MIGRATIONS_11
 
 # Append-only migrations, in version order across the chunk modules.
 MIGRATIONS: tuple[tuple[int, str], ...] = (
@@ -31,4 +32,5 @@ MIGRATIONS: tuple[tuple[int, str], ...] = (
     + MIGRATIONS_8
     + MIGRATIONS_9
     + MIGRATIONS_10
+    + MIGRATIONS_11
 )

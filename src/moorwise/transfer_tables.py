@@ -234,4 +234,12 @@ TABLES = (
     "pilates_bookings",
     "escape_rooms",
     "escape_bookings",
+    "dance_studios",
+    "dance_bookings",
+    "photo_studios",
+    "photo_bookings",
+    "massage_rooms",
+    "massage_bookings",
+    "climbing_walls",
+    "climbing_bookings",
 )

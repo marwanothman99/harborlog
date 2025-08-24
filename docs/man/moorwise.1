@@ -9650,6 +9650,171 @@ Required.
 \fBmoorwise recording report\fR
 recording report.
 .TP
+\fBmoorwise dance add-studio\fR
+add a dance studio.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: ballet, ballroom, contemporary, street.
+.RE
+.RS
+.TP
+\fB--floor\fR \fIFLOOR\fR
+One of: sprung, marley, parquet.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--barre-places\fR \fIBARRE_PLACES\fR
+.RE
+.RS
+.TP
+\fB--mirrors\fR \fIMIRRORS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.TP
+\fBmoorwise dance studios\fR
+list dance studios.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise dance show-studio\fR
+show one dance studio.
+Argument \fIid\fR.
+.TP
+\fBmoorwise dance studio-status\fR
+set dance studio status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise dance book\fR
+book a dance studio.
+.RS
+.TP
+\fB--studio\fR \fISTUDIO\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--dancers\fR \fIDANCERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--style\fR \fISTYLE\fR
+One of: ballet, ballroom, contemporary, street, pointe.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--instructor\fR \fIINSTRUCTOR\fR
+.RE
+.RS
+.TP
+\fB--barre-used\fR \fIBARRE_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.TP
+\fBmoorwise dance list\fR
+list dance bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise dance show\fR
+show one dance booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise dance cancel\fR
+cancel a dance booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise dance complete\fR
+complete a dance booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise dance return-deposit\fR
+return a dance deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise dance forfeit-deposit\fR
+forfeit a dance deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise dance invoice\fR
+invoice a dance booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise dance report\fR
+dance report.
+.TP
 \fBmoorwise shuttle schedule-run\fR
 schedule.
 .RS
@@ -12360,6 +12525,544 @@ Required.
 .TP
 \fBmoorwise karaoke report\fR
 karaoke report.
+.TP
+\fBmoorwise photo-studio add-studio\fR
+add a photo studio.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: daylight, studio, darkroom, product.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--backdrops\fR \fIBACKDROPS\fR
+.RE
+.RS
+.TP
+\fB--strobes\fR \fISTROBES\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--photographer-hourly-cents\fR \fIPHOTOGRAPHER_HOURLY_CENTS\fR
+.RE
+.RS
+.TP
+\fB--retouch-cents\fR \fIRETOUCH_CENTS\fR
+.RE
+.TP
+\fBmoorwise photo-studio studios\fR
+list photo studios.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise photo-studio show-studio\fR
+show one photo studio.
+Argument \fIid\fR.
+.TP
+\fBmoorwise photo-studio studio-status\fR
+set photo studio status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise photo-studio book\fR
+book a photo studio.
+.RS
+.TP
+\fB--studio\fR \fISTUDIO\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--subjects\fR \fISUBJECTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: portrait, product, fashion, family, headshot.
+.RE
+.RS
+.TP
+\fB--backdrops-used\fR \fIBACKDROPS_USED\fR
+.RE
+.RS
+.TP
+\fB--strobes-used\fR \fISTROBES_USED\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms-used\fR \fICHANGING_ROOMS_USED\fR
+.RE
+.RS
+.TP
+\fB--retouches\fR \fIRETOUCHES\fR
+.RE
+.RS
+.TP
+\fB--photographer\fR
+.RE
+.TP
+\fBmoorwise photo-studio list\fR
+list photo studio bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise photo-studio show\fR
+show one photo studio booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise photo-studio cancel\fR
+cancel a photo studio booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise photo-studio complete\fR
+complete a photo studio booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise photo-studio return-deposit\fR
+return a photo studio deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise photo-studio forfeit-deposit\fR
+forfeit a photo studio deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise photo-studio invoice\fR
+invoice a photo studio booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise photo-studio report\fR
+photo studio report.
+.TP
+\fBmoorwise massage add-room\fR
+add a massage room.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: single, couples, suite.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--tables\fR \fITABLES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--showers\fR \fISHOWERS\fR
+.RE
+.RS
+.TP
+\fB--aromatherapy-cents\fR \fIAROMATHERAPY_CENTS\fR
+.RE
+.RS
+.TP
+\fB--heated-tables\fR
+.RE
+.RS
+.TP
+\fB--aromatherapy\fR
+.RE
+.RS
+.TP
+\fB--temperature-c\fR \fITEMPERATURE_C\fR
+.RE
+.TP
+\fBmoorwise massage rooms\fR
+list massage rooms.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise massage show-room\fR
+show one massage room.
+Argument \fIid\fR.
+.TP
+\fBmoorwise massage room-status\fR
+set massage room status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise massage book\fR
+book a massage room.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--guests\fR \fIGUESTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--treatment\fR \fITREATMENT\fR
+One of: swedish, deep-tissue, sports, hot-stone, prenatal, reflexology.
+.RE
+.RS
+.TP
+\fB--pressure\fR \fIPRESSURE\fR
+One of: light, medium, firm.
+.RE
+.RS
+.TP
+\fB--therapist\fR \fITHERAPIST\fR
+.RE
+.RS
+.TP
+\fB--tables-used\fR \fITABLES_USED\fR
+.RE
+.RS
+.TP
+\fB--showers-used\fR \fISHOWERS_USED\fR
+.RE
+.RS
+.TP
+\fB--aromatherapy-packs\fR \fIAROMATHERAPY_PACKS\fR
+.RE
+.TP
+\fBmoorwise massage list\fR
+list massage bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise massage show\fR
+show one massage booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise massage cancel\fR
+cancel a massage booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise massage complete\fR
+complete a massage booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise massage return-deposit\fR
+return a massage deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise massage forfeit-deposit\fR
+forfeit a massage deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise massage invoice\fR
+invoice a massage booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise massage report\fR
+massage report.
+.TP
+\fBmoorwise climbing add-wall\fR
+add a climbing wall.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: boulder, top-rope, lead, mixed.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--height-cm\fR \fIHEIGHT_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--routes\fR \fIROUTES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--auto-belays\fR \fIAUTO_BELAYS\fR
+.RE
+.RS
+.TP
+\fB--harness-sets\fR \fIHARNESS_SETS\fR
+.RE
+.RS
+.TP
+\fB--shoe-pairs\fR \fISHOE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--harness-cents\fR \fIHARNESS_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.TP
+\fBmoorwise climbing walls\fR
+list climbing walls.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise climbing show-wall\fR
+show one climbing wall.
+Argument \fIid\fR.
+.TP
+\fBmoorwise climbing wall-status\fR
+set climbing wall status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise climbing book\fR
+book a climbing wall.
+.RS
+.TP
+\fB--wall\fR \fIWALL\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--climbers\fR \fICLIMBERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--discipline\fR \fIDISCIPLINE\fR
+One of: boulder, top-rope, lead.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--instructor\fR \fIINSTRUCTOR\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--routes-used\fR \fIROUTES_USED\fR
+.RE
+.RS
+.TP
+\fB--auto-belays-used\fR \fIAUTO_BELAYS_USED\fR
+.RE
+.RS
+.TP
+\fB--harnesses-used\fR \fIHARNESSES_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.TP
+\fBmoorwise climbing list\fR
+list climbing bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise climbing show\fR
+show one climbing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise climbing cancel\fR
+cancel a climbing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise climbing complete\fR
+complete a climbing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise climbing return-deposit\fR
+return a climbing deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise climbing forfeit-deposit\fR
+forfeit a climbing deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise climbing invoice\fR
+invoice a climbing booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise climbing report\fR
+climbing report.
 .TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.
