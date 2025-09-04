@@ -455,3 +455,38 @@ def add_jobs_commands(
     optional_int(book_recording, "--mixes-used", "--booths-used", "--tracks", default=0)
     flag(book_recording, "--engineer")
     booking_leaves(recording, "recording")
+
+    dance = actions(subcommand(commands, "dance", "dance studios"))
+    add_dance_studio = dance.add_parser("add-studio", help="add a dance studio")
+    required(add_dance_studio, "--code", "--name")
+    choice(
+        add_dance_studio,
+        "--kind",
+        ["ballet", "ballroom", "contemporary", "street"],
+        default="ballet",
+    )
+    choice(add_dance_studio, "--floor", ["sprung", "marley", "parquet"], default="sprung")
+    required_int(add_dance_studio, "--capacity", "--hourly-cents", "--deposit-cents")
+    optional_int(add_dance_studio, "--barre-places", "--mirrors", "--shoe-cents", default=0)
+    dance_studios = list_action(dance, "studios", "list dance studios")
+    optional(dance_studios, "--status", "--kind")
+    id_leaf(dance, "show-studio", "show one dance studio")
+    status_leaf(dance, "studio-status", "set dance studio status")
+    book_dance = dance.add_parser("book", help="book a dance studio")
+    required_int(book_dance, "--studio", "--customer", "--dancers")
+    required(book_dance, "--starts", "--ends")
+    choice(
+        book_dance,
+        "--style",
+        ["ballet", "ballroom", "contemporary", "street", "pointe"],
+        default="ballet",
+    )
+    choice(
+        book_dance,
+        "--level",
+        ["beginner", "intermediate", "advanced", "all-levels"],
+        default="all-levels",
+    )
+    optional(book_dance, "--instructor")
+    optional_int(book_dance, "--barre-used", "--shoes-used", default=0)
+    booking_leaves(dance, "dance")

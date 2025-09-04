@@ -10,19 +10,23 @@ from moorwise import (
     boatshow,
     bowling,
     catering,
+    climbing,
     clubhouse,
     courtesy,
     courtesy_reports,
     courts,
     coworking,
+    dance,
     escape,
     gym,
     hottubs,
     jetski,
     karaoke,
     library,
+    massage,
     observatory,
     parasailing,
+    photo,
     picnic,
     pilates,
     pool,
@@ -38,7 +42,7 @@ from moorwise.handlers_common import dispatch_route, route, venue_routes
 COMMANDS = frozenset(
     "courtesy tour boat-show jetski parasail picnic ramp gym clubhouse observatory "
     "sauna pool court bowling arcade library coworking karaoke yoga pilates escape-room "
-    "recording hot-tub".split()
+    "recording hot-tub dance photo-studio massage climbing".split()
 )
 
 
@@ -243,12 +247,51 @@ _ROUTES = {
         list_same="status kind limit",
     ),
     **venue_routes(
+        "dance",
+        dance,
+        "studio",
+        create_same="code name kind capacity floor barre_places mirrors hourly_cents "
+        "deposit_cents shoe_cents",
+        book_same="dancers style level instructor barre_used shoes_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
         "hot-tub",
         hottubs,
         "tub",
         create_same="code name kind capacity volume_litres hourly_cents deposit_cents "
         "jet_seats jets towel_cents max_temperature_c cover",
         book_same="guests youngest_age jets_used towels temperature_c",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "photo-studio",
+        photo,
+        "studio",
+        create_same="code name kind capacity backdrops strobes changing_rooms hourly_cents "
+        "deposit_cents photographer_hourly_cents retouch_cents",
+        book_same="subjects purpose backdrops_used strobes_used changing_rooms_used "
+        "photographer retouches",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "massage",
+        massage,
+        "room",
+        create_same="code name kind capacity tables showers heated_tables aromatherapy "
+        "temperature_c hourly_cents deposit_cents aromatherapy_cents",
+        book_same="guests treatment pressure therapist tables_used showers_used "
+        "aromatherapy_packs",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "climbing",
+        climbing,
+        "wall",
+        create_same="code name kind capacity height_cm routes auto_belays harness_sets "
+        "shoe_pairs hourly_cents deposit_cents harness_cents shoe_cents",
+        book_same="climbers discipline level instructor youngest_age routes_used "
+        "auto_belays_used harnesses_used shoes_used",
         list_same="status kind limit",
     ),
     ("ramp", "add"): route(ramp.create_lane, "@actor", same="code name max_length_cm fee_cents"),
@@ -358,6 +401,10 @@ _TRANSITIONS = {
     "recording": recording,
     "pilates": pilates,
     "escape-room": escape,
+    "dance": dance,
+    "photo-studio": photo,
+    "massage": massage,
+    "climbing": climbing,
 }
 _DEPOSITS = {
     "picnic": picnic,
@@ -376,6 +423,10 @@ _DEPOSITS = {
     "recording": recording,
     "pilates": pilates,
     "escape-room": escape,
+    "dance": dance,
+    "photo-studio": photo,
+    "massage": massage,
+    "climbing": climbing,
 }
 
 

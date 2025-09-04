@@ -18,11 +18,13 @@ from collections.abc import Sequence
 
 from moorwise import __version__, actors, completions, manpage
 from moorwise.cli_admin import add_admin_commands
+from moorwise.cli_climbing import add_climbing_commands
 from moorwise.cli_core import add_core_commands
 from moorwise.cli_facilities import add_facilities_commands
 from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_leisure import add_leisure_commands
 from moorwise.cli_operations import add_operations_commands
+from moorwise.cli_photo import add_photo_commands
 from moorwise.cli_runtime import (
     _append_error_log,
     _configure_logging,
@@ -30,6 +32,7 @@ from moorwise.cli_runtime import (
     _resolve_config,
 )
 from moorwise.cli_services import add_services_commands
+from moorwise.cli_wellness import add_wellness_commands
 from moorwise.errors import MoorwiseError
 from moorwise.handlers import dispatch
 from moorwise.render import render_json, render_text
@@ -102,6 +105,9 @@ def build_parser() -> argparse.ArgumentParser:
     add_facilities_commands(commands)
     add_jobs_commands(commands)
     add_leisure_commands(commands)
+    add_photo_commands(commands)
+    add_wellness_commands(commands)
+    add_climbing_commands(commands)
     add_admin_commands(commands)
     return parser
 
@@ -288,6 +294,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             "show-zone",
             "tubs",
             "show-tub",
+            "walls",
+            "show-wall",
         }
         or (args.command in {"fuel", "yard", "waste"} and args.action in {"status", "report"})
         or (
@@ -332,6 +340,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "battery-locker",
                 "pilates",
                 "escape-room",
+                "climbing",
+                "dance",
+                "photo-studio",
+                "massage",
             }
             and args.action in {"report", "list"}
         )

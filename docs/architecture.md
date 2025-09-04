@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_10`, concatenated in order
+`schema_migrations_1` … `schema_migrations_11`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -266,6 +266,13 @@ docstring stating its invariants; that docstring is the contract.
 - `library.py` — Library reading rooms: kind/desk/outlet/collection gates, purpose and printing lines, exclusive bookings with held deposits.
 - `yoga.py` — Yoga studios: kind/heated-temperature/mat/prop gates, style and level, mat hire lines, exclusive bookings with held deposits.
 - `pilates.py` — Pilates studios: kind/apparatus gates, focus and level, reformer hire lines, exclusive bookings with held deposits.
+- `dance.py` — Dance studios: kind/floor/barre gates, style and level, shoe hire lines, exclusive bookings with held deposits.
+- `photo.py` — Photo studios: kind/backdrop/strobe/changing-room gates, purpose rules, photographer and retouched-image lines, exclusive bookings with held deposits.
+- `cli_photo.py` — Photo studio parser leaves (split out at the jobs/leisure line cap).
+- `massage.py` — Massage rooms: kind/table/shower gates, treatment and pressure rules, aromatherapy pack lines, exclusive bookings with held deposits.
+- `cli_wellness.py` — Wellness parser leaves (massage rooms; split out at the jobs/leisure line cap).
+- `climbing.py` — Climbing walls: kind/height/auto-belay gates, discipline and level, harness and shoe hire lines, exclusive bookings with held deposits.
+- `cli_climbing.py` — Climbing wall parser leaves (split out at the jobs/leisure line cap).
 - `coworking.py` — Coworking desk zones: kind/desk/monitor/booth/locker gates, purpose rules and hire lines, exclusive bookings with held deposits.
 - `cinema.py` — Marina cinema: screening rooms, film screenings and seat bookings with an accessible-seat subset.
 - `cinema_reports.py` — Cinema invoicing and occupancy/revenue reporting.
@@ -284,7 +291,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
 - `venue_tables.py` — Closed allowlists for the bound venue facade.
 - `seat_bookings.py` — Seat-departure transitions and booking lists bound to one crossing family.
@@ -311,7 +318,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_7.py` — Append-only migrations 94-100.
 - `schema_migrations_8.py` — Append-only migrations 101-109.
 - `schema_migrations_9.py` — Append-only migrations 110-117.
-- `schema_migrations_10.py` — Append-only migrations 118 onwards.
+- `schema_migrations_10.py` — Append-only migrations 118-124.
+- `schema_migrations_11.py` — Append-only migrations 125 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

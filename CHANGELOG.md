@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-23
+
+### Added
+
+- Dance, photo, massage and climbing.
+
 ## [0.49.0] - 2026-12-23
 
 ### Changed

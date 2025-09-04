@@ -257,4 +257,190 @@ CREATE INDEX recording_bookings_customer
     ON recording_bookings (customer_id, status);
         """,
     ),
+    (
+        122,
+        """
+CREATE TABLE dance_studios (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('ballet', 'ballroom', 'contemporary', 'street')),
+    floor TEXT NOT NULL DEFAULT 'sprung'
+        CHECK (floor IN ('sprung', 'marley', 'parquet')),
+    barre_places INTEGER NOT NULL DEFAULT 0
+        CHECK (barre_places >= 0 AND barre_places <= capacity),
+    mirrors INTEGER NOT NULL DEFAULT 0 CHECK (mirrors >= 0 AND mirrors <= 40),
+    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL,
+    CHECK (kind != 'ballet' OR (barre_places >= 1 AND floor != 'parquet')),
+    CHECK (kind != 'ballroom' OR floor = 'parquet'),
+    CHECK (kind != 'street' OR floor != 'parquet')
+);
+CREATE INDEX dance_studios_kind_status ON dance_studios (kind, status, code);
+CREATE TABLE dance_bookings (
+    id INTEGER PRIMARY KEY,
+    studio_id INTEGER NOT NULL REFERENCES dance_studios(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    style TEXT NOT NULL DEFAULT 'ballet'
+        CHECK (style IN ('ballet', 'ballroom', 'contemporary', 'street', 'pointe')),
+    level TEXT NOT NULL DEFAULT 'all-levels'
+        CHECK (level IN ('beginner', 'intermediate', 'advanced', 'all-levels')),
+    instructor TEXT NOT NULL DEFAULT '',
+    barre_used INTEGER NOT NULL DEFAULT 0
+        CHECK (barre_used >= 0 AND barre_used <= guests),
+    shoes_used INTEGER NOT NULL DEFAULT 0
+        CHECK (shoes_used >= 0 AND shoes_used <= guests),
+    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (style != 'pointe' OR (level = 'advanced' AND barre_used = guests)),
+    CHECK (level != 'advanced' OR instructor != '')
+);
+CREATE INDEX dance_bookings_studio_window
+    ON dance_bookings (studio_id, status, starts_at, ends_at);
+CREATE INDEX dance_bookings_customer
+    ON dance_bookings (customer_id, status);
+        """,
+    ),
+    (
+        123,
+        """
+CREATE TABLE massage_rooms (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('single', 'couples', 'suite')),
+    tables INTEGER NOT NULL CHECK (tables >= 1 AND tables <= capacity),
+    showers INTEGER NOT NULL DEFAULT 0
+        CHECK (showers >= 0 AND showers <= capacity),
+    heated_tables INTEGER NOT NULL DEFAULT 0 CHECK (heated_tables IN (0, 1)),
+    aromatherapy INTEGER NOT NULL DEFAULT 0 CHECK (aromatherapy IN (0, 1)),
+    temperature_c INTEGER NOT NULL DEFAULT 24
+        CHECK (temperature_c BETWEEN 20 AND 30),
+    aromatherapy_cents INTEGER NOT NULL DEFAULT 0 CHECK (aromatherapy_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL,
+    CHECK ((kind = 'single' AND tables = 1)
+        OR (kind = 'couples' AND tables = 2)
+        OR (kind = 'suite' AND tables >= 2))
+);
+CREATE INDEX massage_rooms_kind_status ON massage_rooms (kind, status, code);
+CREATE TABLE massage_bookings (
+    id INTEGER PRIMARY KEY,
+    room_id INTEGER NOT NULL REFERENCES massage_rooms(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    treatment TEXT NOT NULL DEFAULT 'swedish'
+        CHECK (treatment IN ('swedish', 'deep-tissue', 'sports',
+            'hot-stone', 'prenatal', 'reflexology')),
+    pressure TEXT NOT NULL DEFAULT 'medium'
+        CHECK (pressure IN ('light', 'medium', 'firm')),
+    therapist TEXT NOT NULL DEFAULT '',
+    tables_used INTEGER NOT NULL DEFAULT 1
+        CHECK (tables_used >= 1 AND tables_used <= guests),
+    showers_used INTEGER NOT NULL DEFAULT 0
+        CHECK (showers_used >= 0 AND showers_used <= guests),
+    aromatherapy_packs INTEGER NOT NULL DEFAULT 0
+        CHECK (aromatherapy_packs >= 0 AND aromatherapy_packs <= guests),
+    aromatherapy_cents INTEGER NOT NULL DEFAULT 0 CHECK (aromatherapy_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (treatment != 'deep-tissue' OR pressure = 'firm'),
+    CHECK (treatment != 'prenatal' OR pressure != 'firm')
+);
+CREATE INDEX massage_bookings_room_window
+    ON massage_bookings (room_id, status, starts_at, ends_at);
+CREATE INDEX massage_bookings_customer
+    ON massage_bookings (customer_id, status);
+        """,
+    ),
+    (
+        124,
+        """
+CREATE TABLE photo_studios (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL
+        CHECK (kind IN ('daylight', 'studio', 'darkroom', 'product')),
+    backdrops INTEGER NOT NULL DEFAULT 0 CHECK (backdrops BETWEEN 0 AND 12),
+    strobes INTEGER NOT NULL DEFAULT 0 CHECK (strobes BETWEEN 0 AND 20),
+    changing_rooms INTEGER NOT NULL DEFAULT 0
+        CHECK (changing_rooms BETWEEN 0 AND 6),
+    photographer_hourly_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (photographer_hourly_cents >= 0),
+    retouch_cents INTEGER NOT NULL DEFAULT 0 CHECK (retouch_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL,
+    CHECK (changing_rooms <= capacity),
+    CHECK (kind != 'product' OR backdrops >= 1),
+    CHECK (kind != 'darkroom' OR strobes = 0)
+);
+CREATE INDEX photo_studios_kind_status
+    ON photo_studios (kind, status, code);
+CREATE TABLE photo_bookings (
+    id INTEGER PRIMARY KEY,
+    studio_id INTEGER NOT NULL REFERENCES photo_studios(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    purpose TEXT NOT NULL DEFAULT 'portrait'
+        CHECK (purpose IN ('portrait', 'product', 'fashion', 'family', 'headshot')),
+    backdrops_used INTEGER NOT NULL DEFAULT 0 CHECK (backdrops_used >= 0),
+    strobes_used INTEGER NOT NULL DEFAULT 0 CHECK (strobes_used >= 0),
+    changing_rooms_used INTEGER NOT NULL DEFAULT 0
+        CHECK (changing_rooms_used >= 0 AND changing_rooms_used <= guests),
+    photographer INTEGER NOT NULL DEFAULT 0 CHECK (photographer IN (0, 1)),
+    retouches INTEGER NOT NULL DEFAULT 0 CHECK (retouches BETWEEN 0 AND 100),
+    photographer_hourly_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (photographer_hourly_cents >= 0),
+    retouch_cents INTEGER NOT NULL DEFAULT 0 CHECK (retouch_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK (purpose != 'fashion' OR changing_rooms_used >= 1),
+    CHECK (retouches = 0 OR photographer = 1)
+);
+CREATE INDEX photo_bookings_studio_window
+    ON photo_bookings (studio_id, status, starts_at, ends_at);
+CREATE INDEX photo_bookings_customer
+    ON photo_bookings (customer_id, status);
+        """,
+    ),
 )
