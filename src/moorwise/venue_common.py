@@ -25,99 +25,43 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 from moorwise import booking_common, store, validate
 from moorwise.billing import create_invoice
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 from moorwise.registry import get_customer
+from moorwise.venue_tables import EXTRA_COLUMNS as _EXTRA_COLUMNS
 
 VENUE_STATUSES = ("available", "maintenance", "closed")
 BOOKING_STATUSES = ("booked", "cancelled", "completed")
 DEPOSIT_STATUSES = ("held", "returned", "forfeited")
 
-# Extra venue columns a create may set, beyond the shared shell.
-_EXTRA_COLUMNS = {
-    "grills",
-    "members_only",
-    "telescopes",
-    "guide_hourly_cents",
-    "kind",
-    "temperature_c",
-    "length_m",
-    "depth_cm",
-    "surface",
-    "floodlit",
-    "racket_cents",
-    "ball_cents",
-    "pinsetter",
-    "bumpers",
-    "shoe_cents",
-    "machines",
-    "minimum_age",
-    "token_pack_cents",
-    "desks",
-    "outlets",
-    "collection_items",
-    "printing_cents",
-    "mats",
-    "props",
-    "heated",
-    "mat_cents",
-    "monitors",
-    "phone_booths",
-    "lockers",
-    "monitor_cents",
-    "locker_cents",
-    "microphones",
-    "screens",
-    "songs",
-    "soundproof",
-    "refreshment_cents",
-    "input_channels",
-    "headphone_mixes",
-    "isolation_booths",
-    "engineer_hourly_cents",
-    "mix_cents",
-    "jet_seats",
-    "jets",
-    "volume_litres",
-    "max_temperature_c",
-    "cover",
-    "towel_cents",
-    "reformers",
-    "chairs",
-    "barrels",
-    "reformer_cents",
-    "difficulty",
-    "puzzles",
-    "duration_minutes",
-    "min_players",
-    "live_actor",
-    "hint_cents",
-    "photo_cents",
-    "actor_cents",
-    "backdrops",
-    "strobes",
-    "changing_rooms",
-    "photographer_hourly_cents",
-    "retouch_cents",
-    "floor",
-    "barre_places",
-    "mirrors",
-    "tables",
-    "showers",
-    "heated_tables",
-    "aromatherapy",
-    "aromatherapy_cents",
-    "height_cm",
-    "routes",
-    "auto_belays",
-    "harness_sets",
-    "shoe_pairs",
-    "harness_cents",
-}
 Getter = Callable[[sqlite3.Connection, int], dict[str, object]]
+
+
+class VenueShell(NamedTuple):
+    """The shared venue shell every family creates: identity,
+    capacity and the hourly/deposit prices snapshotted later.
+    ``deposit_cents`` is ``None`` for deposit-free venues (gym)."""
+
+    code: str
+    name: str
+    capacity: int
+    hourly_cents: int
+    deposit_cents: int | None = None
+
+
+class BookingShell(NamedTuple):
+    """The shared booking shell: which venue, which customer, the
+    half-open window and the party size."""
+
+    venue_id: int
+    customer_id: int
+    starts_at: str
+    ends_at: str
+    guests: int
 
 
 @dataclass(frozen=True)
@@ -158,12 +102,8 @@ def create_venue(
     conn: sqlite3.Connection,
     actor: str,
     spec: VenueSpec,
+    shell: VenueShell,
     *,
-    code: str,
-    name: str,
-    capacity: int,
-    hourly_cents: int,
-    deposit_cents: int | None = None,
     extra: tuple[tuple[str, object, str], ...] = (),
 ) -> dict[str, object]:
     """Add one venue; codes are unique, stored as validated.
@@ -175,9 +115,9 @@ def create_venue(
     Validation order matches the modules: code, name, capacity,
     extras, hourly rate, deposit.
     """
-    clean_code = validate.require_code(code, "code")
-    clean_name = validate.require_text(name, "name")
-    validate.require_positive(capacity, "capacity")
+    clean_code = validate.require_code(shell.code, "code")
+    clean_name = validate.require_text(shell.name, "name")
+    validate.require_positive(shell.capacity, "capacity")
     for column, value, validation in extra:
         if column not in _EXTRA_COLUMNS:
             raise _unknown(column)
@@ -185,19 +125,19 @@ def create_venue(
             validate.require_non_negative(value, column)  # type: ignore[arg-type]
         elif validation not in ("flag", "checked"):
             raise _unknown(f"{column} validation {validation}")
-    validate.require_non_negative(hourly_cents, "hourly_cents")
-    if deposit_cents is not None:
-        validate.require_non_negative(deposit_cents, "deposit_cents")
+    validate.require_non_negative(shell.hourly_cents, "hourly_cents")
+    if shell.deposit_cents is not None:
+        validate.require_non_negative(shell.deposit_cents, "deposit_cents")
     columns = ["code", "name", "capacity"]
-    values: list[object] = [clean_code, clean_name, capacity]
+    values: list[object] = [clean_code, clean_name, shell.capacity]
     for column, value, _validation in extra:
         columns.append(column)
         values.append(value)
     columns.append("hourly_cents")
-    values.append(hourly_cents)
-    if deposit_cents is not None:
+    values.append(shell.hourly_cents)
+    if shell.deposit_cents is not None:
         columns.append("deposit_cents")
-        values.append(deposit_cents)
+        values.append(shell.deposit_cents)
     placeholders = ", ".join("?" for _ in values)
     with store.write_transaction(conn):
         store.require_unique(conn, spec.venue_table, "code", clean_code, spec.duplicate_code)
@@ -256,6 +196,23 @@ def parse_booking_window(spec: VenueSpec, starts_at: str, ends_at: str) -> None:
     )
 
 
+def require_used(family: str, guest_label: str, value: int, guests: int, field: str) -> None:
+    """Equipment used by a party: whole, never more than the party.
+
+    The family's error code and message name the field, so a party
+    asking for more harnesses, barre places or reformers than it has
+    people is refused whole rather than trimmed to fit.
+    """
+    validate.require_int_range(
+        value,
+        0,
+        guests,
+        f"invalid_{family}_{field}_used",
+        f"{field}_used must be a whole number",
+        f"{guests} {guest_label} use at most {guests} {field}, not {value}",
+    )
+
+
 def fetch_bookable(
     conn: sqlite3.Connection, spec: VenueSpec, venue_id: int, customer_id: int
 ) -> dict[str, object]:
@@ -272,33 +229,29 @@ def book_exclusive(
     conn: sqlite3.Connection,
     actor: str,
     spec: VenueSpec,
+    shell: BookingShell,
     *,
-    venue_id: int,
-    customer_id: int,
-    starts_at: str,
-    ends_at: str,
-    guests: int,
     get_booking: Getter,
 ) -> dict[str, object]:
     """Book a deposit venue exclusively for one party, snapshotting
     the hourly rate and deposit; overlap refused whole, adjacent
     bookings allowed."""
-    validate.require_positive(guests, "guests")
-    parse_booking_window(spec, starts_at, ends_at)
+    validate.require_positive(shell.guests, "guests")
+    parse_booking_window(spec, shell.starts_at, shell.ends_at)
     with store.write_transaction(conn):
-        venue = fetch_bookable(conn, spec, venue_id, customer_id)
+        venue = fetch_bookable(conn, spec, shell.venue_id, shell.customer_id)
         booking_common.require_guests_fit(
-            guests,
+            shell.guests,
             venue["capacity"],
-            f"{guests} guests exceed {spec.label} capacity {venue['capacity']}",
+            f"{shell.guests} guests exceed {spec.label} capacity {venue['capacity']}",
         )
         booking_common.require_window_free(
             conn,
             table=spec.booking_table,
             parent_key=spec.parent_key,
-            parent_id=venue_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
+            parent_id=shell.venue_id,
+            starts_at=shell.starts_at,
+            ends_at=shell.ends_at,
             code=spec.occupied_code,
             message=f"{spec.label} {venue['code']} already has booking {{clash}} in that window",
         )
@@ -309,11 +262,11 @@ def book_exclusive(
             "deposit_status, status, created_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, 'held', 'booked', ?)",
             (
-                venue_id,
-                customer_id,
-                starts_at,
-                ends_at,
-                guests,
+                shell.venue_id,
+                shell.customer_id,
+                shell.starts_at,
+                shell.ends_at,
+                shell.guests,
                 store.as_int(venue["hourly_cents"]),
                 store.as_int(venue["deposit_cents"]),
                 store.utc_now(),

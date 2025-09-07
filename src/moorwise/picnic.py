@@ -14,7 +14,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, venue_bookings, venue_common
+from moorwise import venue_bookings, venue_common
 
 AREA_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
@@ -40,11 +40,7 @@ def create_area(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(("grills", grills, "non_negative"),),
     )
 
@@ -65,11 +61,7 @@ def book_area(
     return _VENUE.book(
         conn,
         actor,
-        venue_id=area_id,
-        customer_id=customer_id,
-        starts_at=starts_at,
-        ends_at=ends_at,
-        guests=guests,
+        venue_common.BookingShell(area_id, customer_id, starts_at, ends_at, guests),
     )
 
 
@@ -79,6 +71,4 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def picnic_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn, {"areas": store.fetch_count(conn, "SELECT COUNT(*) FROM picnic_areas")}
-    )
+    return _VENUE.report(conn, {"areas": _VENUE.venue_count(conn)})

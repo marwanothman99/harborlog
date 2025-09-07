@@ -65,11 +65,7 @@ def create_lane(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=MAX_PLAYERS,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("pinsetter", clean_pinsetter, "checked"),
@@ -131,11 +127,7 @@ def book_lane(
             conn,
             actor,
             lane,
-            venue_id=lane_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=players,
+            venue_common.BookingShell(lane_id, customer_id, starts_at, ends_at, players),
             extra=(
                 ("games", games),
                 ("shoes", shoes),
@@ -151,32 +143,19 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def bowling_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS players, "
-        "COALESCE(SUM(games), 0) AS games, "
-        "COALESCE(SUM(shoes), 0) AS shoes, "
-        "COALESCE(SUM(bumpers), 0) AS bumper_bookings "
-        "FROM bowling_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "lanes": store.fetch_count(conn, "SELECT COUNT(*) FROM bowling_lanes"),
-            "lanes_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM bowling_lanes GROUP BY kind", LANE_KINDS
-            ),
-            "lanes_by_pinsetter": store.grouped_counts(
+            "lanes": _VENUE.venue_count(conn),
+            "lanes_by_kind": _VENUE.venues_by(conn, "kind", LANE_KINDS),
+            "lanes_by_pinsetter": _VENUE.venues_by(conn, "pinsetter", PINSETTERS),
+            "bumper_lanes": _VENUE.venues_flagged(conn, "bumpers"),
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT pinsetter, COUNT(*) FROM bowling_lanes GROUP BY pinsetter",
-                PINSETTERS,
+                ("players", "guests"),
+                ("games", "games"),
+                ("shoes_hired", "shoes"),
+                ("bumper_bookings", "bumpers"),
             ),
-            "bumper_lanes": store.fetch_count(
-                conn, "SELECT COUNT(*) FROM bowling_lanes WHERE bumpers = 1"
-            ),
-            "players": store.as_int(totals["players"]),
-            "games": store.as_int(totals["games"]),
-            "shoes_hired": store.as_int(totals["shoes"]),
-            "bumper_bookings": store.as_int(totals["bumper_bookings"]),
         },
     )

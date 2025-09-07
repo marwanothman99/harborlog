@@ -132,11 +132,7 @@ def create_studio(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("input_channels", input_channels, "checked"),
@@ -252,11 +248,7 @@ def book_studio(
             conn,
             actor,
             studio,
-            venue_id=studio_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=musicians,
+            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, musicians),
             extra=(
                 ("purpose", clean_purpose),
                 ("channels_used", channels_used),
@@ -276,36 +268,20 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS musicians, "
-        "COALESCE(SUM(channels_used), 0) AS channels_used, "
-        "COALESCE(SUM(tracks), 0) AS tracks, "
-        "COALESCE(SUM(engineer), 0) AS engineer_sessions "
-        "FROM recording_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "studios": store.fetch_count(conn, "SELECT COUNT(*) FROM recording_studios"),
-            "studios_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM recording_studios GROUP BY kind", STUDIO_KINDS
-            ),
-            "input_channels": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(input_channels), 0) FROM recording_studios"
-            ),
-            "isolation_booths": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(isolation_booths), 0) FROM recording_studios"
-            ),
-            "musicians": store.as_int(totals["musicians"]),
-            "channels_used": store.as_int(totals["channels_used"]),
-            "tracks_finished": store.as_int(totals["tracks"]),
-            "engineer_sessions": store.as_int(totals["engineer_sessions"]),
-            "bookings_by_purpose": store.grouped_counts(
+            "studios": _VENUE.venue_count(conn),
+            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
+            "input_channels": _VENUE.venue_sum(conn, "input_channels"),
+            "isolation_booths": _VENUE.venue_sum(conn, "isolation_booths"),
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT purpose, COUNT(*) FROM recording_bookings "
-                "WHERE status != 'cancelled' GROUP BY purpose",
-                PURPOSES,
+                ("musicians", "guests"),
+                ("channels_used", "channels_used"),
+                ("tracks_finished", "tracks"),
+                ("engineer_sessions", "engineer"),
             ),
+            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },
     )

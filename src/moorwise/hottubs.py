@@ -126,11 +126,7 @@ def create_tub(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("jet_seats", jet_seats, "checked"),
@@ -224,11 +220,7 @@ def book_tub(
             conn,
             actor,
             tub,
-            venue_id=tub_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=guests,
+            venue_common.BookingShell(tub_id, customer_id, starts_at, ends_at, guests),
             extra=(
                 ("youngest_age", youngest_age),
                 ("jets_used", jets_used),
@@ -245,34 +237,23 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:
-    tubs = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(jet_seats), 0) AS jet_seats, "
-        "COALESCE(SUM(jets), 0) AS jets, "
-        "COALESCE(SUM(volume_litres), 0) AS volume_litres FROM hot_tubs",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS guests, "
-        "COALESCE(SUM(jets_used), 0) AS jets_used, "
-        "COALESCE(SUM(towels), 0) AS towels "
-        "FROM hot_tub_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "tubs": store.fetch_count(conn, "SELECT COUNT(*) FROM hot_tubs"),
-            "tubs_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM hot_tubs GROUP BY kind", TUB_KINDS
+            "tubs": _VENUE.venue_count(conn),
+            "tubs_by_kind": _VENUE.venues_by(conn, "kind", TUB_KINDS),
+            "tubs_by_cover": _VENUE.venues_by(conn, "cover", COVER_KINDS),
+            **_VENUE.venue_sums(
+                conn,
+                ("jet_seats", "jet_seats"),
+                ("jets", "jets"),
+                ("volume_litres", "volume_litres"),
             ),
-            "tubs_by_cover": store.grouped_counts(
-                conn, "SELECT cover, COUNT(*) FROM hot_tubs GROUP BY cover", COVER_KINDS
+            **_VENUE.booking_sums(
+                conn,
+                ("guests", "guests"),
+                ("jets_used", "jets_used"),
+                ("towels", "towels"),
             ),
-            "jet_seats": store.as_int(tubs["jet_seats"]),
-            "jets": store.as_int(tubs["jets"]),
-            "volume_litres": store.as_int(tubs["volume_litres"]),
-            "guests": store.as_int(totals["guests"]),
-            "jets_used": store.as_int(totals["jets_used"]),
-            "towels": store.as_int(totals["towels"]),
         },
     )

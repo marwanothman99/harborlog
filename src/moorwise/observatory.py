@@ -68,11 +68,7 @@ def create_deck(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("telescopes", telescopes, "non_negative"),
             ("guide_hourly_cents", guide_hourly_cents, "non_negative"),
@@ -125,11 +121,7 @@ def book_deck(
             conn,
             actor,
             deck,
-            venue_id=deck_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=guests,
+            venue_common.BookingShell(deck_id, customer_id, starts_at, ends_at, guests),
             extra=(
                 ("purpose", purpose),
                 ("telescopes", telescopes),
@@ -145,20 +137,15 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(telescopes), 0) AS telescopes_reserved, "
-        "COALESCE(SUM(guide_requested), 0) AS guided_bookings "
-        "FROM observatory_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "decks": store.fetch_count(conn, "SELECT COUNT(*) FROM observatory_decks"),
-            "telescopes": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(telescopes), 0) FROM observatory_decks"
+            "decks": _VENUE.venue_count(conn),
+            "telescopes": _VENUE.venue_sum(conn, "telescopes"),
+            **_VENUE.booking_sums(
+                conn,
+                ("telescopes_reserved", "telescopes"),
+                ("guided_bookings", "guide_requested"),
             ),
-            "telescopes_reserved": store.as_int(totals["telescopes_reserved"]),
-            "guided_bookings": store.as_int(totals["guided_bookings"]),
         },
     )

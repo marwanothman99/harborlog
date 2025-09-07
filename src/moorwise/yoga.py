@@ -98,11 +98,7 @@ def create_studio(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("mats", mats, "checked"),
@@ -134,11 +130,9 @@ def book_studio(
 ) -> dict[str, object]:
     clean_style = validate.require_choice(style, "style", STYLES)
     clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = instructor.strip() if isinstance(instructor, str) else instructor
-    if not isinstance(clean_instructor, str) or len(clean_instructor) > 120:
-        raise ValidationError(
-            "invalid_yoga_instructor", "instructor must be a name of at most 120 characters"
-        )
+    clean_instructor = validate.require_optional_name(
+        instructor, "invalid_yoga_instructor", "instructor"
+    )
     validate.require_positive(participants, "participants")
     validate.require_int_range(
         mats_used,
@@ -184,11 +178,7 @@ def book_studio(
             conn,
             actor,
             studio,
-            venue_id=studio_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=participants,
+            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, participants),
             extra=(
                 ("style", clean_style),
                 ("level", clean_level),
@@ -206,43 +196,24 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def yoga_report(conn: sqlite3.Connection) -> dict[str, object]:
-    studios = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(mats), 0) AS mats, "
-        "COALESCE(SUM(props), 0) AS props, "
-        "COALESCE(SUM(heated), 0) AS heated_studios FROM yoga_studios",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS participants, "
-        "COALESCE(SUM(mats_used), 0) AS mats_used, "
-        "COALESCE(SUM(props_used), 0) AS props_used "
-        "FROM yoga_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "studios": store.fetch_count(conn, "SELECT COUNT(*) FROM yoga_studios"),
-            "studios_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM yoga_studios GROUP BY kind", STUDIO_KINDS
-            ),
-            "heated_studios": store.as_int(studios["heated_studios"]),
-            "mats": store.as_int(studios["mats"]),
-            "props": store.as_int(studios["props"]),
-            "participants": store.as_int(totals["participants"]),
-            "mats_used": store.as_int(totals["mats_used"]),
-            "props_used": store.as_int(totals["props_used"]),
-            "bookings_by_style": store.grouped_counts(
+            "studios": _VENUE.venue_count(conn),
+            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
+            **_VENUE.venue_sums(
                 conn,
-                "SELECT style, COUNT(*) FROM yoga_bookings "
-                "WHERE status != 'cancelled' GROUP BY style",
-                STYLES,
+                ("heated_studios", "heated"),
+                ("mats", "mats"),
+                ("props", "props"),
             ),
-            "bookings_by_level": store.grouped_counts(
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT level, COUNT(*) FROM yoga_bookings "
-                "WHERE status != 'cancelled' GROUP BY level",
-                LEVELS,
+                ("participants", "guests"),
+                ("mats_used", "mats_used"),
+                ("props_used", "props_used"),
             ),
+            "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
         },
     )

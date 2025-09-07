@@ -122,11 +122,7 @@ def create_room(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("tables", tables, "checked"),
@@ -160,11 +156,9 @@ def book_room(
 ) -> dict[str, object]:
     clean_treatment = validate.require_choice(treatment, "treatment", TREATMENTS)
     clean_pressure = validate.require_choice(pressure, "pressure", PRESSURES)
-    clean_therapist = therapist.strip() if isinstance(therapist, str) else therapist
-    if not isinstance(clean_therapist, str) or len(clean_therapist) > 120:
-        raise ValidationError(
-            "invalid_massage_therapist", "therapist must be a name of at most 120 characters"
-        )
+    clean_therapist = validate.require_optional_name(
+        therapist, "invalid_massage_therapist", "therapist"
+    )
     validate.require_positive(guests, "guests")
     validate.require_int_range(
         tables_used,
@@ -235,11 +229,7 @@ def book_room(
             conn,
             actor,
             room,
-            venue_id=room_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=guests,
+            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, guests),
             extra=(
                 ("treatment", clean_treatment),
                 ("pressure", clean_pressure),
@@ -258,47 +248,26 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def massage_report(conn: sqlite3.Connection) -> dict[str, object]:
-    rooms = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(tables), 0) AS tables, "
-        "COALESCE(SUM(showers), 0) AS showers, "
-        "COALESCE(SUM(heated_tables), 0) AS heated_table_rooms, "
-        "COALESCE(SUM(aromatherapy), 0) AS aromatherapy_rooms FROM massage_rooms",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS guests, "
-        "COALESCE(SUM(tables_used), 0) AS tables_used, "
-        "COALESCE(SUM(showers_used), 0) AS showers_used, "
-        "COALESCE(SUM(aromatherapy_packs), 0) AS aromatherapy_packs "
-        "FROM massage_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM massage_rooms"),
-            "rooms_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM massage_rooms GROUP BY kind", ROOM_KINDS
-            ),
-            "heated_table_rooms": store.as_int(rooms["heated_table_rooms"]),
-            "aromatherapy_rooms": store.as_int(rooms["aromatherapy_rooms"]),
-            "tables": store.as_int(rooms["tables"]),
-            "showers": store.as_int(rooms["showers"]),
-            "guests": store.as_int(totals["guests"]),
-            "tables_used": store.as_int(totals["tables_used"]),
-            "showers_used": store.as_int(totals["showers_used"]),
-            "aromatherapy_packs": store.as_int(totals["aromatherapy_packs"]),
-            "bookings_by_treatment": store.grouped_counts(
+            "rooms": _VENUE.venue_count(conn),
+            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
+            **_VENUE.venue_sums(
                 conn,
-                "SELECT treatment, COUNT(*) FROM massage_bookings "
-                "WHERE status != 'cancelled' GROUP BY treatment",
-                TREATMENTS,
+                ("heated_table_rooms", "heated_tables"),
+                ("aromatherapy_rooms", "aromatherapy"),
+                ("tables", "tables"),
+                ("showers", "showers"),
             ),
-            "bookings_by_pressure": store.grouped_counts(
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT pressure, COUNT(*) FROM massage_bookings "
-                "WHERE status != 'cancelled' GROUP BY pressure",
-                PRESSURES,
+                ("guests", "guests"),
+                ("tables_used", "tables_used"),
+                ("showers_used", "showers_used"),
+                ("aromatherapy_packs", "aromatherapy_packs"),
             ),
+            "bookings_by_treatment": _VENUE.bookings_by(conn, "treatment", TREATMENTS),
+            "bookings_by_pressure": _VENUE.bookings_by(conn, "pressure", PRESSURES),
         },
     )

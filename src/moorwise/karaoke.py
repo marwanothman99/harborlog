@@ -104,11 +104,7 @@ def create_room(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("microphones", microphones, "checked"),
@@ -188,11 +184,7 @@ def book_room(
             conn,
             actor,
             room,
-            venue_id=room_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=singers,
+            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, singers),
             extra=(
                 ("microphones_used", microphones_used),
                 ("song_requests", song_requests),
@@ -208,28 +200,18 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS singers, "
-        "COALESCE(SUM(song_requests), 0) AS song_requests, "
-        "COALESCE(SUM(refreshment_packs), 0) AS refreshment_packs "
-        "FROM karaoke_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM karaoke_rooms"),
-            "rooms_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM karaoke_rooms GROUP BY kind", ROOM_KINDS
+            "rooms": _VENUE.venue_count(conn),
+            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
+            "soundproof_rooms": _VENUE.venues_flagged(conn, "soundproof"),
+            "microphones": _VENUE.venue_sum(conn, "microphones"),
+            **_VENUE.booking_sums(
+                conn,
+                ("singers", "guests"),
+                ("song_requests", "song_requests"),
+                ("refreshment_packs_sold", "refreshment_packs"),
             ),
-            "soundproof_rooms": store.fetch_count(
-                conn, "SELECT COUNT(*) FROM karaoke_rooms WHERE soundproof = 1"
-            ),
-            "microphones": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(microphones), 0) FROM karaoke_rooms"
-            ),
-            "singers": store.as_int(totals["singers"]),
-            "song_requests": store.as_int(totals["song_requests"]),
-            "refreshment_packs_sold": store.as_int(totals["refreshment_packs"]),
         },
     )

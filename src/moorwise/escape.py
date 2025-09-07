@@ -110,11 +110,7 @@ def create_room(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("difficulty", difficulty, "checked"),
@@ -218,11 +214,7 @@ def book_room(
             conn,
             actor,
             room,
-            venue_id=room_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=players,
+            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
             extra=(
                 ("youngest_age", youngest_age),
                 ("experience", clean_experience),
@@ -242,37 +234,21 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def escape_room_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS players, "
-        "COALESCE(SUM(hints_bought), 0) AS hints_bought, "
-        "COALESCE(SUM(photo_packs), 0) AS photo_packs, "
-        "COALESCE(SUM(actor_requested), 0) AS actor_sessions "
-        "FROM escape_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM escape_rooms"),
-            "rooms_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM escape_rooms GROUP BY kind", ROOM_KINDS
-            ),
-            "live_actor_rooms": store.fetch_count(
-                conn, "SELECT COUNT(*) FROM escape_rooms WHERE live_actor = 1"
-            ),
-            "puzzles": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(puzzles), 0) FROM escape_rooms"
-            ),
-            "players": store.as_int(totals["players"]),
-            "bookings_by_experience": store.grouped_counts(
+            "rooms": _VENUE.venue_count(conn),
+            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
+            "live_actor_rooms": _VENUE.venues_flagged(conn, "live_actor"),
+            "puzzles": _VENUE.venue_sum(conn, "puzzles"),
+            **_VENUE.booking_sums(conn, ("players", "guests")),
+            "bookings_by_experience": _VENUE.bookings_by(conn, "experience", EXPERIENCE_LEVELS),
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT experience, COUNT(*) FROM escape_bookings "
-                "WHERE status != 'cancelled' GROUP BY experience",
-                EXPERIENCE_LEVELS,
+                ("hint_packs_sold", "hints_bought"),
+                ("photo_packs_sold", "photo_packs"),
+                ("actor_sessions", "actor_requested"),
             ),
-            "hint_packs_sold": store.as_int(totals["hints_bought"]),
-            "photo_packs_sold": store.as_int(totals["photo_packs"]),
-            "actor_sessions": store.as_int(totals["actor_sessions"]),
         },
     )
 

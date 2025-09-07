@@ -99,11 +99,7 @@ def create_room(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
     )
 
 
@@ -123,11 +119,7 @@ def book_room(
     return _VENUE.book(
         conn,
         actor,
-        venue_id=room_id,
-        customer_id=customer_id,
-        starts_at=starts_at,
-        ends_at=ends_at,
-        guests=guests,
+        venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, guests),
     )
 
 
@@ -141,7 +133,7 @@ def clubhouse_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         {
-            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM clubhouse_rooms"),
+            "rooms": _VENUE.venue_count(conn),
             "catering_items": store.fetch_count(
                 conn, "SELECT COUNT(*) FROM catering_items WHERE status = 'active'"
             ),
