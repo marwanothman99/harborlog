@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-23
+
+### Changed
+
+- Venue reports and shells; duplication 34.81%, ceiling 34.85.
+
 ## [0.50.0] - 2026-12-23
 
 ### Added
