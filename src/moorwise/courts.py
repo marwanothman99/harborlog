@@ -96,11 +96,7 @@ def create_court(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=MAX_PLAYERS,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("surface", clean_surface, "checked"),
@@ -176,11 +172,7 @@ def book_court(
             conn,
             actor,
             court,
-            venue_id=court_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=players,
+            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
             extra=(
                 ("rackets", rackets),
                 ("ball_tubes", ball_tubes),
@@ -196,28 +188,18 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def court_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS players, "
-        "COALESCE(SUM(rackets), 0) AS rackets, "
-        "COALESCE(SUM(ball_tubes), 0) AS ball_tubes "
-        "FROM court_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "courts": store.fetch_count(conn, "SELECT COUNT(*) FROM courts"),
-            "courts_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM courts GROUP BY kind", COURT_KINDS
+            "courts": _VENUE.venue_count(conn),
+            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
+            "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
+            "floodlit_courts": _VENUE.venues_flagged(conn, "floodlit"),
+            **_VENUE.booking_sums(
+                conn,
+                ("players", "guests"),
+                ("rackets_hired", "rackets"),
+                ("ball_tubes_hired", "ball_tubes"),
             ),
-            "courts_by_surface": store.grouped_counts(
-                conn, "SELECT surface, COUNT(*) FROM courts GROUP BY surface", SURFACES
-            ),
-            "floodlit_courts": store.fetch_count(
-                conn, "SELECT COUNT(*) FROM courts WHERE floodlit = 1"
-            ),
-            "players": store.as_int(totals["players"]),
-            "rackets_hired": store.as_int(totals["rackets"]),
-            "ball_tubes_hired": store.as_int(totals["ball_tubes"]),
         },
     )

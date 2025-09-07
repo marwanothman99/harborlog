@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 
-from moorwise import picnic, venue_bookings, venue_common, window_common
+from moorwise import picnic, validate, venue_bookings, venue_common, window_common
 from moorwise.errors import MoorwiseError
 from tests.conftest import ACTOR
 
@@ -100,11 +100,7 @@ def test_create_venue_rejects_unknown_extra(seeded: sqlite3.Connection) -> None:
                 seeded,
                 ACTOR,
                 spec,
-                code="BBQ9",
-                name="Far lawn",
-                capacity=10,
-                hourly_cents=1000,
-                deposit_cents=1000,
+                venue_common.VenueShell("BBQ9", "Far lawn", 10, 1000, 1000),
                 extra=extra,
             )
         assert exc.value.code == "unknown_table"
@@ -226,11 +222,7 @@ def test_bound_venue_refuses_unknown_booking_column_and_filter(
             seeded,
             ACTOR,
             {"code": "P1", "hourly_cents": 100, "deposit_cents": 0},
-            venue_id=1,
-            customer_id=1,
-            starts_at="2027-01-01T10:00",
-            ends_at="2027-01-01T11:00",
-            guests=2,
+            venue_common.BookingShell(1, 1, "2027-01-01T10:00", "2027-01-01T11:00", 2),
             extra=(("bogus", 1),),
         )
     assert exc.value.code == "unknown_table"
@@ -248,3 +240,36 @@ def test_bound_methods_reexport_in_order(seeded: sqlite3.Connection) -> None:
     assert list_bookings(seeded) == []
     for method in (get_room, set_room_status, get_booking, transition, settle, invoice):
         assert callable(method)
+
+
+def test_report_helpers_refuse_unknown_columns(seeded: sqlite3.Connection) -> None:
+    venue = venue_bookings.VenueBookings(
+        venue_bookings.venue_spec("picnic", "area", timedelta(hours=8))
+    )
+    calls = [
+        lambda: venue.venues_flagged(seeded, "bogus"),
+        lambda: venue.venue_sum(seeded, "bogus"),
+        lambda: venue.venues_by(seeded, "bogus", ("x",)),
+        lambda: venue.bookings_by(seeded, "bogus", ("x",)),
+        lambda: venue.venue_sums(seeded, ("bogus", "bogus")),
+        lambda: venue.booking_sums(seeded, ("bogus", "bogus")),
+    ]
+    for call in calls:
+        with pytest.raises(MoorwiseError) as exc:
+            call()
+        assert exc.value.code == "unknown_table"
+    assert venue.venue_count(seeded) == 0
+    assert venue.booking_sums(seeded, ("guests", "guests")) == {"guests": 0}
+
+
+def test_optional_name_and_used_guards() -> None:
+    assert validate.require_optional_name("  Ada  ", "invalid_x", "instructor") == "Ada"
+    assert validate.require_optional_name("", "invalid_x", "instructor") == ""
+    for bad in (7, "x" * 121):
+        with pytest.raises(MoorwiseError) as exc:
+            validate.require_optional_name(bad, "invalid_x", "instructor")  # type: ignore[arg-type]
+        assert exc.value.code == "invalid_x"
+    venue_common.require_used("dance", "dancers", 2, 2, "barre")
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_used("dance", "dancers", 3, 2, "barre")
+    assert exc.value.code == "invalid_dance_barre_used"

@@ -130,11 +130,7 @@ def create_wall(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("height_cm", height_cm, "checked"),
@@ -149,17 +145,6 @@ def create_wall(
 
 
 get_wall, list_walls, set_wall_status = _VENUE.venue_methods()
-
-
-def _require_used(value: int, climbers: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        climbers,
-        f"invalid_climbing_{field}_used",
-        f"{field}_used must be a whole number",
-        f"{climbers} climbers use at most {climbers} {field}, not {value}",
-    )
 
 
 def book_wall(
@@ -182,11 +167,9 @@ def book_wall(
 ) -> dict[str, object]:
     clean_discipline = validate.require_choice(discipline, "discipline", DISCIPLINES)
     clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = instructor.strip() if isinstance(instructor, str) else instructor
-    if not isinstance(clean_instructor, str) or len(clean_instructor) > 120:
-        raise ValidationError(
-            "invalid_climbing_instructor", "instructor must be a name of at most 120 characters"
-        )
+    clean_instructor = validate.require_optional_name(
+        instructor, "invalid_climbing_instructor", "instructor"
+    )
     if clean_discipline == "lead" and clean_level == "beginner" and not clean_instructor:
         raise ValidationError(
             "climbing_beginner_lead_needs_instructor",
@@ -214,9 +197,9 @@ def book_wall(
         "routes_used must be a whole number",
         f"a climbing session uses 1..{MAX_ROUTES} routes, not {routes_used}",
     )
-    _require_used(auto_belays_used, climbers, "auto_belays")
-    _require_used(harnesses_used, climbers, "harnesses")
-    _require_used(shoes_used, climbers, "shoes")
+    venue_common.require_used("climbing", "climbers", auto_belays_used, climbers, "auto_belays")
+    venue_common.require_used("climbing", "climbers", harnesses_used, climbers, "harnesses")
+    venue_common.require_used("climbing", "climbers", shoes_used, climbers, "shoes")
     if clean_discipline == "boulder" and (auto_belays_used or harnesses_used):
         raise ValidationError(
             "climbing_boulder_uses_no_ropes",
@@ -256,11 +239,7 @@ def book_wall(
             conn,
             actor,
             wall,
-            venue_id=wall_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=climbers,
+            venue_common.BookingShell(wall_id, customer_id, starts_at, ends_at, climbers),
             extra=(
                 ("discipline", clean_discipline),
                 ("level", clean_level),
@@ -282,49 +261,27 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def climbing_report(conn: sqlite3.Connection) -> dict[str, object]:
-    walls = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(routes), 0) AS routes, "
-        "COALESCE(SUM(auto_belays), 0) AS auto_belays, "
-        "COALESCE(SUM(harness_sets), 0) AS harness_sets, "
-        "COALESCE(SUM(shoe_pairs), 0) AS shoe_pairs FROM climbing_walls",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS climbers, "
-        "COALESCE(SUM(routes_used), 0) AS routes_used, "
-        "COALESCE(SUM(auto_belays_used), 0) AS auto_belays_used, "
-        "COALESCE(SUM(harnesses_used), 0) AS harnesses_used, "
-        "COALESCE(SUM(shoes_used), 0) AS shoes_used "
-        "FROM climbing_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "walls": store.fetch_count(conn, "SELECT COUNT(*) FROM climbing_walls"),
-            "walls_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM climbing_walls GROUP BY kind", WALL_KINDS
-            ),
-            "routes": store.as_int(walls["routes"]),
-            "auto_belays": store.as_int(walls["auto_belays"]),
-            "harness_sets": store.as_int(walls["harness_sets"]),
-            "shoe_pairs": store.as_int(walls["shoe_pairs"]),
-            "climbers": store.as_int(totals["climbers"]),
-            "routes_used": store.as_int(totals["routes_used"]),
-            "auto_belays_used": store.as_int(totals["auto_belays_used"]),
-            "harnesses_used": store.as_int(totals["harnesses_used"]),
-            "shoes_used": store.as_int(totals["shoes_used"]),
-            "bookings_by_discipline": store.grouped_counts(
+            "walls": _VENUE.venue_count(conn),
+            "walls_by_kind": _VENUE.venues_by(conn, "kind", WALL_KINDS),
+            **_VENUE.venue_sums(
                 conn,
-                "SELECT discipline, COUNT(*) FROM climbing_bookings "
-                "WHERE status != 'cancelled' GROUP BY discipline",
-                DISCIPLINES,
+                ("routes", "routes"),
+                ("auto_belays", "auto_belays"),
+                ("harness_sets", "harness_sets"),
+                ("shoe_pairs", "shoe_pairs"),
             ),
-            "bookings_by_level": store.grouped_counts(
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT level, COUNT(*) FROM climbing_bookings "
-                "WHERE status != 'cancelled' GROUP BY level",
-                LEVELS,
+                ("climbers", "guests"),
+                ("routes_used", "routes_used"),
+                ("auto_belays_used", "auto_belays_used"),
+                ("harnesses_used", "harnesses_used"),
+                ("shoes_used", "shoes_used"),
             ),
+            "bookings_by_discipline": _VENUE.bookings_by(conn, "discipline", DISCIPLINES),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
         },
     )

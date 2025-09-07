@@ -68,10 +68,7 @@ def create_room(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents),
         extra=(("members_only", int(members_only), "flag"),),
     )
 
@@ -297,10 +294,8 @@ def gym_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         {
-            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM gym_rooms"),
-            "members_only_rooms": store.fetch_count(
-                conn, "SELECT COUNT(*) FROM gym_rooms WHERE members_only = 1"
-            ),
+            "rooms": _VENUE.venue_count(conn),
+            "members_only_rooms": _VENUE.venues_flagged(conn, "members_only"),
             "equipment_items": store.as_int(equipment["items"]) if equipment else 0,
             "equipment_units": store.as_int(equipment["units"]) if equipment else 0,
             "equipment_available_units": (

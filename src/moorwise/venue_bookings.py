@@ -19,7 +19,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import NamedTuple, Protocol
 
-from moorwise import booking_common, store, venue_common
+from moorwise import booking_common, store, venue_common, venue_reports
 from moorwise.errors import ValidationError
 from moorwise.venue_common import VenueSpec
 from moorwise.venue_tables import BOOKING_COLUMNS, FILTER_COLUMNS, VENUE_TABLES
@@ -186,25 +186,11 @@ class VenueBookings:
         self,
         conn: sqlite3.Connection,
         actor: str,
+        shell: venue_common.VenueShell,
         *,
-        code: str,
-        name: str,
-        capacity: int,
-        hourly_cents: int,
-        deposit_cents: int | None = None,
         extra: tuple[tuple[str, object, str], ...] = (),
     ) -> dict[str, object]:
-        return venue_common.create_venue(
-            conn,
-            actor,
-            self.spec,
-            code=code,
-            name=name,
-            capacity=capacity,
-            hourly_cents=hourly_cents,
-            deposit_cents=deposit_cents,
-            extra=extra,
-        )
+        return venue_common.create_venue(conn, actor, self.spec, shell, extra=extra)
 
     def get_venue(self, conn: sqlite3.Connection, venue_id: int) -> dict[str, object]:
         return venue_common.get_venue(conn, self.spec, venue_id)
@@ -260,26 +246,10 @@ class VenueBookings:
         return venue_common.set_venue_status(conn, actor, self.spec, venue_id, status, now)
 
     def book(
-        self,
-        conn: sqlite3.Connection,
-        actor: str,
-        *,
-        venue_id: int,
-        customer_id: int,
-        starts_at: str,
-        ends_at: str,
-        guests: int,
+        self, conn: sqlite3.Connection, actor: str, shell: venue_common.BookingShell
     ) -> dict[str, object]:
         return venue_common.book_exclusive(
-            conn,
-            actor,
-            self.spec,
-            venue_id=venue_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=guests,
-            get_booking=self.get_booking,
+            conn, actor, self.spec, shell, get_booking=self.get_booking
         )
 
     def insert_booking(
@@ -287,12 +257,8 @@ class VenueBookings:
         conn: sqlite3.Connection,
         actor: str,
         venue: dict[str, object],
+        shell: venue_common.BookingShell,
         *,
-        venue_id: int,
-        customer_id: int,
-        starts_at: str,
-        ends_at: str,
-        guests: int,
         extra: tuple[tuple[str, object], ...] = (),
     ) -> dict[str, object]:
         """Insert a custom booking inside the caller's transaction.
@@ -311,14 +277,20 @@ class VenueBookings:
             conn,
             table=spec.booking_table,
             parent_key=spec.parent_key,
-            parent_id=venue_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
+            parent_id=shell.venue_id,
+            starts_at=shell.starts_at,
+            ends_at=shell.ends_at,
             code=spec.occupied_code,
             message=f"{spec.label} {venue['code']} already has booking {{clash}} in that window",
         )
         columns = [spec.parent_key, "customer_id", "starts_at", "ends_at", "guests"]
-        values: list[object] = [venue_id, customer_id, starts_at, ends_at, guests]
+        values: list[object] = [
+            shell.venue_id,
+            shell.customer_id,
+            shell.starts_at,
+            shell.ends_at,
+            shell.guests,
+        ]
         for column, value in extra:
             columns.append(column)
             values.append(value)
@@ -404,6 +376,31 @@ class VenueBookings:
             tail["deposits_forfeited_cents"] = forfeited
         tail["revenue_by_month"] = venue_common.revenue_by_month(conn, self.spec)
         return {**head, **tail}
+
+    def venue_count(self, conn: sqlite3.Connection) -> int:
+        return venue_reports.venue_count(conn, self.spec)
+
+    def venues_flagged(self, conn: sqlite3.Connection, column: str) -> int:
+        return venue_reports.venues_flagged(conn, self.spec, column)
+
+    def venue_sum(self, conn: sqlite3.Connection, column: str) -> int:
+        return venue_reports.venue_sum(conn, self.spec, column)
+
+    def venues_by(
+        self, conn: sqlite3.Connection, column: str, choices: tuple[str, ...]
+    ) -> dict[str, int]:
+        return venue_reports.venues_by(conn, self.spec, column, choices)
+
+    def bookings_by(
+        self, conn: sqlite3.Connection, column: str, choices: tuple[str, ...]
+    ) -> dict[str, int]:
+        return venue_reports.bookings_by(conn, self.spec, column, choices)
+
+    def venue_sums(self, conn: sqlite3.Connection, *items: tuple[str, str]) -> dict[str, int]:
+        return venue_reports.venue_sums(conn, self.spec, items)
+
+    def booking_sums(self, conn: sqlite3.Connection, *items: tuple[str, str]) -> dict[str, int]:
+        return venue_reports.booking_sums(conn, self.spec, items)
 
     def venue_methods(self) -> VenueMethods:
         """Bound venue operations, for one-line re-export by the family."""

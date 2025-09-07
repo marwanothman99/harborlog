@@ -106,11 +106,7 @@ def create_studio(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("floor", clean_floor, "checked"),
@@ -122,17 +118,6 @@ def create_studio(
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
-
-
-def _require_used(value: int, dancers: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        dancers,
-        f"invalid_dance_{field}_used",
-        f"{field}_used must be a whole number",
-        f"{dancers} dancers use at most {dancers} {field}, not {value}",
-    )
 
 
 def book_studio(
@@ -152,11 +137,9 @@ def book_studio(
 ) -> dict[str, object]:
     clean_style = validate.require_choice(style, "style", STYLES)
     clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = instructor.strip() if isinstance(instructor, str) else instructor
-    if not isinstance(clean_instructor, str) or len(clean_instructor) > 120:
-        raise ValidationError(
-            "invalid_dance_instructor", "instructor must be a name of at most 120 characters"
-        )
+    clean_instructor = validate.require_optional_name(
+        instructor, "invalid_dance_instructor", "instructor"
+    )
     if clean_style == "pointe" and clean_level != "advanced":
         raise ValidationError(
             "dance_pointe_needs_advanced",
@@ -168,8 +151,8 @@ def book_studio(
             "an advanced dance class must name its instructor",
         )
     validate.require_positive(dancers, "dancers")
-    _require_used(barre_used, dancers, "barre")
-    _require_used(shoes_used, dancers, "shoes")
+    venue_common.require_used("dance", "dancers", barre_used, dancers, "barre")
+    venue_common.require_used("dance", "dancers", shoes_used, dancers, "shoes")
     if clean_style == "pointe" and barre_used != dancers:
         raise ValidationError(
             "dance_pointe_needs_each_dancer_at_barre",
@@ -201,11 +184,7 @@ def book_studio(
             conn,
             actor,
             studio,
-            venue_id=studio_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=dancers,
+            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, dancers),
             extra=(
                 ("style", clean_style),
                 ("level", clean_level),
@@ -223,44 +202,20 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def dance_report(conn: sqlite3.Connection) -> dict[str, object]:
-    studios = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(barre_places), 0) AS barre_places, "
-        "COALESCE(SUM(mirrors), 0) AS mirrors FROM dance_studios",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS dancers, "
-        "COALESCE(SUM(barre_used), 0) AS barre_used, "
-        "COALESCE(SUM(shoes_used), 0) AS shoes_used "
-        "FROM dance_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "studios": store.fetch_count(conn, "SELECT COUNT(*) FROM dance_studios"),
-            "studios_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM dance_studios GROUP BY kind", STUDIO_KINDS
-            ),
-            "studios_by_floor": store.grouped_counts(
-                conn, "SELECT floor, COUNT(*) FROM dance_studios GROUP BY floor", FLOORS
-            ),
-            "barre_places": store.as_int(studios["barre_places"]),
-            "mirrors": store.as_int(studios["mirrors"]),
-            "dancers": store.as_int(totals["dancers"]),
-            "barre_used": store.as_int(totals["barre_used"]),
-            "shoes_used": store.as_int(totals["shoes_used"]),
-            "bookings_by_style": store.grouped_counts(
+            "studios": _VENUE.venue_count(conn),
+            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
+            "studios_by_floor": _VENUE.venues_by(conn, "floor", FLOORS),
+            **_VENUE.venue_sums(conn, ("barre_places", "barre_places"), ("mirrors", "mirrors")),
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT style, COUNT(*) FROM dance_bookings "
-                "WHERE status != 'cancelled' GROUP BY style",
-                STYLES,
+                ("dancers", "guests"),
+                ("barre_used", "barre_used"),
+                ("shoes_used", "shoes_used"),
             ),
-            "bookings_by_level": store.grouped_counts(
-                conn,
-                "SELECT level, COUNT(*) FROM dance_bookings "
-                "WHERE status != 'cancelled' GROUP BY level",
-                LEVELS,
-            ),
+            "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
         },
     )

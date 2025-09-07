@@ -143,11 +143,7 @@ def create_studio(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("backdrops", backdrops, "checked"),
@@ -245,11 +241,7 @@ def book_studio(
             conn,
             actor,
             studio,
-            venue_id=studio_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=subjects,
+            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, subjects),
             extra=(
                 ("purpose", clean_purpose),
                 ("backdrops_used", backdrops_used),
@@ -272,39 +264,22 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def photo_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS subjects, "
-        "COALESCE(SUM(backdrops_used), 0) AS backdrops_used, "
-        "COALESCE(SUM(strobes_used), 0) AS strobes_used, "
-        "COALESCE(SUM(retouches), 0) AS retouches, "
-        "COALESCE(SUM(photographer), 0) AS photographer_sessions "
-        "FROM photo_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "studios": store.fetch_count(conn, "SELECT COUNT(*) FROM photo_studios"),
-            "studios_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM photo_studios GROUP BY kind", STUDIO_KINDS
-            ),
-            "backdrops": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(backdrops), 0) FROM photo_studios"
-            ),
-            "strobes": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(strobes), 0) FROM photo_studios"
-            ),
-            "subjects": store.as_int(totals["subjects"]),
-            "backdrops_used": store.as_int(totals["backdrops_used"]),
-            "strobes_used": store.as_int(totals["strobes_used"]),
-            "retouched_images": store.as_int(totals["retouches"]),
-            "photographer_sessions": store.as_int(totals["photographer_sessions"]),
-            "bookings_by_purpose": store.grouped_counts(
+            "studios": _VENUE.venue_count(conn),
+            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
+            "backdrops": _VENUE.venue_sum(conn, "backdrops"),
+            "strobes": _VENUE.venue_sum(conn, "strobes"),
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT purpose, COUNT(*) FROM photo_bookings "
-                "WHERE status != 'cancelled' GROUP BY purpose",
-                PURPOSES,
+                ("subjects", "guests"),
+                ("backdrops_used", "backdrops_used"),
+                ("strobes_used", "strobes_used"),
+                ("retouched_images", "retouches"),
+                ("photographer_sessions", "photographer"),
             ),
+            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },
     )
 

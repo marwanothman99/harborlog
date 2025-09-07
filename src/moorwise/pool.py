@@ -18,7 +18,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import validate, venue_bookings, venue_common
 
 LANE_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
@@ -68,11 +68,7 @@ def create_lane(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("length_m", length_m, "checked"),
             ("depth_cm", depth_cm, "checked"),
@@ -97,11 +93,7 @@ def book_lane(
     return _VENUE.book(
         conn,
         actor,
-        venue_id=lane_id,
-        customer_id=customer_id,
-        starts_at=starts_at,
-        ends_at=ends_at,
-        guests=guests,
+        venue_common.BookingShell(lane_id, customer_id, starts_at, ends_at, guests),
     )
 
 
@@ -114,9 +106,7 @@ def pool_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         {
-            "lanes": store.fetch_count(conn, "SELECT COUNT(*) FROM pool_lanes"),
-            "lanes_by_status": store.grouped_counts(
-                conn, "SELECT status, COUNT(*) FROM pool_lanes GROUP BY status", LANE_STATUSES
-            ),
+            "lanes": _VENUE.venue_count(conn),
+            "lanes_by_status": _VENUE.venues_by(conn, "status", LANE_STATUSES),
         },
     )

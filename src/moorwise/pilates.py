@@ -99,11 +99,7 @@ def create_studio(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("reformers", reformers, "checked"),
@@ -115,17 +111,6 @@ def create_studio(
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
-
-
-def _require_used(value: int, participants: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        participants,
-        f"invalid_pilates_{field}_used",
-        f"{field}_used must be a whole number",
-        f"{participants} participants use at most {participants} {field}, not {value}",
-    )
 
 
 def book_studio(
@@ -146,20 +131,18 @@ def book_studio(
 ) -> dict[str, object]:
     clean_focus = validate.require_choice(focus, "focus", FOCUSES)
     clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = instructor.strip() if isinstance(instructor, str) else instructor
-    if not isinstance(clean_instructor, str) or len(clean_instructor) > 120:
-        raise ValidationError(
-            "invalid_pilates_instructor", "instructor must be a name of at most 120 characters"
-        )
+    clean_instructor = validate.require_optional_name(
+        instructor, "invalid_pilates_instructor", "instructor"
+    )
     if clean_level == "advanced" and not clean_instructor:
         raise ValidationError(
             "pilates_advanced_needs_instructor",
             "an advanced pilates class must name its instructor",
         )
     validate.require_positive(participants, "participants")
-    _require_used(reformers_used, participants, "reformers")
-    _require_used(chairs_used, participants, "chairs")
-    _require_used(barrels_used, participants, "barrels")
+    venue_common.require_used("pilates", "participants", reformers_used, participants, "reformers")
+    venue_common.require_used("pilates", "participants", chairs_used, participants, "chairs")
+    venue_common.require_used("pilates", "participants", barrels_used, participants, "barrels")
     used = {
         "reformer": reformers_used,
         "chair": chairs_used,
@@ -199,11 +182,7 @@ def book_studio(
             conn,
             actor,
             studio,
-            venue_id=studio_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=participants,
+            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, participants),
             extra=(
                 ("focus", clean_focus),
                 ("level", clean_level),
@@ -222,45 +201,25 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def pilates_report(conn: sqlite3.Connection) -> dict[str, object]:
-    studios = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(reformers), 0) AS reformers, "
-        "COALESCE(SUM(chairs), 0) AS chairs, "
-        "COALESCE(SUM(barrels), 0) AS barrels FROM pilates_studios",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS participants, "
-        "COALESCE(SUM(reformers_used), 0) AS reformers_used, "
-        "COALESCE(SUM(chairs_used), 0) AS chairs_used, "
-        "COALESCE(SUM(barrels_used), 0) AS barrels_used "
-        "FROM pilates_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "studios": store.fetch_count(conn, "SELECT COUNT(*) FROM pilates_studios"),
-            "studios_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM pilates_studios GROUP BY kind", STUDIO_KINDS
-            ),
-            "reformers": store.as_int(studios["reformers"]),
-            "chairs": store.as_int(studios["chairs"]),
-            "barrels": store.as_int(studios["barrels"]),
-            "participants": store.as_int(totals["participants"]),
-            "reformers_used": store.as_int(totals["reformers_used"]),
-            "chairs_used": store.as_int(totals["chairs_used"]),
-            "barrels_used": store.as_int(totals["barrels_used"]),
-            "bookings_by_focus": store.grouped_counts(
+            "studios": _VENUE.venue_count(conn),
+            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
+            **_VENUE.venue_sums(
                 conn,
-                "SELECT focus, COUNT(*) FROM pilates_bookings "
-                "WHERE status != 'cancelled' GROUP BY focus",
-                FOCUSES,
+                ("reformers", "reformers"),
+                ("chairs", "chairs"),
+                ("barrels", "barrels"),
             ),
-            "bookings_by_level": store.grouped_counts(
+            **_VENUE.booking_sums(
                 conn,
-                "SELECT level, COUNT(*) FROM pilates_bookings "
-                "WHERE status != 'cancelled' GROUP BY level",
-                LEVELS,
+                ("participants", "guests"),
+                ("reformers_used", "reformers_used"),
+                ("chairs_used", "chairs_used"),
+                ("barrels_used", "barrels_used"),
             ),
+            "bookings_by_focus": _VENUE.bookings_by(conn, "focus", FOCUSES),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
         },
     )

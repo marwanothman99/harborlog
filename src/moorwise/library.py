@@ -84,11 +84,7 @@ def create_room(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("desks", desks, "checked"),
@@ -186,11 +182,7 @@ def book_room(
             conn,
             actor,
             room,
-            venue_id=room_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=readers,
+            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, readers),
             extra=(
                 ("purpose", clean_purpose),
                 ("desks_used", desks_used),
@@ -208,41 +200,25 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def library_report(conn: sqlite3.Connection) -> dict[str, object]:
-    rooms = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(desks), 0) AS desks, "
-        "COALESCE(SUM(outlets), 0) AS outlets, "
-        "COALESCE(SUM(collection_items), 0) AS collection_items FROM library_rooms",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS readers, "
-        "COALESCE(SUM(desks_used), 0) AS desks_used, "
-        "COALESCE(SUM(outlets_used), 0) AS outlets_used, "
-        "COALESCE(SUM(reserved_items), 0) AS reserved_items, "
-        "COALESCE(SUM(printing_pages), 0) AS printing_pages "
-        "FROM library_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM library_rooms"),
-            "rooms_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM library_rooms GROUP BY kind", ROOM_KINDS
-            ),
-            "desks": store.as_int(rooms["desks"]),
-            "outlets": store.as_int(rooms["outlets"]),
-            "collection_items": store.as_int(rooms["collection_items"]),
-            "readers": store.as_int(totals["readers"]),
-            "desks_used": store.as_int(totals["desks_used"]),
-            "outlets_used": store.as_int(totals["outlets_used"]),
-            "reserved_items": store.as_int(totals["reserved_items"]),
-            "printing_pages": store.as_int(totals["printing_pages"]),
-            "bookings_by_purpose": store.grouped_counts(
+            "rooms": _VENUE.venue_count(conn),
+            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
+            **_VENUE.venue_sums(
                 conn,
-                "SELECT purpose, COUNT(*) FROM library_bookings "
-                "WHERE status != 'cancelled' GROUP BY purpose",
-                PURPOSES,
+                ("desks", "desks"),
+                ("outlets", "outlets"),
+                ("collection_items", "collection_items"),
             ),
+            **_VENUE.booking_sums(
+                conn,
+                ("readers", "guests"),
+                ("desks_used", "desks_used"),
+                ("outlets_used", "outlets_used"),
+                ("reserved_items", "reserved_items"),
+                ("printing_pages", "printing_pages"),
+            ),
+            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },
     )

@@ -79,11 +79,7 @@ def create_room(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("machines", machines, "checked"),
@@ -143,11 +139,7 @@ def book_room(
             conn,
             actor,
             room,
-            venue_id=room_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=players,
+            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
             extra=(
                 ("youngest_age", youngest_age),
                 ("token_packs", token_packs),
@@ -162,23 +154,12 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS players, "
-        "COALESCE(SUM(token_packs), 0) AS token_packs "
-        "FROM arcade_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "rooms": store.fetch_count(conn, "SELECT COUNT(*) FROM arcade_rooms"),
-            "rooms_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM arcade_rooms GROUP BY kind", ROOM_KINDS
-            ),
-            "machines": store.fetch_count(
-                conn, "SELECT COALESCE(SUM(machines), 0) FROM arcade_rooms"
-            ),
-            "players": store.as_int(totals["players"]),
-            "token_packs_sold": store.as_int(totals["token_packs"]),
+            "rooms": _VENUE.venue_count(conn),
+            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
+            "machines": _VENUE.venue_sum(conn, "machines"),
+            **_VENUE.booking_sums(conn, ("players", "guests"), ("token_packs_sold", "token_packs")),
         },
     )

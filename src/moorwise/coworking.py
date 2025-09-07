@@ -103,11 +103,7 @@ def create_zone(
     return _VENUE.create(
         conn,
         actor,
-        code=code,
-        name=name,
-        capacity=capacity,
-        hourly_cents=hourly_cents,
-        deposit_cents=deposit_cents,
+        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
         extra=(
             ("kind", clean_kind, "checked"),
             ("desks", desks, "checked"),
@@ -223,11 +219,7 @@ def book_zone(
             conn,
             actor,
             zone,
-            venue_id=zone_id,
-            customer_id=customer_id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            guests=workers,
+            venue_common.BookingShell(zone_id, customer_id, starts_at, ends_at, workers),
             extra=(
                 ("purpose", clean_purpose),
                 ("desks_used", desks_used),
@@ -246,43 +238,26 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
-    zones = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(desks), 0) AS desks, "
-        "COALESCE(SUM(monitors), 0) AS monitors, "
-        "COALESCE(SUM(phone_booths), 0) AS phone_booths, "
-        "COALESCE(SUM(lockers), 0) AS lockers FROM coworking_zones",
-    )[0]
-    totals = store.fetch_all(
-        conn,
-        "SELECT COALESCE(SUM(guests), 0) AS workers, "
-        "COALESCE(SUM(desks_used), 0) AS desks_used, "
-        "COALESCE(SUM(monitors_used), 0) AS monitors_used, "
-        "COALESCE(SUM(booths_used), 0) AS booths_used, "
-        "COALESCE(SUM(lockers_used), 0) AS lockers_used "
-        "FROM coworking_bookings WHERE status != 'cancelled'",
-    )[0]
     return _VENUE.report(
         conn,
         {
-            "zones": store.fetch_count(conn, "SELECT COUNT(*) FROM coworking_zones"),
-            "zones_by_kind": store.grouped_counts(
-                conn, "SELECT kind, COUNT(*) FROM coworking_zones GROUP BY kind", ZONE_KINDS
-            ),
-            "desks": store.as_int(zones["desks"]),
-            "monitors": store.as_int(zones["monitors"]),
-            "phone_booths": store.as_int(zones["phone_booths"]),
-            "lockers": store.as_int(zones["lockers"]),
-            "workers": store.as_int(totals["workers"]),
-            "desks_used": store.as_int(totals["desks_used"]),
-            "monitors_used": store.as_int(totals["monitors_used"]),
-            "booths_used": store.as_int(totals["booths_used"]),
-            "lockers_used": store.as_int(totals["lockers_used"]),
-            "bookings_by_purpose": store.grouped_counts(
+            "zones": _VENUE.venue_count(conn),
+            "zones_by_kind": _VENUE.venues_by(conn, "kind", ZONE_KINDS),
+            **_VENUE.venue_sums(
                 conn,
-                "SELECT purpose, COUNT(*) FROM coworking_bookings "
-                "WHERE status != 'cancelled' GROUP BY purpose",
-                PURPOSES,
+                ("desks", "desks"),
+                ("monitors", "monitors"),
+                ("phone_booths", "phone_booths"),
+                ("lockers", "lockers"),
             ),
+            **_VENUE.booking_sums(
+                conn,
+                ("workers", "guests"),
+                ("desks_used", "desks_used"),
+                ("monitors_used", "monitors_used"),
+                ("booths_used", "booths_used"),
+                ("lockers_used", "lockers_used"),
+            ),
+            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },
     )

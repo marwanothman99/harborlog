@@ -25,6 +25,18 @@ def require_text(value: str, field: str, *, max_length: int = 200) -> str:
     return text
 
 
+def require_optional_name(value: str, code: str, field: str) -> str:
+    """An optional person's name: trimmed, at most 120 characters.
+
+    Empty is allowed (the caller decides whether the booking needs
+    the person named); a non-string or an over-long name is refused
+    whole under the family's own error code.
+    """
+    if not isinstance(value, str) or len(value.strip()) > 120:
+        raise ValidationError(code, f"{field} must be a name of at most 120 characters")
+    return value.strip()
+
+
 def require_email(value: str) -> str:
     email = require_text(value, "email", max_length=254)
     if not _EMAIL.match(email):
