@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-23
+
+### Added
+
+- Martial arts, boxing, spinning and squash.
+
 ## [0.51.0] - 2026-12-23
 
 ### Changed
