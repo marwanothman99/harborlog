@@ -471,6 +471,10 @@ def monthly_revenue(
         "photo_bookings",
         "massage_bookings",
         "climbing_bookings",
+        "squash_bookings",
+        "spinning_bookings",
+        "martial_arts_bookings",
+        "boxing_bookings",
     }:
         raise ValidationError("unknown_table", f"no monthly revenue for {table}")
     total = (
