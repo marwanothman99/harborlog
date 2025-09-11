@@ -9,6 +9,7 @@ from moorwise import (
     arcade,
     boatshow,
     bowling,
+    boxing,
     catering,
     climbing,
     clubhouse,
@@ -23,6 +24,7 @@ from moorwise import (
     jetski,
     karaoke,
     library,
+    martial_arts,
     massage,
     observatory,
     parasailing,
@@ -33,6 +35,8 @@ from moorwise import (
     ramp,
     recording,
     sauna,
+    spinning,
+    squash,
     tours,
     yoga,
 )
@@ -42,7 +46,8 @@ from moorwise.handlers_common import dispatch_route, route, venue_routes
 COMMANDS = frozenset(
     "courtesy tour boat-show jetski parasail picnic ramp gym clubhouse observatory "
     "sauna pool court bowling arcade library coworking karaoke yoga pilates escape-room "
-    "recording hot-tub dance photo-studio massage climbing".split()
+    "recording hot-tub dance photo-studio massage climbing squash spinning martial-arts "
+    "boxing".split()
 )
 
 
@@ -238,6 +243,26 @@ _ROUTES = {
         list_same="status kind limit",
     ),
     **venue_routes(
+        "spinning",
+        spinning,
+        "studio",
+        create_same="code name kind capacity bikes screens fans heart_monitors shoe_pairs "
+        "hourly_cents deposit_cents monitor_cents shoe_cents",
+        book_same="riders style level instructor bikes_used monitors_used shoes_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "martial-arts",
+        martial_arts,
+        "studio",
+        create_same="code name kind capacity mat_area_sqm heavy_bags glove_pairs "
+        "shin_guard_sets allows_sparring hourly_cents deposit_cents glove_cents "
+        "shin_guard_cents",
+        book_same="students discipline level instructor youngest_age sparring bags_used "
+        "gloves_used shin_guards_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
         "escape-room",
         escape,
         "room",
@@ -285,6 +310,17 @@ _ROUTES = {
         list_same="status kind limit",
     ),
     **venue_routes(
+        "squash",
+        squash,
+        "court",
+        create_same="code name kind width_cm back_wall floor spectator_seats "
+        "air_conditioned racket_sets eyewear_sets balls_available hourly_cents "
+        "deposit_cents racket_cents ball_cents eyewear_cents",
+        book_same="players format purpose scoring best_of coach youngest_age "
+        "rackets_used balls_used eyewear_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
         "climbing",
         climbing,
         "wall",
@@ -292,6 +328,15 @@ _ROUTES = {
         "shoe_pairs hourly_cents deposit_cents harness_cents shoe_cents",
         book_same="climbers discipline level instructor youngest_age routes_used "
         "auto_belays_used harnesses_used shoes_used",
+        list_same="status kind limit",
+    ),
+    **venue_routes(
+        "boxing",
+        boxing,
+        "ring",
+        create_same="code name kind capacity size_cm ropes glove_pairs headgear_sets "
+        "hourly_cents deposit_cents glove_cents headgear_cents",
+        book_same="boxers format level coach youngest_age rounds gloves_used headgear_used",
         list_same="status kind limit",
     ),
     ("ramp", "add"): route(ramp.create_lane, "@actor", same="code name max_length_cm fee_cents"),
@@ -405,6 +450,10 @@ _TRANSITIONS = {
     "photo-studio": photo,
     "massage": massage,
     "climbing": climbing,
+    "squash": squash,
+    "spinning": spinning,
+    "martial-arts": martial_arts,
+    "boxing": boxing,
 }
 _DEPOSITS = {
     "picnic": picnic,
@@ -427,6 +476,10 @@ _DEPOSITS = {
     "photo-studio": photo,
     "massage": massage,
     "climbing": climbing,
+    "squash": squash,
+    "spinning": spinning,
+    "martial-arts": martial_arts,
+    "boxing": boxing,
 }
 
 

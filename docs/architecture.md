@@ -271,8 +271,16 @@ docstring stating its invariants; that docstring is the contract.
 - `cli_photo.py` — Photo studio parser leaves (split out at the jobs/leisure line cap).
 - `massage.py` — Massage rooms: kind/table/shower gates, treatment and pressure rules, aromatherapy pack lines, exclusive bookings with held deposits.
 - `cli_wellness.py` — Wellness parser leaves (massage rooms; split out at the jobs/leisure line cap).
+- `spinning.py` — Spinning studios: kind/screen/fan gates, style and level, bike/monitor/shoe hire lines, exclusive bookings with held deposits.
+- `cli_spinning.py` — Spinning studio parser leaves (split out at the jobs/leisure line cap).
 - `climbing.py` — Climbing walls: kind/height/auto-belay gates, discipline and level, harness and shoe hire lines, exclusive bookings with held deposits.
 - `cli_climbing.py` — Climbing wall parser leaves (split out at the jobs/leisure line cap).
+- `squash.py` — Squash courts: kind/width and glass-wall gates, format and purpose, junior eyewear, racket, ball and eyewear hire lines, exclusive bookings with held deposits.
+- `cli_squash.py` — Squash court parser leaves (split out at the jobs/leisure line cap).
+- `martial_arts.py` — Martial arts studios: kind/mat-area/bag gates, discipline and level, sparring protection rules, glove and shin-guard hire lines, exclusive bookings with held deposits.
+- `cli_martial_arts.py` — Martial arts studio parser leaves (split out at the jobs/leisure line cap).
+- `boxing.py` — Boxing rings: kind/canvas/rope gates, format and level, contact protection rules, glove and headgear hire lines, exclusive bookings with held deposits.
+- `cli_boxing.py` — Boxing ring parser leaves (split out at the jobs/leisure line cap).
 - `coworking.py` — Coworking desk zones: kind/desk/monitor/booth/locker gates, purpose rules and hire lines, exclusive bookings with held deposits.
 - `cinema.py` — Marina cinema: screening rooms, film screenings and seat bookings with an accessible-seat subset.
 - `cinema_reports.py` — Cinema invoicing and occupancy/revenue reporting.
@@ -291,7 +299,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
 - `venue_tables.py` — Closed allowlists for the bound venue facade and venue reports.
 - `venue_reports.py` — Aggregate figures for venue family reports.
