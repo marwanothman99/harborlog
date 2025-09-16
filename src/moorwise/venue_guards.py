@@ -1,0 +1,117 @@
+"""Booking gates shared by the venue families.
+
+Each family refuses a booking whole when the party asks for more
+equipment than the venue holds, more room than it has, or an
+advanced class with no instructor named; the family's own error
+codes and messages are derived from its ``VenueSpec`` so behaviour
+is unchanged. Split out of ``venue_common``, which re-exports
+these guards for the existing call sites.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from moorwise import store, validate
+from moorwise.errors import ValidationError
+
+if TYPE_CHECKING:
+    from moorwise.venue_common import VenueSpec
+
+
+def require_used(family: str, guest_label: str, value: int, guests: int, field: str) -> None:
+    """Equipment used by a party: whole, never more than the party.
+
+    The family's error code and message name the field, so a party
+    asking for more harnesses, barre places or reformers than it has
+    people is refused whole rather than trimmed to fit.
+    """
+    validate.require_int_range(
+        value,
+        0,
+        guests,
+        f"invalid_{family}_{field}_used",
+        f"{field}_used must be a whole number",
+        f"{guests} {guest_label} use at most {guests} {field}, not {value}",
+    )
+
+
+def require_inventory(
+    spec: VenueSpec,
+    value: int,
+    capacity: int,
+    field: str,
+    *,
+    low: int = 0,
+    noun: str = "",
+) -> None:
+    """Venue inventory held to the venue's capacity at creation.
+
+    A studio cannot lend more glove pairs, reformers or fans than
+    it has places, so the count is refused whole outside
+    ``low..capacity`` under the family's own error code.
+    """
+    article = "an" if spec.label[:1] in "aeiou" else "a"
+    validate.require_int_range(
+        value,
+        low,
+        capacity,
+        f"invalid_{spec.family}_{field}",
+        f"{field} must be a whole number",
+        f"{article} {spec.label} of capacity {capacity} takes "
+        f"{low}..{capacity} {noun or field}, not {value}",
+    )
+
+
+def require_held(
+    spec: VenueSpec,
+    venue: dict[str, object],
+    *items: tuple[str, str, int, str],
+) -> None:
+    """Equipment a booking asks for, held to what the venue carries.
+
+    Each item is ``(field, noun, value, held column)``; asking for
+    more than the venue holds is refused whole under the family's
+    ``<family>_<field>_exceed_<unit>`` code, in item order.
+    """
+    for field, noun, value, held in items:
+        if value > store.as_int(venue[held]):
+            raise ValidationError(
+                f"{spec.family}_{field}_exceed_{spec.unit}",
+                f"{value} {noun} for {spec.label} {venue['code']} " f"with {venue[held]} {noun}",
+            )
+
+
+def require_asked(
+    spec: VenueSpec,
+    venue: dict[str, object],
+    *items: tuple[str, str, int, str],
+) -> None:
+    """The ``not_enough`` spelling of :func:`require_held`, for the
+    families whose codes and messages ask rather than exceed."""
+    for field, noun, value, held in items:
+        if value > store.as_int(venue[held]):
+            raise ValidationError(
+                f"{spec.family}_not_enough_{field}",
+                f"{value} {noun} asked of {spec.label} {venue['code']} " f"holding {venue[held]}",
+            )
+
+
+def require_room_for(spec: VenueSpec, venue: dict[str, object], guests: int, noun: str) -> None:
+    """A party held to the venue's capacity, ``too_small`` style."""
+    if guests > store.as_int(venue["capacity"]):
+        raise ValidationError(
+            f"{spec.family}_{spec.unit}_too_small",
+            f"{guests} {noun} for {spec.label} {venue['code']} " f"holding {venue['capacity']}",
+        )
+
+
+def require_advanced_instructor(
+    spec: VenueSpec, label: str, instructor: str, *, needed: bool
+) -> None:
+    """An advanced class names its instructor, never anonymous."""
+    if needed and not instructor:
+        raise ValidationError(
+            f"{spec.family}_advanced_needs_instructor",
+            f"an advanced {label} class must name its instructor",
+        )
