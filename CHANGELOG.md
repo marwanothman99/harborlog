@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-23
+
+### Changed
+
+- Venue guards and CLI bundles; duplication 35.23%, ceiling 35.25.
+
 ## [0.52.0] - 2026-12-23
 
 ### Added
