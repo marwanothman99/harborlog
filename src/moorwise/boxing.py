@@ -38,7 +38,7 @@ from moorwise.errors import ValidationError
 
 RING_KINDS = ("competition", "training", "fitness")
 FORMATS = ("sparring", "bout", "technical", "fitness")
-LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
+LEVELS = venue_common.LEVELS
 RING_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
@@ -68,17 +68,6 @@ _VENUE = venue_bookings.VenueBookings(
     ),
     venue_filters=(("kind", RING_KINDS),),
 )
-
-
-def _require_inventory(value: int, capacity: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        capacity,
-        f"invalid_boxing_{field}",
-        f"{field} must be a whole number",
-        f"a boxing ring of capacity {capacity} takes 0..{capacity} {field}, not {value}",
-    )
 
 
 def create_ring(
@@ -122,8 +111,8 @@ def create_ring(
             "boxing_competition_ring_needs_four_ropes",
             "a competition boxing ring carries four ropes",
         )
-    _require_inventory(glove_pairs, capacity, "glove_pairs")
-    _require_inventory(headgear_sets, capacity, "headgear_sets")
+    venue_common.require_inventory(_SPEC, glove_pairs, capacity, "glove_pairs")
+    venue_common.require_inventory(_SPEC, headgear_sets, capacity, "headgear_sets")
     return _VENUE.create(
         conn,
         actor,
@@ -236,12 +225,7 @@ def book_ring(
             f"{rounds} rounds need {needed} minutes, " f"not the {window_minutes} minutes booked",
         )
     with store.write_transaction(conn):
-        ring = venue_common.fetch_bookable(conn, _SPEC, ring_id, customer_id)
-        booking_common.require_guests_fit(
-            boxers,
-            ring["capacity"],
-            f"{boxers} boxers exceed boxing ring capacity {ring['capacity']}",
-        )
+        ring = _VENUE.fetch_bookable(conn, ring_id, customer_id, boxers, "boxers")
         if clean_format == "bout" and ring["kind"] != "competition":
             raise ValidationError(
                 "boxing_bout_needs_competition_ring",
@@ -252,15 +236,12 @@ def book_ring(
                 "boxing_sparring_not_in_fitness_ring",
                 "a fitness boxing ring does not take sparring",
             )
-        for field, value, held in (
-            ("gloves", gloves_used, "glove_pairs"),
-            ("headgear", headgear_used, "headgear_sets"),
-        ):
-            if value > store.as_int(ring[held]):
-                raise ValidationError(
-                    f"boxing_{field}_exceed_ring",
-                    f"{value} {field} for boxing ring {ring['code']} " f"with {ring[held]} {field}",
-                )
+        venue_common.require_held(
+            _SPEC,
+            ring,
+            ("gloves", "gloves", gloves_used, "glove_pairs"),
+            ("headgear", "headgear", headgear_used, "headgear_sets"),
+        )
         return _VENUE.insert_booking(
             conn,
             actor,

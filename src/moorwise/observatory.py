@@ -105,12 +105,7 @@ def book_deck(
         raise ValidationError("invalid_guide", "guide must be true or false")
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        deck = venue_common.fetch_bookable(conn, _SPEC, deck_id, customer_id)
-        booking_common.require_guests_fit(
-            guests,
-            deck["capacity"],
-            f"{guests} guests exceed observatory deck capacity {deck['capacity']}",
-        )
+        deck = _VENUE.fetch_bookable(conn, deck_id, customer_id, guests, "guests")
         if telescopes > store.as_int(deck["telescopes"]):
             raise ValidationError(
                 "observatory_telescopes_exceed_deck",

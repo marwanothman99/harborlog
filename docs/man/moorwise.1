@@ -11054,6 +11054,39 @@ set gym room status.
 Argument \fIid\fR.
 Argument \fIstatus\fR: one of available, maintenance, closed.
 .TP
+\fBmoorwise gym book\fR
+book a gym room.
+.RS
+.TP
+\fB--room\fR \fIROOM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--people\fR \fIPEOPLE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--equipment\fR \fICODE:QUANTITY\fR
+reserve equipment units, repeatable
+.RE
+.TP
 \fBmoorwise gym add-equipment\fR
 add gym equipment.
 .RS
@@ -11102,39 +11135,6 @@ Argument \fIid\fR.
 set gym equipment status.
 Argument \fIid\fR.
 Argument \fIstatus\fR: one of available, maintenance, retired.
-.TP
-\fBmoorwise gym book\fR
-book a gym room.
-.RS
-.TP
-\fB--room\fR \fIROOM\fR
-Required.
-.RE
-.RS
-.TP
-\fB--customer\fR \fICUSTOMER\fR
-Required.
-.RE
-.RS
-.TP
-\fB--people\fR \fIPEOPLE\fR
-Required.
-.RE
-.RS
-.TP
-\fB--starts\fR \fISTARTS\fR
-Required.
-.RE
-.RS
-.TP
-\fB--ends\fR \fIENDS\fR
-Required.
-.RE
-.RS
-.TP
-\fB--equipment\fR \fICODE:QUANTITY\fR
-reserve equipment units, repeatable
-.RE
 .TP
 \fBmoorwise gym list\fR
 list gym bookings.

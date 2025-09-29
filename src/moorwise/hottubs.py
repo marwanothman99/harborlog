@@ -28,7 +28,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 TUB_KINDS = ("cedar", "acrylic", "inflatable")
@@ -198,24 +198,14 @@ def book_tub(
     )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        tub = venue_common.fetch_bookable(conn, _SPEC, tub_id, customer_id)
-        booking_common.require_guests_fit(
-            guests,
-            tub["capacity"],
-            f"{guests} guests exceed hot tub capacity {tub['capacity']}",
-        )
+        tub = _VENUE.fetch_bookable(conn, tub_id, customer_id, guests, "guests")
         if temperature_c > store.as_int(tub["max_temperature_c"]):
             raise ValidationError(
                 "hottub_temperature_exceeds_tub",
                 f"{temperature_c} C for hot tub {tub['code']} "
                 f"limited to {tub['max_temperature_c']} C",
             )
-        if jets_used > store.as_int(tub["jet_seats"]):
-            raise ValidationError(
-                "hottub_jets_exceed_tub",
-                f"{jets_used} jet seats for hot tub {tub['code']} "
-                f"with {tub['jet_seats']} jet seats",
-            )
+        venue_common.require_held(_SPEC, tub, ("jets", "jet seats", jets_used, "jet_seats"))
         return _VENUE.insert_booking(
             conn,
             actor,

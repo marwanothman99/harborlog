@@ -214,30 +214,14 @@ def book_studio(
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
         studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        if musicians > store.as_int(studio["capacity"]):
-            raise ValidationError(
-                "recording_studio_too_small",
-                f"{musicians} musicians for recording studio {studio['code']} "
-                f"holding {studio['capacity']}",
-            )
-        if channels_used > store.as_int(studio["input_channels"]):
-            raise ValidationError(
-                "recording_not_enough_channels",
-                f"{channels_used} channels asked of recording studio "
-                f"{studio['code']} holding {studio['input_channels']}",
-            )
-        if mixes_used > store.as_int(studio["headphone_mixes"]):
-            raise ValidationError(
-                "recording_not_enough_mixes",
-                f"{mixes_used} headphone mixes asked of recording studio "
-                f"{studio['code']} holding {studio['headphone_mixes']}",
-            )
-        if booths_used > store.as_int(studio["isolation_booths"]):
-            raise ValidationError(
-                "recording_not_enough_booths",
-                f"{booths_used} isolation booths asked of recording studio "
-                f"{studio['code']} holding {studio['isolation_booths']}",
-            )
+        venue_common.require_room_for(_SPEC, studio, musicians, "musicians")
+        venue_common.require_asked(
+            _SPEC,
+            studio,
+            ("channels", "channels", channels_used, "input_channels"),
+            ("mixes", "headphone mixes", mixes_used, "headphone_mixes"),
+            ("booths", "isolation booths", booths_used, "isolation_booths"),
+        )
         if clean_purpose == "mastering" and studio["kind"] != "production":
             raise ValidationError(
                 "recording_mastering_needs_production_studio",

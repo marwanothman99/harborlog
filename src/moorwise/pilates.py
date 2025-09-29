@@ -27,12 +27,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("mat", "reformer", "mixed")
 FOCUSES = ("mat", "reformer", "chair", "barrel")
-LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
+LEVELS = venue_common.LEVELS
 STUDIO_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
@@ -48,17 +48,6 @@ _VENUE = venue_bookings.VenueBookings(
     ),
     venue_filters=(("kind", STUDIO_KINDS),),
 )
-
-
-def _require_apparatus(value: int, capacity: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        capacity,
-        f"invalid_pilates_{field}",
-        f"{field} must be a whole number",
-        f"a pilates studio of capacity {capacity} takes 0..{capacity} {field}, not {value}",
-    )
 
 
 def create_studio(
@@ -78,9 +67,9 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _require_apparatus(reformers, capacity, "reformers")
-    _require_apparatus(chairs, capacity, "chairs")
-    _require_apparatus(barrels, capacity, "barrels")
+    venue_common.require_inventory(_SPEC, reformers, capacity, "reformers")
+    venue_common.require_inventory(_SPEC, chairs, capacity, "chairs")
+    venue_common.require_inventory(_SPEC, barrels, capacity, "barrels")
     if clean_kind == "mat" and (reformers or chairs or barrels):
         raise ValidationError(
             "pilates_mat_studio_has_apparatus",
@@ -134,11 +123,9 @@ def book_studio(
     clean_instructor = validate.require_optional_name(
         instructor, "invalid_pilates_instructor", "instructor"
     )
-    if clean_level == "advanced" and not clean_instructor:
-        raise ValidationError(
-            "pilates_advanced_needs_instructor",
-            "an advanced pilates class must name its instructor",
-        )
+    venue_common.require_advanced_instructor(
+        _SPEC, "pilates", clean_instructor, needed=clean_level == "advanced"
+    )
     validate.require_positive(participants, "participants")
     venue_common.require_used("pilates", "participants", reformers_used, participants, "reformers")
     venue_common.require_used("pilates", "participants", chairs_used, participants, "chairs")
@@ -161,23 +148,14 @@ def book_studio(
         )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        booking_common.require_guests_fit(
-            participants,
-            studio["capacity"],
-            f"{participants} participants exceed pilates studio capacity {studio['capacity']}",
+        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, participants, "participants")
+        venue_common.require_held(
+            _SPEC,
+            studio,
+            ("reformers", "reformers", reformers_used, "reformers"),
+            ("chairs", "chairs", chairs_used, "chairs"),
+            ("barrels", "barrels", barrels_used, "barrels"),
         )
-        for field, value in (
-            ("reformers", reformers_used),
-            ("chairs", chairs_used),
-            ("barrels", barrels_used),
-        ):
-            if value > store.as_int(studio[field]):
-                raise ValidationError(
-                    f"pilates_{field}_exceed_studio",
-                    f"{value} {field} for pilates studio {studio['code']} "
-                    f"with {studio[field]} {field}",
-                )
         return _VENUE.insert_booking(
             conn,
             actor,

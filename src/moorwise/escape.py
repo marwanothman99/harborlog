@@ -169,11 +169,7 @@ def book_room(
     )
     with store.write_transaction(conn):
         room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
-        if players > store.as_int(room["capacity"]):
-            raise ValidationError(
-                "escape_room_too_small",
-                f"{players} players for escape room {room['code']} holding {room['capacity']}",
-            )
+        venue_common.require_room_for(_SPEC, room, players, "players")
         if players < store.as_int(room["min_players"]):
             raise ValidationError(
                 "escape_party_too_small",

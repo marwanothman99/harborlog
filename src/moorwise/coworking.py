@@ -25,7 +25,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 ZONE_KINDS = ("open", "focus", "team")
@@ -66,14 +66,7 @@ def create_zone(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ZONE_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        desks,
-        1,
-        capacity,
-        "invalid_coworking_desks",
-        "desks must be a whole number",
-        f"a coworking zone of capacity {capacity} takes 1..{capacity} desks, not {desks}",
-    )
+    venue_common.require_inventory(_SPEC, desks, capacity, "desks", low=1)
     validate.require_int_range(
         monitors,
         0,
@@ -180,41 +173,20 @@ def book_zone(
         )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        zone = venue_common.fetch_bookable(conn, _SPEC, zone_id, customer_id)
-        booking_common.require_guests_fit(
-            workers,
-            zone["capacity"],
-            f"{workers} workers exceed coworking zone capacity {zone['capacity']}",
-        )
+        zone = _VENUE.fetch_bookable(conn, zone_id, customer_id, workers, "workers")
         if clean_purpose == "team" and zone["kind"] != "team":
             raise ValidationError(
                 "coworking_team_needs_team_zone",
                 f"coworking zone {zone['code']} is a {zone['kind']} zone, not a team zone",
             )
-        if desks_used > store.as_int(zone["desks"]):
-            raise ValidationError(
-                "coworking_desks_exceed_zone",
-                f"{desks_used} desks for coworking zone {zone['code']} "
-                f"with {zone['desks']} desks",
-            )
-        if monitors_used > store.as_int(zone["monitors"]):
-            raise ValidationError(
-                "coworking_monitors_exceed_zone",
-                f"{monitors_used} monitors for coworking zone {zone['code']} "
-                f"with {zone['monitors']} monitors",
-            )
-        if booths_used > store.as_int(zone["phone_booths"]):
-            raise ValidationError(
-                "coworking_booths_exceed_zone",
-                f"{booths_used} phone booths for coworking zone {zone['code']} "
-                f"with {zone['phone_booths']} phone booths",
-            )
-        if lockers_used > store.as_int(zone["lockers"]):
-            raise ValidationError(
-                "coworking_lockers_exceed_zone",
-                f"{lockers_used} lockers for coworking zone {zone['code']} "
-                f"with {zone['lockers']} lockers",
-            )
+        venue_common.require_held(
+            _SPEC,
+            zone,
+            ("desks", "desks", desks_used, "desks"),
+            ("monitors", "monitors", monitors_used, "monitors"),
+            ("booths", "phone booths", booths_used, "phone_booths"),
+            ("lockers", "lockers", lockers_used, "lockers"),
+        )
         return _VENUE.insert_booking(
             conn,
             actor,

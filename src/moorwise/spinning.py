@@ -29,12 +29,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("rhythm", "endurance", "mixed")
 STYLES = ("rhythm", "endurance", "hiit", "recovery")
-LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
+LEVELS = venue_common.LEVELS
 STUDIO_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
@@ -51,17 +51,6 @@ _VENUE = venue_bookings.VenueBookings(
     ),
     venue_filters=(("kind", STUDIO_KINDS),),
 )
-
-
-def _require_inventory(value: int, capacity: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        capacity,
-        f"invalid_spinning_{field}",
-        f"{field} must be a whole number",
-        f"a spinning studio of capacity {capacity} takes 0..{capacity} {field}, not {value}",
-    )
 
 
 def create_studio(
@@ -84,14 +73,7 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        bikes,
-        1,
-        capacity,
-        "invalid_spinning_bikes",
-        "bikes must be a whole number",
-        f"a spinning studio of capacity {capacity} takes 1..{capacity} bikes, not {bikes}",
-    )
+    venue_common.require_inventory(_SPEC, bikes, capacity, "bikes", low=1)
     validate.require_int_range(
         screens,
         0,
@@ -100,9 +82,9 @@ def create_studio(
         "screens must be a whole number",
         f"a spinning studio takes 0..12 screens, not {screens}",
     )
-    _require_inventory(fans, capacity, "fans")
-    _require_inventory(heart_monitors, capacity, "heart_monitors")
-    _require_inventory(shoe_pairs, capacity, "shoe_pairs")
+    venue_common.require_inventory(_SPEC, fans, capacity, "fans")
+    venue_common.require_inventory(_SPEC, heart_monitors, capacity, "heart_monitors")
+    venue_common.require_inventory(_SPEC, shoe_pairs, capacity, "shoe_pairs")
     if clean_kind in {"rhythm", "mixed"} and not screens:
         raise ValidationError(
             "spinning_rhythm_studio_needs_screens",
@@ -154,11 +136,9 @@ def book_studio(
     clean_instructor = validate.require_optional_name(
         instructor, "invalid_spinning_instructor", "instructor"
     )
-    if clean_level == "advanced" and not clean_instructor:
-        raise ValidationError(
-            "spinning_advanced_needs_instructor",
-            "an advanced spinning class must name its instructor",
-        )
+    venue_common.require_advanced_instructor(
+        _SPEC, "spinning", clean_instructor, needed=clean_level == "advanced"
+    )
     if clean_style == "hiit" and clean_level == "beginner":
         raise ValidationError(
             "spinning_hiit_needs_experience",
@@ -175,12 +155,7 @@ def book_studio(
         )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        booking_common.require_guests_fit(
-            riders,
-            studio["capacity"],
-            f"{riders} riders exceed spinning studio capacity {studio['capacity']}",
-        )
+        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, riders, "riders")
         if clean_style in {"rhythm", "endurance"} and studio["kind"] not in {
             clean_style,
             "mixed",
@@ -190,17 +165,13 @@ def book_studio(
                 f"a {clean_style} spinning class needs a {clean_style} or mixed studio, "
                 f"not the {studio['kind']} studio {studio['code']}",
             )
-        for field, value, inventory in (
-            ("bikes", bikes_used, "bikes"),
-            ("monitors", monitors_used, "heart_monitors"),
-            ("shoes", shoes_used, "shoe_pairs"),
-        ):
-            if value > store.as_int(studio[inventory]):
-                raise ValidationError(
-                    f"spinning_{field}_exceed_studio",
-                    f"{value} {field} for spinning studio {studio['code']} "
-                    f"with {studio[inventory]} {field}",
-                )
+        venue_common.require_held(
+            _SPEC,
+            studio,
+            ("bikes", "bikes", bikes_used, "bikes"),
+            ("monitors", "monitors", monitors_used, "heart_monitors"),
+            ("shoes", "shoes", shoes_used, "shoe_pairs"),
+        )
         return _VENUE.insert_booking(
             conn,
             actor,

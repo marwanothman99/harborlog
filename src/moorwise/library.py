@@ -24,7 +24,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("silent", "group", "children")
@@ -65,14 +65,7 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        desks,
-        1,
-        capacity,
-        "invalid_library_desks",
-        "desks must be a whole number",
-        f"a library room of capacity {capacity} takes 1..{capacity} desks, not {desks}",
-    )
+    venue_common.require_inventory(_SPEC, desks, capacity, "desks", low=1)
     validate.require_int_range(
         outlets,
         0,
@@ -149,29 +142,18 @@ def book_room(
     )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
-        booking_common.require_guests_fit(
-            readers,
-            room["capacity"],
-            f"{readers} readers exceed library room capacity {room['capacity']}",
-        )
+        room = _VENUE.fetch_bookable(conn, room_id, customer_id, readers, "readers")
         if clean_purpose == "meeting" and room["kind"] != "group":
             raise ValidationError(
                 "library_meeting_needs_group_room",
                 f"library room {room['code']} is a {room['kind']} room, not a group room",
             )
-        if desks_used > store.as_int(room["desks"]):
-            raise ValidationError(
-                "library_desks_exceed_room",
-                f"{desks_used} desks for library room {room['code']} "
-                f"with {room['desks']} desks",
-            )
-        if outlets_used > store.as_int(room["outlets"]):
-            raise ValidationError(
-                "library_outlets_exceed_room",
-                f"{outlets_used} outlets for library room {room['code']} "
-                f"with {room['outlets']} outlets",
-            )
+        venue_common.require_held(
+            _SPEC,
+            room,
+            ("desks", "desks", desks_used, "desks"),
+            ("outlets", "outlets", outlets_used, "outlets"),
+        )
         if reserved_items > store.as_int(room["collection_items"]):
             raise ValidationError(
                 "library_reserved_items_exceed_collection",

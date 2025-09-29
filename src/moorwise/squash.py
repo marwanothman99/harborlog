@@ -253,17 +253,13 @@ def book_court(
                 "squash_doubles_needs_doubles_court",
                 f"court {court['code']} is a singles court; doubles needs the wide court",
             )
-        for field, value, held in (
-            ("rackets", rackets_used, "racket_sets"),
-            ("eyewear", eyewear_used, "eyewear_sets"),
-            ("balls", balls_used, "balls_available"),
-        ):
-            if value > store.as_int(court[held]):
-                raise ValidationError(
-                    f"squash_{field}_exceed_court",
-                    f"{value} {field} for squash court {court['code']} "
-                    f"with {court[held]} {field}",
-                )
+        venue_common.require_held(
+            _SPEC,
+            court,
+            ("rackets", "rackets", rackets_used, "racket_sets"),
+            ("eyewear", "eyewear", eyewear_used, "eyewear_sets"),
+            ("balls", "balls", balls_used, "balls_available"),
+        )
         return _VENUE.insert_booking(
             conn,
             actor,
