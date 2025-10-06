@@ -163,17 +163,10 @@ def book_room(
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
         room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
-        if singers > store.as_int(room["capacity"]):
-            raise ValidationError(
-                "karaoke_room_too_small",
-                f"{singers} singers for karaoke room {room['code']} " f"holding {room['capacity']}",
-            )
-        if microphones_used > store.as_int(room["microphones"]):
-            raise ValidationError(
-                "karaoke_not_enough_microphones",
-                f"{microphones_used} microphones asked of karaoke room "
-                f"{room['code']} holding {room['microphones']}",
-            )
+        venue_common.require_room_for(_SPEC, room, singers, "singers")
+        venue_common.require_asked(
+            _SPEC, room, ("microphones", "microphones", microphones_used, "microphones")
+        )
         late = ends_at[:10] != starts_at[:10] or ends_at[11:16] > CURFEW
         if late and not store.as_int(room["soundproof"]):
             raise ValidationError(

@@ -11,14 +11,15 @@ from moorwise.cli_common import (
     flag,
     id_argument,
     id_leaf,
+    level_choice,
     list_action,
     optional,
     optional_int,
     required,
     required_choice,
     required_int,
-    status_leaf,
     subcommand,
+    venue_group,
 )
 
 
@@ -409,28 +410,34 @@ def add_jobs_commands(
     solar.add_parser("overdue", help="overdue solar cleaning jobs")
     solar.add_parser("report", help="solar cleaning report")
 
-    hot_tub = actions(subcommand(commands, "hot-tub", "hot tub bookings"))
-    add_tub = hot_tub.add_parser("add-tub", help="add a hot tub")
-    required(add_tub, "--code", "--name")
+    hot_tub, add_tub, book_tub = venue_group(
+        commands,
+        "hot-tub",
+        "hot tub bookings",
+        unit="tub",
+        label="hot tub",
+        guests="guests",
+        list_filters=("--status", "--kind"),
+        book_required_ints=("--youngest-age",),
+    )
     choice(add_tub, "--kind", ["cedar", "acrylic", "inflatable"], default="acrylic")
     required_int(add_tub, "--capacity", "--volume-litres", "--hourly-cents", "--deposit-cents")
     optional_int(add_tub, "--jet-seats", "--jets", "--towel-cents", default=0)
     optional_int(add_tub, "--max-temperature-c", default=38)
     choice(add_tub, "--cover", ["hard", "soft", "none"], default="hard")
-    tubs = list_action(hot_tub, "tubs", "list hot tubs")
-    optional(tubs, "--status", "--kind")
-    id_leaf(hot_tub, "show-tub", "show one hot tub")
-    status_leaf(hot_tub, "tub-status", "set hot tub status")
-    book_tub = hot_tub.add_parser("book", help="book a hot tub")
-    required_int(book_tub, "--tub", "--customer", "--guests", "--youngest-age")
-    required(book_tub, "--starts", "--ends")
     optional_int(book_tub, "--jets-used", "--towels", default=0)
     optional_int(book_tub, "--temperature-c", default=38)
     booking_leaves(hot_tub, "hot tub")
 
-    recording = actions(subcommand(commands, "recording", "recording studios"))
-    add_recording_studio = recording.add_parser("add-studio", help="add a recording studio")
-    required(add_recording_studio, "--code", "--name")
+    recording, add_recording_studio, book_recording = venue_group(
+        commands,
+        "recording",
+        "recording studios",
+        unit="studio",
+        label="recording studio",
+        guests="musicians",
+        list_filters=("--status", "--kind"),
+    )
     choice(
         add_recording_studio, "--kind", ["live", "vocal", "podcast", "production"], default="live"
     )
@@ -438,13 +445,6 @@ def add_jobs_commands(
     required_int(add_recording_studio, "--hourly-cents", "--deposit-cents")
     optional_int(add_recording_studio, "--headphone-mixes", "--isolation-booths", default=0)
     optional_int(add_recording_studio, "--engineer-hourly-cents", "--mix-cents", default=0)
-    recording_studios = list_action(recording, "studios", "list recording studios")
-    optional(recording_studios, "--status", "--kind")
-    id_leaf(recording, "show-studio", "show one recording studio")
-    status_leaf(recording, "studio-status", "set recording studio status")
-    book_recording = recording.add_parser("book", help="book a recording studio")
-    required_int(book_recording, "--studio", "--customer", "--musicians")
-    required(book_recording, "--starts", "--ends")
     choice(
         book_recording,
         "--purpose",
@@ -456,9 +456,15 @@ def add_jobs_commands(
     flag(book_recording, "--engineer")
     booking_leaves(recording, "recording")
 
-    dance = actions(subcommand(commands, "dance", "dance studios"))
-    add_dance_studio = dance.add_parser("add-studio", help="add a dance studio")
-    required(add_dance_studio, "--code", "--name")
+    dance, add_dance_studio, book_dance = venue_group(
+        commands,
+        "dance",
+        "dance studios",
+        unit="studio",
+        label="dance studio",
+        guests="dancers",
+        list_filters=("--status", "--kind"),
+    )
     choice(
         add_dance_studio,
         "--kind",
@@ -468,25 +474,13 @@ def add_jobs_commands(
     choice(add_dance_studio, "--floor", ["sprung", "marley", "parquet"], default="sprung")
     required_int(add_dance_studio, "--capacity", "--hourly-cents", "--deposit-cents")
     optional_int(add_dance_studio, "--barre-places", "--mirrors", "--shoe-cents", default=0)
-    dance_studios = list_action(dance, "studios", "list dance studios")
-    optional(dance_studios, "--status", "--kind")
-    id_leaf(dance, "show-studio", "show one dance studio")
-    status_leaf(dance, "studio-status", "set dance studio status")
-    book_dance = dance.add_parser("book", help="book a dance studio")
-    required_int(book_dance, "--studio", "--customer", "--dancers")
-    required(book_dance, "--starts", "--ends")
     choice(
         book_dance,
         "--style",
         ["ballet", "ballroom", "contemporary", "street", "pointe"],
         default="ballet",
     )
-    choice(
-        book_dance,
-        "--level",
-        ["beginner", "intermediate", "advanced", "all-levels"],
-        default="all-levels",
-    )
+    level_choice(book_dance)
     optional(book_dance, "--instructor")
     optional_int(book_dance, "--barre-used", "--shoes-used", default=0)
     booking_leaves(dance, "dance")

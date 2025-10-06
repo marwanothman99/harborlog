@@ -124,11 +124,7 @@ def book_room(
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
         room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
-        if players > store.as_int(room["capacity"]):
-            raise ValidationError(
-                "arcade_room_too_small",
-                f"{players} players for arcade room {room['code']} " f"holding {room['capacity']}",
-            )
+        venue_common.require_room_for(_SPEC, room, players, "players")
         if youngest_age < store.as_int(room["minimum_age"]):
             raise ValidationError(
                 "arcade_player_too_young",

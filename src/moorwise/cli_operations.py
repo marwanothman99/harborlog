@@ -19,6 +19,7 @@ from moorwise.cli_common import (
     required_int,
     status_leaf,
     subcommand,
+    venue_group,
 )
 
 
@@ -450,9 +451,16 @@ def add_operations_commands(
     key.add_parser("overdue", help="overdue key issues")
     key.add_parser("report", help="keys report")
 
-    escape = actions(subcommand(commands, "escape-room", "escape rooms"))
-    add_escape_room = escape.add_parser("add-room", help="add an escape room")
-    required(add_escape_room, "--code", "--name")
+    escape, add_escape_room, book_escape = venue_group(
+        commands,
+        "escape-room",
+        "escape rooms",
+        unit="room",
+        label="escape room",
+        guests="players",
+        list_filters=("--status", "--kind"),
+        book_required_ints=("--youngest-age",),
+    )
     choice(
         add_escape_room,
         "--kind",
@@ -466,13 +474,6 @@ def add_operations_commands(
     optional_int(add_escape_room, "--minimum-age", default=0)
     optional_int(add_escape_room, "--hint-cents", "--photo-cents", "--actor-cents", default=0)
     flag(add_escape_room, "--live-actor")
-    escape_rooms = list_action(escape, "rooms", "list escape rooms")
-    optional(escape_rooms, "--status", "--kind")
-    id_leaf(escape, "show-room", "show one escape room")
-    status_leaf(escape, "room-status", "set escape room status")
-    book_escape = escape.add_parser("book", help="book an escape room")
-    required_int(book_escape, "--room", "--customer", "--players", "--youngest-age")
-    required(book_escape, "--starts", "--ends")
     choice(
         book_escape,
         "--experience",

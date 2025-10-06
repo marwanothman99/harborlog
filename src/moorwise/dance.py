@@ -27,13 +27,13 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("ballet", "ballroom", "contemporary", "street")
 FLOORS = ("sprung", "marley", "parquet")
 STYLES = ("ballet", "ballroom", "contemporary", "street", "pointe")
-LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
+LEVELS = venue_common.LEVELS
 STUDIO_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
@@ -66,14 +66,8 @@ def create_studio(
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     clean_floor = validate.require_choice(floor, "floor", FLOORS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        barre_places,
-        0,
-        capacity,
-        "invalid_dance_barre_places",
-        "barre_places must be a whole number",
-        f"a dance studio of capacity {capacity} takes 0..{capacity} barre places, "
-        f"not {barre_places}",
+    venue_common.require_inventory(
+        _SPEC, barre_places, capacity, "barre_places", noun="barre places"
     )
     validate.require_int_range(
         mirrors,
@@ -145,11 +139,12 @@ def book_studio(
             "dance_pointe_needs_advanced",
             "pointe work is for advanced dancers only",
         )
-    if (clean_level == "advanced" or clean_style == "pointe") and not clean_instructor:
-        raise ValidationError(
-            "dance_advanced_needs_instructor",
-            "an advanced dance class must name its instructor",
-        )
+    venue_common.require_advanced_instructor(
+        _SPEC,
+        "dance",
+        clean_instructor,
+        needed=clean_level == "advanced" or clean_style == "pointe",
+    )
     validate.require_positive(dancers, "dancers")
     venue_common.require_used("dance", "dancers", barre_used, dancers, "barre")
     venue_common.require_used("dance", "dancers", shoes_used, dancers, "shoes")
@@ -160,12 +155,7 @@ def book_studio(
         )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        booking_common.require_guests_fit(
-            dancers,
-            studio["capacity"],
-            f"{dancers} dancers exceed dance studio capacity {studio['capacity']}",
-        )
+        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, dancers, "dancers")
         studio_kind = str(studio["kind"])
         expected = "ballet" if clean_style == "pointe" else clean_style
         if expected != studio_kind:

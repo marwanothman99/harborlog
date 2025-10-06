@@ -128,6 +128,8 @@ def venue_spec(
         too_long_code=f"{family}_booking_too_long",
         max_booking=max_booking,
         invoice_label=text.capitalize(),
+        family=family,
+        unit=unit,
         not_finished_code=f"{family}_booking_not_finished" if deposits else "",
         deposit_settled_code=f"{family}_deposit_already_settled" if deposits else "",
         forfeit_code=f"{family}_deposit_forfeit_needs_completed" if deposits else "",
@@ -251,6 +253,25 @@ class VenueBookings:
         return venue_common.book_exclusive(
             conn, actor, self.spec, shell, get_booking=self.get_booking
         )
+
+    def fetch_bookable(
+        self,
+        conn: sqlite3.Connection,
+        venue_id: int,
+        customer_id: int,
+        guests: int = 0,
+        guest_label: str = "guests",
+    ) -> dict[str, object]:
+        """Re-read venue and customer inside the caller's write
+        transaction, gate both, and hold the party to capacity."""
+        venue = venue_common.fetch_bookable(conn, self.spec, venue_id, customer_id)
+        if guests:
+            booking_common.require_guests_fit(
+                guests,
+                venue["capacity"],
+                f"{guests} {guest_label} exceed {self.spec.label} " f"capacity {venue['capacity']}",
+            )
+        return venue
 
     def insert_booking(
         self,

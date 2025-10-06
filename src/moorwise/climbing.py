@@ -28,12 +28,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 WALL_KINDS = ("boulder", "top-rope", "lead", "mixed")
 DISCIPLINES = ("boulder", "top-rope", "lead")
-LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
+LEVELS = venue_common.LEVELS
 WALL_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
@@ -57,17 +57,6 @@ _VENUE = venue_bookings.VenueBookings(
     ),
     venue_filters=(("kind", WALL_KINDS),),
 )
-
-
-def _require_inventory(value: int, capacity: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        capacity,
-        f"invalid_climbing_{field}",
-        f"{field} must be a whole number",
-        f"a climbing wall of capacity {capacity} takes 0..{capacity} {field}, not {value}",
-    )
 
 
 def create_wall(
@@ -125,8 +114,8 @@ def create_wall(
             "climbing_roped_wall_needs_auto_belays",
             f"a {clean_kind} climbing wall carries at least one auto belay",
         )
-    _require_inventory(harness_sets, capacity, "harness_sets")
-    _require_inventory(shoe_pairs, capacity, "shoe_pairs")
+    venue_common.require_inventory(_SPEC, harness_sets, capacity, "harness_sets")
+    venue_common.require_inventory(_SPEC, shoe_pairs, capacity, "shoe_pairs")
     return _VENUE.create(
         conn,
         actor,
@@ -212,29 +201,20 @@ def book_wall(
         )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        wall = venue_common.fetch_bookable(conn, _SPEC, wall_id, customer_id)
-        booking_common.require_guests_fit(
-            climbers,
-            wall["capacity"],
-            f"{climbers} climbers exceed climbing wall capacity {wall['capacity']}",
-        )
+        wall = _VENUE.fetch_bookable(conn, wall_id, customer_id, climbers, "climbers")
         if wall["kind"] != "mixed" and wall["kind"] != clean_discipline:
             raise ValidationError(
                 "climbing_discipline_not_on_wall",
                 f"a {wall['kind']} climbing wall does not offer {clean_discipline} sessions",
             )
-        for field, value, held in (
-            ("routes", routes_used, "routes"),
-            ("auto_belays", auto_belays_used, "auto_belays"),
-            ("harnesses", harnesses_used, "harness_sets"),
-            ("shoes", shoes_used, "shoe_pairs"),
-        ):
-            if value > store.as_int(wall[held]):
-                raise ValidationError(
-                    f"climbing_{field}_exceed_wall",
-                    f"{value} {field} for climbing wall {wall['code']} "
-                    f"with {wall[held]} {field}",
-                )
+        venue_common.require_held(
+            _SPEC,
+            wall,
+            ("routes", "routes", routes_used, "routes"),
+            ("auto_belays", "auto_belays", auto_belays_used, "auto_belays"),
+            ("harnesses", "harnesses", harnesses_used, "harness_sets"),
+            ("shoes", "shoes", shoes_used, "shoe_pairs"),
+        )
         return _VENUE.insert_booking(
             conn,
             actor,

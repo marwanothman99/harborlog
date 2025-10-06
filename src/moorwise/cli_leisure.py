@@ -17,6 +17,7 @@ from moorwise.cli_common import (
     required_int,
     status_leaf,
     subcommand,
+    venue_group,
 )
 
 
@@ -226,17 +227,16 @@ def add_leisure_commands(
     id_leaf(parasail, "depart", "depart")
     parasail.add_parser("report", help="parasailing report")
 
-    picnic = actions(subcommand(commands, "picnic", "barbecue and picnic areas"))
-    add_area = picnic.add_parser("add-area", help="add a picnic area")
-    required(add_area, "--code", "--name")
+    picnic, add_area, book_picnic = venue_group(
+        commands,
+        "picnic",
+        "barbecue and picnic areas",
+        unit="area",
+        label="picnic area",
+        guests="guests",
+    )
     required_int(add_area, "--capacity", "--hourly-cents", "--deposit-cents")
     optional_int(add_area, "--grills", default=0)
-    list_action(picnic, "areas", "list picnic areas")
-    id_leaf(picnic, "show-area", "show one picnic area")
-    status_leaf(picnic, "area-status", "set picnic area status")
-    book_picnic = picnic.add_parser("book", help="book a picnic area")
-    required_int(book_picnic, "--area", "--customer", "--guests")
-    required(book_picnic, "--starts", "--ends")
     booking_leaves(picnic, "picnic")
 
     ramp = actions(subcommand(commands, "ramp", "boat ramp launch permits"))
@@ -262,14 +262,11 @@ def add_leisure_commands(
     required(invoice_ramp, "--due")
     ramp.add_parser("report", help="boat ramp report")
 
-    gym = actions(subcommand(commands, "gym", "gym and fitness rooms"))
-    add_room = gym.add_parser("add-room", help="add a gym room")
-    required(add_room, "--code", "--name")
+    gym, add_room, book_gym = venue_group(
+        commands, "gym", "gym and fitness rooms", unit="room", label="gym room", guests="people"
+    )
     required_int(add_room, "--capacity", "--hourly-cents")
     flag(add_room, "--members-only")
-    list_action(gym, "rooms", "list gym rooms")
-    id_leaf(gym, "show-room", "show one gym room")
-    status_leaf(gym, "room-status", "set gym room status")
     add_equipment = gym.add_parser("add-equipment", help="add gym equipment")
     required_int(add_equipment, "--room", "--quantity")
     required(add_equipment, "--code", "--name", "--kind")
@@ -279,9 +276,6 @@ def add_leisure_commands(
     status_leaf(
         gym, "equipment-status", "set gym equipment status", ["available", "maintenance", "retired"]
     )
-    book_gym = gym.add_parser("book", help="book a gym room")
-    required_int(book_gym, "--room", "--customer", "--people")
-    required(book_gym, "--starts", "--ends")
     book_gym.add_argument(
         "--equipment",
         action="append",
@@ -320,16 +314,15 @@ def add_leisure_commands(
     courtesy.add_parser("overdue", help="overdue courtesy car bookings")
     courtesy.add_parser("report", help="courtesy car report")
 
-    clubhouse = actions(subcommand(commands, "clubhouse", "clubhouse room hire"))
-    add_room = clubhouse.add_parser("add-room", help="add a clubhouse room")
-    required(add_room, "--code", "--name")
+    clubhouse, add_room, book_clubhouse = venue_group(
+        commands,
+        "clubhouse",
+        "clubhouse room hire",
+        unit="room",
+        label="clubhouse room",
+        guests="guests",
+    )
     required_int(add_room, "--capacity", "--hourly-cents", "--deposit-cents")
-    list_action(clubhouse, "rooms", "list clubhouse rooms")
-    id_leaf(clubhouse, "show-room", "show one clubhouse room")
-    status_leaf(clubhouse, "room-status", "set clubhouse room status")
-    book_clubhouse = clubhouse.add_parser("book", help="book a clubhouse room")
-    required_int(book_clubhouse, "--room", "--customer", "--guests")
-    required(book_clubhouse, "--starts", "--ends")
     list_action(clubhouse, "list", "list clubhouse bookings")
     id_leaf(clubhouse, "show", "show one clubhouse booking")
     id_leaf(clubhouse, "cancel", "cancel a clubhouse booking")
@@ -356,19 +349,18 @@ def add_leisure_commands(
     required(invoice_clubhouse, "--due")
     clubhouse.add_parser("report", help="clubhouse report")
 
-    observatory = actions(subcommand(commands, "observatory", "observatory deck hire"))
-    add_deck = observatory.add_parser("add-deck", help="add an observatory deck")
-    required(add_deck, "--code", "--name")
+    observatory, add_deck, book_deck = venue_group(
+        commands,
+        "observatory",
+        "observatory deck hire",
+        unit="deck",
+        label="observatory deck",
+        guests="guests",
+    )
     required_int(
         add_deck, "--capacity", "--hourly-cents", "--guide-hourly-cents", "--deposit-cents"
     )
     optional_int(add_deck, "--telescopes", default=0)
-    list_action(observatory, "decks", "list observatory decks")
-    id_leaf(observatory, "show-deck", "show one observatory deck")
-    status_leaf(observatory, "deck-status", "set observatory deck status")
-    book_deck = observatory.add_parser("book", help="book an observatory deck")
-    required_int(book_deck, "--deck", "--customer", "--guests")
-    required(book_deck, "--starts", "--ends")
     choice(
         book_deck,
         "--purpose",
@@ -379,25 +371,33 @@ def add_leisure_commands(
     flag(book_deck, "--guide")
     booking_leaves(observatory, "observatory", article="an")
 
-    sauna = actions(subcommand(commands, "sauna", "sauna and steam rooms"))
-    add_sauna_room = sauna.add_parser("add-room", help="add a sauna or steam room")
-    required(add_sauna_room, "--code", "--name")
+    sauna, add_sauna_room, book_sauna = venue_group(
+        commands,
+        "sauna",
+        "sauna and steam rooms",
+        unit="room",
+        label="sauna or steam room",
+        guests="guests",
+        plural_label="sauna and steam rooms",
+        status_label="sauna room",
+        list_filters=("--status", "--kind"),
+    )
     choice(add_sauna_room, "--kind", ["sauna", "steam"], default="sauna")
     required_int(
         add_sauna_room, "--temperature-c", "--capacity", "--hourly-cents", "--deposit-cents"
     )
-    sauna_rooms = list_action(sauna, "rooms", "list sauna and steam rooms")
-    optional(sauna_rooms, "--status", "--kind")
-    id_leaf(sauna, "show-room", "show one sauna or steam room")
-    status_leaf(sauna, "room-status", "set sauna room status")
-    book_sauna = sauna.add_parser("book", help="book a sauna or steam room")
-    required_int(book_sauna, "--room", "--customer", "--guests")
-    required(book_sauna, "--starts", "--ends")
     booking_leaves(sauna, "sauna")
 
-    pool = actions(subcommand(commands, "pool", "swimming pool lanes"))
-    add_pool_lane = pool.add_parser("add-lane", help="add a swimming pool lane")
-    required(add_pool_lane, "--code", "--name")
+    pool, add_pool_lane, book_pool = venue_group(
+        commands,
+        "pool",
+        "swimming pool lanes",
+        unit="lane",
+        label="swimming pool lane",
+        guests="guests",
+        status_label="pool lane",
+        list_filters=("--status",),
+    )
     required_int(
         add_pool_lane,
         "--length-m",
@@ -407,18 +407,19 @@ def add_leisure_commands(
         "--hourly-cents",
         "--deposit-cents",
     )
-    pool_lanes = list_action(pool, "lanes", "list swimming pool lanes")
-    optional(pool_lanes, "--status")
-    id_leaf(pool, "show-lane", "show one swimming pool lane")
-    status_leaf(pool, "lane-status", "set pool lane status")
-    book_pool = pool.add_parser("book", help="book a swimming pool lane")
-    required_int(book_pool, "--lane", "--customer", "--guests")
-    required(book_pool, "--starts", "--ends")
     booking_leaves(pool, "pool lane", deposit_label="pool", report_label="pool")
 
-    court = actions(subcommand(commands, "court", "tennis and padel courts"))
-    add_court = court.add_parser("add-court", help="add a tennis or padel court")
-    required(add_court, "--code", "--name")
+    court, add_court, book_court = venue_group(
+        commands,
+        "court",
+        "tennis and padel courts",
+        unit="court",
+        label="tennis or padel court",
+        guests="players",
+        plural_label="tennis and padel courts",
+        status_label="court",
+        list_filters=("--status", "--kind", "--surface"),
+    )
     choice(add_court, "--kind", ["tennis", "padel"], default="tennis")
     choice(
         add_court,
@@ -430,70 +431,63 @@ def add_leisure_commands(
     required_int(add_court, "--hourly-cents", "--deposit-cents")
     optional_int(add_court, "--racket-cents", default=0)
     optional_int(add_court, "--ball-cents", default=0)
-    court_list = list_action(court, "courts", "list tennis and padel courts")
-    optional(court_list, "--status", "--kind", "--surface")
-    id_leaf(court, "show-court", "show one tennis or padel court")
-    status_leaf(court, "court-status", "set court status")
-    book_court = court.add_parser("book", help="book a tennis or padel court")
-    required_int(book_court, "--court", "--customer", "--players")
-    required(book_court, "--starts", "--ends")
     optional_int(book_court, "--rackets", default=0)
     optional_int(book_court, "--ball-tubes", default=0)
     booking_leaves(court, "court")
 
-    bowling = actions(subcommand(commands, "bowling", "bowling lanes"))
-    add_bowling_lane = bowling.add_parser("add-lane", help="add a bowling lane")
-    required(add_bowling_lane, "--code", "--name")
+    bowling, add_bowling_lane, book_bowling = venue_group(
+        commands,
+        "bowling",
+        "bowling lanes",
+        unit="lane",
+        label="bowling lane",
+        guests="players",
+        list_filters=("--status", "--kind", "--pinsetter"),
+    )
     choice(add_bowling_lane, "--kind", ["tenpin", "duckpin"], default="tenpin")
     choice(add_bowling_lane, "--pinsetter", ["freefall", "string"], default="freefall")
     flag(add_bowling_lane, "--bumpers")
     required_int(add_bowling_lane, "--hourly-cents", "--deposit-cents")
     optional_int(add_bowling_lane, "--shoe-cents", default=0)
-    bowling_lanes = list_action(bowling, "lanes", "list bowling lanes")
-    optional(bowling_lanes, "--status", "--kind", "--pinsetter")
-    id_leaf(bowling, "show-lane", "show one bowling lane")
-    status_leaf(bowling, "lane-status", "set bowling lane status")
-    book_bowling = bowling.add_parser("book", help="book a bowling lane")
-    required_int(book_bowling, "--lane", "--customer", "--players")
-    required(book_bowling, "--starts", "--ends")
     optional_int(book_bowling, "--games", default=1)
     optional_int(book_bowling, "--shoes", default=0)
     flag(book_bowling, "--bumpers")
     booking_leaves(bowling, "bowling")
 
-    arcade = actions(subcommand(commands, "arcade", "arcade and game rooms"))
-    add_arcade_room = arcade.add_parser("add-room", help="add an arcade or game room")
-    required(add_arcade_room, "--code", "--name")
+    arcade, add_arcade_room, book_arcade = venue_group(
+        commands,
+        "arcade",
+        "arcade and game rooms",
+        unit="room",
+        label="arcade or game room",
+        guests="players",
+        plural_label="arcade and game rooms",
+        status_label="arcade room",
+        list_filters=("--status", "--kind"),
+        book_required_ints=("--youngest-age",),
+    )
     choice(add_arcade_room, "--kind", ["arcade", "games", "vr"], default="arcade")
     required_int(add_arcade_room, "--capacity", "--machines", "--hourly-cents", "--deposit-cents")
     optional_int(add_arcade_room, "--minimum-age", default=0)
     optional_int(add_arcade_room, "--token-pack-cents", default=0)
-    arcade_rooms = list_action(arcade, "rooms", "list arcade and game rooms")
-    optional(arcade_rooms, "--status", "--kind")
-    id_leaf(arcade, "show-room", "show one arcade or game room")
-    status_leaf(arcade, "room-status", "set arcade room status")
-    book_arcade = arcade.add_parser("book", help="book an arcade or game room")
-    required_int(book_arcade, "--room", "--customer", "--players", "--youngest-age")
-    required(book_arcade, "--starts", "--ends")
     optional_int(book_arcade, "--token-packs", default=0)
     booking_leaves(arcade, "arcade")
 
-    karaoke = actions(subcommand(commands, "karaoke", "karaoke rooms"))
-    add_karaoke_room = karaoke.add_parser("add-room", help="add a karaoke room")
-    required(add_karaoke_room, "--code", "--name")
+    karaoke, add_karaoke_room, book_karaoke = venue_group(
+        commands,
+        "karaoke",
+        "karaoke rooms",
+        unit="room",
+        label="karaoke room",
+        guests="singers",
+        list_filters=("--status", "--kind"),
+    )
     choice(add_karaoke_room, "--kind", ["standard", "party", "vip"], default="standard")
     required_int(add_karaoke_room, "--capacity", "--microphones")
     required_int(add_karaoke_room, "--hourly-cents", "--deposit-cents")
     optional_int(add_karaoke_room, "--screens", default=1)
     optional_int(add_karaoke_room, "--songs", "--refreshment-cents", default=0)
     flag(add_karaoke_room, "--soundproof")
-    karaoke_rooms = list_action(karaoke, "rooms", "list karaoke rooms")
-    optional(karaoke_rooms, "--status", "--kind")
-    id_leaf(karaoke, "show-room", "show one karaoke room")
-    status_leaf(karaoke, "room-status", "set karaoke room status")
-    book_karaoke = karaoke.add_parser("book", help="book a karaoke room")
-    required_int(book_karaoke, "--room", "--customer", "--singers")
-    required(book_karaoke, "--starts", "--ends")
     optional_int(book_karaoke, "--microphones-used", default=1)
     optional_int(book_karaoke, "--song-requests", "--refreshment-packs", default=0)
     booking_leaves(karaoke, "karaoke")

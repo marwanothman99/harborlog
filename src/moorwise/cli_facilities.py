@@ -19,6 +19,7 @@ from moorwise.cli_common import (
     required_int,
     status_leaf,
     subcommand,
+    venue_group,
 )
 
 
@@ -426,9 +427,17 @@ def add_facilities_commands(
     required(invoice, "--due")
     cinema.add_parser("report", help="cinema report")
 
-    library = actions(subcommand(commands, "library", "library reading rooms"))
-    add_library_room = library.add_parser("add-room", help="add a library reading room")
-    required(add_library_room, "--code", "--name")
+    library, add_library_room, book_library = venue_group(
+        commands,
+        "library",
+        "library reading rooms",
+        unit="room",
+        label="library reading room",
+        guests="readers",
+        status_label="library room",
+        list_filters=("--status", "--kind"),
+        book_required_ints=("--desks-used",),
+    )
     choice(add_library_room, "--kind", ["silent", "group", "children"], default="silent")
     required_int(
         add_library_room,
@@ -440,13 +449,6 @@ def add_facilities_commands(
         "--deposit-cents",
     )
     optional_int(add_library_room, "--printing-cents", default=0)
-    library_rooms = list_action(library, "rooms", "list library reading rooms")
-    optional(library_rooms, "--status", "--kind")
-    id_leaf(library, "show-room", "show one library reading room")
-    status_leaf(library, "room-status", "set library room status")
-    book_library = library.add_parser("book", help="book a library reading room")
-    required_int(book_library, "--room", "--customer", "--readers", "--desks-used")
-    required(book_library, "--starts", "--ends")
     choice(
         book_library,
         "--purpose",
@@ -458,9 +460,17 @@ def add_facilities_commands(
     optional_int(book_library, "--printing-pages", default=0)
     booking_leaves(library, "library")
 
-    coworking = actions(subcommand(commands, "coworking", "coworking desk zones"))
-    add_zone = coworking.add_parser("add-zone", help="add a coworking desk zone")
-    required(add_zone, "--code", "--name")
+    coworking, add_zone, book_zone = venue_group(
+        commands,
+        "coworking",
+        "coworking desk zones",
+        unit="zone",
+        label="coworking desk zone",
+        guests="workers",
+        status_label="coworking zone",
+        list_filters=("--status", "--kind"),
+        book_required_ints=("--desks-used",),
+    )
     choice(add_zone, "--kind", ["open", "focus", "team"], default="open")
     required_int(
         add_zone,
@@ -474,13 +484,6 @@ def add_facilities_commands(
     )
     optional_int(add_zone, "--monitor-cents", default=0)
     optional_int(add_zone, "--locker-cents", default=0)
-    zones = list_action(coworking, "zones", "list coworking desk zones")
-    optional(zones, "--status", "--kind")
-    id_leaf(coworking, "show-zone", "show one coworking desk zone")
-    status_leaf(coworking, "zone-status", "set coworking zone status")
-    book_zone = coworking.add_parser("book", help="book a coworking desk zone")
-    required_int(book_zone, "--zone", "--customer", "--workers", "--desks-used")
-    required(book_zone, "--starts", "--ends")
     choice(book_zone, "--purpose", ["solo", "team", "calls"], default="solo")
     optional_int(book_zone, "--monitors-used", default=0)
     optional_int(book_zone, "--booths-used", default=0)

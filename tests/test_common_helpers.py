@@ -187,3 +187,53 @@ def test_status_and_booking_leaves_build_the_shared_shapes() -> None:
     assert args.limit == 500
     with pytest.raises(SystemExit):
         parser.parse_args(["venue", "room-status", "3", "retired"])
+
+
+def test_venue_group_builds_the_shared_shell_and_level_choice() -> None:
+    parser, subs = _parser()
+    group, add, book = cli_common.venue_group(
+        subs,
+        "arcade",
+        "arcade and game rooms",
+        unit="room",
+        label="arcade or game room",
+        guests="players",
+        plural_label="arcade and game rooms",
+        status_label="arcade room",
+        list_filters=("--status", "--kind"),
+        book_required_ints=("--youngest-age",),
+    )
+    cli_common.level_choice(book)
+    cli_common.booking_leaves(group, "arcade")
+    args = parser.parse_args(["arcade", "add-room", "--code", "A1", "--name", "Arcade One"])
+    assert (args.code, args.name) == ("A1", "Arcade One")
+    args = parser.parse_args(["arcade", "rooms", "--status", "available", "--kind", "vr"])
+    assert (args.status, args.kind, args.limit) == ("available", "vr", 500)
+    args = parser.parse_args(["arcade", "show-room", "2"])
+    assert args.id == 2
+    args = parser.parse_args(["arcade", "room-status", "2", "closed"])
+    assert (args.id, args.status) == (2, "closed")
+    args = parser.parse_args(
+        [
+            "arcade",
+            "book",
+            "--room",
+            "1",
+            "--customer",
+            "2",
+            "--players",
+            "3",
+            "--youngest-age",
+            "9",
+            "--starts",
+            "2027-01-01T10:00",
+            "--ends",
+            "2027-01-01T12:00",
+        ]
+    )
+    assert (args.room, args.customer, args.players, args.youngest_age) == (1, 2, 3, 9)
+    assert args.level == "all-levels"
+    with pytest.raises(SystemExit):
+        parser.parse_args(["arcade", "book", "--room", "1", "--level", "expert"])
+    help_text = parser.format_help()
+    assert "arcade and game rooms" in help_text

@@ -5,27 +5,28 @@ from __future__ import annotations
 import argparse
 
 from moorwise.cli_common import (
-    actions,
     booking_leaves,
     choice,
     flag,
-    id_leaf,
-    list_action,
     optional,
     optional_int,
-    required,
     required_int,
-    status_leaf,
-    subcommand,
+    venue_group,
 )
 
 
 def add_squash_commands(
     commands: argparse._SubParsersAction,  # type: ignore[type-arg]
 ) -> None:
-    squash = actions(subcommand(commands, "squash", "squash courts"))
-    add_court = squash.add_parser("add-court", help="add a squash court")
-    required(add_court, "--code", "--name")
+    squash, add_court, book_court = venue_group(
+        commands,
+        "squash",
+        "squash courts",
+        unit="court",
+        label="squash court",
+        guests="players",
+        list_filters=("--status", "--kind"),
+    )
     choice(add_court, "--kind", ["singles", "doubles"], default="singles")
     required_int(add_court, "--width-cm")
     choice(add_court, "--back-wall", ["glass", "plaster"], default="plaster")
@@ -35,13 +36,6 @@ def add_squash_commands(
     optional_int(add_court, "--racket-sets", "--eyewear-sets", "--balls-available", default=0)
     required_int(add_court, "--hourly-cents", "--deposit-cents")
     optional_int(add_court, "--racket-cents", "--ball-cents", "--eyewear-cents", default=0)
-    courts = list_action(squash, "courts", "list squash courts")
-    optional(courts, "--status", "--kind")
-    id_leaf(squash, "show-court", "show one squash court")
-    status_leaf(squash, "court-status", "set squash court status")
-    book_court = squash.add_parser("book", help="book a squash court")
-    required_int(book_court, "--court", "--customer", "--players")
-    required(book_court, "--starts", "--ends")
     choice(book_court, "--format", ["singles", "doubles"], default="singles")
     choice(book_court, "--purpose", ["match", "practice", "coaching"], default="match")
     choice(book_court, "--scoring", ["par-11", "english-9"], default="par-11")

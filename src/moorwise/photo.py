@@ -207,30 +207,14 @@ def book_studio(
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
         studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        if subjects > store.as_int(studio["capacity"]):
-            raise ValidationError(
-                "photo_studio_too_small",
-                f"{subjects} subjects for photo studio {studio['code']} "
-                f"holding {studio['capacity']}",
-            )
-        if backdrops_used > store.as_int(studio["backdrops"]):
-            raise ValidationError(
-                "photo_not_enough_backdrops",
-                f"{backdrops_used} backdrops asked of photo studio "
-                f"{studio['code']} holding {studio['backdrops']}",
-            )
-        if strobes_used > store.as_int(studio["strobes"]):
-            raise ValidationError(
-                "photo_not_enough_strobes",
-                f"{strobes_used} strobes asked of photo studio "
-                f"{studio['code']} holding {studio['strobes']}",
-            )
-        if changing_rooms_used > store.as_int(studio["changing_rooms"]):
-            raise ValidationError(
-                "photo_not_enough_changing_rooms",
-                f"{changing_rooms_used} changing rooms asked of photo studio "
-                f"{studio['code']} holding {studio['changing_rooms']}",
-            )
+        venue_common.require_room_for(_SPEC, studio, subjects, "subjects")
+        venue_common.require_asked(
+            _SPEC,
+            studio,
+            ("backdrops", "backdrops", backdrops_used, "backdrops"),
+            ("strobes", "strobes", strobes_used, "strobes"),
+            ("changing_rooms", "changing rooms", changing_rooms_used, "changing_rooms"),
+        )
         if clean_purpose == "product" and studio["kind"] != "product":
             raise ValidationError(
                 "photo_product_needs_product_studio",

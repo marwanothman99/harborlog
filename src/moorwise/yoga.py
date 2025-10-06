@@ -25,12 +25,12 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("indoor", "outdoor", "rooftop")
 STYLES = ("hatha", "vinyasa", "yin", "restorative", "hot", "prenatal")
-LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
+LEVELS = venue_common.LEVELS
 STUDIO_STATUSES = venue_common.VENUE_STATUSES
 BOOKING_STATUSES = venue_common.BOOKING_STATUSES
 DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
@@ -75,14 +75,7 @@ def create_studio(
         "mats must be a whole number",
         f"a yoga studio holds 0..{MAX_MATS} mats, not {mats}",
     )
-    validate.require_int_range(
-        props,
-        0,
-        capacity,
-        "invalid_yoga_props",
-        "props must be a whole number",
-        f"a yoga studio of capacity {capacity} takes 0..{capacity} prop sets, not {props}",
-    )
+    venue_common.require_inventory(_SPEC, props, capacity, "props", noun="prop sets")
     if not isinstance(heated, bool):
         raise ValidationError("invalid_yoga_heated", "heated must be true or false")
     low, high = HEATED_TEMPERATURE_C if heated else UNHEATED_TEMPERATURE_C
@@ -152,28 +145,18 @@ def book_studio(
     )
     venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
     with store.write_transaction(conn):
-        studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        booking_common.require_guests_fit(
-            participants,
-            studio["capacity"],
-            f"{participants} participants exceed yoga studio capacity {studio['capacity']}",
-        )
+        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, participants, "participants")
         if clean_style == "hot" and not store.as_int(studio["heated"]):
             raise ValidationError(
                 "yoga_hot_needs_heated_studio",
                 f"yoga studio {studio['code']} is not heated, so it cannot host hot yoga",
             )
-        if mats_used > store.as_int(studio["mats"]):
-            raise ValidationError(
-                "yoga_mats_exceed_studio",
-                f"{mats_used} mats for yoga studio {studio['code']} " f"with {studio['mats']} mats",
-            )
-        if props_used > store.as_int(studio["props"]):
-            raise ValidationError(
-                "yoga_props_exceed_studio",
-                f"{props_used} prop sets for yoga studio {studio['code']} "
-                f"with {studio['props']} prop sets",
-            )
+        venue_common.require_held(
+            _SPEC,
+            studio,
+            ("mats", "mats", mats_used, "mats"),
+            ("props", "prop sets", props_used, "props"),
+        )
         return _VENUE.insert_booking(
             conn,
             actor,

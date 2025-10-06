@@ -273,3 +273,51 @@ def test_optional_name_and_used_guards() -> None:
     with pytest.raises(MoorwiseError) as exc:
         venue_common.require_used("dance", "dancers", 3, 2, "barre")
     assert exc.value.code == "invalid_dance_barre_used"
+
+
+def test_inventory_guard_codes_articles_and_bounds() -> None:
+    arcade = venue_bookings.venue_spec("arcade", "room", timedelta(hours=4), label="arcade room")
+    venue_common.require_inventory(arcade, 4, 4, "machines")
+    venue_common.require_inventory(arcade, 1, 4, "machines", low=1)
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_inventory(arcade, 5, 4, "machines")
+    assert exc.value.code == "invalid_arcade_machines"
+    assert exc.value.message == "an arcade room of capacity 4 takes 0..4 machines, not 5"
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_inventory(arcade, 0, 4, "machines", low=1, noun="game machines")
+    assert exc.value.message == "an arcade room of capacity 4 takes 1..4 game machines, not 0"
+    boxing = venue_bookings.venue_spec("boxing", "ring", timedelta(hours=3), label="boxing ring")
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_inventory(boxing, True, 4, "glove_pairs")  # type: ignore[arg-type]
+    assert exc.value.code == "invalid_boxing_glove_pairs"
+    assert "must be a whole number" in exc.value.message
+
+
+def test_held_asked_room_and_instructor_guards() -> None:
+    spec = venue_bookings.venue_spec("boxing", "ring", timedelta(hours=3), label="boxing ring")
+    venue: dict[str, object] = {"code": "R1", "capacity": 8, "glove_pairs": 2, "headgear_sets": 1}
+    venue_common.require_held(spec, venue, ("gloves", "gloves", 2, "glove_pairs"))
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_held(
+            spec,
+            venue,
+            ("gloves", "gloves", 2, "glove_pairs"),
+            ("headgear", "headgear sets", 2, "headgear_sets"),
+        )
+    assert exc.value.code == "boxing_headgear_exceed_ring"
+    assert exc.value.message == "2 headgear sets for boxing ring R1 with 1 headgear sets"
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_asked(spec, venue, ("gloves", "gloves", 3, "glove_pairs"))
+    assert exc.value.code == "boxing_not_enough_gloves"
+    assert exc.value.message == "3 gloves asked of boxing ring R1 holding 2"
+    venue_common.require_room_for(spec, venue, 8, "boxers")
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_room_for(spec, venue, 9, "boxers")
+    assert exc.value.code == "boxing_ring_too_small"
+    assert exc.value.message == "9 boxers for boxing ring R1 holding 8"
+    venue_common.require_advanced_instructor(spec, "boxing", "", needed=False)
+    venue_common.require_advanced_instructor(spec, "boxing", "Ada", needed=True)
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_advanced_instructor(spec, "boxing", "", needed=True)
+    assert exc.value.code == "boxing_advanced_needs_instructor"
+    assert exc.value.message == "an advanced boxing class must name its instructor"

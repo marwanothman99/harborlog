@@ -11,6 +11,7 @@ from moorwise.cli_common import (
     flag,
     id_argument,
     id_leaf,
+    level_choice,
     list_action,
     optional,
     optional_int,
@@ -19,6 +20,7 @@ from moorwise.cli_common import (
     required_int,
     status_leaf,
     subcommand,
+    venue_group,
 )
 
 
@@ -343,60 +345,48 @@ def add_services_commands(
     list_action(loyalty, "events", "list events")
     loyalty.add_parser("report", help="loyalty report")
 
-    yoga = actions(subcommand(commands, "yoga", "yoga studios"))
-    add_yoga_studio = yoga.add_parser("add-studio", help="add a yoga studio")
-    required(add_yoga_studio, "--code", "--name")
+    yoga, add_yoga_studio, book_yoga = venue_group(
+        commands,
+        "yoga",
+        "yoga studios",
+        unit="studio",
+        label="yoga studio",
+        guests="participants",
+        list_filters=("--status", "--kind"),
+    )
     choice(add_yoga_studio, "--kind", ["indoor", "outdoor", "rooftop"], default="indoor")
     required_int(add_yoga_studio, "--capacity", "--mats", "--hourly-cents", "--deposit-cents")
     optional_int(add_yoga_studio, "--props", default=0)
     flag(add_yoga_studio, "--heated")
     optional_int(add_yoga_studio, "--temperature-c", default=21)
     optional_int(add_yoga_studio, "--mat-cents", default=0)
-    yoga_studios = list_action(yoga, "studios", "list yoga studios")
-    optional(yoga_studios, "--status", "--kind")
-    id_leaf(yoga, "show-studio", "show one yoga studio")
-    status_leaf(yoga, "studio-status", "set yoga studio status")
-    book_yoga = yoga.add_parser("book", help="book a yoga studio")
-    required_int(book_yoga, "--studio", "--customer", "--participants")
-    required(book_yoga, "--starts", "--ends")
     choice(
         book_yoga,
         "--style",
         ["hatha", "vinyasa", "yin", "restorative", "hot", "prenatal"],
         default="hatha",
     )
-    choice(
-        book_yoga,
-        "--level",
-        ["beginner", "intermediate", "advanced", "all-levels"],
-        default="all-levels",
-    )
+    level_choice(book_yoga)
     optional(book_yoga, "--instructor")
     optional_int(book_yoga, "--mats-used", default=0)
     optional_int(book_yoga, "--props-used", default=0)
     booking_leaves(yoga, "yoga")
 
-    pilates = actions(subcommand(commands, "pilates", "pilates studios"))
-    add_pilates_studio = pilates.add_parser("add-studio", help="add a pilates studio")
-    required(add_pilates_studio, "--code", "--name")
+    pilates, add_pilates_studio, book_pilates = venue_group(
+        commands,
+        "pilates",
+        "pilates studios",
+        unit="studio",
+        label="pilates studio",
+        guests="participants",
+        list_filters=("--status", "--kind"),
+    )
     choice(add_pilates_studio, "--kind", ["mat", "reformer", "mixed"], default="mat")
     required_int(add_pilates_studio, "--capacity", "--hourly-cents", "--deposit-cents")
     optional_int(add_pilates_studio, "--reformers", "--chairs", "--barrels", default=0)
     optional_int(add_pilates_studio, "--reformer-cents", default=0)
-    pilates_studios = list_action(pilates, "studios", "list pilates studios")
-    optional(pilates_studios, "--status", "--kind")
-    id_leaf(pilates, "show-studio", "show one pilates studio")
-    status_leaf(pilates, "studio-status", "set pilates studio status")
-    book_pilates = pilates.add_parser("book", help="book a pilates studio")
-    required_int(book_pilates, "--studio", "--customer", "--participants")
-    required(book_pilates, "--starts", "--ends")
     choice(book_pilates, "--focus", ["mat", "reformer", "chair", "barrel"], default="mat")
-    choice(
-        book_pilates,
-        "--level",
-        ["beginner", "intermediate", "advanced", "all-levels"],
-        default="all-levels",
-    )
+    level_choice(book_pilates)
     optional(book_pilates, "--instructor")
     optional_int(book_pilates, "--reformers-used", "--chairs-used", "--barrels-used", default=0)
     booking_leaves(pilates, "pilates")

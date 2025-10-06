@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
+from typing import NamedTuple
+
+LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
 
 
 def subcommand(
@@ -144,3 +147,54 @@ def booking_leaves(
     invoice = id_leaf(parent, "invoice", f"invoice {article} {label} booking")
     required(invoice, "--due")
     parent.add_parser("report", help=f"{report_label or label} report")
+
+
+def level_choice(parser: argparse.ArgumentParser) -> None:
+    """The shared class-level option, defaulting to all levels."""
+    choice(parser, "--level", LEVELS, default="all-levels")
+
+
+class VenueGroup(NamedTuple):
+    """The parsers a venue family fills with its own options."""
+
+    actions: argparse._SubParsersAction  # type: ignore[type-arg]
+    add: argparse.ArgumentParser
+    book: argparse.ArgumentParser
+
+
+def venue_group(
+    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
+    command: str,
+    help_text: str,
+    *,
+    unit: str,
+    label: str,
+    guests: str,
+    plural_label: str = "",
+    status_label: str = "",
+    list_filters: Sequence[str] = (),
+    book_required_ints: Sequence[str] = (),
+) -> VenueGroup:
+    """The shared venue command shell: add/list/show/status/book.
+
+    Every bookable venue declares the same five leaves around its
+    own options -- ``add-<unit>`` with ``--code``/``--name``, the
+    venue list with its filters, ``show-<unit>``, ``<unit>-status``
+    and ``book`` with the venue, customer, party size and window --
+    so they are declared once here and the family adds only its
+    specific options to the returned add/book parsers, then the
+    shared booking tail via :func:`booking_leaves`.
+    """
+    group = actions(subcommand(commands, command, help_text))
+    article = "an" if label[:1] in "aeiou" else "a"
+    add = group.add_parser(f"add-{unit}", help=f"add {article} {label}")
+    required(add, "--code", "--name")
+    venues = list_action(group, f"{unit}s", f"list {plural_label or label + 's'}")
+    if list_filters:
+        optional(venues, *list_filters)
+    id_leaf(group, f"show-{unit}", f"show one {label}")
+    status_leaf(group, f"{unit}-status", f"set {status_label or label} status")
+    book = group.add_parser("book", help=f"book {article} {label}")
+    required_int(book, f"--{unit}", "--customer", f"--{guests}", *book_required_ints)
+    required(book, "--starts", "--ends")
+    return VenueGroup(group, add, book)

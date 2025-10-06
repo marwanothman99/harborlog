@@ -32,9 +32,48 @@ from moorwise.billing import create_invoice
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 from moorwise.registry import get_customer
+from moorwise.venue_guards import (
+    require_advanced_instructor,
+    require_asked,
+    require_held,
+    require_inventory,
+    require_room_for,
+    require_used,
+)
 from moorwise.venue_tables import EXTRA_COLUMNS as _EXTRA_COLUMNS
 
+__all__ = [
+    "BOOKING_STATUSES",
+    "DEPOSIT_STATUSES",
+    "LEVELS",
+    "VENUE_STATUSES",
+    "BookingShell",
+    "VenueShell",
+    "VenueSpec",
+    "book_exclusive",
+    "booking_counts",
+    "create_venue",
+    "deposit_totals",
+    "fetch_bookable",
+    "get_booking_row",
+    "get_venue",
+    "invoice_hourly",
+    "list_booking_rows",
+    "parse_booking_window",
+    "require_advanced_instructor",
+    "require_asked",
+    "require_held",
+    "require_inventory",
+    "require_room_for",
+    "require_used",
+    "revenue_by_month",
+    "set_venue_status",
+    "settle_deposit",
+    "transition_booking",
+]
+
 VENUE_STATUSES = ("available", "maintenance", "closed")
+LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
 BOOKING_STATUSES = ("booked", "cancelled", "completed")
 DEPOSIT_STATUSES = ("held", "returned", "forfeited")
 
@@ -86,6 +125,10 @@ class VenueSpec:
     too_long_code: str
     max_booking: timedelta
     invoice_label: str
+    # Naming-convention parts the shared guards derive codes from;
+    # set by ``venue_bookings.venue_spec``, empty for hand-built specs.
+    family: str = ""
+    unit: str = ""
     # Deposit-venue codes; empty for venues without a deposit (gym).
     not_finished_code: str = ""
     deposit_settled_code: str = ""
@@ -193,23 +236,6 @@ def parse_booking_window(spec: VenueSpec, starts_at: str, ends_at: str) -> None:
         interval_message="ends_at must be after starts_at",
         too_long_code=spec.too_long_code,
         too_long_message=f"{spec.booking_label}s are at most {hours} hours",
-    )
-
-
-def require_used(family: str, guest_label: str, value: int, guests: int, field: str) -> None:
-    """Equipment used by a party: whole, never more than the party.
-
-    The family's error code and message name the field, so a party
-    asking for more harnesses, barre places or reformers than it has
-    people is refused whole rather than trimmed to fit.
-    """
-    validate.require_int_range(
-        value,
-        0,
-        guests,
-        f"invalid_{family}_{field}_used",
-        f"{field}_used must be a whole number",
-        f"{guests} {guest_label} use at most {guests} {field}, not {value}",
     )
 
 
