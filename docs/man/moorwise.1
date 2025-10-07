@@ -13823,6 +13823,831 @@ Required.
 \fBmoorwise boxing report\fR
 boxing report.
 .TP
+\fBmoorwise rowing add-studio\fR
+add a rowing studio.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: air, water, mixed.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--air-ergs\fR \fIAIR_ERGS\fR
+.RE
+.RS
+.TP
+\fB--water-ergs\fR \fIWATER_ERGS\fR
+.RE
+.RS
+.TP
+\fB--sliders\fR \fISLIDERS\fR
+.RE
+.RS
+.TP
+\fB--screens\fR \fISCREENS\fR
+.RE
+.RS
+.TP
+\fB--heart-monitors\fR \fIHEART_MONITORS\fR
+.RE
+.RS
+.TP
+\fB--seat-pads\fR \fISEAT_PADS\fR
+.RE
+.RS
+.TP
+\fB--monitor-cents\fR \fIMONITOR_CENTS\fR
+.RE
+.RS
+.TP
+\fB--seat-pad-cents\fR \fISEAT_PAD_CENTS\fR
+.RE
+.TP
+\fBmoorwise rowing studios\fR
+list rowing studios.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise rowing show-studio\fR
+show one rowing studio.
+Argument \fIid\fR.
+.TP
+\fBmoorwise rowing studio-status\fR
+set rowing studio status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise rowing book\fR
+book a rowing studio.
+.RS
+.TP
+\fB--studio\fR \fISTUDIO\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--rowers\fR \fIROWERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ergs-used\fR \fIERGS_USED\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: steady, intervals, test, race, technique.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--target-rate-spm\fR \fITARGET_RATE_SPM\fR
+.RE
+.RS
+.TP
+\fB--target-split-seconds\fR \fITARGET_SPLIT_SECONDS\fR
+.RE
+.RS
+.TP
+\fB--sliders-used\fR \fISLIDERS_USED\fR
+.RE
+.RS
+.TP
+\fB--monitors-used\fR \fIMONITORS_USED\fR
+.RE
+.RS
+.TP
+\fB--seat-pads-used\fR \fISEAT_PADS_USED\fR
+.RE
+.TP
+\fBmoorwise rowing list\fR
+list rowing bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise rowing show\fR
+show one rowing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise rowing cancel\fR
+cancel a rowing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise rowing complete\fR
+complete a rowing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise rowing return-deposit\fR
+return a rowing deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise rowing forfeit-deposit\fR
+forfeit a rowing deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise rowing invoice\fR
+invoice a rowing booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise rowing report\fR
+rowing report.
+.TP
+\fBmoorwise fencing add-hall\fR
+add a fencing hall.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: foil, epee, sabre, mixed.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--pistes\fR \fIPISTES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--floor\fR \fIFLOOR\fR
+One of: sprung, metal, vinyl.
+.RE
+.RS
+.TP
+\fB--electric\fR
+.RE
+.RS
+.TP
+\fB--scoring-boxes\fR \fISCORING_BOXES\fR
+.RE
+.RS
+.TP
+\fB--mask-sets\fR \fIMASK_SETS\fR
+.RE
+.RS
+.TP
+\fB--jacket-sets\fR \fIJACKET_SETS\fR
+.RE
+.RS
+.TP
+\fB--weapon-sets\fR \fIWEAPON_SETS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--mask-cents\fR \fIMASK_CENTS\fR
+.RE
+.RS
+.TP
+\fB--jacket-cents\fR \fIJACKET_CENTS\fR
+.RE
+.RS
+.TP
+\fB--weapon-cents\fR \fIWEAPON_CENTS\fR
+.RE
+.TP
+\fBmoorwise fencing halls\fR
+list fencing halls.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise fencing show-hall\fR
+show one fencing hall.
+Argument \fIid\fR.
+.TP
+\fBmoorwise fencing hall-status\fR
+set fencing hall status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise fencing book\fR
+book a fencing hall.
+.RS
+.TP
+\fB--hall\fR \fIHALL\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--fencers\fR \fIFENCERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--weapon\fR \fIWEAPON\fR
+One of: foil, epee, sabre.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: bout, lesson, training, tournament.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--pistes-used\fR \fIPISTES_USED\fR
+.RE
+.RS
+.TP
+\fB--scoring-boxes-used\fR \fISCORING_BOXES_USED\fR
+.RE
+.RS
+.TP
+\fB--masks-used\fR \fIMASKS_USED\fR
+.RE
+.RS
+.TP
+\fB--jackets-used\fR \fIJACKETS_USED\fR
+.RE
+.RS
+.TP
+\fB--weapons-used\fR \fIWEAPONS_USED\fR
+.RE
+.TP
+\fBmoorwise fencing list\fR
+list fencing bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise fencing show\fR
+show one fencing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise fencing cancel\fR
+cancel a fencing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise fencing complete\fR
+complete a fencing booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise fencing return-deposit\fR
+return a fencing deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise fencing forfeit-deposit\fR
+forfeit a fencing deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise fencing invoice\fR
+invoice a fencing booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise fencing report\fR
+fencing report.
+.TP
+\fBmoorwise archery add-range\fR
+add an archery range.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor, field.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--lanes\fR \fILANES\fR
+Required.
+.RE
+.RS
+.TP
+\fB--max-distance-m\fR \fIMAX_DISTANCE_M\fR
+Required.
+.RE
+.RS
+.TP
+\fB--target-faces\fR \fITARGET_FACES\fR
+.RE
+.RS
+.TP
+\fB--bow-sets\fR \fIBOW_SETS\fR
+.RE
+.RS
+.TP
+\fB--arm-guard-sets\fR \fIARM_GUARD_SETS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--bow-cents\fR \fIBOW_CENTS\fR
+.RE
+.RS
+.TP
+\fB--arm-guard-cents\fR \fIARM_GUARD_CENTS\fR
+.RE
+.RS
+.TP
+\fB--face-cents\fR \fIFACE_CENTS\fR
+.RE
+.TP
+\fBmoorwise archery ranges\fR
+list archery ranges.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise archery show-range\fR
+show one archery range.
+Argument \fIid\fR.
+.TP
+\fBmoorwise archery range-status\fR
+set archery range status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise archery book\fR
+book an archery range.
+.RS
+.TP
+\fB--range\fR \fIRANGE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--archers\fR \fIARCHERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--discipline\fR \fIDISCIPLINE\fR
+One of: recurve, compound, barebow, longbow.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: practice, coaching, competition.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--instructor\fR \fIINSTRUCTOR\fR
+.RE
+.RS
+.TP
+\fB--distance-m\fR \fIDISTANCE_M\fR
+.RE
+.RS
+.TP
+\fB--lanes-used\fR \fILANES_USED\fR
+.RE
+.RS
+.TP
+\fB--faces-used\fR \fIFACES_USED\fR
+.RE
+.RS
+.TP
+\fB--bows-used\fR \fIBOWS_USED\fR
+.RE
+.RS
+.TP
+\fB--arm-guards-used\fR \fIARM_GUARDS_USED\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.TP
+\fBmoorwise archery list\fR
+list archery bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise archery show\fR
+show one archery booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise archery cancel\fR
+cancel an archery booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise archery complete\fR
+complete an archery booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise archery return-deposit\fR
+return an archery deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise archery forfeit-deposit\fR
+forfeit an archery deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise archery invoice\fR
+invoice an archery booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise archery report\fR
+archery report.
+.TP
+\fBmoorwise badminton add-court\fR
+add a badminton court.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: sprung-wood, synthetic, acrylic.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--air-conditioned\fR
+.RE
+.RS
+.TP
+\fB--racket-sets\fR \fIRACKET_SETS\fR
+.RE
+.RS
+.TP
+\fB--shoe-pairs\fR \fISHOE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--shuttles-available\fR \fISHUTTLES_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--racket-cents\fR \fIRACKET_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shuttle-cents\fR \fISHUTTLE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.TP
+\fBmoorwise badminton courts\fR
+list badminton courts.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise badminton show-court\fR
+show one badminton court.
+Argument \fIid\fR.
+.TP
+\fBmoorwise badminton court-status\fR
+set badminton court status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise badminton book\fR
+book a badminton court.
+.RS
+.TP
+\fB--court\fR \fICOURT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: singles, doubles, mixed-doubles.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching.
+.RE
+.RS
+.TP
+\fB--scoring\fR \fISCORING\fR
+One of: rally-21, rally-15.
+.RE
+.RS
+.TP
+\fB--best-of\fR \fIBEST_OF\fR
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--shuttle-type\fR \fISHUTTLE_TYPE\fR
+One of: feather, nylon.
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--rackets-used\fR \fIRACKETS_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.RS
+.TP
+\fB--shuttles-used\fR \fISHUTTLES_USED\fR
+.RE
+.TP
+\fBmoorwise badminton list\fR
+list badminton bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise badminton show\fR
+show one badminton booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise badminton cancel\fR
+cancel a badminton booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise badminton complete\fR
+complete a badminton booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise badminton return-deposit\fR
+return a badminton deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise badminton forfeit-deposit\fR
+forfeit a badminton deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise badminton invoice\fR
+invoice a badminton booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise badminton report\fR
+badminton report.
+.TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.
 .RS

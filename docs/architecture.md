@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_11`, concatenated in order
+`schema_migrations_1` … `schema_migrations_12`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -281,6 +281,17 @@ docstring stating its invariants; that docstring is the contract.
 - `cli_martial_arts.py` — Martial arts studio parser leaves (split out at the jobs/leisure line cap).
 - `boxing.py` — Boxing rings: kind/canvas/rope gates, format and level, contact protection rules, glove and headgear hire lines, exclusive bookings with held deposits.
 - `cli_boxing.py` — Boxing ring parser leaves (split out at the jobs/leisure line cap).
+- `rowing.py` — Rowing erg studios: kind/air-erg/water-erg gates, format, target rate and split rules, slider/monitor/seat-pad hire lines, exclusive bookings with held deposits.
+- `cli_rowing.py` — Rowing erg studio parser leaves (split out at the jobs/leisure line cap).
+- `fencing.py` — Fencing halls: kind/piste/electric gates, weapon and format rules, mask/jacket/weapon hire lines, exclusive bookings with held deposits.
+- `cli_fencing.py` — Fencing hall parser leaves (split out at the jobs/leisure line cap).
+- `handlers_fencing.py` — Fencing hall routes (split out at the handlers_leisure line cap).
+- `archery.py` — Archery ranges: kind/distance/floodlight gates, discipline, purpose and level, supervision and arm-guard rules, bow/arm-guard/target-face hire lines, exclusive bookings with held deposits.
+- `cli_archery.py` — Archery range parser leaves (split out at the jobs/leisure line cap).
+- `handlers_archery.py` — Archery range routes (split out at the handlers_leisure line cap).
+- `badminton.py` — Badminton courts: kind/ceiling/surface gates, format, purpose and scoring, feather-shuttle and wind rules, racket/shuttle/shoe hire lines, exclusive bookings with held deposits.
+- `cli_badminton.py` — Badminton court parser leaves (split out at the jobs/leisure line cap).
+- `handlers_badminton.py` — Badminton court routes (split out at the handlers_leisure line cap).
 - `coworking.py` — Coworking desk zones: kind/desk/monitor/booth/locker gates, purpose rules and hire lines, exclusive bookings with held deposits.
 - `cinema.py` — Marina cinema: screening rooms, film screenings and seat bookings with an accessible-seat subset.
 - `cinema_reports.py` — Cinema invoicing and occupancy/revenue reporting.
@@ -299,7 +310,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec.
 - `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor), re-exported by `venue_common.py`.
 - `venue_tables.py` — Closed allowlists for the bound venue facade and venue reports.
@@ -329,7 +340,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_8.py` — Append-only migrations 101-109.
 - `schema_migrations_9.py` — Append-only migrations 110-117.
 - `schema_migrations_10.py` — Append-only migrations 118-124.
-- `schema_migrations_11.py` — Append-only migrations 125 onwards.
+- `schema_migrations_11.py` — Append-only migrations 125-129.
+- `schema_migrations_12.py` — Append-only migrations 130 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

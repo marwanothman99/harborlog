@@ -7,6 +7,8 @@ import sqlite3
 
 from moorwise import (
     arcade,
+    archery,
+    badminton,
     boatshow,
     bowling,
     boxing,
@@ -19,7 +21,11 @@ from moorwise import (
     coworking,
     dance,
     escape,
+    fencing,
     gym,
+    handlers_archery,
+    handlers_badminton,
+    handlers_fencing,
     hottubs,
     jetski,
     karaoke,
@@ -34,6 +40,7 @@ from moorwise import (
     pool,
     ramp,
     recording,
+    rowing,
     sauna,
     spinning,
     squash,
@@ -47,7 +54,7 @@ COMMANDS = frozenset(
     "courtesy tour boat-show jetski parasail picnic ramp gym clubhouse observatory "
     "sauna pool court bowling arcade library coworking karaoke yoga pilates escape-room "
     "recording hot-tub dance photo-studio massage climbing squash spinning martial-arts "
-    "boxing".split()
+    "boxing rowing fencing archery badminton".split()
 )
 
 
@@ -423,6 +430,19 @@ _ROUTES = {
     ("clubhouse", "catering-lines"): route(
         clubhouse.list_catering_lines, booking_id="booking", limit="limit"
     ),
+    **venue_routes(
+        "rowing",
+        rowing,
+        "studio",
+        create_same="code name kind capacity air_ergs water_ergs sliders screens "
+        "heart_monitors seat_pads hourly_cents deposit_cents monitor_cents seat_pad_cents",
+        book_same="rowers format level coach youngest_age target_rate_spm "
+        "target_split_seconds ergs_used sliders_used monitors_used seat_pads_used",
+        list_same="status kind limit",
+    ),
+    **handlers_fencing.ROUTES,
+    **handlers_archery.ROUTES,
+    **handlers_badminton.ROUTES,
 }
 
 
@@ -454,33 +474,12 @@ _TRANSITIONS = {
     "spinning": spinning,
     "martial-arts": martial_arts,
     "boxing": boxing,
+    "rowing": rowing,
+    "fencing": fencing,
+    "archery": archery,
+    "badminton": badminton,
 }
-_DEPOSITS = {
-    "picnic": picnic,
-    "clubhouse": clubhouse,
-    "observatory": observatory,
-    "sauna": sauna,
-    "pool": pool,
-    "court": courts,
-    "bowling": bowling,
-    "arcade": arcade,
-    "library": library,
-    "yoga": yoga,
-    "coworking": coworking,
-    "karaoke": karaoke,
-    "hot-tub": hottubs,
-    "recording": recording,
-    "pilates": pilates,
-    "escape-room": escape,
-    "dance": dance,
-    "photo-studio": photo,
-    "massage": massage,
-    "climbing": climbing,
-    "squash": squash,
-    "spinning": spinning,
-    "martial-arts": martial_arts,
-    "boxing": boxing,
-}
+_DEPOSITS = {k: v for k, v in _TRANSITIONS.items() if k != "gym"}
 
 
 def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:

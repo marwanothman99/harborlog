@@ -250,4 +250,12 @@ TABLES = (
     "martial_arts_bookings",
     "boxing_rings",
     "boxing_bookings",
+    "rowing_studios",
+    "rowing_bookings",
+    "fencing_halls",
+    "fencing_bookings",
+    "archery_ranges",
+    "archery_bookings",
+    "badminton_courts",
+    "badminton_bookings",
 )
