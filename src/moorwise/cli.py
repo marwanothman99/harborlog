@@ -18,15 +18,19 @@ from collections.abc import Sequence
 
 from moorwise import __version__, actors, completions, manpage
 from moorwise.cli_admin import add_admin_commands
+from moorwise.cli_archery import add_archery_commands
+from moorwise.cli_badminton import add_badminton_commands
 from moorwise.cli_boxing import add_boxing_commands
 from moorwise.cli_climbing import add_climbing_commands
 from moorwise.cli_core import add_core_commands
 from moorwise.cli_facilities import add_facilities_commands
+from moorwise.cli_fencing import add_fencing_commands
 from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_leisure import add_leisure_commands
 from moorwise.cli_martial_arts import add_martial_arts_commands
 from moorwise.cli_operations import add_operations_commands
 from moorwise.cli_photo import add_photo_commands
+from moorwise.cli_rowing import add_rowing_commands
 from moorwise.cli_runtime import (
     _append_error_log,
     _configure_logging,
@@ -116,6 +120,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_spinning_commands(commands)
     add_martial_arts_commands(commands)
     add_boxing_commands(commands)
+    add_rowing_commands(commands)
+    add_fencing_commands(commands)
+    add_archery_commands(commands)
+    add_badminton_commands(commands)
     add_admin_commands(commands)
     return parser
 
@@ -306,6 +314,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             "show-wall",
             "rings",
             "show-ring",
+            "halls",
+            "show-hall",
+            "ranges",
+            "show-range",
         }
         or (args.command in {"fuel", "yard", "waste"} and args.action in {"status", "report"})
         or (
@@ -358,6 +370,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "spinning",
                 "martial-arts",
                 "boxing",
+                "rowing",
+                "fencing",
+                "archery",
+                "badminton",
             }
             and args.action in {"report", "list"}
         )
