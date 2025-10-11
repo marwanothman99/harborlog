@@ -90,29 +90,15 @@ def create_ring(
     clean_kind = validate.require_choice(kind, "kind", RING_KINDS)
     validate.require_positive(capacity, "capacity")
     low, high = SIZE_CM[clean_kind]
-    validate.require_int_range(
-        size_cm,
-        low,
-        high,
-        "invalid_boxing_size_cm",
-        "size_cm must be a whole number",
-        f"a {clean_kind} boxing ring canvas is {low}..{high} cm a side, not {size_cm}",
-    )
-    validate.require_int_range(
-        ropes,
-        3,
-        4,
-        "invalid_boxing_ropes",
-        "ropes must be a whole number",
-        f"a boxing ring carries 3..4 ropes, not {ropes}",
-    )
+    _VENUE.require_range(size_cm, low, high, "size_cm")
+    _VENUE.require_range(ropes, 3, 4, "ropes")
     if clean_kind == "competition" and ropes != 4:
         raise ValidationError(
             "boxing_competition_ring_needs_four_ropes",
             "a competition boxing ring carries four ropes",
         )
-    venue_common.require_inventory(_SPEC, glove_pairs, capacity, "glove_pairs")
-    venue_common.require_inventory(_SPEC, headgear_sets, capacity, "headgear_sets")
+    _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs")
+    _VENUE.require_inventory(headgear_sets, capacity, "headgear_sets")
     return _VENUE.create(
         conn,
         actor,
@@ -169,14 +155,7 @@ def book_ring(
             "boxing_bout_needs_two_boxers",
             f"a boxing bout is two boxers, not {boxers}",
         )
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_boxing_youngest_age",
-        "youngest_age must be a whole number",
-        f"youngest_age is 0..120, not {youngest_age}",
-    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if youngest_age and youngest_age < MINIMUM_AGE:
         raise ValidationError(
             "boxing_youngest_too_young",
@@ -188,14 +167,7 @@ def book_ring(
             f"the youngest boxer is {youngest_age}; "
             f"nobody under {CONTACT_MINIMUM_AGE} spars or bouts",
         )
-    validate.require_int_range(
-        rounds,
-        1,
-        MAX_ROUNDS,
-        "invalid_boxing_rounds",
-        "rounds must be a whole number",
-        f"a boxing session boxes 1..{MAX_ROUNDS} rounds, not {rounds}",
-    )
+    _VENUE.require_range(rounds, 1, MAX_ROUNDS, "rounds")
     venue_common.require_used("boxing", "boxers", gloves_used, boxers, "gloves")
     venue_common.require_used("boxing", "boxers", headgear_used, boxers, "headgear")
     if contact and (gloves_used != boxers or headgear_used != boxers):
@@ -236,8 +208,7 @@ def book_ring(
                 "boxing_sparring_not_in_fitness_ring",
                 "a fitness boxing ring does not take sparring",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             ring,
             ("gloves", "gloves", gloves_used, "glove_pairs"),
             ("headgear", "headgear", headgear_used, "headgear_sets"),
@@ -255,8 +226,6 @@ def book_ring(
                 ("rounds", rounds),
                 ("gloves_used", gloves_used),
                 ("headgear_used", headgear_used),
-                ("glove_cents", store.as_int(ring["glove_cents"])),
-                ("headgear_cents", store.as_int(ring["headgear_cents"])),
             ),
         )
 

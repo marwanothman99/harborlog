@@ -85,9 +85,7 @@ def add_room(
 
 
 def get_room(conn: sqlite3.Connection, room_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM cinema_rooms WHERE id = ?", room_id, "room_id", "cinema_room"
-    )
+    return store.fetch_record(conn, "cinema_rooms", room_id, "room_id")
 
 
 def list_rooms(

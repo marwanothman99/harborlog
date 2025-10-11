@@ -72,7 +72,7 @@ def issue_pass(
         # Re-read inside the lock so the counts below cannot race another
         # issue for the same customer or plate.
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         overlapping = store.fetch_count(
             conn,
             "SELECT COUNT(*) FROM access_passes WHERE customer_id = ? "

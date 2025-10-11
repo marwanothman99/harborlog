@@ -60,22 +60,8 @@ def create_room(
     token_pack_cents: int = 0,
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
-    validate.require_int_range(
-        machines,
-        1,
-        MAX_MACHINES,
-        "invalid_arcade_machines",
-        "machines must be a whole number",
-        f"an arcade room has 1..{MAX_MACHINES} machines, not {machines}",
-    )
-    validate.require_int_range(
-        minimum_age,
-        0,
-        MAX_MINIMUM_AGE,
-        "invalid_arcade_minimum_age",
-        "minimum_age must be a whole number",
-        f"a minimum age is 0..{MAX_MINIMUM_AGE}, not {minimum_age}",
-    )
+    _VENUE.require_range(machines, 1, MAX_MACHINES, "machines")
+    _VENUE.require_range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age")
     return _VENUE.create(
         conn,
         actor,
@@ -105,26 +91,12 @@ def book_room(
     token_packs: int = 0,
 ) -> dict[str, object]:
     validate.require_positive(players, "players")
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_arcade_youngest_age",
-        "youngest_age must be a whole number",
-        f"a youngest player age is 0..120, not {youngest_age}",
-    )
-    validate.require_int_range(
-        token_packs,
-        0,
-        MAX_TOKEN_PACKS,
-        "invalid_arcade_token_packs",
-        "token_packs must be a whole number",
-        f"a booking takes 0..{MAX_TOKEN_PACKS} token packs, not {token_packs}",
-    )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    _VENUE.require_range(token_packs, 0, MAX_TOKEN_PACKS, "token_packs")
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
-        venue_common.require_room_for(_SPEC, room, players, "players")
+        _VENUE.require_room_for(room, players, "players")
         if youngest_age < store.as_int(room["minimum_age"]):
             raise ValidationError(
                 "arcade_player_too_young",
@@ -139,7 +111,6 @@ def book_room(
             extra=(
                 ("youngest_age", youngest_age),
                 ("token_packs", token_packs),
-                ("token_pack_cents", store.as_int(room["token_pack_cents"])),
             ),
         )
 

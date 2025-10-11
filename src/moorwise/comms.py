@@ -233,9 +233,7 @@ def comms_report(conn: sqlite3.Connection, today: date | None = None) -> dict[st
     """
     day = _require_day(today, "today") if today is not None else date.today()
 
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM comms GROUP BY status", COMM_STATUSES
-    )
+    by_status = store.counts_by(conn, "comms", "status", COMM_STATUSES)
     follow_ups = store.fetch_all(
         conn,
         "SELECT COUNT(*) AS open_n, "
@@ -250,12 +248,8 @@ def comms_report(conn: sqlite3.Connection, today: date | None = None) -> dict[st
     )[0]
     return {
         "total": sum(by_status.values()),
-        "by_channel": store.grouped_counts(
-            conn, "SELECT channel, COUNT(*) FROM comms GROUP BY channel", CHANNELS
-        ),
-        "by_direction": store.grouped_counts(
-            conn, "SELECT direction, COUNT(*) FROM comms GROUP BY direction", DIRECTIONS
-        ),
+        "by_channel": store.counts_by(conn, "comms", "channel", CHANNELS),
+        "by_direction": store.counts_by(conn, "comms", "direction", DIRECTIONS),
         "by_status": by_status,
         "open_follow_ups": store.as_int(follow_ups["open_n"]),
         "overdue_follow_ups": store.as_int(follow_ups["overdue_n"]),

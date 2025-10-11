@@ -74,11 +74,7 @@ def create_product(
 
 def get_product(conn: sqlite3.Connection, product_id: int) -> dict[str, object]:
     """One product by id, with its low-stock flag computed."""
-    return _product(
-        store.fetch_by_id(
-            conn, "SELECT * FROM products WHERE id = ?", product_id, "product_id", "product"
-        )
-    )
+    return _product(store.fetch_record(conn, "products", product_id, "product_id"))
 
 
 def list_products(
@@ -179,7 +175,7 @@ def sell(
     with store.write_transaction(conn):
         if customer_id:
             customer = get_customer(conn, customer_id)
-            store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+            store.require_active_customer(customer, customer_id)
         priced: list[tuple[int, int, int]] = []
         total = 0
         for product_id, amount in basket:
@@ -281,9 +277,7 @@ def sales_report(conn: sqlite3.Connection) -> dict[str, object]:
     separately, so the till reconciles: completed revenue is what the
     shop kept.
     """
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM sales GROUP BY status", SALE_STATUSES
-    )
+    by_status = store.counts_by(conn, "sales", "status", SALE_STATUSES)
     totals = {
         str(row[0]): store.as_int(row[1])
         for row in conn.execute(
@@ -317,9 +311,7 @@ def sales_report(conn: sqlite3.Connection) -> dict[str, object]:
         ),
         "by_day": by_day,
         "by_product": by_product,
-        "products_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM products GROUP BY status", PRODUCT_STATUSES
-        ),
+        "products_by_status": store.counts_by(conn, "products", "status", PRODUCT_STATUSES),
         "low_stock_count": store.fetch_count(
             conn,
             "SELECT COUNT(*) FROM products " "WHERE status = 'active' AND stock <= reorder_level",

@@ -88,7 +88,7 @@ def issue_key(
     with store.write_transaction(conn):
         key = get_key(conn, key_id)
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         store.require_state(key, "available", "key_not_available", "access key", key_id)
         held = store.fetch_count(
             conn,
@@ -231,12 +231,8 @@ def overdue_issues(conn: sqlite3.Connection, today: date) -> list[dict[str, obje
 
 def keys_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     """Shelf counts by status/kind, overdue count, and deposits still held."""
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM access_keys GROUP BY status", KEY_STATUSES
-    )
-    by_kind = store.grouped_counts(
-        conn, "SELECT kind, COUNT(*) FROM access_keys GROUP BY kind", KEY_KINDS
-    )
+    by_status = store.counts_by(conn, "access_keys", "status", KEY_STATUSES)
+    by_kind = store.counts_by(conn, "access_keys", "kind", KEY_KINDS)
     return {
         "total_keys": sum(by_status.values()),
         "by_status": by_status,
@@ -247,8 +243,7 @@ def keys_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
             "SELECT COUNT(*) FROM key_issues WHERE status = 'issued' AND due_on < ?",
             (today.isoformat(),),
         ),
-        "deposits_held_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(deposit_cents), 0) FROM key_issues WHERE status = 'issued'",
+        "deposits_held_cents": store.sum_column(
+            conn, "key_issues", "deposit_cents", "status = 'issued'"
         ),
     }

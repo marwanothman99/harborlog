@@ -102,47 +102,22 @@ def create_court(
         )
     if clean_kind == "indoor":
         low, high = INDOOR_CEILING_CM
-        validate.require_int_range(
-            ceiling_cm,
-            low,
-            high,
-            "invalid_badminton_ceiling_cm",
-            "ceiling_cm must be a whole number",
-            f"an indoor badminton court has a {low}..{high} cm ceiling, not {ceiling_cm}",
-        )
+        _VENUE.require_range(ceiling_cm, low, high, "ceiling_cm")
     elif ceiling_cm != 0:
         raise ValidationError(
             "invalid_badminton_ceiling_cm",
             "an outdoor badminton court records no ceiling",
         )
-    validate.require_int_range(
-        spectator_seats,
-        0,
-        MAX_SPECTATOR_SEATS,
-        "invalid_badminton_spectator_seats",
-        "spectator_seats must be a whole number",
-        f"a badminton court takes 0..{MAX_SPECTATOR_SEATS} spectator seats, "
-        f"not {spectator_seats}",
-    )
-    if not isinstance(air_conditioned, bool):
-        raise ValidationError(
-            "invalid_badminton_air_conditioned", "air_conditioned must be true or false"
-        )
+    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_flag(air_conditioned, "air_conditioned")
     if air_conditioned and clean_kind != "indoor":
         raise ValidationError(
             "badminton_air_conditioning_needs_indoor",
             "only an indoor badminton court is air-conditioned",
         )
-    venue_common.require_inventory(_SPEC, racket_sets, MAX_PLAYERS, "racket_sets")
-    venue_common.require_inventory(_SPEC, shoe_pairs, MAX_PLAYERS, "shoe_pairs")
-    validate.require_int_range(
-        shuttles_available,
-        0,
-        MAX_SHUTTLES,
-        "invalid_badminton_shuttles_available",
-        "shuttles_available must be a whole number",
-        f"a badminton court stocks 0..{MAX_SHUTTLES} shuttles, not {shuttles_available}",
-    )
+    _VENUE.require_inventory(racket_sets, MAX_PLAYERS, "racket_sets")
+    _VENUE.require_inventory(shoe_pairs, MAX_PLAYERS, "shoe_pairs")
+    _VENUE.require_range(shuttles_available, 0, MAX_SHUTTLES, "shuttles_available")
     return _VENUE.create(
         conn,
         actor,
@@ -195,14 +170,7 @@ def book_court(
         raise ValidationError(
             "badminton_coaching_needs_coach", "a badminton coaching session must name its coach"
         )
-    validate.require_int_range(
-        best_of,
-        3,
-        5,
-        "invalid_badminton_best_of",
-        "best_of must be a whole number",
-        f"a badminton match is best of 3 or 5, not {best_of}",
-    )
+    _VENUE.require_range(best_of, 3, 5, "best_of")
     if best_of == 4:
         raise ValidationError(
             "invalid_badminton_best_of", "a badminton match is best of 3 or 5, not 4"
@@ -216,25 +184,11 @@ def book_court(
             "invalid_badminton_players",
             f"badminton {clean_format} is exactly {expected} players, not {players}",
         )
-    validate.require_int_range(
-        wind_knots,
-        0,
-        60,
-        "invalid_badminton_wind_knots",
-        "wind_knots must be a whole number",
-        f"wind_knots is 0..60, not {wind_knots}",
-    )
-    validate.require_int_range(
-        shuttles_used,
-        1,
-        MAX_SHUTTLES,
-        "invalid_badminton_shuttles_used",
-        "shuttles_used must be a whole number",
-        f"a badminton booking uses 1..{MAX_SHUTTLES} shuttles, not {shuttles_used}",
-    )
+    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
+    _VENUE.require_range(shuttles_used, 1, MAX_SHUTTLES, "shuttles_used")
     venue_common.require_used("badminton", "players", rackets_used, players, "rackets")
     venue_common.require_used("badminton", "players", shoes_used, players, "shoes")
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     if best_of == 5:
         window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
         if window < BEST_OF_FIVE_MINIMUM:
@@ -259,8 +213,7 @@ def book_court(
                 "badminton_wind_too_strong",
                 f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             court,
             ("rackets", "rackets", rackets_used, "racket_sets"),
             ("shoes", "shoes", shoes_used, "shoe_pairs"),
@@ -282,9 +235,6 @@ def book_court(
                 ("rackets_used", rackets_used),
                 ("shuttles_used", shuttles_used),
                 ("shoes_used", shoes_used),
-                ("racket_cents", store.as_int(court["racket_cents"])),
-                ("shuttle_cents", store.as_int(court["shuttle_cents"])),
-                ("shoe_cents", store.as_int(court["shoe_cents"])),
             ),
         )
 

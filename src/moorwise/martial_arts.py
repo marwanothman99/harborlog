@@ -105,21 +105,11 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        mat_area_sqm,
-        10,
-        500,
-        "invalid_martial_arts_mat_area_sqm",
-        "mat_area_sqm must be a whole number",
-        f"a martial arts studio carries 10..500 square metres of mat, not {mat_area_sqm}",
-    )
-    venue_common.require_inventory(_SPEC, heavy_bags, capacity, "heavy_bags")
-    venue_common.require_inventory(_SPEC, glove_pairs, capacity, "glove_pairs")
-    venue_common.require_inventory(_SPEC, shin_guard_sets, capacity, "shin_guard_sets")
-    if not isinstance(allows_sparring, bool):
-        raise ValidationError(
-            "invalid_martial_arts_allows_sparring", "allows_sparring must be true or false"
-        )
+    _VENUE.require_range(mat_area_sqm, 10, 500, "mat_area_sqm")
+    _VENUE.require_inventory(heavy_bags, capacity, "heavy_bags")
+    _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs")
+    _VENUE.require_inventory(shin_guard_sets, capacity, "shin_guard_sets")
+    _VENUE.require_flag(allows_sparring, "allows_sparring")
     if clean_kind in {"tatami", "mixed"} and mat_area_sqm < 30:
         raise ValidationError(
             "martial_arts_studio_needs_mat_area",
@@ -183,10 +173,9 @@ def book_studio(
     clean_instructor = validate.require_optional_name(
         instructor, "invalid_martial_arts_instructor", "instructor"
     )
-    if not isinstance(sparring, bool):
-        raise ValidationError("invalid_martial_arts_sparring", "sparring must be true or false")
-    venue_common.require_advanced_instructor(
-        _SPEC, "martial arts", clean_instructor, needed=clean_level == "advanced"
+    _VENUE.require_flag(sparring, "sparring")
+    _VENUE.require_advanced_instructor(
+        "martial arts", clean_instructor, needed=clean_level == "advanced"
     )
     if sparring and clean_level == "beginner":
         raise ValidationError(
@@ -199,14 +188,7 @@ def book_studio(
             "a sparring martial arts session must name its instructor",
         )
     validate.require_positive(students, "students")
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_martial_arts_youngest_age",
-        "youngest_age must be a whole number",
-        f"youngest_age is 0..120, not {youngest_age}",
-    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if youngest_age and youngest_age < MINIMUM_AGE:
         raise ValidationError(
             "martial_arts_youngest_too_young",
@@ -226,7 +208,7 @@ def book_studio(
             "martial_arts_sparring_needs_protection",
             f"a sparring session puts each of its {students} students " "in gloves and shin guards",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, students, "students")
         studio_kind = str(studio["kind"])
@@ -249,8 +231,7 @@ def book_studio(
                     f"{students} grappling students need {needed} square metres of mat; "
                     f"martial arts studio {studio['code']} carries {studio['mat_area_sqm']}",
                 )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             studio,
             ("bags", "bags", bags_used, "heavy_bags"),
             ("gloves", "gloves", gloves_used, "glove_pairs"),
@@ -270,8 +251,6 @@ def book_studio(
                 ("bags_used", bags_used),
                 ("gloves_used", gloves_used),
                 ("shin_guards_used", shin_guards_used),
-                ("glove_cents", store.as_int(studio["glove_cents"])),
-                ("shin_guard_cents", store.as_int(studio["shin_guard_cents"])),
             ),
         )
 

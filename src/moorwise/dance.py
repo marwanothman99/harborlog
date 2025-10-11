@@ -66,17 +66,8 @@ def create_studio(
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     clean_floor = validate.require_choice(floor, "floor", FLOORS)
     validate.require_positive(capacity, "capacity")
-    venue_common.require_inventory(
-        _SPEC, barre_places, capacity, "barre_places", noun="barre places"
-    )
-    validate.require_int_range(
-        mirrors,
-        0,
-        40,
-        "invalid_dance_mirrors",
-        "mirrors must be a whole number",
-        f"a dance studio takes 0..40 mirrors, not {mirrors}",
-    )
+    _VENUE.require_inventory(barre_places, capacity, "barre_places", noun="barre places")
+    _VENUE.require_range(mirrors, 0, 40, "mirrors")
     if clean_kind == "ballet" and not barre_places:
         raise ValidationError(
             "dance_ballet_studio_needs_barre",
@@ -139,8 +130,7 @@ def book_studio(
             "dance_pointe_needs_advanced",
             "pointe work is for advanced dancers only",
         )
-    venue_common.require_advanced_instructor(
-        _SPEC,
+    _VENUE.require_advanced_instructor(
         "dance",
         clean_instructor,
         needed=clean_level == "advanced" or clean_style == "pointe",
@@ -153,7 +143,7 @@ def book_studio(
             "dance_pointe_needs_each_dancer_at_barre",
             f"a pointe class puts each of its {dancers} dancers at the barre",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, dancers, "dancers")
         studio_kind = str(studio["kind"])
@@ -181,7 +171,6 @@ def book_studio(
                 ("instructor", clean_instructor),
                 ("barre_used", barre_used),
                 ("shoes_used", shoes_used),
-                ("shoe_cents", store.as_int(studio["shoe_cents"])),
             ),
         )
 

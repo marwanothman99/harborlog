@@ -80,30 +80,9 @@ def create_wall(
     clean_kind = validate.require_choice(kind, "kind", WALL_KINDS)
     validate.require_positive(capacity, "capacity")
     low, high = BOULDER_HEIGHT_CM if clean_kind == "boulder" else ROPED_HEIGHT_CM
-    validate.require_int_range(
-        height_cm,
-        low,
-        high,
-        "invalid_climbing_height_cm",
-        "height_cm must be a whole number",
-        f"a {clean_kind} climbing wall is {low}..{high} cm tall, not {height_cm}",
-    )
-    validate.require_int_range(
-        routes,
-        1,
-        MAX_ROUTES,
-        "invalid_climbing_routes",
-        "routes must be a whole number",
-        f"a climbing wall carries 1..{MAX_ROUTES} routes, not {routes}",
-    )
-    validate.require_int_range(
-        auto_belays,
-        0,
-        routes,
-        "invalid_climbing_auto_belays",
-        "auto_belays must be a whole number",
-        f"a climbing wall of {routes} routes takes 0..{routes} auto belays, not {auto_belays}",
-    )
+    _VENUE.require_range(height_cm, low, high, "height_cm")
+    _VENUE.require_range(routes, 1, MAX_ROUTES, "routes")
+    _VENUE.require_range(auto_belays, 0, routes, "auto_belays")
     if clean_kind == "boulder" and auto_belays:
         raise ValidationError(
             "climbing_boulder_wall_has_auto_belays",
@@ -114,8 +93,8 @@ def create_wall(
             "climbing_roped_wall_needs_auto_belays",
             f"a {clean_kind} climbing wall carries at least one auto belay",
         )
-    venue_common.require_inventory(_SPEC, harness_sets, capacity, "harness_sets")
-    venue_common.require_inventory(_SPEC, shoe_pairs, capacity, "shoe_pairs")
+    _VENUE.require_inventory(harness_sets, capacity, "harness_sets")
+    _VENUE.require_inventory(shoe_pairs, capacity, "shoe_pairs")
     return _VENUE.create(
         conn,
         actor,
@@ -165,27 +144,13 @@ def book_wall(
             "a beginner lead climbing session must name its instructor",
         )
     validate.require_positive(climbers, "climbers")
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_climbing_youngest_age",
-        "youngest_age must be a whole number",
-        f"youngest_age is 0..120, not {youngest_age}",
-    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if youngest_age and youngest_age < MINIMUM_AGE:
         raise ValidationError(
             "climbing_youngest_too_young",
             f"the youngest climber is {youngest_age}; nobody under {MINIMUM_AGE} climbs",
         )
-    validate.require_int_range(
-        routes_used,
-        1,
-        MAX_ROUTES,
-        "invalid_climbing_routes_used",
-        "routes_used must be a whole number",
-        f"a climbing session uses 1..{MAX_ROUTES} routes, not {routes_used}",
-    )
+    _VENUE.require_range(routes_used, 1, MAX_ROUTES, "routes_used")
     venue_common.require_used("climbing", "climbers", auto_belays_used, climbers, "auto_belays")
     venue_common.require_used("climbing", "climbers", harnesses_used, climbers, "harnesses")
     venue_common.require_used("climbing", "climbers", shoes_used, climbers, "shoes")
@@ -199,7 +164,7 @@ def book_wall(
             "climbing_roped_needs_each_harness",
             f"a {clean_discipline} session puts each of its {climbers} climbers in a harness",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         wall = _VENUE.fetch_bookable(conn, wall_id, customer_id, climbers, "climbers")
         if wall["kind"] != "mixed" and wall["kind"] != clean_discipline:
@@ -207,8 +172,7 @@ def book_wall(
                 "climbing_discipline_not_on_wall",
                 f"a {wall['kind']} climbing wall does not offer {clean_discipline} sessions",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             wall,
             ("routes", "routes", routes_used, "routes"),
             ("auto_belays", "auto_belays", auto_belays_used, "auto_belays"),
@@ -229,8 +193,6 @@ def book_wall(
                 ("auto_belays_used", auto_belays_used),
                 ("harnesses_used", harnesses_used),
                 ("shoes_used", shoes_used),
-                ("harness_cents", store.as_int(wall["harness_cents"])),
-                ("shoe_cents", store.as_int(wall["shoe_cents"])),
             ),
         )
 

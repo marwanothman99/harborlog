@@ -46,7 +46,7 @@ def _require_today(today: date) -> date:
 
 def _require_active_vessel(conn: sqlite3.Connection, vessel_id: int) -> dict[str, object]:
     vessel = get_vessel(conn, vessel_id)
-    store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+    store.require_active_vessel(vessel, vessel_id)
     return vessel
 
 
@@ -329,12 +329,8 @@ def cleaning_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     reflected as billed rather than as originally quoted.
     """
     checked = _require_today(today)
-    plan_counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM cleaning_plans GROUP BY status", PLAN_STATUSES
-    )
-    job_counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM cleaning_jobs GROUP BY status", JOB_STATUSES
-    )
+    plan_counts = store.counts_by(conn, "cleaning_plans", "status", PLAN_STATUSES)
+    job_counts = store.counts_by(conn, "cleaning_jobs", "status", JOB_STATUSES)
     uninvoiced_where = "FROM cleaning_jobs WHERE status = 'done' AND invoiced_invoice_id IS NULL"
     return {
         "plans_by_status": plan_counts,

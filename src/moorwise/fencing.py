@@ -88,14 +88,7 @@ def create_hall(
     clean_kind = validate.require_choice(kind, "kind", HALL_KINDS)
     clean_floor = validate.require_choice(floor, "floor", FLOORS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        pistes,
-        1,
-        MAX_PISTES,
-        "invalid_fencing_pistes",
-        "pistes must be a whole number",
-        f"a fencing hall carries 1..{MAX_PISTES} pistes, not {pistes}",
-    )
+    _VENUE.require_range(pistes, 1, MAX_PISTES, "pistes")
     # Two fencers share a piste, so a hall cannot take more
     # fencers than its pistes pair up.
     if capacity > 2 * pistes:
@@ -103,9 +96,8 @@ def create_hall(
             "fencing_capacity_exceeds_pistes",
             f"{pistes} pistes pair up {2 * pistes} fencers, not a capacity of {capacity}",
         )
-    if not isinstance(electric, bool):
-        raise ValidationError("invalid_fencing_electric", "electric must be true or false")
-    venue_common.require_inventory(_SPEC, scoring_boxes, pistes, "scoring_boxes")
+    _VENUE.require_flag(electric, "electric")
+    _VENUE.require_inventory(scoring_boxes, pistes, "scoring_boxes")
     # A scoring box reads the electric piste; one in a hall with
     # no electric piste has nothing to read.
     if scoring_boxes and not electric:
@@ -113,9 +105,9 @@ def create_hall(
             "fencing_scoring_boxes_need_electric",
             "scoring boxes belong on electric pistes",
         )
-    venue_common.require_inventory(_SPEC, mask_sets, capacity, "mask_sets")
-    venue_common.require_inventory(_SPEC, jacket_sets, capacity, "jacket_sets")
-    venue_common.require_inventory(_SPEC, weapon_sets, capacity, "weapon_sets")
+    _VENUE.require_inventory(mask_sets, capacity, "mask_sets")
+    _VENUE.require_inventory(jacket_sets, capacity, "jacket_sets")
+    _VENUE.require_inventory(weapon_sets, capacity, "weapon_sets")
     return _VENUE.create(
         conn,
         actor,
@@ -168,9 +160,7 @@ def book_hall(
             "fencing_format_needs_coach",
             f"a fencing {clean_format} must name its coach",
         )
-    venue_common.require_advanced_instructor(
-        _SPEC, "fencing", clean_coach, needed=clean_level == "advanced"
-    )
+    _VENUE.require_advanced_instructor("fencing", clean_coach, needed=clean_level == "advanced")
     validate.require_positive(fencers, "fencers")
     if clean_format == "bout" and fencers != 2:
         raise ValidationError(
@@ -183,14 +173,7 @@ def book_hall(
             f"a fencing tournament fields at least "
             f"{TOURNAMENT_MINIMUM_FENCERS} fencers, not {fencers}",
         )
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_fencing_youngest_age",
-        "youngest_age must be a whole number",
-        f"youngest_age is 0..120, not {youngest_age}",
-    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if youngest_age and youngest_age < MINIMUM_AGE:
         raise ValidationError(
             "fencing_youngest_too_young",
@@ -202,14 +185,7 @@ def book_hall(
             f"the youngest fencer is {youngest_age}; "
             f"nobody under {SABRE_MINIMUM_AGE} fences sabre",
         )
-    validate.require_int_range(
-        pistes_used,
-        1,
-        MAX_PISTES,
-        "invalid_fencing_pistes_used",
-        "pistes_used must be a whole number",
-        f"a fencing booking uses 1..{MAX_PISTES} pistes, not {pistes_used}",
-    )
+    _VENUE.require_range(pistes_used, 1, MAX_PISTES, "pistes_used")
     # Two fencers share a piste; a party squeezed onto fewer
     # pistes than its pairs is refused, not queued.
     if 2 * pistes_used < fencers:
@@ -218,15 +194,7 @@ def book_hall(
             f"{fencers} fencers pair up on at least {(fencers + 1) // 2} pistes, "
             f"not {pistes_used}",
         )
-    validate.require_int_range(
-        scoring_boxes_used,
-        0,
-        pistes_used,
-        "invalid_fencing_scoring_boxes_used",
-        "scoring_boxes_used must be a whole number",
-        f"{pistes_used} pistes take at most {pistes_used} scoring boxes, "
-        f"not {scoring_boxes_used}",
-    )
+    _VENUE.require_range(scoring_boxes_used, 0, pistes_used, "scoring_boxes_used")
     venue_common.require_used("fencing", "fencers", masks_used, fencers, "masks")
     venue_common.require_used("fencing", "fencers", jackets_used, fencers, "jackets")
     venue_common.require_used("fencing", "fencers", weapons_used, fencers, "weapons")
@@ -235,7 +203,7 @@ def book_hall(
             "fencing_bout_needs_masks_and_jackets",
             f"a fencing bout puts each of its {fencers} fencers in a mask and jacket",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         hall = _VENUE.fetch_bookable(conn, hall_id, customer_id, fencers, "fencers")
         if hall["kind"] not in (clean_weapon, "mixed"):
@@ -248,8 +216,7 @@ def book_hall(
                 "fencing_bout_needs_electric",
                 f"hall {hall['code']} has no electric piste; a bout is fenced electric",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             hall,
             ("pistes", "pistes", pistes_used, "pistes"),
             ("scoring_boxes", "scoring boxes", scoring_boxes_used, "scoring_boxes"),
@@ -273,9 +240,6 @@ def book_hall(
                 ("masks_used", masks_used),
                 ("jackets_used", jackets_used),
                 ("weapons_used", weapons_used),
-                ("mask_cents", store.as_int(hall["mask_cents"])),
-                ("jacket_cents", store.as_int(hall["jacket_cents"])),
-                ("weapon_cents", store.as_int(hall["weapon_cents"])),
             ),
         )
 

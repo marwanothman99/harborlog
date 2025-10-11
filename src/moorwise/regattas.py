@@ -72,9 +72,7 @@ def create_regatta(
 
 
 def get_regatta(conn: sqlite3.Connection, regatta_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM regattas WHERE id = ?", regatta_id, "regatta_id", "regatta"
-    )
+    return store.fetch_record(conn, "regattas", regatta_id, "regatta_id")
 
 
 def list_regattas(

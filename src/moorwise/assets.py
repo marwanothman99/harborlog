@@ -97,9 +97,7 @@ def register_asset(
 
 def get_asset(conn: sqlite3.Connection, asset_id: int) -> dict[str, object]:
     """One asset by id."""
-    return store.fetch_by_id(
-        conn, "SELECT * FROM assets WHERE id = ?", asset_id, "asset_id", "asset"
-    )
+    return store.fetch_record(conn, "assets", asset_id, "asset_id")
 
 
 def list_assets(

@@ -65,9 +65,7 @@ def create_staff(
 
 
 def get_staff(conn: sqlite3.Connection, staff_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM staff WHERE id = ?", staff_id, "staff_id", "staff"
-    )
+    return store.fetch_record(conn, "staff", staff_id, "staff_id")
 
 
 def list_staff(

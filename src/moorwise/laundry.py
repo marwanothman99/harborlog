@@ -309,9 +309,7 @@ def laundry_report(conn: sqlite3.Connection, now: datetime | None = None) -> dic
     return {
         "as_of": stamp,
         "machines_by_status": hire_common.status_counts(conn, "machines", MACHINE_STATUSES),
-        "machines_by_kind": store.grouped_counts(
-            conn, "SELECT kind, COUNT(*) FROM machines GROUP BY kind", MACHINE_KINDS
-        ),
+        "machines_by_kind": store.counts_by(conn, "machines", "kind", MACHINE_KINDS),
         "cycles_by_status": hire_common.status_counts(conn, "laundry_cycles", CYCLE_STATUSES),
         "rentable_machines": rentable,
         "machines_in_use_now": in_use,

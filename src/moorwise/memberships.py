@@ -87,9 +87,7 @@ def create_tier(
 
 
 def get_tier(conn: sqlite3.Connection, tier_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM membership_tiers WHERE id = ?", tier_id, "tier_id", "membership_tier"
-    )
+    return store.fetch_record(conn, "membership_tiers", tier_id, "tier_id")
 
 
 def list_tiers(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:
@@ -176,7 +174,7 @@ def join_membership(
     due = validate.parse_date(due_date, "due_date") if due_date else starts + timedelta(days=30)
     with store.write_transaction(conn):
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         tier = get_tier(conn, tier_id)
         _check_no_overlap(conn, customer_id=customer_id, starts=starts, ends=ends)
         membership_id = store.insert_row(

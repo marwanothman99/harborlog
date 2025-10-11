@@ -70,13 +70,7 @@ def create_route(
 
 
 def get_route(conn: sqlite3.Connection, route_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM ferry_routes WHERE id = ?",
-        route_id,
-        "route_id",
-        "ferry_route",
-    )
+    return store.fetch_record(conn, "ferry_routes", route_id, "route_id")
 
 
 def list_routes(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:

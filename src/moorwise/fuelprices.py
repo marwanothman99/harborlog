@@ -79,13 +79,7 @@ def set_price(
 
 def get_price(conn: sqlite3.Connection, price_id: int) -> dict[str, object]:
     """One price row by id."""
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM fuel_prices WHERE id = ?",
-        price_id,
-        "price_id",
-        "fuel_price",
-    )
+    return store.fetch_record(conn, "fuel_prices", price_id, "price_id")
 
 
 def price_on(conn: sqlite3.Connection, fuel_type: str, on: date) -> dict[str, object] | None:

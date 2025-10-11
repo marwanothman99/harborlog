@@ -65,15 +65,8 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     validate.require_positive(capacity, "capacity")
-    venue_common.require_inventory(_SPEC, desks, capacity, "desks", low=1)
-    validate.require_int_range(
-        outlets,
-        0,
-        desks,
-        "invalid_library_outlets",
-        "outlets must be a whole number",
-        f"{desks} desks take at most {desks} power outlets, not {outlets}",
-    )
+    _VENUE.require_inventory(desks, capacity, "desks", low=1)
+    _VENUE.require_range(outlets, 0, desks, "outlets")
     return _VENUE.create(
         conn,
         actor,
@@ -108,39 +101,11 @@ def book_room(
 ) -> dict[str, object]:
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     validate.require_positive(readers, "readers")
-    validate.require_int_range(
-        desks_used,
-        1,
-        readers,
-        "invalid_library_desks_used",
-        "desks_used must be a whole number",
-        f"{readers} readers use 1..{readers} desks, not {desks_used}",
-    )
-    validate.require_int_range(
-        outlets_used,
-        0,
-        desks_used,
-        "invalid_library_outlets_used",
-        "outlets_used must be a whole number",
-        f"{desks_used} desks use at most {desks_used} outlets, not {outlets_used}",
-    )
-    validate.require_int_range(
-        reserved_items,
-        0,
-        MAX_RESERVED_ITEMS,
-        "invalid_library_reserved_items",
-        "reserved_items must be a whole number",
-        f"a library booking reserves at most {MAX_RESERVED_ITEMS} items, not {reserved_items}",
-    )
-    validate.require_int_range(
-        printing_pages,
-        0,
-        MAX_PRINTING_PAGES,
-        "invalid_library_printing_pages",
-        "printing_pages must be a whole number",
-        f"a library booking prints at most {MAX_PRINTING_PAGES} pages, not {printing_pages}",
-    )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.require_range(desks_used, 1, readers, "desks_used")
+    _VENUE.require_range(outlets_used, 0, desks_used, "outlets_used")
+    _VENUE.require_range(reserved_items, 0, MAX_RESERVED_ITEMS, "reserved_items")
+    _VENUE.require_range(printing_pages, 0, MAX_PRINTING_PAGES, "printing_pages")
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         room = _VENUE.fetch_bookable(conn, room_id, customer_id, readers, "readers")
         if clean_purpose == "meeting" and room["kind"] != "group":
@@ -148,8 +113,7 @@ def book_room(
                 "library_meeting_needs_group_room",
                 f"library room {room['code']} is a {room['kind']} room, not a group room",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             room,
             ("desks", "desks", desks_used, "desks"),
             ("outlets", "outlets", outlets_used, "outlets"),
@@ -171,7 +135,6 @@ def book_room(
                 ("outlets_used", outlets_used),
                 ("reserved_items", reserved_items),
                 ("printing_pages", printing_pages),
-                ("printing_cents", store.as_int(room["printing_cents"])),
             ),
         )
 

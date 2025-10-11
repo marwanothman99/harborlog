@@ -109,7 +109,7 @@ def assign_pedestal(
     with store.write_transaction(conn):
         pedestal = get_pedestal(conn, pedestal_id)
         vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_active_vessel(vessel, vessel_id)
         store.require_state(
             pedestal, "available", "pedestal_not_available", "pedestal", pedestal_id
         )

@@ -60,7 +60,7 @@ def create_plan(
     next_due = start + timedelta(days=interval_days)
     with store.write_transaction(conn):
         vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_active_vessel(vessel, vessel_id)
         plan_id = store.insert_row(
             conn,
             "INSERT INTO plans (vessel_id, name, interval_days, price_cents, "
@@ -295,12 +295,8 @@ def service_plans_report(conn: sqlite3.Connection, today: date) -> dict[str, obj
     a visit due today is due, not yet overdue.
     """
     checked = _require_today(today)
-    plan_counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM plans GROUP BY status", PLAN_STATUSES
-    )
-    visit_counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM plan_visits GROUP BY status", VISIT_STATUSES
-    )
+    plan_counts = store.counts_by(conn, "plans", "status", PLAN_STATUSES)
+    visit_counts = store.counts_by(conn, "plan_visits", "status", VISIT_STATUSES)
     uninvoiced_where = (
         "FROM plan_visits pv JOIN plans p ON p.id = pv.plan_id "
         "WHERE pv.status = 'done' AND pv.invoiced_invoice_id IS NULL"

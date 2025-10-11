@@ -112,7 +112,7 @@ def book_stack(
     with store.write_transaction(conn):
         slot = get_slot(conn, slot_id)
         vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_active_vessel(vessel, vessel_id)
         store.require_state(slot, "available", "stack_slot_not_available", "stack slot", slot_id)
         length_cm = store.as_int(vessel["length_cm"])
         level = store.as_int(slot["level"])

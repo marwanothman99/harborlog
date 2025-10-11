@@ -63,13 +63,7 @@ def create_container(
 
 
 def get_container(conn: sqlite3.Connection, container_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM waste_containers WHERE id = ?",
-        container_id,
-        "container_id",
-        "waste_container",
-    )
+    return store.fetch_record(conn, "waste_containers", container_id, "container_id")
 
 
 def list_containers(
@@ -327,9 +321,7 @@ def waste_report(conn: sqlite3.Connection) -> dict[str, object]:
         "deposits_by_kind": by_kind,
         "deposits_by_month": by_month,
         "total_deposited_litres": sum(store.as_int(row["litres"]) for row in by_kind),
-        "collections_total_litres": store.fetch_count(
-            conn, "SELECT COALESCE(SUM(litres), 0) FROM waste_collections"
-        ),
+        "collections_total_litres": store.sum_column(conn, "waste_collections", "litres"),
         "collections_count": store.fetch_count(conn, "SELECT COUNT(*) FROM waste_collections"),
         "current_level_litres": sum(store.as_int(c["level_litres"]) for c in containers),
         "full_containers": sum(1 for c in containers if c["status"] == "full"),

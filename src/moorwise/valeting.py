@@ -110,13 +110,7 @@ def create_package(
 
 
 def get_package(conn: sqlite3.Connection, package_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM valeting_packages WHERE id = ?",
-        package_id,
-        "package_id",
-        "valeting_package",
-    )
+    return store.fetch_record(conn, "valeting_packages", package_id, "package_id")
 
 
 def list_packages(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:

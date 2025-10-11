@@ -67,9 +67,9 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    venue_common.require_inventory(_SPEC, reformers, capacity, "reformers")
-    venue_common.require_inventory(_SPEC, chairs, capacity, "chairs")
-    venue_common.require_inventory(_SPEC, barrels, capacity, "barrels")
+    _VENUE.require_inventory(reformers, capacity, "reformers")
+    _VENUE.require_inventory(chairs, capacity, "chairs")
+    _VENUE.require_inventory(barrels, capacity, "barrels")
     if clean_kind == "mat" and (reformers or chairs or barrels):
         raise ValidationError(
             "pilates_mat_studio_has_apparatus",
@@ -123,8 +123,8 @@ def book_studio(
     clean_instructor = validate.require_optional_name(
         instructor, "invalid_pilates_instructor", "instructor"
     )
-    venue_common.require_advanced_instructor(
-        _SPEC, "pilates", clean_instructor, needed=clean_level == "advanced"
+    _VENUE.require_advanced_instructor(
+        "pilates", clean_instructor, needed=clean_level == "advanced"
     )
     validate.require_positive(participants, "participants")
     venue_common.require_used("pilates", "participants", reformers_used, participants, "reformers")
@@ -146,11 +146,10 @@ def book_studio(
             f"a {clean_focus}-focus pilates class puts each of its "
             f"{participants} participants on a {clean_focus}",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, participants, "participants")
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             studio,
             ("reformers", "reformers", reformers_used, "reformers"),
             ("chairs", "chairs", chairs_used, "chairs"),
@@ -168,7 +167,6 @@ def book_studio(
                 ("reformers_used", reformers_used),
                 ("chairs_used", chairs_used),
                 ("barrels_used", barrels_used),
-                ("reformer_cents", store.as_int(studio["reformer_cents"])),
             ),
         )
 

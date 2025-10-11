@@ -98,9 +98,7 @@ def create_show(
 
 
 def get_show(conn: sqlite3.Connection, show_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM boat_shows WHERE id = ?", show_id, "show_id", "boat_show"
-    )
+    return store.fetch_record(conn, "boat_shows", show_id, "show_id")
 
 
 def list_shows(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:
@@ -142,7 +140,7 @@ def reserve_stand(
         _require_show_not_ended(show, checked_today)
         if customer_id:
             customer = get_customer(conn, customer_id)
-            store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+            store.require_active_customer(customer, customer_id)
         store.require_no_clash(
             conn,
             "SELECT id FROM exhibitor_stands WHERE show_id = ? AND stand_code = ?",

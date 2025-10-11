@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 
-from moorwise import picnic, validate, venue_bookings, venue_common, window_common
+from moorwise import arcade, picnic, validate, venue_bookings, venue_common, window_common
 from moorwise.errors import MoorwiseError
 from tests.conftest import ACTOR
 
@@ -321,3 +321,53 @@ def test_held_asked_room_and_instructor_guards() -> None:
         venue_common.require_advanced_instructor(spec, "boxing", "", needed=True)
     assert exc.value.code == "boxing_advanced_needs_instructor"
     assert exc.value.message == "an advanced boxing class must name its instructor"
+
+
+def test_range_and_flag_guards() -> None:
+    spec = venue_bookings.venue_spec("arcade", "room", timedelta(hours=4), label="arcade room")
+    venue_common.require_range(spec, 1, 1, 12, "machines")
+    venue_common.require_range(spec, 12, 1, 12, "machines")
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_range(spec, 13, 1, 12, "machines")
+    assert exc.value.code == "invalid_arcade_machines"
+    assert exc.value.message == "arcade room machines: 1..12, not 13"
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_range(spec, True, 1, 12, "machines")  # type: ignore[arg-type]
+    assert exc.value.code == "invalid_arcade_machines"
+    assert exc.value.message == "machines must be a whole number"
+    assert venue_common.require_flag(spec, True, "floodlit") is True
+    with pytest.raises(MoorwiseError) as exc:
+        venue_common.require_flag(spec, 1, "floodlit")  # type: ignore[arg-type]
+    assert exc.value.code == "invalid_arcade_floodlit"
+    assert exc.value.message == "floodlit must be true or false"
+
+
+def test_bound_guards_and_quantity_price_snapshot(seeded: sqlite3.Connection) -> None:
+    arcade.create_room(
+        seeded,
+        ACTOR,
+        code="ARC9",
+        name="Snapshot arcade",
+        kind="vr",
+        capacity=8,
+        machines=6,
+        minimum_age=0,
+        hourly_cents=3000,
+        deposit_cents=5000,
+        token_pack_cents=600,
+    )
+    booking = arcade.book_room(
+        seeded,
+        ACTOR,
+        room_id=1,
+        customer_id=1,
+        starts_at="2027-03-01T10:00",
+        ends_at="2027-03-01T11:00",
+        players=2,
+        youngest_age=20,
+        token_packs=3,
+    )
+    # The token-pack price rides on the booking row without the
+    # booking site repeating the snapshot.
+    assert booking["token_pack_cents"] == 600
+    assert booking["token_packs"] == 3

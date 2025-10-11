@@ -50,11 +50,7 @@ def pressure_report(conn: sqlite3.Connection, today: date | None = None) -> dict
         }
     return {
         "units": store.fetch_count(conn, "SELECT COUNT(*) FROM pressure_units"),
-        "units_by_status": store.grouped_counts(
-            conn,
-            "SELECT status, COUNT(*) FROM pressure_units GROUP BY status",
-            UNIT_STATUSES,
-        ),
+        "units_by_status": store.counts_by(conn, "pressure_units", "status", UNIT_STATUSES),
         "jobs_by_status": jobs_common.status_counts(conn, "pressure_jobs", JOB_STATUSES),
         "by_surface": by_surface,
         "overdue_jobs": jobs_common.overdue_count(

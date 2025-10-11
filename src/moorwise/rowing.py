@@ -84,8 +84,8 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    venue_common.require_inventory(_SPEC, air_ergs, capacity, "air_ergs")
-    venue_common.require_inventory(_SPEC, water_ergs, capacity, "water_ergs")
+    _VENUE.require_inventory(air_ergs, capacity, "air_ergs")
+    _VENUE.require_inventory(water_ergs, capacity, "water_ergs")
     if not 1 <= air_ergs + water_ergs <= capacity:
         raise ValidationError(
             "invalid_rowing_ergs",
@@ -107,17 +107,10 @@ def create_studio(
             "rowing_mixed_studio_needs_both_ergs",
             "a mixed rowing studio carries at least one air and one water erg",
         )
-    venue_common.require_inventory(_SPEC, sliders, air_ergs + water_ergs, "sliders")
-    validate.require_int_range(
-        screens,
-        0,
-        12,
-        "invalid_rowing_screens",
-        "screens must be a whole number",
-        f"a rowing studio takes 0..12 screens, not {screens}",
-    )
-    venue_common.require_inventory(_SPEC, heart_monitors, capacity, "heart_monitors")
-    venue_common.require_inventory(_SPEC, seat_pads, capacity, "seat_pads")
+    _VENUE.require_inventory(sliders, air_ergs + water_ergs, "sliders")
+    _VENUE.require_range(screens, 0, 12, "screens")
+    _VENUE.require_inventory(heart_monitors, capacity, "heart_monitors")
+    _VENUE.require_inventory(seat_pads, capacity, "seat_pads")
     return _VENUE.create(
         conn,
         actor,
@@ -162,30 +155,14 @@ def book_studio(
     clean_format = validate.require_choice(format, "format", FORMATS)
     clean_level = validate.require_choice(level, "level", LEVELS)
     clean_coach = validate.require_optional_name(coach, "invalid_rowing_coach", "coach")
-    venue_common.require_advanced_instructor(
-        _SPEC, "rowing", clean_coach, needed=clean_level == "advanced"
-    )
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_rowing_youngest_age",
-        "youngest_age must be a whole number",
-        f"the youngest rower is 0..120 years old, not {youngest_age}",
-    )
+    _VENUE.require_advanced_instructor("rowing", clean_coach, needed=clean_level == "advanced")
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if 0 < youngest_age < 10:
         raise ValidationError(
             "rowing_youngest_too_young",
             "nobody under ten rows in the erg studio",
         )
-    validate.require_int_range(
-        target_rate_spm,
-        0,
-        42,
-        "invalid_rowing_target_rate_spm",
-        "target_rate_spm must be a whole number",
-        f"a target rate is 0..42 strokes a minute, not {target_rate_spm}",
-    )
+    _VENUE.require_range(target_rate_spm, 0, 42, "target_rate_spm")
     if target_rate_spm and target_rate_spm < 14:
         raise ValidationError(
             "invalid_rowing_target_rate_spm",
@@ -208,14 +185,7 @@ def book_studio(
             "rowing_race_rate_too_low",
             f"a race piece is rowed at 28 or more strokes a minute, not {target_rate_spm}",
         )
-    validate.require_int_range(
-        target_split_seconds,
-        0,
-        240,
-        "invalid_rowing_target_split_seconds",
-        "target_split_seconds must be a whole number",
-        f"a target split is 0..240 seconds per 500 metres, not {target_split_seconds}",
-    )
+    _VENUE.require_range(target_split_seconds, 0, 240, "target_split_seconds")
     if clean_format in {"test", "race"} and not 70 <= target_split_seconds <= 240:
         raise ValidationError(
             "rowing_test_or_race_needs_target_split",
@@ -251,7 +221,7 @@ def book_studio(
             "rowing_each_rower_needs_an_erg",
             f"each of the {rowers} rowers rows an erg, not {ergs_used} ergs",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, rowers, "rowers")
         held_ergs = store.as_int(studio["air_ergs"]) + store.as_int(studio["water_ergs"])
@@ -266,8 +236,7 @@ def book_studio(
                 f"a race piece is rowed in front of a studio screen, and rowing "
                 f"studio {studio['code']} carries none",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             studio,
             ("sliders", "sliders", sliders_used, "sliders"),
             ("monitors", "monitors", monitors_used, "heart_monitors"),
@@ -289,8 +258,6 @@ def book_studio(
                 ("sliders_used", sliders_used),
                 ("monitors_used", monitors_used),
                 ("seat_pads_used", seat_pads_used),
-                ("monitor_cents", store.as_int(studio["monitor_cents"])),
-                ("seat_pad_cents", store.as_int(studio["seat_pad_cents"])),
             ),
         )
 

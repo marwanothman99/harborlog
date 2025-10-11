@@ -52,7 +52,7 @@ def _require_not_future(value: date, field: str, today: date) -> None:
 
 def get_buoy(conn: sqlite3.Connection, buoy_id: int) -> dict[str, object]:
     """One buoy, with its latest inspection and open-defect count."""
-    buoy = store.fetch_by_id(conn, "SELECT * FROM buoys WHERE id = ?", buoy_id, "buoy_id", "buoy")
+    buoy = store.fetch_record(conn, "buoys", buoy_id, "buoy_id")
     latest = store.fetch_first(
         conn,
         "SELECT inspected_on, condition, next_due_on FROM buoy_inspections "
@@ -77,7 +77,7 @@ def get_buoy(conn: sqlite3.Connection, buoy_id: int) -> dict[str, object]:
 
 
 def _require_buoy(conn: sqlite3.Connection, buoy_id: int) -> dict[str, object]:
-    return store.fetch_by_id(conn, "SELECT * FROM buoys WHERE id = ?", buoy_id, "buoy_id", "buoy")
+    return store.fetch_record(conn, "buoys", buoy_id, "buoy_id")
 
 
 def _require_serviceable(buoy: dict[str, object], buoy_id: int) -> None:
@@ -298,13 +298,7 @@ def _insert_defect(
 
 
 def get_inspection(conn: sqlite3.Connection, inspection_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM buoy_inspections WHERE id = ?",
-        inspection_id,
-        "inspection_id",
-        "buoy_inspection",
-    )
+    return store.fetch_record(conn, "buoy_inspections", inspection_id, "inspection_id")
 
 
 def list_inspections(
@@ -350,9 +344,7 @@ def report_defect(
 
 
 def get_defect(conn: sqlite3.Connection, defect_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM buoy_defects WHERE id = ?", defect_id, "defect_id", "buoy_defect"
-    )
+    return store.fetch_record(conn, "buoy_defects", defect_id, "defect_id")
 
 
 def list_defects(

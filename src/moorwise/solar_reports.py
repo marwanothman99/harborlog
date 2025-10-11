@@ -51,17 +51,9 @@ def solar_report(conn: sqlite3.Connection, today: date | None = None) -> dict[st
         }
     return {
         "arrays": store.fetch_count(conn, "SELECT COUNT(*) FROM solar_arrays"),
-        "arrays_by_status": store.grouped_counts(
-            conn,
-            "SELECT status, COUNT(*) FROM solar_arrays GROUP BY status",
-            ARRAY_STATUSES,
-        ),
-        "total_panels": store.fetch_count(
-            conn, "SELECT COALESCE(SUM(panel_count), 0) FROM solar_arrays"
-        ),
-        "total_capacity_watts": store.fetch_count(
-            conn, "SELECT COALESCE(SUM(capacity_watts), 0) FROM solar_arrays"
-        ),
+        "arrays_by_status": store.counts_by(conn, "solar_arrays", "status", ARRAY_STATUSES),
+        "total_panels": store.sum_column(conn, "solar_arrays", "panel_count"),
+        "total_capacity_watts": store.sum_column(conn, "solar_arrays", "capacity_watts"),
         "jobs_by_status": jobs_common.status_counts(conn, "solar_cleaning_jobs", JOB_STATUSES),
         "by_method": by_method,
         "overdue_jobs": jobs_common.overdue_count(

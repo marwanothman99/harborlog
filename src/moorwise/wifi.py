@@ -111,9 +111,7 @@ def create_plan(
 
 
 def get_plan(conn: sqlite3.Connection, plan_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM wifi_plans WHERE id = ?", plan_id, "plan_id", "wifi_plan"
-    )
+    return store.fetch_record(conn, "wifi_plans", plan_id, "plan_id")
 
 
 def list_plans(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:
@@ -346,11 +344,7 @@ def expire_vouchers(
 
 def wifi_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Revenue at issue, plus what is still outstanding on active vouchers."""
-    by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM wifi_vouchers GROUP BY status",
-        WIFI_VOUCHER_STATUSES,
-    )
+    by_status = store.counts_by(conn, "wifi_vouchers", "status", WIFI_VOUCHER_STATUSES)
     totals = store.fetch_first(
         conn,
         "SELECT COALESCE(SUM(p.price_cents), 0) AS revenue_cents, "

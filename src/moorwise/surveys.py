@@ -267,9 +267,7 @@ def surveys_report(conn: sqlite3.Connection) -> dict[str, object]:
     Open critical findings are the critical findings of final surveys,
     with their combined estimated remedy cost.
     """
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM surveys GROUP BY status", SURVEY_STATUSES
-    )
+    by_status = store.counts_by(conn, "surveys", "status", SURVEY_STATUSES)
     by_rating = store.grouped_counts(
         conn,
         "SELECT overall_rating, COUNT(*) FROM surveys "

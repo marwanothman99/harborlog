@@ -132,9 +132,7 @@ def record_event(
 
 def get_event(conn: sqlite3.Connection, event_id: int) -> dict[str, object]:
     """One tide event by id."""
-    return store.fetch_by_id(
-        conn, "SELECT * FROM tide_events WHERE id = ?", event_id, "event_id", "tide_event"
-    )
+    return store.fetch_record(conn, "tide_events", event_id, "event_id")
 
 
 def list_events(
@@ -234,9 +232,7 @@ def tides_report(conn: sqlite3.Connection) -> dict[str, object]:
         "SELECT COUNT(*) AS event_count, MIN(event_at) AS first_event_at, "
         "MAX(event_at) AS last_event_at FROM tide_events",
     )[0]
-    by_kind = store.grouped_counts(
-        conn, "SELECT kind, COUNT(*) FROM tide_events GROUP BY kind", KINDS
-    )
+    by_kind = store.counts_by(conn, "tide_events", "kind", KINDS)
     daily = store.fetch_all(
         conn,
         "SELECT COUNT(*) AS days_counted, SUM(day_range) AS range_sum, "

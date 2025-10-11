@@ -60,8 +60,7 @@ def create_lane(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", LANE_KINDS)
     clean_pinsetter = validate.require_choice(pinsetter, "pinsetter", PINSETTERS)
-    if not isinstance(bumpers, bool):
-        raise ValidationError("invalid_bowling_bumpers", "bumpers must be true or false")
+    _VENUE.require_flag(bumpers, "bumpers")
     return _VENUE.create(
         conn,
         actor,
@@ -91,31 +90,16 @@ def book_lane(
     shoes: int = 0,
     bumpers: bool = False,
 ) -> dict[str, object]:
-    validate.require_int_range(
-        players,
-        1,
-        MAX_PLAYERS,
-        "invalid_bowling_players",
-        "players must be a whole number",
-        f"a bowling lane takes 1..{MAX_PLAYERS} players, not {players}",
-    )
-    validate.require_int_range(
-        games,
-        1,
-        MAX_GAMES,
-        "invalid_bowling_games",
-        "games must be a whole number",
-        f"a bowling booking is 1..{MAX_GAMES} games, not {games}",
-    )
+    _VENUE.require_range(players, 1, MAX_PLAYERS, "players")
+    _VENUE.require_range(games, 1, MAX_GAMES, "games")
     validate.require_non_negative(shoes, "shoes")
     if shoes > players:
         raise ValidationError(
             "shoes_exceed_players",
             f"{shoes} pairs of shoes for {players} players",
         )
-    if not isinstance(bumpers, bool):
-        raise ValidationError("invalid_bowling_bumpers", "bumpers must be true or false")
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.require_flag(bumpers, "bumpers")
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         lane = venue_common.fetch_bookable(conn, _SPEC, lane_id, customer_id)
         if bumpers and not store.as_int(lane["bumpers"]):
@@ -132,7 +116,6 @@ def book_lane(
                 ("games", games),
                 ("shoes", shoes),
                 ("bumpers", 1 if bumpers else 0),
-                ("shoe_cents", store.as_int(lane["shoe_cents"])),
             ),
         )
 

@@ -76,7 +76,7 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     validate.require_positive(capacity, "capacity")
-    venue_common.require_inventory(_SPEC, tables, capacity, "tables", low=1)
+    _VENUE.require_inventory(tables, capacity, "tables", low=1)
     if clean_kind == "single" and tables != 1:
         raise ValidationError(
             "massage_single_room_tables",
@@ -92,19 +92,11 @@ def create_room(
             "massage_suite_room_tables",
             f"a massage suite carries at least two tables, not {tables}",
         )
-    venue_common.require_inventory(_SPEC, showers, capacity, "showers")
+    _VENUE.require_inventory(showers, capacity, "showers")
     for value, field in ((heated_tables, "heated_tables"), (aromatherapy, "aromatherapy")):
-        if not isinstance(value, bool):
-            raise ValidationError(f"invalid_massage_{field}", f"{field} must be true or false")
+        _VENUE.require_flag(value, field)
     low, high = TEMPERATURE_C
-    validate.require_int_range(
-        temperature_c,
-        low,
-        high,
-        "invalid_massage_temperature_c",
-        "temperature_c must be a whole number",
-        f"a massage room runs at {low}..{high} C, not {temperature_c}",
-    )
+    _VENUE.require_range(temperature_c, low, high, "temperature_c")
     return _VENUE.create(
         conn,
         actor,
@@ -146,30 +138,9 @@ def book_room(
         therapist, "invalid_massage_therapist", "therapist"
     )
     validate.require_positive(guests, "guests")
-    validate.require_int_range(
-        tables_used,
-        1,
-        guests,
-        "invalid_massage_tables_used",
-        "tables_used must be a whole number",
-        f"{guests} guests use 1..{guests} tables, not {tables_used}",
-    )
-    validate.require_int_range(
-        showers_used,
-        0,
-        guests,
-        "invalid_massage_showers_used",
-        "showers_used must be a whole number",
-        f"{guests} guests use at most {guests} showers, not {showers_used}",
-    )
-    validate.require_int_range(
-        aromatherapy_packs,
-        0,
-        guests,
-        "invalid_massage_aromatherapy_packs",
-        "aromatherapy_packs must be a whole number",
-        f"{guests} guests take at most {guests} aromatherapy packs, not {aromatherapy_packs}",
-    )
+    _VENUE.require_range(tables_used, 1, guests, "tables_used")
+    _VENUE.require_range(showers_used, 0, guests, "showers_used")
+    _VENUE.require_range(aromatherapy_packs, 0, guests, "aromatherapy_packs")
     if clean_treatment == "deep-tissue" and clean_pressure != "firm":
         raise ValidationError(
             "massage_deep_tissue_needs_firm",
@@ -180,7 +151,7 @@ def book_room(
             "massage_prenatal_pressure",
             "prenatal massage is never firm pressure",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         room = _VENUE.fetch_bookable(conn, room_id, customer_id, guests, "guests")
         if clean_treatment == "hot-stone" and not store.as_int(room["heated_tables"]):
@@ -194,8 +165,7 @@ def book_room(
                 "massage_aromatherapy_not_offered",
                 f"massage room {room['code']} does not offer aromatherapy",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             room,
             ("tables", "tables", tables_used, "tables"),
             ("showers", "showers", showers_used, "showers"),
@@ -212,7 +182,6 @@ def book_room(
                 ("tables_used", tables_used),
                 ("showers_used", showers_used),
                 ("aromatherapy_packs", aromatherapy_packs),
-                ("aromatherapy_cents", store.as_int(room["aromatherapy_cents"])),
             ),
         )
 

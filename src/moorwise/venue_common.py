@@ -35,8 +35,10 @@ from moorwise.registry import get_customer
 from moorwise.venue_guards import (
     require_advanced_instructor,
     require_asked,
+    require_flag,
     require_held,
     require_inventory,
+    require_range,
     require_room_for,
     require_used,
 )
@@ -62,8 +64,10 @@ __all__ = [
     "parse_booking_window",
     "require_advanced_instructor",
     "require_asked",
+    "require_flag",
     "require_held",
     "require_inventory",
+    "require_range",
     "require_room_for",
     "require_used",
     "revenue_by_month",
@@ -247,7 +251,7 @@ def fetch_bookable(
     venue = get_venue(conn, spec, venue_id)
     customer = get_customer(conn, customer_id)
     store.require_state(venue, "available", spec.not_available_code, spec.label, venue["code"])
-    store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+    store.require_active_customer(customer, customer_id)
     return venue
 
 

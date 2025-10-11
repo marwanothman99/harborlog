@@ -62,3 +62,31 @@ INVOICED_TABLES = frozenset(
     "pedestal_assignments regatta_entries service_bookings charter_bookings "
     "parking_permits kennel_bookings battery_sessions".split()
 )
+
+RECORD_TABLES = frozenset(
+    "access_keys assets bait_batches bait_items bait_sales battery_lockers "
+    "battery_sessions bikes boat_shows buoy_defects buoy_inspections buoy_work "
+    "buoys catering_items cinema_bookings cinema_rooms cinema_screenings "
+    "cleaning_jobs cleaning_plans comms courtesy_bookings courtesy_cars cranes "
+    "dredging_logs dredging_projects dues_rates expenses ferry_routes fuel_prices "
+    "fuel_tanks gift_cards helipads inspection_items inspections kennel_bookings "
+    "kennel_care_logs kennel_runs listings loyalty_accounts loyalty_events "
+    "machines membership_tiers outboard_motors parking_permits patrol_checks "
+    "patrol_routes patrols plan_visits plans pressure_units products ramp_lanes "
+    "regattas sales service_bookings solar_arrays staff sublets surveys taxi_boats "
+    "tide_events tours trailer_bays trailer_bookings valeting_packages venues "
+    "visitors waste_containers water_samples weather_readings wifi_plans "
+    "wifi_vouchers yard_spaces bait_freezer_rentals courtesy_bookings "
+    "fishing_permits gym_bookings key_issues parasail_slots ramp_permits ramp_slots "
+    "shuttle_runs taxi_bookings taxi_trips waste_collections".split()
+)
+
+COUNT_COLUMNS = frozenset(
+    "channel connector direction format fuel_type kind permit_type species status tier".split()
+)
+
+SUM_COLUMNS = frozenset(
+    "actual_cents actual_wh capacity capacity_watts charge_cents commission_cents "
+    "deposit_cents estimated_cents estimated_wh fare_cents fee_cents litres "
+    "panel_count people price_cents sale_cents seats session_cents total_cents".split()
+)

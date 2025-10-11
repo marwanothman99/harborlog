@@ -89,13 +89,7 @@ def schedule_inspection(
 
 def get_inspection(conn: sqlite3.Connection, inspection_id: int) -> dict[str, object]:
     """One inspection with its items and result counts."""
-    inspection = store.fetch_by_id(
-        conn,
-        "SELECT * FROM inspections WHERE id = ?",
-        inspection_id,
-        "inspection_id",
-        "inspection",
-    )
+    inspection = store.fetch_record(conn, "inspections", inspection_id, "inspection_id")
     items = _items(conn, inspection_id)
     inspection["items"] = items
     inspection["item_count"] = len(items)
@@ -257,13 +251,7 @@ def complete_inspection(
 def resolve_item(conn: sqlite3.Connection, actor: str, item_id: int) -> dict[str, object]:
     """Mark a failed item's corrective action done."""
     with store.write_transaction(conn):
-        item = store.fetch_by_id(
-            conn,
-            "SELECT * FROM inspection_items WHERE id = ?",
-            item_id,
-            "item_id",
-            "inspection_item",
-        )
+        item = store.fetch_record(conn, "inspection_items", item_id, "item_id")
         if item["result"] != "fail":
             raise StateError(
                 "item_not_corrective",
@@ -349,9 +337,7 @@ def inspections_report(
     a fabricated number, not a measurement.
     """
     reference = today or date.today()
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM inspections GROUP BY status", STATUSES
-    )
+    by_status = store.counts_by(conn, "inspections", "status", STATUSES)
     by_area: dict[str, dict[str, int]] = {
         area: {"total": 0, "scheduled": 0, "passed": 0, "failed": 0} for area in AREAS
     }

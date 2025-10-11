@@ -337,9 +337,7 @@ def visitors_report(conn: sqlite3.Connection) -> dict[str, object]:
         "FROM visitors v JOIN invoice_lines l "
         "ON l.invoice_id = v.invoiced_invoice_id",
     )
-    counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM visitors GROUP BY status", VISITOR_STATUSES
-    )
+    counts = store.counts_by(conn, "visitors", "status", VISITOR_STATUSES)
     return {
         "arrivals_by_month": [
             {"month": row["month"], "arrivals": store.as_int(row["arrivals"])} for row in arrivals

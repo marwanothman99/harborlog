@@ -255,11 +255,7 @@ def list_redemptions(
 
 def gift_cards_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Liability still owed on active cards, plus lifetime totals."""
-    by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM gift_cards GROUP BY status",
-        GIFT_CARD_STATUSES,
-    )
+    by_status = store.counts_by(conn, "gift_cards", "status", GIFT_CARD_STATUSES)
 
     def total(query: str) -> int:
         return store.fetch_count(conn, query)

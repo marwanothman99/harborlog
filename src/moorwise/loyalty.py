@@ -292,9 +292,7 @@ def adjust_points(
 
 def loyalty_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Members by tier and the outstanding points liability in cents."""
-    by_tier = store.grouped_counts(
-        conn, "SELECT tier, COUNT(*) FROM loyalty_accounts GROUP BY tier", TIERS
-    )
+    by_tier = store.counts_by(conn, "loyalty_accounts", "tier", TIERS)
     totals = store.fetch_all(
         conn,
         "SELECT COALESCE(SUM(points), 0) AS outstanding, "
@@ -315,7 +313,5 @@ def loyalty_report(conn: sqlite3.Connection) -> dict[str, object]:
         "liability_cents": outstanding * CENTS_PER_POINT_REDEEMED,
         "lifetime_points": store.as_int(totals["lifetime"]),
         "points_by_kind": by_kind,
-        "events_by_kind": store.grouped_counts(
-            conn, "SELECT kind, COUNT(*) FROM loyalty_events GROUP BY kind", EVENT_KINDS
-        ),
+        "events_by_kind": store.counts_by(conn, "loyalty_events", "kind", EVENT_KINDS),
     }

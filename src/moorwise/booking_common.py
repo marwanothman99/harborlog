@@ -186,7 +186,7 @@ def require_active_customer(conn: sqlite3.Connection, customer_id: int) -> None:
     """A named customer must exist and be active; 0 is a walk-up."""
     if customer_id:
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
 
 
 def check_bookable(

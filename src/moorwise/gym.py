@@ -197,7 +197,7 @@ def book_room(
     equipment: list[str] | tuple[str, ...] = (),
 ) -> dict[str, object]:
     validate.require_positive(people, "people")
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     requests = _parse_equipment_requests(equipment)
     with store.write_transaction(conn):
         room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
@@ -210,11 +210,11 @@ def book_room(
                     f"{customer_id} has no active membership on {start_day.isoformat()}",
                 )
         capacity = store.as_int(room["capacity"])
-        booked_people = store.fetch_count(
+        booked_people = store.sum_column(
             conn,
-            "SELECT COALESCE(SUM(people), 0) FROM gym_bookings "
-            "WHERE room_id = ? AND status = 'booked' "
-            "AND starts_at < ? AND ? < ends_at",
+            "gym_bookings",
+            "people",
+            "room_id = ? AND status = 'booked' AND starts_at < ? AND ? < ends_at",
             (room_id, ends_at, starts_at),
         )
         if booked_people + people > capacity:

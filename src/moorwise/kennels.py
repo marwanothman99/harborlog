@@ -200,7 +200,7 @@ def book_kennel(
     with store.write_transaction(conn):
         run = get_run(conn, run_id)
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         store.require_state(run, "available", "kennel_not_available", "kennel run", run["code"])
         if run["species"] != "mixed" and run["species"] != clean_species:
             raise ValidationError(

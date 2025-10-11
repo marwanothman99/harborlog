@@ -138,7 +138,7 @@ def add_action(
         event = get_event(conn, event_id)
         _require_live_event(event)
         vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_active_vessel(vessel, vessel_id)
         store.require_no_clash(
             conn,
             "SELECT 1 FROM storm_actions WHERE event_id = ? AND vessel_id = ? AND action = ?",

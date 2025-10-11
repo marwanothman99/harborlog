@@ -65,9 +65,7 @@ def add_boat(
 
 
 def get_boat(conn: sqlite3.Connection, boat_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM taxi_boats WHERE id = ?", boat_id, "boat_id", "taxi_boat"
-    )
+    return store.fetch_record(conn, "taxi_boats", boat_id, "boat_id")
 
 
 def list_boats(
@@ -357,19 +355,12 @@ def taxi_report(conn: sqlite3.Connection) -> dict[str, object]:
     Occupancy is held seats over the capacity of trips that were not
     cancelled; ``None`` when no trip has offered capacity yet.
     """
-    boats_by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM taxi_boats GROUP BY status", BOAT_STATUSES
-    )
+    boats_by_status = store.counts_by(conn, "taxi_boats", "status", BOAT_STATUSES)
     trips_by_status = booking_common.status_counts(conn, "taxi_trips", TRIP_STATUSES)
     bookings_by_status = booking_common.status_counts(conn, "taxi_bookings", BOOKING_STATUSES)
     held = booking_common.held_totals(conn, "taxi_bookings")
-    capacity_offered = store.fetch_count(
-        conn, "SELECT COALESCE(SUM(capacity), 0) FROM taxi_trips WHERE status != 'cancelled'"
-    )
-    invoiced = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(fare_cents), 0) FROM taxi_bookings WHERE invoice_id IS NOT NULL",
-    )
+    capacity_offered = store.sum_column(conn, "taxi_trips", "capacity", "status != 'cancelled'")
+    invoiced = store.sum_column(conn, "taxi_bookings", "fare_cents", "invoice_id IS NOT NULL")
     return {
         "boats_by_status": boats_by_status,
         "trips_by_status": trips_by_status,

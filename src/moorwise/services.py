@@ -57,7 +57,7 @@ def book_service(
         # Re-read inside the lock so the capacity and duplicate checks
         # below cannot race another booking for the same slot.
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         if vessel_id:
             vessel = get_vessel(conn, vessel_id)
             if store.as_int(vessel["customer_id"]) != customer_id:
@@ -179,9 +179,7 @@ def invoice_service(
 
 def services_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Booking counts by status and invoiced revenue by kind and month."""
-    counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM service_bookings GROUP BY status", SERVICE_STATUSES
-    )
+    counts = store.counts_by(conn, "service_bookings", "status", SERVICE_STATUSES)
     revenue = store.fetch_all(
         conn,
         "SELECT s.kind AS kind, substr(s.scheduled_at, 1, 7) AS month, "

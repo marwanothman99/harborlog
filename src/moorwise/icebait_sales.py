@@ -49,7 +49,7 @@ def sell(
     with store.write_transaction(conn):
         if customer_id:
             customer = get_customer(conn, customer_id)
-            store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+            store.require_active_customer(customer, customer_id)
         allocations: list[tuple[int, int, int, int]] = []
         total = 0
         for item_id, amount in basket:
@@ -237,9 +237,7 @@ def bait_report(conn: sqlite3.Connection, *, as_of: date | None = None) -> dict[
     """
     day = as_of or date.today()
     soon = (day + timedelta(days=7)).isoformat()
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM bait_sales GROUP BY status", SALE_STATUSES
-    )
+    by_status = store.counts_by(conn, "bait_sales", "status", SALE_STATUSES)
     totals = {
         str(row[0]): store.as_int(row[1])
         for row in conn.execute(
@@ -285,12 +283,8 @@ def bait_report(conn: sqlite3.Connection, *, as_of: date | None = None) -> dict[
             "JOIN bait_sales s ON s.id = l.sale_id WHERE s.status = 'completed'",
         ),
         "by_kind": by_kind,
-        "items_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM bait_items GROUP BY status", ITEM_STATUSES
-        ),
-        "batches_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM bait_batches GROUP BY status", BATCH_STATUSES
-        ),
+        "items_by_status": store.counts_by(conn, "bait_items", "status", ITEM_STATUSES),
+        "batches_by_status": store.counts_by(conn, "bait_batches", "status", BATCH_STATUSES),
         "on_hand_units": store.as_int(stock["on_hand"]),
         "stock_cost_cents": store.as_int(stock["stock_cost_cents"]),
         "expiring_soon_units": store.as_int(stock["expiring_soon_units"]),

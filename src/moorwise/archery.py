@@ -95,37 +95,13 @@ def create_range(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", RANGE_KINDS)
     low, high = MAX_DISTANCE_M[clean_kind]
-    validate.require_int_range(
-        max_distance_m,
-        low,
-        high,
-        "invalid_archery_max_distance_m",
-        "max_distance_m must be a whole number",
-        f"an {clean_kind} archery range shoots {low}..{high} m, not {max_distance_m}",
-    )
-    validate.require_int_range(
-        lanes,
-        1,
-        MAX_LANES,
-        "invalid_archery_lanes",
-        "lanes must be a whole number",
-        f"an archery range takes 1..{MAX_LANES} lanes, not {lanes}",
-    )
-    venue_common.require_inventory(_SPEC, lanes, capacity, "lanes")
-    validate.require_int_range(
-        target_faces,
-        0,
-        MAX_TARGET_FACES,
-        "invalid_archery_target_faces",
-        "target_faces must be a whole number",
-        f"an archery range stocks 0..{MAX_TARGET_FACES} target faces, not {target_faces}",
-    )
-    venue_common.require_inventory(_SPEC, bow_sets, capacity, "bow_sets", noun="bow sets")
-    venue_common.require_inventory(
-        _SPEC, arm_guard_sets, capacity, "arm_guard_sets", noun="arm guard sets"
-    )
-    if not isinstance(floodlit, bool):
-        raise ValidationError("invalid_archery_floodlit", "floodlit must be true or false")
+    _VENUE.require_range(max_distance_m, low, high, "max_distance_m")
+    _VENUE.require_range(lanes, 1, MAX_LANES, "lanes")
+    _VENUE.require_inventory(lanes, capacity, "lanes")
+    _VENUE.require_range(target_faces, 0, MAX_TARGET_FACES, "target_faces")
+    _VENUE.require_inventory(bow_sets, capacity, "bow_sets", noun="bow sets")
+    _VENUE.require_inventory(arm_guard_sets, capacity, "arm_guard_sets", noun="arm guard sets")
+    _VENUE.require_flag(floodlit, "floodlit")
     # An indoor hall is lit by the building; floodlights there are
     # a data error, not a feature.
     if clean_kind == "indoor" and floodlit:
@@ -193,35 +169,14 @@ def book_range(
     clean_instructor = validate.require_optional_name(
         instructor, "invalid_archery_instructor", "instructor"
     )
-    validate.require_int_range(
-        archers,
-        1,
-        MAX_ARCHERS,
-        "invalid_archery_archers",
-        "archers must be a whole number",
-        f"an archery booking is 1..{MAX_ARCHERS} archers, not {archers}",
-    )
-    validate.require_int_range(
-        distance_m,
-        5,
-        90,
-        "invalid_archery_distance_m",
-        "distance_m must be a whole number",
-        f"an archery booking shoots 5..90 m, not {distance_m}",
-    )
+    _VENUE.require_range(archers, 1, MAX_ARCHERS, "archers")
+    _VENUE.require_range(distance_m, 5, 90, "distance_m")
     if clean_level == "beginner" and distance_m > BEGINNER_MAX_DISTANCE_M:
         raise ValidationError(
             "archery_beginner_distance_too_long",
             f"beginners shoot at most {BEGINNER_MAX_DISTANCE_M} m, not {distance_m}",
         )
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_archery_youngest_age",
-        "youngest_age must be a whole number",
-        f"youngest_age is 0..120, not {youngest_age}",
-    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if youngest_age and youngest_age < MINIMUM_AGE:
         raise ValidationError(
             "archery_youngest_too_young",
@@ -249,33 +204,19 @@ def book_range(
                 f"the youngest archer is {youngest_age}; juniors under "
                 f"{JUNIOR_AGE} shoot under a named instructor",
             )
-    validate.require_int_range(
-        lanes_used,
-        1,
-        archers,
-        "invalid_archery_lanes_used",
-        "lanes_used must be a whole number",
-        f"{archers} archers use 1..{archers} lanes, not {lanes_used}",
-    )
+    _VENUE.require_range(lanes_used, 1, archers, "lanes_used")
     venue_common.require_used("archery", "archers", bows_used, archers, "bows")
     venue_common.require_used("archery", "archers", arm_guards_used, archers, "arm_guards")
-    validate.require_int_range(
-        faces_used,
-        0,
-        lanes_used,
-        "invalid_archery_faces_used",
-        "faces_used must be a whole number",
-        f"{lanes_used} lanes use at most {lanes_used} target faces, not {faces_used}",
-    )
+    _VENUE.require_range(faces_used, 0, lanes_used, "faces_used")
     if clean_level == "beginner" and arm_guards_used != archers:
         raise ValidationError(
             "archery_beginner_needs_arm_guards",
             f"all {archers} beginner archers wear an arm guard",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         range_row = venue_common.fetch_bookable(conn, _SPEC, range_id, customer_id)
-        venue_common.require_room_for(_SPEC, range_row, archers, "archers")
+        _VENUE.require_room_for(range_row, archers, "archers")
         if distance_m > store.as_int(range_row["max_distance_m"]):
             raise ValidationError(
                 "archery_distance_exceeds_range",
@@ -283,8 +224,7 @@ def book_range(
                 f"shooting at most {range_row['max_distance_m']} m",
             )
         _require_daylight(range_row, starts_at, ends_at)
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             range_row,
             ("lanes", "lanes", lanes_used, "lanes"),
             ("bows", "bows", bows_used, "bow_sets"),
@@ -307,9 +247,6 @@ def book_range(
                 ("arm_guards_used", arm_guards_used),
                 ("faces_used", faces_used),
                 ("youngest_age", youngest_age),
-                ("bow_cents", store.as_int(range_row["bow_cents"])),
-                ("arm_guard_cents", store.as_int(range_row["arm_guard_cents"])),
-                ("face_cents", store.as_int(range_row["face_cents"])),
             ),
         )
 
