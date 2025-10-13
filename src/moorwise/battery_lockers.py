@@ -145,9 +145,7 @@ def create_locker(
 
 
 def get_locker(conn: sqlite3.Connection, locker_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM battery_lockers WHERE id = ?", locker_id, "locker_id", "battery_locker"
-    )
+    return store.fetch_record(conn, "battery_lockers", locker_id, "locker_id")
 
 
 def list_lockers(

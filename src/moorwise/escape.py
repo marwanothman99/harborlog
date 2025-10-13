@@ -56,17 +56,6 @@ _VENUE = venue_bookings.VenueBookings(
 )
 
 
-def _range(value: int, low: int, high: int, field: str, what: str) -> None:
-    validate.require_int_range(
-        value,
-        low,
-        high,
-        f"invalid_escape_{field}",
-        f"{field} must be a whole number",
-        f"{what} is {low}..{high}, not {value}",
-    )
-
-
 def create_room(
     conn: sqlite3.Connection,
     actor: str,
@@ -89,14 +78,10 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     validate.require_positive(capacity, "capacity")
-    _range(difficulty, 1, 5, "difficulty", "an escape room difficulty")
-    _range(puzzles, 1, MAX_PUZZLES, "puzzles", "an escape room puzzle count")
-    _range(
-        duration_minutes,
-        MIN_DURATION_MINUTES,
-        MAX_DURATION_MINUTES,
-        "duration_minutes",
-        "an escape session length in minutes",
+    _VENUE.require_range(difficulty, 1, 5, "difficulty")
+    _VENUE.require_range(puzzles, 1, MAX_PUZZLES, "puzzles")
+    _VENUE.require_range(
+        duration_minutes, MIN_DURATION_MINUTES, MAX_DURATION_MINUTES, "duration_minutes"
     )
     validate.require_positive(min_players, "min_players")
     if min_players > capacity:
@@ -104,9 +89,8 @@ def create_room(
             "escape_min_players_exceed_capacity",
             f"a minimum party of {min_players} for an escape room holding {capacity}",
         )
-    _range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age", "an escape room minimum age")
-    if not isinstance(live_actor, bool):
-        raise ValidationError("invalid_escape_live_actor", "live_actor must be true or false")
+    _VENUE.require_range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age")
+    _VENUE.require_flag(live_actor, "live_actor")
     return _VENUE.create(
         conn,
         actor,
@@ -145,20 +129,17 @@ def book_room(
     actor_requested: bool = False,
 ) -> dict[str, object]:
     validate.require_positive(players, "players")
-    _range(youngest_age, 0, 120, "youngest_age", "a youngest player age")
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     clean_experience = validate.require_choice(experience, "experience", EXPERIENCE_LEVELS)
-    _range(hints_bought, 0, MAX_HINT_PACKS, "hints_bought", "a hint pack count")
+    _VENUE.require_range(hints_bought, 0, MAX_HINT_PACKS, "hints_bought")
     validate.require_non_negative(photo_packs, "photo_packs")
     if photo_packs > players:
         raise ValidationError(
             "escape_photo_packs_exceed_players",
             f"{photo_packs} photo packs for {players} players",
         )
-    if not isinstance(actor_requested, bool):
-        raise ValidationError(
-            "invalid_escape_actor_requested", "actor_requested must be true or false"
-        )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.require_flag(actor_requested, "actor_requested")
+    _VENUE.parse_booking_window(starts_at, ends_at)
     minutes = (
         int(
             (
@@ -169,7 +150,7 @@ def book_room(
     )
     with store.write_transaction(conn):
         room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
-        venue_common.require_room_for(_SPEC, room, players, "players")
+        _VENUE.require_room_for(room, players, "players")
         if players < store.as_int(room["min_players"]):
             raise ValidationError(
                 "escape_party_too_small",
@@ -215,11 +196,8 @@ def book_room(
                 ("youngest_age", youngest_age),
                 ("experience", clean_experience),
                 ("hints_bought", hints_bought),
-                ("hint_cents", store.as_int(room["hint_cents"])),
                 ("photo_packs", photo_packs),
-                ("photo_cents", store.as_int(room["photo_cents"])),
                 ("actor_requested", 1 if actor_requested else 0),
-                ("actor_cents", store.as_int(room["actor_cents"])),
             ),
         )
 

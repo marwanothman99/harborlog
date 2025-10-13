@@ -104,7 +104,7 @@ def book_winter(
     with store.write_transaction(conn):
         space = get_space(conn, space_id)
         vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_active_vessel(vessel, vessel_id)
         store.require_state(
             space, "available", "winter_space_not_available", "winter space", space_id
         )

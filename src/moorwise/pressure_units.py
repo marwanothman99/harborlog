@@ -78,13 +78,7 @@ def create_unit(
 
 
 def get_unit(conn: sqlite3.Connection, unit_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM pressure_units WHERE id = ?",
-        unit_id,
-        "unit_id",
-        "pressure_unit",
-    )
+    return store.fetch_record(conn, "pressure_units", unit_id, "unit_id")
 
 
 def list_units(

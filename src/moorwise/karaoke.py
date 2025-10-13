@@ -70,37 +70,15 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        microphones,
-        1,
-        MAX_MICROPHONES,
-        "invalid_karaoke_microphones",
-        "microphones must be a whole number",
-        f"a karaoke room has 1..{MAX_MICROPHONES} microphones, not {microphones}",
-    )
+    _VENUE.require_range(microphones, 1, MAX_MICROPHONES, "microphones")
     if microphones > capacity:
         raise ValidationError(
             "karaoke_microphones_exceed_capacity",
             f"{microphones} microphones for a karaoke room holding {capacity}",
         )
-    validate.require_int_range(
-        screens,
-        1,
-        MAX_SCREENS,
-        "invalid_karaoke_screens",
-        "screens must be a whole number",
-        f"a karaoke room has 1..{MAX_SCREENS} screens, not {screens}",
-    )
-    validate.require_int_range(
-        songs,
-        0,
-        MAX_SONGS,
-        "invalid_karaoke_songs",
-        "songs must be a whole number",
-        f"a song catalogue holds 0..{MAX_SONGS} songs, not {songs}",
-    )
-    if not isinstance(soundproof, bool):
-        raise ValidationError("invalid_karaoke_soundproof", "soundproof must be true or false")
+    _VENUE.require_range(screens, 1, MAX_SCREENS, "screens")
+    _VENUE.require_range(songs, 0, MAX_SONGS, "songs")
+    _VENUE.require_flag(soundproof, "soundproof")
     return _VENUE.create(
         conn,
         actor,
@@ -133,22 +111,8 @@ def book_room(
     refreshment_packs: int = 0,
 ) -> dict[str, object]:
     validate.require_positive(singers, "singers")
-    validate.require_int_range(
-        microphones_used,
-        1,
-        MAX_MICROPHONES,
-        "invalid_karaoke_microphones_used",
-        "microphones_used must be a whole number",
-        f"a booking uses 1..{MAX_MICROPHONES} microphones, not {microphones_used}",
-    )
-    validate.require_int_range(
-        song_requests,
-        0,
-        MAX_SONG_REQUESTS,
-        "invalid_karaoke_song_requests",
-        "song_requests must be a whole number",
-        f"a booking requests 0..{MAX_SONG_REQUESTS} songs, not {song_requests}",
-    )
+    _VENUE.require_range(microphones_used, 1, MAX_MICROPHONES, "microphones_used")
+    _VENUE.require_range(song_requests, 0, MAX_SONG_REQUESTS, "song_requests")
     validate.require_non_negative(refreshment_packs, "refreshment_packs")
     if microphones_used > singers:
         raise ValidationError(
@@ -160,13 +124,11 @@ def book_room(
             "karaoke_refreshments_exceed_singers",
             f"{refreshment_packs} refreshment packs for {singers} singers",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
-        venue_common.require_room_for(_SPEC, room, singers, "singers")
-        venue_common.require_asked(
-            _SPEC, room, ("microphones", "microphones", microphones_used, "microphones")
-        )
+        _VENUE.require_room_for(room, singers, "singers")
+        _VENUE.require_asked(room, ("microphones", "microphones", microphones_used, "microphones"))
         late = ends_at[:10] != starts_at[:10] or ends_at[11:16] > CURFEW
         if late and not store.as_int(room["soundproof"]):
             raise ValidationError(
@@ -182,7 +144,6 @@ def book_room(
                 ("microphones_used", microphones_used),
                 ("song_requests", song_requests),
                 ("refreshment_packs", refreshment_packs),
-                ("refreshment_cents", store.as_int(room["refreshment_cents"])),
             ),
         )
 

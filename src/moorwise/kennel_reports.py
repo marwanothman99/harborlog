@@ -62,15 +62,7 @@ def kennels_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
         "AND starts_on <= ? AND ? < ends_on",
         (today.isoformat(), today.isoformat()),
     )
-    deposits = {
-        status: store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(deposit_cents), 0) FROM kennel_bookings "
-            "WHERE deposit_status = ?",
-            (status,),
-        )
-        for status in DEPOSIT_STATUSES
-    }
+    deposits = store.deposit_sums(conn, "kennel_bookings", DEPOSIT_STATUSES)
     totals = store.fetch_all(
         conn,
         "SELECT CAST(COALESCE(SUM((julianday(ends_on) - julianday(starts_on)) "
@@ -87,26 +79,16 @@ def kennels_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     return {
         "as_of": today.isoformat(),
         "runs": runs,
-        "runs_by_species": store.grouped_counts(
-            conn, "SELECT species, COUNT(*) FROM kennel_runs GROUP BY species", RUN_SPECIES
-        ),
-        "runs_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM kennel_runs GROUP BY status", RUN_STATUSES
-        ),
-        "bookings_by_status": store.grouped_counts(
-            conn,
-            "SELECT status, COUNT(*) FROM kennel_bookings GROUP BY status",
-            BOOKING_STATUSES,
-        ),
+        "runs_by_species": store.counts_by(conn, "kennel_runs", "species", RUN_SPECIES),
+        "runs_by_status": store.counts_by(conn, "kennel_runs", "status", RUN_STATUSES),
+        "bookings_by_status": store.counts_by(conn, "kennel_bookings", "status", BOOKING_STATUSES),
         "pets_in_residence": in_residence,
         "occupancy_basis_points": (in_residence * 10000 // available) if available else None,
         "overdue": len(overdue_bookings(conn, today)),
         "deposits_held_cents": deposits["held"],
         "deposits_returned_cents": deposits["returned"],
         "deposits_forfeited_cents": deposits["forfeited"],
-        "care_logs_by_kind": store.grouped_counts(
-            conn, "SELECT kind, COUNT(*) FROM kennel_care_logs GROUP BY kind", CARE_KINDS
-        ),
+        "care_logs_by_kind": store.counts_by(conn, "kennel_care_logs", "kind", CARE_KINDS),
         "pipeline_cents": int(store.as_int(totals["pipeline"])),
         "invoiced_cents": invoiced,
     }

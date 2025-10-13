@@ -71,17 +71,6 @@ _VENUE = venue_bookings.VenueBookings(
 )
 
 
-def _require_inventory(value: int, field: str) -> None:
-    validate.require_int_range(
-        value,
-        0,
-        MAX_PLAYERS,
-        f"invalid_squash_{field}",
-        f"{field} must be a whole number",
-        f"a squash court takes 0..{MAX_PLAYERS} {field}, not {value}",
-    )
-
-
 def create_court(
     conn: sqlite3.Connection,
     actor: str,
@@ -107,22 +96,8 @@ def create_court(
     clean_back_wall = validate.require_choice(back_wall, "back_wall", BACK_WALLS)
     clean_floor = validate.require_choice(floor, "floor", FLOORS)
     low, high = SINGLES_WIDTH_CM if clean_kind == "singles" else DOUBLES_WIDTH_CM
-    validate.require_int_range(
-        width_cm,
-        low,
-        high,
-        "invalid_squash_width_cm",
-        "width_cm must be a whole number",
-        f"a {clean_kind} squash court is {low}..{high} cm wide, not {width_cm}",
-    )
-    validate.require_int_range(
-        spectator_seats,
-        0,
-        MAX_SPECTATOR_SEATS,
-        "invalid_squash_spectator_seats",
-        "spectator_seats must be a whole number",
-        f"a squash court takes 0..{MAX_SPECTATOR_SEATS} spectator seats, " f"not {spectator_seats}",
-    )
+    _VENUE.require_range(width_cm, low, high, "width_cm")
+    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     # A glass back wall is built for spectators; one with nowhere
     # to sit is a data error, not a show court.
     if clean_back_wall == "glass" and not spectator_seats:
@@ -130,20 +105,10 @@ def create_court(
             "squash_glass_court_needs_seats",
             "a glass-backed squash court carries spectator seats",
         )
-    if not isinstance(air_conditioned, bool):
-        raise ValidationError(
-            "invalid_squash_air_conditioned", "air_conditioned must be true or false"
-        )
-    _require_inventory(racket_sets, "racket_sets")
-    _require_inventory(eyewear_sets, "eyewear_sets")
-    validate.require_int_range(
-        balls_available,
-        0,
-        MAX_BALLS,
-        "invalid_squash_balls_available",
-        "balls_available must be a whole number",
-        f"a squash court stocks 0..{MAX_BALLS} balls, not {balls_available}",
-    )
+    _VENUE.require_flag(air_conditioned, "air_conditioned")
+    _VENUE.require_range(racket_sets, 0, MAX_PLAYERS, "racket_sets")
+    _VENUE.require_range(eyewear_sets, 0, MAX_PLAYERS, "eyewear_sets")
+    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     return _VENUE.create(
         conn,
         actor,
@@ -195,14 +160,7 @@ def book_court(
         raise ValidationError(
             "squash_coaching_needs_coach", "a squash coaching session must name its coach"
         )
-    validate.require_int_range(
-        best_of,
-        3,
-        5,
-        "invalid_squash_best_of",
-        "best_of must be a whole number",
-        f"a squash match is best of 3 or 5, not {best_of}",
-    )
+    _VENUE.require_range(best_of, 3, 5, "best_of")
     if best_of == 4:
         raise ValidationError("invalid_squash_best_of", "a squash match is best of 3 or 5, not 4")
     validate.require_whole_number(
@@ -214,22 +172,8 @@ def book_court(
             "invalid_squash_players",
             f"squash {clean_format} is exactly {expected} players, not {players}",
         )
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_squash_youngest_age",
-        "youngest_age must be a whole number",
-        f"youngest_age is 0..120, not {youngest_age}",
-    )
-    validate.require_int_range(
-        balls_used,
-        1,
-        MAX_BALLS,
-        "invalid_squash_balls_used",
-        "balls_used must be a whole number",
-        f"a squash booking uses 1..{MAX_BALLS} balls, not {balls_used}",
-    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
     venue_common.require_used("squash", "players", rackets_used, players, "rackets")
     venue_common.require_used("squash", "players", eyewear_used, players, "eyewear")
     if youngest_age and youngest_age < JUNIOR_AGE and eyewear_used != players:
@@ -238,7 +182,7 @@ def book_court(
             f"the youngest player is {youngest_age}; with a junior on court "
             f"all {players} players wear protective eyewear",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     if best_of == 5:
         window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
         if window < BEST_OF_FIVE_MINIMUM:
@@ -253,8 +197,7 @@ def book_court(
                 "squash_doubles_needs_doubles_court",
                 f"court {court['code']} is a singles court; doubles needs the wide court",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             court,
             ("rackets", "rackets", rackets_used, "racket_sets"),
             ("eyewear", "eyewear", eyewear_used, "eyewear_sets"),
@@ -275,9 +218,6 @@ def book_court(
                 ("rackets_used", rackets_used),
                 ("balls_used", balls_used),
                 ("eyewear_used", eyewear_used),
-                ("racket_cents", store.as_int(court["racket_cents"])),
-                ("ball_cents", store.as_int(court["ball_cents"])),
-                ("eyewear_cents", store.as_int(court["eyewear_cents"])),
             ),
         )
 

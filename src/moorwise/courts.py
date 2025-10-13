@@ -91,8 +91,7 @@ def create_court(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
     clean_surface = _require_surface(clean_kind, surface)
-    if not isinstance(floodlit, bool):
-        raise ValidationError("invalid_court_floodlit", "floodlit must be true or false")
+    _VENUE.require_flag(floodlit, "floodlit")
     return _VENUE.create(
         conn,
         actor,
@@ -158,7 +157,7 @@ def book_court(
             "too_many_ball_tubes",
             f"at most {MAX_BALL_TUBES} tubes of balls per booking, not {ball_tubes}",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         court = venue_common.fetch_bookable(conn, _SPEC, court_id, customer_id)
         _require_players(str(court["kind"]), players)
@@ -176,8 +175,6 @@ def book_court(
             extra=(
                 ("rackets", rackets),
                 ("ball_tubes", ball_tubes),
-                ("racket_cents", store.as_int(court["racket_cents"])),
-                ("ball_cents", store.as_int(court["ball_cents"])),
             ),
         )
 

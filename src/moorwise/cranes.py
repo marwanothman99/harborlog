@@ -423,9 +423,7 @@ def crane_report(conn: sqlite3.Connection) -> dict[str, object]:
         (),
     )
     return {
-        "cranes_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM cranes GROUP BY status", CRANE_STATUSES
-        ),
+        "cranes_by_status": store.counts_by(conn, "cranes", "status", CRANE_STATUSES),
         "lifts_by_status": jobs_common.status_counts(conn, "crane_lifts", LIFT_STATUSES),
         "lifted_kg": jobs_common.aggregate(
             conn,

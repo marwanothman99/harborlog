@@ -42,9 +42,7 @@ def create_catering_item(
 
 
 def get_catering_item(conn: sqlite3.Connection, item_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM catering_items WHERE id = ?", item_id, "item_id", "catering_item"
-    )
+    return store.fetch_record(conn, "catering_items", item_id, "item_id")
 
 
 def list_catering_items(

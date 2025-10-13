@@ -153,13 +153,7 @@ def record_sample(
 
 def get_sample(conn: sqlite3.Connection, sample_id: int) -> dict[str, object]:
     """One sample by id, with its compliance flags."""
-    sample = store.fetch_by_id(
-        conn,
-        "SELECT * FROM water_samples WHERE id = ?",
-        sample_id,
-        "sample_id",
-        "water_sample",
-    )
+    sample = store.fetch_record(conn, "water_samples", sample_id, "sample_id")
     return _with_compliance(sample)
 
 

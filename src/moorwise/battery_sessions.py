@@ -55,7 +55,7 @@ def book_session(
     with store.write_transaction(conn):
         locker = get_locker(conn, locker_id)
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         store.require_state(
             locker, "available", "battery_locker_not_available", "battery locker", locker["code"]
         )

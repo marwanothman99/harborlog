@@ -140,7 +140,7 @@ def book_charter(
             "charter boat",
             f"{boat_id} ({boat['vessel_name']})",
         )
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         booking_common.require_guests_fit(
             guests,
             boat["max_guests"],

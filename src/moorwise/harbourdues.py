@@ -115,9 +115,7 @@ def set_rate(
 
 
 def get_rate(conn: sqlite3.Connection, rate_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM dues_rates WHERE id = ?", rate_id, "rate_id", "dues_rate"
-    )
+    return store.fetch_record(conn, "dues_rates", rate_id, "rate_id")
 
 
 def rate_for_class(conn: sqlite3.Connection, vessel_class: str) -> dict[str, object]:

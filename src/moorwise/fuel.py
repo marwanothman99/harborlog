@@ -58,9 +58,7 @@ def create_tank(
 
 
 def get_tank(conn: sqlite3.Connection, tank_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM fuel_tanks WHERE id = ?", tank_id, "tank_id", "fuel_tank"
-    )
+    return store.fetch_record(conn, "fuel_tanks", tank_id, "tank_id")
 
 
 def list_tanks(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:

@@ -118,7 +118,7 @@ def request_sublet(
                 "vessel_customer_mismatch",
                 f"vessel {vessel_id} does not belong to " f"customer {subtenant_customer_id}",
             )
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_active_vessel(vessel, vessel_id)
         check_fit(vessel, get_berth(conn, store.as_int(contract["berth_id"])))
         _require_no_overlap(conn, contract_id, start.isoformat(), end.isoformat())
         sublet_id = store.insert_row(
@@ -271,9 +271,7 @@ def invoice_sublet_months(
 
 def sublets_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Active sublets, their monthly rent, and fee revenue invoiced so far."""
-    counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM sublets GROUP BY status", SUBLET_STATUSES
-    )
+    counts = store.counts_by(conn, "sublets", "status", SUBLET_STATUSES)
     totals = store.fetch_all(
         conn,
         "SELECT COALESCE(SUM(invoiced_fee_cents), 0) AS fee_cents, "

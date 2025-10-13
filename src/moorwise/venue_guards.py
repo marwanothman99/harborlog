@@ -115,3 +115,28 @@ def require_advanced_instructor(
             f"{spec.family}_advanced_needs_instructor",
             f"an advanced {label} class must name its instructor",
         )
+
+
+def require_range(spec: VenueSpec, value: int, low: int, high: int, field: str) -> None:
+    """A whole number inside ``low..high``, refused whole outside it.
+
+    The error code and both messages derive from the family, the
+    venue label and the field, as in :func:`require_inventory`, so
+    every family's range refusal reads the same way:
+    ``arcade room machines: 1..12, not 13``.
+    """
+    validate.require_int_range(
+        value,
+        low,
+        high,
+        f"invalid_{spec.family}_{field}",
+        f"{field} must be a whole number",
+        f"{spec.label} {field.replace('_', ' ')}: {low}..{high}, not {value}",
+    )
+
+
+def require_flag(spec: VenueSpec, value: bool, field: str) -> bool:
+    """A boolean flag, never a truthy stand-in dressed as one."""
+    if not isinstance(value, bool):
+        raise ValidationError(f"invalid_{spec.family}_{field}", f"{field} must be true or false")
+    return value

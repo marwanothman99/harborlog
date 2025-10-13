@@ -68,13 +68,7 @@ def create_tour(
 
 
 def get_tour(conn: sqlite3.Connection, tour_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM tours WHERE id = ?",
-        tour_id,
-        "tour_id",
-        "tour",
-    )
+    return store.fetch_record(conn, "tours", tour_id, "tour_id")
 
 
 def list_tours(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:

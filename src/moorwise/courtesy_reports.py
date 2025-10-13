@@ -36,9 +36,7 @@ def overdue_bookings(
 
 def courtesy_report(conn: sqlite3.Connection, now: datetime | None = None) -> dict[str, object]:
     """Fleet counts, utilisation, fuel state, overdue and revenue."""
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM courtesy_cars GROUP BY status", CAR_STATUSES
-    )
+    by_status = store.counts_by(conn, "courtesy_cars", "status", CAR_STATUSES)
     working = by_status["available"] + by_status["out"]
     fuel_used = store.fetch_count(
         conn,
@@ -47,10 +45,8 @@ def courtesy_report(conn: sqlite3.Connection, now: datetime | None = None) -> di
     )
     return {
         "cars_by_status": by_status,
-        "bookings_by_status": store.grouped_counts(
-            conn,
-            "SELECT status, COUNT(*) FROM courtesy_bookings GROUP BY status",
-            BOOKING_STATUSES,
+        "bookings_by_status": store.counts_by(
+            conn, "courtesy_bookings", "status", BOOKING_STATUSES
         ),
         "total_cars": sum(by_status.values()),
         "working_fleet": working,
@@ -64,10 +60,8 @@ def courtesy_report(conn: sqlite3.Connection, now: datetime | None = None) -> di
         "overdue_bookings": len(overdue_bookings(conn, now)),
         "fuel_used_percent": fuel_used,
         "fuel_revenue_cents": fuel_used * FUEL_CENTS_PER_PERCENT,
-        "revenue_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(charge_cents), 0) FROM courtesy_bookings "
-            "WHERE status = 'returned'",
+        "revenue_cents": store.sum_column(
+            conn, "courtesy_bookings", "charge_cents", "status = 'returned'"
         ),
         "distance_km": store.fetch_count(
             conn,

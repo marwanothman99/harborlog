@@ -199,10 +199,7 @@ def shuttle_report(conn: sqlite3.Connection) -> dict[str, object]:
         "WHERE b.status IN ('booked', 'boarded') AND r.status != 'cancelled'",
     )
     seats_boarded = booking_common.boarded_seats(conn, "shuttle_bookings")
-    capacity_offered = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(capacity), 0) FROM shuttle_runs WHERE status != 'cancelled'",
-    )
+    capacity_offered = store.sum_column(conn, "shuttle_runs", "capacity", "status != 'cancelled'")
     # Capacity and held seats are aggregated separately before joining:
     # summing capacity over a bookings join would count a run's seats
     # once per booking on it.

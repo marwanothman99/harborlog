@@ -106,7 +106,7 @@ def require_cents(value: int, field: str) -> int:
 
 def require_active_customer(conn: sqlite3.Connection, customer_id: int) -> Record:
     customer = get_customer(conn, customer_id)
-    store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+    store.require_active_customer(customer, customer_id)
     return customer
 
 

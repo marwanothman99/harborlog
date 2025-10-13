@@ -184,7 +184,7 @@ def require_no_active(
 
 def require_active_customer(conn: Conn, customer_id: int) -> Row:
     customer = get_customer(conn, customer_id)
-    store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+    store.require_active_customer(customer, customer_id)
     return customer
 
 

@@ -103,7 +103,7 @@ def book_deck(
     validate.require_choice(purpose, "purpose", PURPOSES)
     if not isinstance(guide, bool):
         raise ValidationError("invalid_guide", "guide must be true or false")
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         deck = _VENUE.fetch_bookable(conn, deck_id, customer_id, guests, "guests")
         if telescopes > store.as_int(deck["telescopes"]):

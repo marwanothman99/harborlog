@@ -60,7 +60,7 @@ def create_listing(
     validate.parse_date(when, "listed_on")
     with store.write_transaction(conn):
         vessel = get_vessel(conn, vessel_id)
-        store.require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
+        store.require_active_vessel(vessel, vessel_id)
         store.require_no_clash(
             conn,
             "SELECT id FROM listings WHERE vessel_id = ? "
@@ -341,19 +341,13 @@ def complete_sale(
 
 def brokerage_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Listing counts by status and commission invoiced on completed sales."""
-    counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM listings GROUP BY status", LISTING_STATUSES
-    )
+    counts = store.counts_by(conn, "listings", "status", LISTING_STATUSES)
     return {
         "by_status": counts,
         "total_listings": sum(counts.values()),
         "sold_count": counts["sold"],
-        "total_sale_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(sale_cents), 0) FROM listings WHERE status = 'sold'",
-        ),
-        "commission_invoiced_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(commission_cents), 0) FROM listings WHERE status = 'sold'",
+        "total_sale_cents": store.sum_column(conn, "listings", "sale_cents", "status = 'sold'"),
+        "commission_invoiced_cents": store.sum_column(
+            conn, "listings", "commission_cents", "status = 'sold'"
         ),
     }

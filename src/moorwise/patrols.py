@@ -92,13 +92,7 @@ def create_route(
 
 def get_route(conn: sqlite3.Connection, route_id: int) -> dict[str, object]:
     """One patrol route by id."""
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM patrol_routes WHERE id = ?",
-        route_id,
-        "route_id",
-        "patrol_route",
-    )
+    return store.fetch_record(conn, "patrol_routes", route_id, "route_id")
 
 
 def list_routes(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:
@@ -228,13 +222,7 @@ def check_checkpoint(
             ),
         )
         store.audit(conn, actor, "check", "patrol", patrol_id, clean_checkpoint)
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM patrol_checks WHERE id = ?",
-        check_id,
-        "check_id",
-        "patrol_check",
-    )
+    return store.fetch_record(conn, "patrol_checks", check_id, "check_id")
 
 
 def list_checks(
@@ -346,11 +334,7 @@ def patrols_report(conn: sqlite3.Connection) -> dict[str, object]:
     nor hurt the rate, and with no finished patrols it is ``None``
     rather than a fabricated zero.
     """
-    by_status = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM patrols GROUP BY status",
-        PATROL_STATUSES,
-    )
+    by_status = store.counts_by(conn, "patrols", "status", PATROL_STATUSES)
     finished = by_status["completed"] + by_status["abandoned"]
     duration = store.fetch_all(
         conn,

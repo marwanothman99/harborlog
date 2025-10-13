@@ -136,7 +136,7 @@ def issue_permit(
     with store.write_transaction(conn):
         zone = get_zone(conn, zone_id)
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         store.require_state(zone, "open", "parking_zone_closed", "parking zone", zone["code"])
         store.require_no_clash(
             conn,
@@ -317,9 +317,7 @@ def zone_occupancy(conn: sqlite3.Connection, zone_id: int, on: date) -> dict[str
 def parking_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     """Per-zone occupancy today, permit counts, and invoiced revenue."""
     zones = [zone_occupancy(conn, store.as_int(zone["id"]), today) for zone in list_zones(conn)]
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM parking_permits GROUP BY status", PERMIT_STATUSES
-    )
+    by_status = store.counts_by(conn, "parking_permits", "status", PERMIT_STATUSES)
     revenue = store.fetch_all(
         conn,
         "SELECT COUNT(DISTINCT p.id) AS invoiced, "

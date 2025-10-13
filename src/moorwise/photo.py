@@ -101,30 +101,9 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        backdrops,
-        0,
-        MAX_BACKDROPS,
-        "invalid_photo_backdrops",
-        "backdrops must be a whole number",
-        f"a photo studio has 0..{MAX_BACKDROPS} backdrops, not {backdrops}",
-    )
-    validate.require_int_range(
-        strobes,
-        0,
-        MAX_STROBES,
-        "invalid_photo_strobes",
-        "strobes must be a whole number",
-        f"a photo studio has 0..{MAX_STROBES} strobes, not {strobes}",
-    )
-    validate.require_int_range(
-        changing_rooms,
-        0,
-        MAX_CHANGING_ROOMS,
-        "invalid_photo_changing_rooms",
-        "changing_rooms must be a whole number",
-        f"a photo studio has 0..{MAX_CHANGING_ROOMS} changing rooms, not {changing_rooms}",
-    )
+    _VENUE.require_range(backdrops, 0, MAX_BACKDROPS, "backdrops")
+    _VENUE.require_range(strobes, 0, MAX_STROBES, "strobes")
+    _VENUE.require_range(changing_rooms, 0, MAX_CHANGING_ROOMS, "changing_rooms")
     if changing_rooms > capacity:
         raise ValidationError(
             "photo_changing_rooms_exceed_capacity",
@@ -179,16 +158,8 @@ def book_studio(
     validate.require_non_negative(backdrops_used, "backdrops_used")
     validate.require_non_negative(strobes_used, "strobes_used")
     validate.require_non_negative(changing_rooms_used, "changing_rooms_used")
-    validate.require_int_range(
-        retouches,
-        0,
-        MAX_RETOUCHES,
-        "invalid_photo_retouches",
-        "retouches must be a whole number",
-        f"a shoot retouches 0..{MAX_RETOUCHES} images, not {retouches}",
-    )
-    if not isinstance(photographer, bool):
-        raise ValidationError("invalid_photo_photographer", "photographer must be true or false")
+    _VENUE.require_range(retouches, 0, MAX_RETOUCHES, "retouches")
+    _VENUE.require_flag(photographer, "photographer")
     if changing_rooms_used > subjects:
         raise ValidationError(
             "photo_changing_rooms_exceed_subjects",
@@ -204,12 +175,11 @@ def book_studio(
             "photo_retouch_needs_photographer",
             "retouched images are sold with the house photographer only",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        venue_common.require_room_for(_SPEC, studio, subjects, "subjects")
-        venue_common.require_asked(
-            _SPEC,
+        _VENUE.require_room_for(studio, subjects, "subjects")
+        _VENUE.require_asked(
             studio,
             ("backdrops", "backdrops", backdrops_used, "backdrops"),
             ("strobes", "strobes", strobes_used, "strobes"),

@@ -78,9 +78,7 @@ def create_lane(
 
 
 def get_lane(conn: sqlite3.Connection, lane_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM ramp_lanes WHERE id = ?", lane_id, "lane_id", "ramp_lane"
-    )
+    return store.fetch_record(conn, "ramp_lanes", lane_id, "lane_id")
 
 
 def list_lanes(
@@ -272,7 +270,7 @@ def book_permit(
             lane, "available", "ramp_lane_not_available", "ramp lane", store.as_int(lane["id"])
         )
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         max_length = store.as_int(lane["max_length_cm"])
         if boat_length_cm > max_length:
             raise StateError(
@@ -459,9 +457,7 @@ def ramp_report(conn: sqlite3.Connection) -> dict[str, object]:
             statuses,
         )
 
-    capacity_offered = store.fetch_count(
-        conn, "SELECT COALESCE(SUM(capacity), 0) FROM ramp_slots WHERE status = 'scheduled'"
-    )
+    capacity_offered = store.sum_column(conn, "ramp_slots", "capacity", "status = 'scheduled'")
     permits_booked = store.fetch_count(
         conn,
         "SELECT COUNT(*) FROM ramp_permits p JOIN ramp_slots s ON s.id = p.slot_id "
@@ -473,10 +469,7 @@ def ramp_report(conn: sqlite3.Connection) -> dict[str, object]:
         "JOIN ramp_slots s ON s.id = p.slot_id "
         "WHERE p.status IN ('booked', 'checked_in', 'launched') AND s.status = 'scheduled'",
     )
-    invoiced_cents = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(fee_cents), 0) FROM ramp_permits WHERE invoice_id IS NOT NULL",
-    )
+    invoiced_cents = store.sum_column(conn, "ramp_permits", "fee_cents", "invoice_id IS NOT NULL")
     return {
         "lanes_by_status": counts("ramp_lanes", LANE_STATUSES),
         "slots_by_status": counts("ramp_slots", SLOT_STATUSES),

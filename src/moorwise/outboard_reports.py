@@ -102,12 +102,8 @@ def outboard_report(conn: sqlite3.Connection, today: date | None = None) -> dict
     status and kind is reported, zero-filled, even with no motors.
     """
     checked = jobs_common.require_today(today)
-    motors_by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM outboard_motors GROUP BY status", MOTOR_STATUSES
-    )
-    motors_by_fuel = store.grouped_counts(
-        conn, "SELECT fuel_type, COUNT(*) FROM outboard_motors GROUP BY fuel_type", FUEL_TYPES
-    )
+    motors_by_status = store.counts_by(conn, "outboard_motors", "status", MOTOR_STATUSES)
+    motors_by_fuel = store.counts_by(conn, "outboard_motors", "fuel_type", FUEL_TYPES)
     jobs_by_status = jobs_common.status_counts(conn, "outboard_jobs", JOB_STATUSES)
     fields = (
         "jobs",

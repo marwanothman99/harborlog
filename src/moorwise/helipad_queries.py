@@ -185,9 +185,7 @@ def helipad_report(conn: sqlite3.Connection) -> dict[str, object]:
         (),
     )
     return {
-        "pads_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM helipads GROUP BY status", PAD_STATUSES
-        ),
+        "pads_by_status": store.counts_by(conn, "helipads", "status", PAD_STATUSES),
         "bookings_by_status": jobs_common.status_counts(conn, "helipad_bookings", BOOKING_STATUSES),
         "landings": jobs_common.aggregate(
             conn, "helipad_bookings", "COUNT(*)", "WHERE status = 'departed'"

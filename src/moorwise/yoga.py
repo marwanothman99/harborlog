@@ -67,27 +67,11 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        mats,
-        0,
-        MAX_MATS,
-        "invalid_yoga_mats",
-        "mats must be a whole number",
-        f"a yoga studio holds 0..{MAX_MATS} mats, not {mats}",
-    )
-    venue_common.require_inventory(_SPEC, props, capacity, "props", noun="prop sets")
-    if not isinstance(heated, bool):
-        raise ValidationError("invalid_yoga_heated", "heated must be true or false")
+    _VENUE.require_range(mats, 0, MAX_MATS, "mats")
+    _VENUE.require_inventory(props, capacity, "props", noun="prop sets")
+    _VENUE.require_flag(heated, "heated")
     low, high = HEATED_TEMPERATURE_C if heated else UNHEATED_TEMPERATURE_C
-    label = "heated" if heated else "unheated"
-    validate.require_int_range(
-        temperature_c,
-        low,
-        high,
-        "invalid_yoga_temperature_c",
-        "temperature_c must be a whole number",
-        f"a {label} yoga studio runs at {low}..{high} C, not {temperature_c}",
-    )
+    _VENUE.require_range(temperature_c, low, high, "temperature_c")
     return _VENUE.create(
         conn,
         actor,
@@ -127,23 +111,9 @@ def book_studio(
         instructor, "invalid_yoga_instructor", "instructor"
     )
     validate.require_positive(participants, "participants")
-    validate.require_int_range(
-        mats_used,
-        0,
-        participants,
-        "invalid_yoga_mats_used",
-        "mats_used must be a whole number",
-        f"{participants} participants use at most {participants} mats, not {mats_used}",
-    )
-    validate.require_int_range(
-        props_used,
-        0,
-        participants,
-        "invalid_yoga_props_used",
-        "props_used must be a whole number",
-        f"{participants} participants use at most {participants} prop sets, not {props_used}",
-    )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.require_range(mats_used, 0, participants, "mats_used")
+    _VENUE.require_range(props_used, 0, participants, "props_used")
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, participants, "participants")
         if clean_style == "hot" and not store.as_int(studio["heated"]):
@@ -151,8 +121,7 @@ def book_studio(
                 "yoga_hot_needs_heated_studio",
                 f"yoga studio {studio['code']} is not heated, so it cannot host hot yoga",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             studio,
             ("mats", "mats", mats_used, "mats"),
             ("props", "prop sets", props_used, "props"),
@@ -168,7 +137,6 @@ def book_studio(
                 ("instructor", clean_instructor),
                 ("mats_used", mats_used),
                 ("props_used", props_used),
-                ("mat_cents", store.as_int(studio["mat_cents"])),
             ),
         )
 

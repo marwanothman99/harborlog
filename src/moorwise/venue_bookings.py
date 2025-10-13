@@ -138,22 +138,33 @@ def venue_spec(
     )
 
 
-def quantity_lines(*items: tuple[str, str, str]) -> ExtraLines:
+class QuantityLines:
     """Invoice lines for snapshotted quantities on the booking row.
 
     Each item is ``(label, quantity field, unit-price field)``; a
-    zero quantity contributes no line.
+    zero quantity contributes no line. The unit-price fields are
+    also the price columns ``insert_booking`` snapshots from the
+    venue row, so a family declares its priced extras once here
+    instead of repeating the snapshot at every booking site.
     """
 
-    def lines(conn: sqlite3.Connection, booking: dict[str, object]) -> list[tuple[str, int, int]]:
+    def __init__(self, items: tuple[tuple[str, str, str], ...]) -> None:
+        self.items = items
+
+    def __call__(
+        self, conn: sqlite3.Connection, booking: dict[str, object]
+    ) -> list[tuple[str, int, int]]:
         del conn  # quantities and unit prices ride on the booking row
         return [
             (label, store.as_int(booking[quantity]), store.as_int(booking[cents]))
-            for label, quantity, cents in items
+            for label, quantity, cents in self.items
             if store.as_int(booking[quantity])
         ]
 
-    return lines
+
+def quantity_lines(*items: tuple[str, str, str]) -> QuantityLines:
+    """Bind priced quantity extras for one venue family."""
+    return QuantityLines(items)
 
 
 class VenueBookings:
@@ -183,6 +194,40 @@ class VenueBookings:
         self._list_extra_select = list_extra_select
         self._invoice_extra_lines = invoice_extra_lines
         self._venue_filters = venue_filters
+
+    def require_range(self, value: int, low: int, high: int, field: str) -> None:
+        """Refuse a whole number outside ``low..high`` for this family."""
+        venue_common.require_range(self.spec, value, low, high, field)
+
+    def require_flag(self, value: bool, field: str) -> bool:
+        """Refuse a non-boolean flag for this family."""
+        return venue_common.require_flag(self.spec, value, field)
+
+    def require_inventory(
+        self, value: int, capacity: int, field: str, *, low: int = 0, noun: str = ""
+    ) -> None:
+        """Refuse inventory outside this venue's capacity."""
+        venue_common.require_inventory(self.spec, value, capacity, field, low=low, noun=noun)
+
+    def require_held(self, venue: dict[str, object], *items: tuple[str, str, int, str]) -> None:
+        """Refuse equipment asks beyond what this venue holds."""
+        venue_common.require_held(self.spec, venue, *items)
+
+    def require_asked(self, venue: dict[str, object], *items: tuple[str, str, int, str]) -> None:
+        """Refuse equipment asks beyond what this venue holds."""
+        venue_common.require_asked(self.spec, venue, *items)
+
+    def require_room_for(self, venue: dict[str, object], guests: int, noun: str) -> None:
+        """Refuse a party beyond this venue's capacity."""
+        venue_common.require_room_for(self.spec, venue, guests, noun)
+
+    def require_advanced_instructor(self, label: str, instructor: str, *, needed: bool) -> None:
+        """Refuse an advanced class with no named instructor."""
+        venue_common.require_advanced_instructor(self.spec, label, instructor, needed=needed)
+
+    def parse_booking_window(self, starts_at: str, ends_at: str) -> None:
+        """Bound a booking window to this family's maximum length."""
+        venue_common.parse_booking_window(self.spec, starts_at, ends_at)
 
     def create(
         self,
@@ -287,9 +332,18 @@ class VenueBookings:
         The family gates have already run against ``venue``; this
         refuses an overlapping window whole, snapshots the hourly
         rate and deposit, audits the booking and returns it. Extra
-        columns carry the family's own fields, snapshotted prices
-        included, and are restricted to the allowlist above.
+        columns carry the family's own fields and are restricted
+        to the allowlist above; the unit prices declared through
+        ``quantity_lines`` are snapshotted from the venue row here
+        unless the caller already supplied them.
         """
+        if isinstance(self._invoice_extra_lines, QuantityLines):
+            supplied = {column for column, _value in extra}
+            extra = extra + tuple(
+                (cents, store.as_int(venue[cents]))
+                for _label, _quantity, cents in self._invoice_extra_lines.items
+                if cents not in supplied
+            )
         for column, _value in extra:
             if column not in BOOKING_COLUMNS:
                 raise ValidationError("unknown_table", f"no venue writer for {column}")

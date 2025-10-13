@@ -100,35 +100,14 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        input_channels,
-        1,
-        MAX_CHANNELS,
-        "invalid_recording_input_channels",
-        "input_channels must be a whole number",
-        f"a recording studio has 1..{MAX_CHANNELS} input channels, not {input_channels}",
-    )
-    validate.require_int_range(
-        headphone_mixes,
-        0,
-        MAX_MIXES,
-        "invalid_recording_headphone_mixes",
-        "headphone_mixes must be a whole number",
-        f"a recording studio has 0..{MAX_MIXES} headphone mixes, not {headphone_mixes}",
-    )
+    _VENUE.require_range(input_channels, 1, MAX_CHANNELS, "input_channels")
+    _VENUE.require_range(headphone_mixes, 0, MAX_MIXES, "headphone_mixes")
     if headphone_mixes > capacity:
         raise ValidationError(
             "recording_mixes_exceed_capacity",
             f"{headphone_mixes} headphone mixes for a studio holding {capacity}",
         )
-    validate.require_int_range(
-        isolation_booths,
-        0,
-        MAX_BOOTHS,
-        "invalid_recording_isolation_booths",
-        "isolation_booths must be a whole number",
-        f"a recording studio has 0..{MAX_BOOTHS} isolation booths, not {isolation_booths}",
-    )
+    _VENUE.require_range(isolation_booths, 0, MAX_BOOTHS, "isolation_booths")
     return _VENUE.create(
         conn,
         actor,
@@ -165,26 +144,11 @@ def book_studio(
 ) -> dict[str, object]:
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     validate.require_positive(musicians, "musicians")
-    validate.require_int_range(
-        channels_used,
-        1,
-        MAX_CHANNELS,
-        "invalid_recording_channels_used",
-        "channels_used must be a whole number",
-        f"a session uses 1..{MAX_CHANNELS} channels, not {channels_used}",
-    )
+    _VENUE.require_range(channels_used, 1, MAX_CHANNELS, "channels_used")
     validate.require_non_negative(mixes_used, "mixes_used")
     validate.require_non_negative(booths_used, "booths_used")
-    validate.require_int_range(
-        tracks,
-        0,
-        MAX_TRACKS,
-        "invalid_recording_tracks",
-        "tracks must be a whole number",
-        f"a session finishes 0..{MAX_TRACKS} tracks, not {tracks}",
-    )
-    if not isinstance(engineer, bool):
-        raise ValidationError("invalid_recording_engineer", "engineer must be true or false")
+    _VENUE.require_range(tracks, 0, MAX_TRACKS, "tracks")
+    _VENUE.require_flag(engineer, "engineer")
     if mixes_used > musicians:
         raise ValidationError(
             "recording_mixes_exceed_musicians",
@@ -211,12 +175,11 @@ def book_studio(
             "recording_tracks_need_mix_session",
             "finished tracks are sold on mixing or mastering sessions only",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
-        venue_common.require_room_for(_SPEC, studio, musicians, "musicians")
-        venue_common.require_asked(
-            _SPEC,
+        _VENUE.require_room_for(studio, musicians, "musicians")
+        _VENUE.require_asked(
             studio,
             ("channels", "channels", channels_used, "input_channels"),
             ("mixes", "headphone mixes", mixes_used, "headphone_mixes"),

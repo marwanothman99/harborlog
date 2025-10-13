@@ -70,39 +70,25 @@ def cinema_report(conn: sqlite3.Connection) -> dict[str, object]:
         "COALESCE(SUM(fare_cents), 0) AS revenue_cents "
         "FROM cinema_bookings WHERE status IN ('booked', 'admitted')",
     )[0]
-    capacity_offered = store.fetch_count(
-        conn,
-        "SELECT COALESCE(SUM(capacity), 0) FROM cinema_screenings WHERE status != 'cancelled'",
+    capacity_offered = store.sum_column(
+        conn, "cinema_screenings", "capacity", "status != 'cancelled'"
     )
     return {
-        "rooms_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM cinema_rooms GROUP BY status", ROOM_STATUSES
+        "rooms_by_status": store.counts_by(conn, "cinema_rooms", "status", ROOM_STATUSES),
+        "rooms_by_format": store.counts_by(conn, "cinema_rooms", "format", ROOM_FORMATS),
+        "screenings_by_status": store.counts_by(
+            conn, "cinema_screenings", "status", SCREENING_STATUSES
         ),
-        "rooms_by_format": store.grouped_counts(
-            conn, "SELECT format, COUNT(*) FROM cinema_rooms GROUP BY format", ROOM_FORMATS
-        ),
-        "screenings_by_status": store.grouped_counts(
-            conn,
-            "SELECT status, COUNT(*) FROM cinema_screenings GROUP BY status",
-            SCREENING_STATUSES,
-        ),
-        "bookings_by_status": store.grouped_counts(
-            conn, "SELECT status, COUNT(*) FROM cinema_bookings GROUP BY status", BOOKING_STATUSES
-        ),
+        "bookings_by_status": store.counts_by(conn, "cinema_bookings", "status", BOOKING_STATUSES),
         "seats_booked": store.as_int(totals["seats_booked"]),
         "accessible_seats_booked": store.as_int(totals["accessible_booked"]),
-        "seats_admitted": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(seats), 0) FROM cinema_bookings WHERE status = 'admitted'",
-        ),
+        "seats_admitted": store.sum_column(conn, "cinema_bookings", "seats", "status = 'admitted'"),
         "capacity_offered": capacity_offered,
         "occupancy_basis_points": booking_common.occupancy_basis_points(
             store.as_int(totals["seats_booked"]), capacity_offered
         ),
         "revenue_cents": store.as_int(totals["revenue_cents"]),
-        "invoiced_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(fare_cents), 0) FROM cinema_bookings "
-            "WHERE invoice_id IS NOT NULL",
+        "invoiced_cents": store.sum_column(
+            conn, "cinema_bookings", "fare_cents", "invoice_id IS NOT NULL"
         ),
     }

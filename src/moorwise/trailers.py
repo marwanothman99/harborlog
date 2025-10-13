@@ -368,14 +368,8 @@ def invoice_booking_months(
 
 def trailer_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     """Bays and bookings by status, occupancy today, recurring revenue."""
-    bay_counts = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM trailer_bays GROUP BY status", BAY_STATUSES
-    )
-    booking_counts = store.grouped_counts(
-        conn,
-        "SELECT status, COUNT(*) FROM trailer_bookings GROUP BY status",
-        BOOKING_STATUSES,
-    )
+    bay_counts = store.counts_by(conn, "trailer_bays", "status", BAY_STATUSES)
+    booking_counts = store.counts_by(conn, "trailer_bookings", "status", BOOKING_STATUSES)
     covered = store.fetch_count(conn, "SELECT COUNT(*) FROM trailer_bays WHERE covered = 1")
     active = store.fetch_first(
         conn,

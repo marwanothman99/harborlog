@@ -311,8 +311,8 @@ docstring stating its invariants; that docstring is the contract.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
 - `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton).
-- `venue_bookings.py` — Venue mechanics bound to one family's spec.
-- `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor), re-exported by `venue_common.py`.
+- `venue_bookings.py` — Venue mechanics bound to one family's spec; priced quantity extras declared once through `quantity_lines` are snapshotted onto the booking row at insert and invoiced from there.
+- `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges and boolean flags with family-derived codes), re-exported by `venue_common.py` and bound per family on `VenueBookings`.
 - `venue_tables.py` — Closed allowlists for the bound venue facade and venue reports.
 - `venue_reports.py` — Aggregate figures for venue family reports.
 - `seat_bookings.py` — Seat-departure transitions and booking lists bound to one crossing family.
@@ -326,7 +326,7 @@ docstring stating its invariants; that docstring is the contract.
 
 ### Persistence
 
-- `store.py` — SQLite persistence: migrations, transactions, and the audit trail.
+- `store.py` — SQLite persistence: migrations, transactions, and the audit trail, plus the generic record/count/sum readers (`fetch_record`, `counts_by`, `sum_column`, `deposit_sums`) over the closed allowlists in `store_tables.py`.
 - `store_tables.py` — Closed allowlists for the generic writers in `store`.
 - `audit_chain.py` — SHA-256 hash-chain mechanics and verification for the audit trail.
 - `schema.py` — Database schema: append-only migrations.

@@ -19,7 +19,14 @@ from pathlib import Path
 from moorwise.audit_chain import AUDIT_GENESIS_HASH, append_entry, verify_audit_chain
 from moorwise.errors import ConflictError, EnvironmentProblem, NotFoundError, StateError
 from moorwise.schema import MIGRATIONS
-from moorwise.store_tables import INVOICED_TABLES, STATUS_TABLES, UNIQUE_TABLES
+from moorwise.store_tables import (
+    COUNT_COLUMNS,
+    INVOICED_TABLES,
+    RECORD_TABLES,
+    STATUS_TABLES,
+    SUM_COLUMNS,
+    UNIQUE_TABLES,
+)
 
 __all__ = [
     "AUDIT_GENESIS_HASH",
@@ -27,17 +34,22 @@ __all__ = [
     "as_int",
     "audit",
     "connect",
+    "counts_by",
+    "deposit_sums",
     "fetch_all",
     "fetch_by_id",
     "fetch_count",
     "fetch_first",
     "fetch_one",
+    "fetch_record",
     "grouped_counts",
     "health",
     "insert_row",
     "integrity_ok",
     "mark_invoiced",
     "migrate",
+    "require_active_customer",
+    "require_active_vessel",
     "require_list_options",
     "require_no_clash",
     "require_not_invoiced",
@@ -46,6 +58,7 @@ __all__ = [
     "row_dict",
     "rows_to_dicts",
     "set_status",
+    "sum_column",
     "utc_now",
     "verify_audit_chain",
     "write_transaction",
@@ -304,6 +317,59 @@ def require_list_options(limit: int, *filters: tuple[str, str, tuple[str, ...]])
             require_choice(value, field, choices)
 
 
+def fetch_record(
+    conn: sqlite3.Connection, table: str, record_id: int, field: str
+) -> dict[str, object]:
+    """One whole row by id, or the family's not-found refusal.
+
+    The label in that refusal is the table's singular form, as
+    everywhere else; ``field`` names the id argument for the
+    positive-id check.
+    """
+    if table not in RECORD_TABLES:
+        raise EnvironmentProblem("unknown_table", f"no record reader for {table}")
+    query = f"SELECT * FROM {table} WHERE id = ?"  # noqa: S608
+    return fetch_by_id(conn, query, record_id, field, _entity_name(table))
+
+
+def counts_by(
+    conn: sqlite3.Connection, table: str, column: str, keys: Iterable[str]
+) -> dict[str, int]:
+    """Zero-filled counts of one column's values over a whole table."""
+    if table not in RECORD_TABLES or column not in COUNT_COLUMNS:
+        raise EnvironmentProblem("unknown_table", f"no count reader for {table}.{column}")
+    query = f"SELECT {column}, COUNT(*) FROM {table} GROUP BY {column}"  # noqa: S608
+    return grouped_counts(conn, query, keys)
+
+
+def sum_column(
+    conn: sqlite3.Connection,
+    table: str,
+    column: str,
+    where: str = "",
+    params: tuple[object, ...] = (),
+) -> int:
+    """Sum one column over a table, zero when nothing matches.
+
+    ``where`` is a literal fragment written at the call site, never
+    caller input; its values ride in ``params`` as bound parameters.
+    """
+    if table not in RECORD_TABLES or column not in SUM_COLUMNS:
+        raise EnvironmentProblem("unknown_table", f"no sum reader for {table}.{column}")
+    query = f"SELECT COALESCE(SUM({column}), 0) FROM {table}"  # noqa: S608
+    if where:
+        query += f" WHERE {where}"
+    return fetch_count(conn, query, params)
+
+
+def deposit_sums(conn: sqlite3.Connection, table: str, statuses: Iterable[str]) -> dict[str, int]:
+    """Deposit cents held under each deposit status, zero-filled."""
+    return {
+        status: sum_column(conn, table, "deposit_cents", "deposit_status = ?", (status,))
+        for status in statuses
+    }
+
+
 def grouped_counts(
     conn: sqlite3.Connection,
     query: str,
@@ -385,6 +451,16 @@ def require_state(
     if status not in ((allowed,) if isinstance(allowed, str) else allowed):
         suffix = f"; cannot become {target}" if target else ""
         raise StateError(code, f"{label} {record_id} is {status}{suffix}")
+
+
+def require_active_customer(customer: dict[str, object], customer_id: int) -> None:
+    """Refuse billing or booking for a customer who is not active."""
+    require_state(customer, "active", "customer_not_active", "customer", customer_id)
+
+
+def require_active_vessel(vessel: dict[str, object], vessel_id: int) -> None:
+    """Refuse work on a vessel that is not active."""
+    require_state(vessel, "active", "vessel_not_active", "vessel", vessel_id)
 
 
 def require_not_invoiced(record: dict[str, object], code: str, label: str, record_id: int) -> None:

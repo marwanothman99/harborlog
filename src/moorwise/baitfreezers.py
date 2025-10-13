@@ -143,7 +143,7 @@ def rent_locker(
     with store.write_transaction(conn):
         locker = get_locker(conn, locker_id)
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         store.require_state(
             locker, "available", "bait_freezer_not_available", "bait freezer locker", locker["code"]
         )
@@ -419,15 +419,7 @@ def bait_freezers_report(conn: sqlite3.Connection, today: date) -> dict[str, obj
     """Occupancy and recurring revenue today, deposits, and excursions."""
     occupancy = storage_reports.occupancy(conn, storage_common.BAIT_FREEZERS, today)[0]
     rentals, mrr = storage_reports.recurring_revenue(conn, storage_common.BAIT_FREEZERS, today)
-    deposits = {
-        status: store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(deposit_cents), 0) FROM bait_freezer_rentals "
-            "WHERE deposit_status = ?",
-            (status,),
-        )
-        for status in DEPOSIT_STATUSES
-    }
+    deposits = store.deposit_sums(conn, "bait_freezer_rentals", DEPOSIT_STATUSES)
     readings = store.fetch_count(conn, "SELECT COUNT(*) FROM bait_freezer_readings", ())
     excursions = store.fetch_count(
         conn, "SELECT COUNT(*) FROM bait_freezer_readings WHERE excursion = 1", ()

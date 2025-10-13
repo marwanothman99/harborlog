@@ -109,13 +109,7 @@ def record_reading(
 
 def get_reading(conn: sqlite3.Connection, reading_id: int) -> dict[str, object]:
     """One reading by id."""
-    return store.fetch_by_id(
-        conn,
-        "SELECT * FROM weather_readings WHERE id = ?",
-        reading_id,
-        "reading_id",
-        "weather_reading",
-    )
+    return store.fetch_record(conn, "weather_readings", reading_id, "reading_id")
 
 
 def list_readings(

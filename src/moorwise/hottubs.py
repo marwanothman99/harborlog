@@ -84,30 +84,9 @@ def create_tub(
     clean_kind = validate.require_choice(kind, "kind", TUB_KINDS)
     clean_cover = validate.require_choice(cover, "cover", COVER_KINDS)
     validate.require_positive(capacity, "capacity")
-    validate.require_int_range(
-        jet_seats,
-        0,
-        capacity,
-        "invalid_hottub_jet_seats",
-        "jet_seats must be a whole number",
-        f"a hot tub seating {capacity} takes 0..{capacity} jet seats, not {jet_seats}",
-    )
-    validate.require_int_range(
-        jets,
-        jet_seats,
-        MAX_JETS,
-        "invalid_hottub_jets",
-        "jets must be a whole number",
-        f"{jet_seats} jet seats need {jet_seats}..{MAX_JETS} jets, not {jets}",
-    )
-    validate.require_int_range(
-        volume_litres,
-        MIN_VOLUME_LITRES,
-        MAX_VOLUME_LITRES,
-        "invalid_hottub_volume_litres",
-        "volume_litres must be a whole number",
-        f"a hot tub holds {MIN_VOLUME_LITRES}..{MAX_VOLUME_LITRES} litres, " f"not {volume_litres}",
-    )
+    _VENUE.require_range(jet_seats, 0, capacity, "jet_seats")
+    _VENUE.require_range(jets, jet_seats, MAX_JETS, "jets")
+    _VENUE.require_range(volume_litres, MIN_VOLUME_LITRES, MAX_VOLUME_LITRES, "volume_litres")
     if volume_litres < capacity * LITRES_PER_GUEST:
         raise ValidationError(
             "invalid_hottub_volume_litres",
@@ -115,14 +94,7 @@ def create_tub(
             f"for a hot tub seating {capacity}",
         )
     low, high = TEMPERATURE_C
-    validate.require_int_range(
-        max_temperature_c,
-        low,
-        high,
-        "invalid_hottub_max_temperature_c",
-        "max_temperature_c must be a whole number",
-        f"a hot tub runs at {low}..{high} C, not {max_temperature_c}",
-    )
+    _VENUE.require_range(max_temperature_c, low, high, "max_temperature_c")
     return _VENUE.create(
         conn,
         actor,
@@ -157,46 +129,18 @@ def book_tub(
     temperature_c: int = 38,
 ) -> dict[str, object]:
     validate.require_positive(guests, "guests")
-    validate.require_int_range(
-        youngest_age,
-        0,
-        120,
-        "invalid_hottub_youngest_age",
-        "youngest_age must be a whole number",
-        f"youngest_age must be 0..120, not {youngest_age}",
-    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if youngest_age < MINIMUM_AGE:
         raise ValidationError(
             "hottub_youngest_too_young",
             f"children under {MINIMUM_AGE} are not booked into a hot tub, "
             f"youngest guest is {youngest_age}",
         )
-    validate.require_int_range(
-        jets_used,
-        0,
-        guests,
-        "invalid_hottub_jets_used",
-        "jets_used must be a whole number",
-        f"{guests} guests use at most {guests} jet seats, not {jets_used}",
-    )
-    validate.require_int_range(
-        towels,
-        0,
-        guests,
-        "invalid_hottub_towels",
-        "towels must be a whole number",
-        f"{guests} guests use at most {guests} towels, not {towels}",
-    )
+    _VENUE.require_range(jets_used, 0, guests, "jets_used")
+    _VENUE.require_range(towels, 0, guests, "towels")
     low, high = TEMPERATURE_C
-    validate.require_int_range(
-        temperature_c,
-        low,
-        high,
-        "invalid_hottub_temperature_c",
-        "temperature_c must be a whole number",
-        f"a hot tub booking runs at {low}..{high} C, not {temperature_c}",
-    )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.require_range(temperature_c, low, high, "temperature_c")
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         tub = _VENUE.fetch_bookable(conn, tub_id, customer_id, guests, "guests")
         if temperature_c > store.as_int(tub["max_temperature_c"]):
@@ -205,7 +149,7 @@ def book_tub(
                 f"{temperature_c} C for hot tub {tub['code']} "
                 f"limited to {tub['max_temperature_c']} C",
             )
-        venue_common.require_held(_SPEC, tub, ("jets", "jet seats", jets_used, "jet_seats"))
+        _VENUE.require_held(tub, ("jets", "jet seats", jets_used, "jet_seats"))
         return _VENUE.insert_booking(
             conn,
             actor,
@@ -216,7 +160,6 @@ def book_tub(
                 ("jets_used", jets_used),
                 ("towels", towels),
                 ("temperature_c", temperature_c),
-                ("towel_cents", store.as_int(tub["towel_cents"])),
             ),
         )
 

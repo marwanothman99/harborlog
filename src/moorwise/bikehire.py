@@ -167,9 +167,7 @@ def bikehire_report(conn: sqlite3.Connection, now: datetime | None = None) -> di
     """Fleet counts, utilisation, overdue hires, and hire revenue."""
     moment = hire_common.now_minute(now)
     bikes_by_status = hire_common.status_counts(conn, "bikes", BIKE_STATUSES)
-    bikes_by_kind = store.grouped_counts(
-        conn, "SELECT kind, COUNT(*) FROM bikes GROUP BY kind", BIKE_KINDS
-    )
+    bikes_by_kind = store.counts_by(conn, "bikes", "kind", BIKE_KINDS)
     hires_by_status = hire_common.status_counts(conn, "bike_hires", HIRE_STATUSES)
     revenue_by_kind = {
         kind: store.fetch_count(

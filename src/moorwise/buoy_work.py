@@ -94,9 +94,7 @@ def schedule_work(
 
 
 def get_work(conn: sqlite3.Connection, work_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM buoy_work WHERE id = ?", work_id, "work_id", "buoy_work"
-    )
+    return store.fetch_record(conn, "buoy_work", work_id, "work_id")
 
 
 def list_work(
@@ -255,13 +253,10 @@ def buoys_report(
         "completed_work": store.fetch_count(
             conn, "SELECT COUNT(*) FROM buoy_work WHERE status = 'completed'"
         ),
-        "completed_cost_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(actual_cents), 0) FROM buoy_work WHERE status = 'completed'",
+        "completed_cost_cents": store.sum_column(
+            conn, "buoy_work", "actual_cents", "status = 'completed'"
         ),
-        "estimated_open_cost_cents": store.fetch_count(
-            conn,
-            "SELECT COALESCE(SUM(estimated_cents), 0) FROM buoy_work "
-            "WHERE status IN ('scheduled', 'in_progress')",
+        "estimated_open_cost_cents": store.sum_column(
+            conn, "buoy_work", "estimated_cents", "status IN ('scheduled', 'in_progress')"
         ),
     }

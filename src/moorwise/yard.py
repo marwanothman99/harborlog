@@ -49,9 +49,7 @@ def create_space(
 
 
 def get_space(conn: sqlite3.Connection, space_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM yard_spaces WHERE id = ?", space_id, "space_id", "yard_space"
-    )
+    return store.fetch_record(conn, "yard_spaces", space_id, "space_id")
 
 
 def list_spaces(

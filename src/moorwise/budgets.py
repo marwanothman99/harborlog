@@ -214,9 +214,7 @@ def record_expense(
 
 def get_expense(conn: sqlite3.Connection, expense_id: int) -> dict[str, object]:
     """One expense by id."""
-    return store.fetch_by_id(
-        conn, "SELECT * FROM expenses WHERE id = ?", expense_id, "expense_id", "expense"
-    )
+    return store.fetch_record(conn, "expenses", expense_id, "expense_id")
 
 
 def list_expenses(

@@ -91,15 +91,7 @@ def create_project(
 
 def get_project(conn: sqlite3.Connection, project_id: int) -> dict[str, object]:
     """One project with progress and budget variance computed."""
-    return _decorate(
-        store.fetch_by_id(
-            conn,
-            "SELECT * FROM dredging_projects WHERE id = ?",
-            project_id,
-            "project_id",
-            "dredging_project",
-        )
-    )
+    return _decorate(store.fetch_record(conn, "dredging_projects", project_id, "project_id"))
 
 
 def list_projects(
@@ -280,9 +272,7 @@ def log_dredging(
 
 def get_log(conn: sqlite3.Connection, log_id: int) -> dict[str, object]:
     """One dredging log by id."""
-    return store.fetch_by_id(
-        conn, "SELECT * FROM dredging_logs WHERE id = ?", log_id, "log_id", "dredging_log"
-    )
+    return store.fetch_record(conn, "dredging_logs", log_id, "log_id")
 
 
 def list_logs(
@@ -309,9 +299,7 @@ def dredging_report(conn: sqlite3.Connection) -> dict[str, object]:
     zero. Budget variance is budget minus spent, so a negative figure
     is an overrun, counted separately in ``over_budget_count``.
     """
-    by_status = store.grouped_counts(
-        conn, "SELECT status, COUNT(*) FROM dredging_projects GROUP BY status", STATUSES
-    )
+    by_status = store.counts_by(conn, "dredging_projects", "status", STATUSES)
     totals = store.fetch_all(
         conn,
         "SELECT COUNT(*) AS project_count, "

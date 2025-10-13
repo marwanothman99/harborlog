@@ -73,18 +73,11 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    venue_common.require_inventory(_SPEC, bikes, capacity, "bikes", low=1)
-    validate.require_int_range(
-        screens,
-        0,
-        12,
-        "invalid_spinning_screens",
-        "screens must be a whole number",
-        f"a spinning studio takes 0..12 screens, not {screens}",
-    )
-    venue_common.require_inventory(_SPEC, fans, capacity, "fans")
-    venue_common.require_inventory(_SPEC, heart_monitors, capacity, "heart_monitors")
-    venue_common.require_inventory(_SPEC, shoe_pairs, capacity, "shoe_pairs")
+    _VENUE.require_inventory(bikes, capacity, "bikes", low=1)
+    _VENUE.require_range(screens, 0, 12, "screens")
+    _VENUE.require_inventory(fans, capacity, "fans")
+    _VENUE.require_inventory(heart_monitors, capacity, "heart_monitors")
+    _VENUE.require_inventory(shoe_pairs, capacity, "shoe_pairs")
     if clean_kind in {"rhythm", "mixed"} and not screens:
         raise ValidationError(
             "spinning_rhythm_studio_needs_screens",
@@ -136,8 +129,8 @@ def book_studio(
     clean_instructor = validate.require_optional_name(
         instructor, "invalid_spinning_instructor", "instructor"
     )
-    venue_common.require_advanced_instructor(
-        _SPEC, "spinning", clean_instructor, needed=clean_level == "advanced"
+    _VENUE.require_advanced_instructor(
+        "spinning", clean_instructor, needed=clean_level == "advanced"
     )
     if clean_style == "hiit" and clean_level == "beginner":
         raise ValidationError(
@@ -153,7 +146,7 @@ def book_studio(
             "spinning_each_rider_needs_a_bike",
             f"each of the {riders} spinning riders rides a bike, not {bikes_used} bikes",
         )
-    venue_common.parse_booking_window(_SPEC, starts_at, ends_at)
+    _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, riders, "riders")
         if clean_style in {"rhythm", "endurance"} and studio["kind"] not in {
@@ -165,8 +158,7 @@ def book_studio(
                 f"a {clean_style} spinning class needs a {clean_style} or mixed studio, "
                 f"not the {studio['kind']} studio {studio['code']}",
             )
-        venue_common.require_held(
-            _SPEC,
+        _VENUE.require_held(
             studio,
             ("bikes", "bikes", bikes_used, "bikes"),
             ("monitors", "monitors", monitors_used, "heart_monitors"),
@@ -184,8 +176,6 @@ def book_studio(
                 ("bikes_used", bikes_used),
                 ("monitors_used", monitors_used),
                 ("shoes_used", shoes_used),
-                ("monitor_cents", store.as_int(studio["monitor_cents"])),
-                ("shoe_cents", store.as_int(studio["shoe_cents"])),
             ),
         )
 

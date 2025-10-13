@@ -139,9 +139,7 @@ def create_car(
 
 
 def get_car(conn: sqlite3.Connection, car_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM courtesy_cars WHERE id = ?", car_id, "car_id", "courtesy_car"
-    )
+    return store.fetch_record(conn, "courtesy_cars", car_id, "car_id")
 
 
 def list_cars(
@@ -229,7 +227,7 @@ def book_car(
     with store.write_transaction(conn):
         car = get_car(conn, car_id)
         customer = get_customer(conn, customer_id)
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         store.require_state(car, "available", "car_not_available", "courtesy car", car["code"])
         window_common.require_no_overlap(
             conn,

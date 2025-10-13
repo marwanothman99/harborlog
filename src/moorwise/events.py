@@ -46,9 +46,7 @@ def create_venue(
 
 
 def get_venue(conn: sqlite3.Connection, venue_id: int) -> dict[str, object]:
-    return store.fetch_by_id(
-        conn, "SELECT * FROM venues WHERE id = ?", venue_id, "venue_id", "venue"
-    )
+    return store.fetch_record(conn, "venues", venue_id, "venue_id")
 
 
 def list_venues(
@@ -109,7 +107,7 @@ def book_event(
         venue = get_venue(conn, venue_id)
         customer = get_customer(conn, customer_id)
         store.require_state(venue, "available", "venue_not_available", "venue", venue["code"])
-        store.require_state(customer, "active", "customer_not_active", "customer", customer_id)
+        store.require_active_customer(customer, customer_id)
         booking_common.require_guests_fit(
             guests,
             venue["capacity"],
