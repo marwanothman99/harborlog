@@ -14648,6 +14648,948 @@ Required.
 \fBmoorwise badminton report\fR
 badminton report.
 .TP
+\fBmoorwise basketball add-court\fR
+add a basketball court.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor.
+.RE
+.RS
+.TP
+\fB--court-size\fR \fICOURT_SIZE\fR
+One of: full, half.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: maple, synthetic, asphalt, concrete.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--hoops\fR \fIHOOPS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--shot-clock\fR
+.RE
+.RS
+.TP
+\fB--balls-available\fR \fIBALLS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--bib-sets\fR \fIBIB_SETS\fR
+.RE
+.RS
+.TP
+\fB--shoe-pairs\fR \fISHOE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ball-cents\fR \fIBALL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--bib-cents\fR \fIBIB_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.TP
+\fBmoorwise basketball courts\fR
+list basketball courts.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise basketball show-court\fR
+show one basketball court.
+Argument \fIid\fR.
+.TP
+\fBmoorwise basketball court-status\fR
+set basketball court status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise basketball book\fR
+book a basketball court.
+.RS
+.TP
+\fB--court\fR \fICOURT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: 3x3, 5v5, shootaround.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching, tournament.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--ball-size\fR \fIBALL_SIZE\fR
+One of: youth, women, men.
+.RE
+.RS
+.TP
+\fB--periods\fR \fIPERIODS\fR
+.RE
+.RS
+.TP
+\fB--period-minutes\fR \fIPERIOD_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--hoops-used\fR \fIHOOPS_USED\fR
+.RE
+.RS
+.TP
+\fB--balls-used\fR \fIBALLS_USED\fR
+.RE
+.RS
+.TP
+\fB--bibs-used\fR \fIBIBS_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.TP
+\fBmoorwise basketball list\fR
+list basketball bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise basketball show\fR
+show one basketball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise basketball cancel\fR
+cancel a basketball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise basketball complete\fR
+complete a basketball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise basketball return-deposit\fR
+return a basketball deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise basketball forfeit-deposit\fR
+forfeit a basketball deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise basketball invoice\fR
+invoice a basketball booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise basketball report\fR
+basketball report.
+.TP
+\fBmoorwise golf-sim add-bay\fR
+add a golf simulator bay.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: standard, premium, tour.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--screen-width-cm\fR \fISCREEN_WIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--launch-monitors\fR \fILAUNCH_MONITORS\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--auto-tee\fR
+.RE
+.RS
+.TP
+\fB--putting-green\fR
+.RE
+.RS
+.TP
+\fB--left-handed-sets\fR \fILEFT_HANDED_SETS\fR
+.RE
+.RS
+.TP
+\fB--right-handed-sets\fR \fIRIGHT_HANDED_SETS\fR
+.RE
+.RS
+.TP
+\fB--shoe-pairs\fR \fISHOE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--ball-packs-available\fR \fIBALL_PACKS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--club-cents\fR \fICLUB_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--ball-pack-cents\fR \fIBALL_PACK_CENTS\fR
+.RE
+.TP
+\fBmoorwise golf-sim bays\fR
+list golf simulator bays.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise golf-sim show-bay\fR
+show one golf simulator bay.
+Argument \fIid\fR.
+.TP
+\fBmoorwise golf-sim bay-status\fR
+set golf simulator bay status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise golf-sim book\fR
+book a golf simulator bay.
+.RS
+.TP
+\fB--bay\fR \fIBAY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--golfers\fR \fIGOLFERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: stroke-play, match-play, scramble, best-ball.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: round, practice, coaching, competition.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--holes\fR \fIHOLES\fR
+.RE
+.RS
+.TP
+\fB--tee\fR \fITEE\fR
+One of: championship, regular, forward.
+.RE
+.RS
+.TP
+\fB--slope-rating\fR \fISLOPE_RATING\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--left-handed-golfers\fR \fILEFT_HANDED_GOLFERS\fR
+.RE
+.RS
+.TP
+\fB--left-club-sets-used\fR \fILEFT_CLUB_SETS_USED\fR
+.RE
+.RS
+.TP
+\fB--right-club-sets-used\fR \fIRIGHT_CLUB_SETS_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.RS
+.TP
+\fB--ball-packs-used\fR \fIBALL_PACKS_USED\fR
+.RE
+.RS
+.TP
+\fB--auto-tee-used\fR
+.RE
+.RS
+.TP
+\fB--putting-green-used\fR
+.RE
+.TP
+\fBmoorwise golf-sim list\fR
+list golf simulator bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise golf-sim show\fR
+show one golf simulator booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise golf-sim cancel\fR
+cancel a golf simulator booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise golf-sim complete\fR
+complete a golf simulator booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise golf-sim return-deposit\fR
+return a golf simulator deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise golf-sim forfeit-deposit\fR
+forfeit a golf simulator deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise golf-sim invoice\fR
+invoice a golf simulator booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise golf-sim report\fR
+golf simulator report.
+.TP
+\fBmoorwise table-tennis add-hall\fR
+add a table tennis hall.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor.
+.RE
+.RS
+.TP
+\fB--floor\fR \fIFLOOR\fR
+One of: sprung-wood, synthetic, concrete.
+.RE
+.RS
+.TP
+\fB--tables\fR \fITABLES\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--air-conditioned\fR
+.RE
+.RS
+.TP
+\fB--bat-sets\fR \fIBAT_SETS\fR
+.RE
+.RS
+.TP
+\fB--shoe-pairs\fR \fISHOE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--balls-available\fR \fIBALLS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--robots\fR \fIROBOTS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--bat-cents\fR \fIBAT_CENTS\fR
+.RE
+.RS
+.TP
+\fB--ball-cents\fR \fIBALL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--robot-cents\fR \fIROBOT_CENTS\fR
+.RE
+.TP
+\fBmoorwise table-tennis halls\fR
+list table tennis halls.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise table-tennis show-hall\fR
+show one table tennis hall.
+Argument \fIid\fR.
+.TP
+\fBmoorwise table-tennis hall-status\fR
+set table tennis hall status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise table-tennis book\fR
+book a table tennis hall.
+.RS
+.TP
+\fB--hall\fR \fIHALL\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--tables-used\fR \fITABLES_USED\fR
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: singles, doubles.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching, tournament.
+.RE
+.RS
+.TP
+\fB--scoring\fR \fISCORING\fR
+One of: games-11, games-21.
+.RE
+.RS
+.TP
+\fB--best-of\fR \fIBEST_OF\fR
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--umpire\fR \fIUMPIRE\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--ball-type\fR \fIBALL_TYPE\fR
+One of: plastic, celluloid.
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--bats-used\fR \fIBATS_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.RS
+.TP
+\fB--robots-used\fR \fIROBOTS_USED\fR
+.RE
+.RS
+.TP
+\fB--balls-used\fR \fIBALLS_USED\fR
+.RE
+.TP
+\fBmoorwise table-tennis list\fR
+list table tennis bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise table-tennis show\fR
+show one table tennis booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise table-tennis cancel\fR
+cancel a table tennis booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise table-tennis complete\fR
+complete a table tennis booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise table-tennis return-deposit\fR
+return a table tennis deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise table-tennis forfeit-deposit\fR
+forfeit a table tennis deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise table-tennis invoice\fR
+invoice a table tennis booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise table-tennis report\fR
+table tennis report.
+.TP
+\fBmoorwise volleyball add-court\fR
+add a volleyball court.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, beach, outdoor.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: sprung-wood, synthetic, sand, acrylic.
+.RE
+.RS
+.TP
+\fB--net-height-cm\fR \fINET_HEIGHT_CM\fR
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--balls-available\fR \fIBALLS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--knee-pads\fR \fIKNEE_PADS\fR
+.RE
+.RS
+.TP
+\fB--shoe-pairs\fR \fISHOE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ball-cents\fR \fIBALL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--knee-pad-cents\fR \fIKNEE_PAD_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.TP
+\fBmoorwise volleyball courts\fR
+list volleyball courts.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise volleyball show-court\fR
+show one volleyball court.
+Argument \fIid\fR.
+.TP
+\fBmoorwise volleyball court-status\fR
+set volleyball court status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise volleyball book\fR
+book a volleyball court.
+.RS
+.TP
+\fB--court\fR \fICOURT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: pairs, triples, fours, sixes.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching, tournament.
+.RE
+.RS
+.TP
+\fB--scoring\fR \fISCORING\fR
+One of: rally-25, rally-21, rally-15.
+.RE
+.RS
+.TP
+\fB--best-of\fR \fIBEST_OF\fR
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: men, women, mixed, junior.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--balls-used\fR \fIBALLS_USED\fR
+.RE
+.RS
+.TP
+\fB--knee-pads-used\fR \fIKNEE_PADS_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.TP
+\fBmoorwise volleyball list\fR
+list volleyball bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise volleyball show\fR
+show one volleyball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise volleyball cancel\fR
+cancel a volleyball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise volleyball complete\fR
+complete a volleyball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise volleyball return-deposit\fR
+return a volleyball deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise volleyball forfeit-deposit\fR
+forfeit a volleyball deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise volleyball invoice\fR
+invoice a volleyball booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise volleyball report\fR
+volleyball report.
+.TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.
 .RS

@@ -4,8 +4,8 @@ Exit codes: 0 answered, 1 negative/partial answer, 2 unusable input or
 environment. Argparse itself exits 2 on malformed flags, which matches.
 
 Parser construction is split by command group into the ``cli_*``
-modules; this module owns the global options, the read-only
-classification, and ``main``.
+modules; this module owns the global options and ``main`` (the
+read-only classification lives in ``cli_readonly``).
 """
 
 from __future__ import annotations
@@ -20,16 +20,19 @@ from moorwise import __version__, actors, completions, manpage
 from moorwise.cli_admin import add_admin_commands
 from moorwise.cli_archery import add_archery_commands
 from moorwise.cli_badminton import add_badminton_commands
+from moorwise.cli_basketball import add_basketball_commands
 from moorwise.cli_boxing import add_boxing_commands
 from moorwise.cli_climbing import add_climbing_commands
 from moorwise.cli_core import add_core_commands
 from moorwise.cli_facilities import add_facilities_commands
 from moorwise.cli_fencing import add_fencing_commands
+from moorwise.cli_golf import add_golf_commands
 from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_leisure import add_leisure_commands
 from moorwise.cli_martial_arts import add_martial_arts_commands
 from moorwise.cli_operations import add_operations_commands
 from moorwise.cli_photo import add_photo_commands
+from moorwise.cli_readonly import is_read_only
 from moorwise.cli_rowing import add_rowing_commands
 from moorwise.cli_runtime import (
     _append_error_log,
@@ -40,6 +43,8 @@ from moorwise.cli_runtime import (
 from moorwise.cli_services import add_services_commands
 from moorwise.cli_spinning import add_spinning_commands
 from moorwise.cli_squash import add_squash_commands
+from moorwise.cli_table_tennis import add_table_tennis_commands
+from moorwise.cli_volleyball import add_volleyball_commands
 from moorwise.cli_wellness import add_wellness_commands
 from moorwise.errors import MoorwiseError
 from moorwise.handlers import dispatch
@@ -124,6 +129,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_fencing_commands(commands)
     add_archery_commands(commands)
     add_badminton_commands(commands)
+    add_basketball_commands(commands)
+    add_golf_commands(commands)
+    add_table_tennis_commands(commands)
+    add_volleyball_commands(commands)
     add_admin_commands(commands)
     return parser
 
@@ -163,221 +172,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             print(page, end="")
         return 0
-    read_only = (
-        args.command in {"doctor", "health", "metrics", "export", "report", "audit"}
-        or args.action
-        in {
-            "list",
-            "show",
-            "queue",
-            "sla",
-            "recurring",
-            "matches",
-            "availability",
-            "tank-list",
-            "space-list",
-            "staff-list",
-            "shift-list",
-            "venue-list",
-            "areas",
-            "show-area",
-            "rooms",
-            "show-room",
-            "studios",
-            "show-studio",
-            "catering-items",
-            "show-catering-item",
-            "catering-lines",
-            "show-equipment",
-            "rentals",
-            "bookings",
-            "entries",
-            "results",
-            "candidates",
-            "moves",
-            "expiring",
-            "expired",
-            "compliance",
-            "assignments",
-            "slot-list",
-            "listings",
-            "offers",
-            "visits",
-            "due",
-            "containers",
-            "deposits",
-            "collections",
-            "issues",
-            "overdue",
-            "boats",
-            "events",
-            "actions",
-            "readiness",
-            "tiers",
-            "discount",
-            "lines",
-            "open",
-            "spots",
-            "zones",
-            "permits",
-            "occupancy",
-            "summary",
-            "latest",
-            "payments",
-            "preference",
-            "redemptions",
-            "account",
-            "accounts",
-            "daily",
-            "gale-days",
-            "equipment",
-            "plans",
-            "jobs",
-            "routes",
-            "checks",
-            "products",
-            "batches",
-            "low-stock",
-            "sales",
-            "machines",
-            "cycles",
-            "on",
-            "next",
-            "range",
-            "expenses",
-            "actual",
-            "overspent",
-            "yearly",
-            "book-value",
-            "logs",
-            "monthly",
-            "alerts",
-            "checkouts",
-            "trips",
-            "tickets",
-            "check-voucher",
-            "items",
-            "warranty",
-            "packages",
-            "rates",
-            "open-charges",
-            "award",
-            "hires",
-            "catches",
-            "check-permit",
-            "departures",
-            "stands",
-            "slots",
-            "stays",
-            "weekly",
-            "payroll",
-            "statement",
-            "insurance",
-            "export-customers",
-            "export-berths",
-            "check",
-            "quote",
-            "lifts",
-            "show-lift",
-            "inspections",
-            "defects",
-            "work-jobs",
-            "show-booking",
-            "weather-check",
-            "bays",
-            "show-bay",
-            "decks",
-            "show-deck",
-            "show-boat",
-            "show-trip",
-            "lanes",
-            "show-lane",
-            "courts",
-            "show-court",
-            "motors",
-            "show-motor",
-            "readings",
-            "show-rental",
-            "units",
-            "show-unit",
-            "screenings",
-            "show-screening",
-            "care-logs",
-            "arrays",
-            "show-array",
-            "sessions",
-            "show-session",
-            "show-zone",
-            "tubs",
-            "show-tub",
-            "walls",
-            "show-wall",
-            "rings",
-            "show-ring",
-            "halls",
-            "show-hall",
-            "ranges",
-            "show-range",
-        }
-        or (args.command in {"fuel", "yard", "waste"} and args.action in {"status", "report"})
-        or (
-            args.command
-            in {
-                "event",
-                "pass",
-                "tariff",
-                "locker",
-                "service",
-                "mooring",
-                "credit",
-                "winter",
-                "trailer",
-                "regatta",
-                "deposit",
-                "dunning",
-                "ramp",
-                "gym",
-                "clubhouse",
-                "ice-bait",
-                "buoy",
-                "helipad",
-                "observatory",
-                "pool",
-                "court",
-                "bowling",
-                "arcade",
-                "library",
-                "yoga",
-                "coworking",
-                "karaoke",
-                "hot-tub",
-                "recording",
-                "water-taxi",
-                "outboard",
-                "bait-freezer",
-                "pressure-wash",
-                "solar-clean",
-                "cinema",
-                "kennel",
-                "battery-locker",
-                "pilates",
-                "escape-room",
-                "climbing",
-                "squash",
-                "dance",
-                "photo-studio",
-                "massage",
-                "spinning",
-                "martial-arts",
-                "boxing",
-                "rowing",
-                "fencing",
-                "archery",
-                "badminton",
-            }
-            and args.action in {"report", "list"}
-        )
-    )
+    read_only = is_read_only(args.command, args.action)
     try:
         conn = connect(args.db, read_only=read_only)
         try:

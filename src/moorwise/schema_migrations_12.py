@@ -1,4 +1,4 @@
-"""Append-only migrations 130 onwards.
+"""Append-only migrations 130-134.
 
 Never edit a shipped migration; add the next one to the last chunk
 module (or a new chunk) and keep versions contiguous from 1.
@@ -348,6 +348,107 @@ CREATE INDEX fencing_bookings_hall_window
     ON fencing_bookings (hall_id, status, starts_at, ends_at);
 CREATE INDEX fencing_bookings_customer
     ON fencing_bookings (customer_id, status);
+        """,
+    ),
+    (
+        134,
+        """
+CREATE TABLE table_tennis_halls (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('indoor', 'outdoor')),
+    floor TEXT NOT NULL DEFAULT 'synthetic'
+        CHECK (floor IN ('sprung-wood', 'synthetic', 'concrete')),
+    tables INTEGER NOT NULL DEFAULT 1 CHECK (tables BETWEEN 1 AND 12),
+    spectator_seats INTEGER NOT NULL DEFAULT 0
+        CHECK (spectator_seats BETWEEN 0 AND 300),
+    air_conditioned INTEGER NOT NULL DEFAULT 0
+        CHECK (air_conditioned IN (0, 1)),
+    bat_sets INTEGER NOT NULL DEFAULT 0
+        CHECK (bat_sets >= 0 AND bat_sets <= capacity),
+    shoe_pairs INTEGER NOT NULL DEFAULT 0
+        CHECK (shoe_pairs >= 0 AND shoe_pairs <= capacity),
+    balls_available INTEGER NOT NULL DEFAULT 0
+        CHECK (balls_available BETWEEN 0 AND 72),
+    robots INTEGER NOT NULL DEFAULT 0
+        CHECK (robots >= 0 AND robots <= tables),
+    bat_cents INTEGER NOT NULL DEFAULT 0 CHECK (bat_cents >= 0),
+    ball_cents INTEGER NOT NULL DEFAULT 0 CHECK (ball_cents >= 0),
+    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+    robot_cents INTEGER NOT NULL DEFAULT 0 CHECK (robot_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL,
+    CHECK (capacity = 4 * tables),
+    CHECK (kind = 'indoor'
+        OR (air_conditioned = 0 AND floor != 'sprung-wood'))
+);
+CREATE INDEX table_tennis_halls_kind_status
+    ON table_tennis_halls (kind, status, code);
+CREATE TABLE table_tennis_bookings (
+    id INTEGER PRIMARY KEY,
+    hall_id INTEGER NOT NULL REFERENCES table_tennis_halls(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests > 0),
+    tables_used INTEGER NOT NULL DEFAULT 1
+        CHECK (tables_used BETWEEN 1 AND 12),
+    format TEXT NOT NULL DEFAULT 'singles'
+        CHECK (format IN ('singles', 'doubles')),
+    purpose TEXT NOT NULL DEFAULT 'match'
+        CHECK (purpose IN ('match', 'practice', 'coaching', 'tournament')),
+    scoring TEXT NOT NULL DEFAULT 'games-11'
+        CHECK (scoring IN ('games-11', 'games-21')),
+    best_of INTEGER NOT NULL DEFAULT 5 CHECK (best_of IN (3, 5, 7)),
+    level TEXT NOT NULL DEFAULT 'all-levels'
+        CHECK (level IN ('beginner', 'intermediate', 'advanced', 'all-levels')),
+    coach TEXT NOT NULL DEFAULT '',
+    umpire TEXT NOT NULL DEFAULT '',
+    youngest_age INTEGER NOT NULL DEFAULT 0
+        CHECK (youngest_age BETWEEN 0 AND 120),
+    ball_type TEXT NOT NULL DEFAULT 'plastic'
+        CHECK (ball_type IN ('plastic', 'celluloid')),
+    wind_knots INTEGER NOT NULL DEFAULT 0
+        CHECK (wind_knots BETWEEN 0 AND 12),
+    bats_used INTEGER NOT NULL DEFAULT 0
+        CHECK (bats_used >= 0 AND bats_used <= guests),
+    balls_used INTEGER NOT NULL DEFAULT 1
+        CHECK (balls_used BETWEEN 1 AND 72 AND balls_used >= tables_used),
+    shoes_used INTEGER NOT NULL DEFAULT 0
+        CHECK (shoes_used >= 0 AND shoes_used <= guests),
+    robots_used INTEGER NOT NULL DEFAULT 0
+        CHECK (robots_used >= 0 AND robots_used <= tables_used),
+    bat_cents INTEGER NOT NULL DEFAULT 0 CHECK (bat_cents >= 0),
+    ball_cents INTEGER NOT NULL DEFAULT 0 CHECK (ball_cents >= 0),
+    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+    robot_cents INTEGER NOT NULL DEFAULT 0 CHECK (robot_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK ((format = 'singles' AND guests = 2 * tables_used)
+        OR (format = 'doubles' AND guests = 4 * tables_used)),
+    CHECK (purpose != 'coaching' OR coach != ''),
+    CHECK (level != 'advanced' OR coach != ''),
+    CHECK (purpose != 'tournament'
+        OR (umpire != '' AND ball_type = 'plastic'
+            AND best_of IN (5, 7) AND tables_used >= 2)),
+    CHECK (robots_used = 0 OR purpose IN ('practice', 'coaching')),
+    CHECK (youngest_age = 0 OR youngest_age >= 6)
+);
+CREATE INDEX table_tennis_bookings_hall_window
+    ON table_tennis_bookings (hall_id, status, starts_at, ends_at);
+CREATE INDEX table_tennis_bookings_customer
+    ON table_tennis_bookings (customer_id, status);
         """,
     ),
 )

@@ -1,7 +1,7 @@
 """CLI runtime support: structured logging, error log, config resolution.
 
 Split out of ``cli`` so the entry point module stays focused on parser
-construction, read-only classification, and ``main``. The names are
+construction and ``main``. The names are
 re-exported from ``moorwise.cli`` for existing callers and tests.
 """
 

@@ -258,4 +258,12 @@ TABLES = (
     "archery_bookings",
     "badminton_courts",
     "badminton_bookings",
+    "basketball_courts",
+    "basketball_bookings",
+    "golf_bays",
+    "golf_bookings",
+    "table_tennis_halls",
+    "table_tennis_bookings",
+    "volleyball_courts",
+    "volleyball_bookings",
 )
