@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-23
+
+### Added
+
+- Table tennis, volleyball, basketball and golf simulator.
+
 ## [0.55.0] - 2026-12-23
 
 ### Changed
