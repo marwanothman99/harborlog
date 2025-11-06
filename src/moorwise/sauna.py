@@ -17,26 +17,17 @@ carries the sauna names, codes, temperature ranges and report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import validate, venue_bookings, venue_common
 
 ROOM_KINDS = ("sauna", "steam")
-ROOM_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=3)
 # Operating temperature ranges in degrees Celsius, inclusive. A dry
 # sauna runs far hotter than a steam room; the ranges deliberately
 # do not overlap, so a transposed kind is caught at entry.
 TEMPERATURE_RANGES = {"sauna": (60, 110), "steam": (35, 55)}
 
-_SPEC = venue_bookings.venue_spec("sauna", "room", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    venue_filters=(("kind", ROOM_KINDS),),
-)
+_VENUE = venue_bookings.bind_venue("sauna", "room", 3, kinds=ROOM_KINDS)
 
 
 def _require_temperature(kind: str, temperature_c: int) -> None:
@@ -69,14 +60,12 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("temperature_c", temperature_c, "checked"),
-        ),
+        kind=clean_kind,
+        temperature_c=temperature_c,
     )
 
 
-get_room, list_rooms, set_room_status = _VENUE.venue_methods()
+get_room, list_rooms, set_room_status = _VENUE.venues()
 
 
 def book_room(
@@ -96,9 +85,7 @@ def book_room(
     )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def sauna_report(conn: sqlite3.Connection) -> dict[str, object]:

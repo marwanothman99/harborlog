@@ -20,5 +20,4 @@ ROUTES = venue_routes(
     book_same="golfers format purpose level coach holes tee slope_rating youngest_age "
     "left_handed_golfers left_club_sets_used right_club_sets_used shoes_used "
     "ball_packs_used auto_tee_used putting_green_used",
-    list_same="status kind limit",
 )

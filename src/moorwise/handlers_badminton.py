@@ -19,5 +19,4 @@ ROUTES = venue_routes(
     "racket_cents shuttle_cents shoe_cents",
     book_same="players format purpose scoring best_of coach shuttle_type wind_knots "
     "rackets_used shuttles_used shoes_used",
-    list_same="status kind limit",
 )

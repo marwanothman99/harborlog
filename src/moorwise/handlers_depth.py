@@ -30,6 +30,9 @@ _ROUTES: tuple[tuple[Iterable[str], _Handler], ...] = (
 )
 
 
+COMMANDS = frozenset().union(*(commands for commands, _handler in _ROUTES))
+
+
 def dispatch_depth(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
     for commands, handler in _ROUTES:
         if args.command in commands:

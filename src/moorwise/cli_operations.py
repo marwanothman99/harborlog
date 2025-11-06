@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     actions,
     booking_leaves,
     choice,
@@ -23,9 +22,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_operations_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_operations_commands(commands: Subparsers) -> None:
     event = actions(subcommand(commands, "event", "venue events"))
     venue = event.add_parser("venue-add", help="add a venue")
     required(venue, "--code", "--name")
@@ -458,7 +455,6 @@ def add_operations_commands(
         unit="room",
         label="escape room",
         guests="players",
-        list_filters=("--status", "--kind"),
         book_required_ints=("--youngest-age",),
     )
     choice(

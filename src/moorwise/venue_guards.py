@@ -63,18 +63,32 @@ def require_inventory(
     )
 
 
+HeldItem = tuple[int, str] | tuple[int, str, str]
+
+
+def _held_items(
+    items: dict[str, HeldItem],
+) -> list[tuple[str, str, int, str]]:
+    """Normalise ``field=(value, held column[, noun])`` asks; the
+    noun defaults to the field name with spaces."""
+    return [
+        (field, item[2] if len(item) == 3 else field.replace("_", " "), item[0], item[1])
+        for field, item in items.items()
+    ]
+
+
 def require_held(
     spec: VenueSpec,
     venue: dict[str, object],
-    *items: tuple[str, str, int, str],
+    **items: HeldItem,
 ) -> None:
     """Equipment a booking asks for, held to what the venue carries.
 
-    Each item is ``(field, noun, value, held column)``; asking for
+    Each ask is ``field=(value, held column[, noun])``; asking for
     more than the venue holds is refused whole under the family's
-    ``<family>_<field>_exceed_<unit>`` code, in item order.
+    ``<family>_<field>_exceed_<unit>`` code, in ask order.
     """
-    for field, noun, value, held in items:
+    for field, noun, value, held in _held_items(items):
         if value > store.as_int(venue[held]):
             raise ValidationError(
                 f"{spec.family}_{field}_exceed_{spec.unit}",
@@ -85,11 +99,11 @@ def require_held(
 def require_asked(
     spec: VenueSpec,
     venue: dict[str, object],
-    *items: tuple[str, str, int, str],
+    **items: HeldItem,
 ) -> None:
     """The ``not_enough`` spelling of :func:`require_held`, for the
     families whose codes and messages ask rather than exceed."""
-    for field, noun, value, held in items:
+    for field, noun, value, held in _held_items(items):
         if value > store.as_int(venue[held]):
             raise ValidationError(
                 f"{spec.family}_not_enough_{field}",

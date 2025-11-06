@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     actions,
     booking_leaves,
     choice,
@@ -23,9 +22,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_jobs_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_jobs_commands(commands: Subparsers) -> None:
     engine = actions(subcommand(commands, "engine", "engine service"))
     schedule_engine = engine.add_parser("schedule-job", help="schedule")
     required_int(schedule_engine, "--vessel", "--customer")
@@ -416,8 +413,6 @@ def add_jobs_commands(
         "hot tub bookings",
         unit="tub",
         label="hot tub",
-        guests="guests",
-        list_filters=("--status", "--kind"),
         book_required_ints=("--youngest-age",),
     )
     choice(add_tub, "--kind", ["cedar", "acrylic", "inflatable"], default="acrylic")
@@ -436,7 +431,6 @@ def add_jobs_commands(
         unit="studio",
         label="recording studio",
         guests="musicians",
-        list_filters=("--status", "--kind"),
     )
     choice(
         add_recording_studio, "--kind", ["live", "vocal", "podcast", "production"], default="live"
@@ -463,7 +457,6 @@ def add_jobs_commands(
         unit="studio",
         label="dance studio",
         guests="dancers",
-        list_filters=("--status", "--kind"),
     )
     choice(
         add_dance_studio,

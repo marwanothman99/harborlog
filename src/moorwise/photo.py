@@ -28,7 +28,6 @@ and purpose gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import booking_common, store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -36,16 +35,10 @@ from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("daylight", "studio", "darkroom", "product")
 PURPOSES = ("portrait", "product", "fashion", "family", "headshot")
-STUDIO_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=10)
 MAX_BACKDROPS = 12
 MAX_STROBES = 20
 MAX_CHANGING_ROOMS = 6
 MAX_RETOUCHES = 100
-
-_SPEC = venue_bookings.venue_spec("photo", "studio", MAX_BOOKING)
 
 
 def _shoot_lines(
@@ -76,10 +69,8 @@ def _shoot_lines(
     return lines
 
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=_shoot_lines,
-    venue_filters=(("kind", STUDIO_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "photo", "studio", 10, invoice_extra_lines=_shoot_lines, kinds=STUDIO_KINDS
 )
 
 
@@ -123,18 +114,20 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("backdrops", backdrops, "checked"),
-            ("strobes", strobes, "checked"),
-            ("changing_rooms", changing_rooms, "checked"),
-            ("photographer_hourly_cents", photographer_hourly_cents, "non_negative"),
-            ("retouch_cents", retouch_cents, "non_negative"),
+        prices=(
+            "photographer_hourly_cents",
+            "retouch_cents",
         ),
+        kind=clean_kind,
+        backdrops=backdrops,
+        strobes=strobes,
+        changing_rooms=changing_rooms,
+        photographer_hourly_cents=photographer_hourly_cents,
+        retouch_cents=retouch_cents,
     )
 
 
-get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
+get_studio, list_studios, set_studio_status = _VENUE.venues()
 
 
 def book_studio(
@@ -177,13 +170,13 @@ def book_studio(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
-        studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
+        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id)
         _VENUE.require_room_for(studio, subjects, "subjects")
         _VENUE.require_asked(
             studio,
-            ("backdrops", "backdrops", backdrops_used, "backdrops"),
-            ("strobes", "strobes", strobes_used, "strobes"),
-            ("changing_rooms", "changing rooms", changing_rooms_used, "changing_rooms"),
+            backdrops=(backdrops_used, "backdrops"),
+            strobes=(strobes_used, "strobes"),
+            changing_rooms=(changing_rooms_used, "changing_rooms"),
         )
         if clean_purpose == "product" and studio["kind"] != "product":
             raise ValidationError(
@@ -196,25 +189,18 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, subjects),
-            extra=(
-                ("purpose", clean_purpose),
-                ("backdrops_used", backdrops_used),
-                ("strobes_used", strobes_used),
-                ("changing_rooms_used", changing_rooms_used),
-                ("photographer", 1 if photographer else 0),
-                ("retouches", retouches),
-                (
-                    "photographer_hourly_cents",
-                    store.as_int(studio["photographer_hourly_cents"]),
-                ),
-                ("retouch_cents", store.as_int(studio["retouch_cents"])),
-            ),
+            purpose=clean_purpose,
+            backdrops_used=backdrops_used,
+            strobes_used=strobes_used,
+            changing_rooms_used=changing_rooms_used,
+            photographer=1 if photographer else 0,
+            retouches=retouches,
+            photographer_hourly_cents=store.as_int(studio["photographer_hourly_cents"]),
+            retouch_cents=store.as_int(studio["retouch_cents"]),
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def photo_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -227,11 +213,11 @@ def photo_report(conn: sqlite3.Connection) -> dict[str, object]:
             "strobes": _VENUE.venue_sum(conn, "strobes"),
             **_VENUE.booking_sums(
                 conn,
-                ("subjects", "guests"),
-                ("backdrops_used", "backdrops_used"),
-                ("strobes_used", "strobes_used"),
-                ("retouched_images", "retouches"),
-                ("photographer_sessions", "photographer"),
+                subjects="guests",
+                backdrops_used="backdrops_used",
+                strobes_used="strobes_used",
+                retouched_images="retouches",
+                photographer_sessions="photographer",
             ),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },

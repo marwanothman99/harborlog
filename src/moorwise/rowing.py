@@ -37,29 +37,23 @@ the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("air", "water", "mixed")
 FORMATS = ("steady", "intervals", "test", "race", "technique")
-LEVELS = venue_common.LEVELS
-STUDIO_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=2)
-
-_SPEC = venue_bookings.venue_spec("rowing", "studio", MAX_BOOKING)
 
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "rowing",
+    "studio",
+    2,
+    priced_lines=(
         ("Heart-rate monitor hire", "monitors_used", "monitor_cents"),
         ("Seat pad hire", "seat_pads_used", "seat_pad_cents"),
     ),
-    venue_filters=(("kind", STUDIO_KINDS),),
+    kinds=STUDIO_KINDS,
 )
 
 
@@ -115,21 +109,23 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("air_ergs", air_ergs, "checked"),
-            ("water_ergs", water_ergs, "checked"),
-            ("sliders", sliders, "checked"),
-            ("screens", screens, "checked"),
-            ("heart_monitors", heart_monitors, "checked"),
-            ("seat_pads", seat_pads, "checked"),
-            ("monitor_cents", monitor_cents, "non_negative"),
-            ("seat_pad_cents", seat_pad_cents, "non_negative"),
+        prices=(
+            "monitor_cents",
+            "seat_pad_cents",
         ),
+        kind=clean_kind,
+        air_ergs=air_ergs,
+        water_ergs=water_ergs,
+        sliders=sliders,
+        screens=screens,
+        heart_monitors=heart_monitors,
+        seat_pads=seat_pads,
+        monitor_cents=monitor_cents,
+        seat_pad_cents=seat_pad_cents,
     )
 
 
-get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
+get_studio, list_studios, set_studio_status = _VENUE.venues()
 
 
 def book_studio(
@@ -153,8 +149,8 @@ def book_studio(
     seat_pads_used: int = 0,
 ) -> dict[str, object]:
     clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_coach = validate.require_optional_name(coach, "invalid_rowing_coach", "coach")
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_coach = _VENUE.optional_name(coach, "coach")
     _VENUE.require_advanced_instructor("rowing", clean_coach, needed=clean_level == "advanced")
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     if 0 < youngest_age < 10:
@@ -212,10 +208,14 @@ def book_studio(
             "rowing_race_needs_crew",
             f"a race piece is a crew piece of at least two rowers, not {rowers}",
         )
-    venue_common.require_used("rowing", "rowers", ergs_used, rowers, "ergs")
-    venue_common.require_used("rowing", "rowers", sliders_used, rowers, "sliders")
-    venue_common.require_used("rowing", "rowers", monitors_used, rowers, "monitors")
-    venue_common.require_used("rowing", "rowers", seat_pads_used, rowers, "seat_pads")
+    _VENUE.require_used(
+        rowers,
+        "rowers",
+        ergs=ergs_used,
+        sliders=sliders_used,
+        monitors=monitors_used,
+        seat_pads=seat_pads_used,
+    )
     if ergs_used != rowers:
         raise ValidationError(
             "rowing_each_rower_needs_an_erg",
@@ -238,33 +238,29 @@ def book_studio(
             )
         _VENUE.require_held(
             studio,
-            ("sliders", "sliders", sliders_used, "sliders"),
-            ("monitors", "monitors", monitors_used, "heart_monitors"),
-            ("seat_pads", "seat pads", seat_pads_used, "seat_pads"),
+            sliders=(sliders_used, "sliders"),
+            monitors=(monitors_used, "heart_monitors"),
+            seat_pads=(seat_pads_used, "seat_pads"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, rowers),
-            extra=(
-                ("format", clean_format),
-                ("level", clean_level),
-                ("coach", clean_coach),
-                ("youngest_age", youngest_age),
-                ("target_rate_spm", target_rate_spm),
-                ("target_split_seconds", target_split_seconds),
-                ("ergs_used", ergs_used),
-                ("sliders_used", sliders_used),
-                ("monitors_used", monitors_used),
-                ("seat_pads_used", seat_pads_used),
-            ),
+            format=clean_format,
+            level=clean_level,
+            coach=clean_coach,
+            youngest_age=youngest_age,
+            target_rate_spm=target_rate_spm,
+            target_split_seconds=target_split_seconds,
+            ergs_used=ergs_used,
+            sliders_used=sliders_used,
+            monitors_used=monitors_used,
+            seat_pads_used=seat_pads_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def rowing_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -275,22 +271,22 @@ def rowing_report(conn: sqlite3.Connection) -> dict[str, object]:
             "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
             **_VENUE.venue_sums(
                 conn,
-                ("air_ergs", "air_ergs"),
-                ("water_ergs", "water_ergs"),
-                ("sliders", "sliders"),
-                ("screens", "screens"),
-                ("heart_monitors", "heart_monitors"),
-                ("seat_pads", "seat_pads"),
+                air_ergs="air_ergs",
+                water_ergs="water_ergs",
+                sliders="sliders",
+                screens="screens",
+                heart_monitors="heart_monitors",
+                seat_pads="seat_pads",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("rowers", "guests"),
-                ("ergs_used", "ergs_used"),
-                ("sliders_used", "sliders_used"),
-                ("monitors_used", "monitors_used"),
-                ("seat_pads_used", "seat_pads_used"),
+                rowers="guests",
+                ergs_used="ergs_used",
+                sliders_used="sliders_used",
+                monitors_used="monitors_used",
+                seat_pads_used="seat_pads_used",
             ),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

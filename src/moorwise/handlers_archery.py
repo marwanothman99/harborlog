@@ -19,5 +19,4 @@ ROUTES = venue_routes(
     "bow_cents arm_guard_cents face_cents",
     book_same="archers discipline purpose level instructor distance_m lanes_used "
     "bows_used arm_guards_used faces_used youngest_age",
-    list_same="status kind limit",
 )

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     actions,
     optional,
     optional_int,
@@ -15,9 +14,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_admin_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_admin_commands(commands: Subparsers) -> None:
     report = actions(subcommand(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
     required(occupancy, "--start", "--end")

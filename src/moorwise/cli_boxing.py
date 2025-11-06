@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     level_choice,
@@ -15,9 +14,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_boxing_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_boxing_commands(commands: Subparsers) -> None:
     boxing, add_ring, book_ring = venue_group(
         commands,
         "boxing",
@@ -25,7 +22,6 @@ def add_boxing_commands(
         unit="ring",
         label="boxing ring",
         guests="boxers",
-        list_filters=("--status", "--kind"),
     )
     choice(add_ring, "--kind", ["competition", "training", "fitness"], default="training")
     required_int(add_ring, "--capacity", "--size-cm")

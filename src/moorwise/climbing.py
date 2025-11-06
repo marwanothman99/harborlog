@@ -26,18 +26,12 @@ the wall-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 WALL_KINDS = ("boulder", "top-rope", "lead", "mixed")
 DISCIPLINES = ("boulder", "top-rope", "lead")
-LEVELS = venue_common.LEVELS
-WALL_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=3)
 MAX_ROUTES = 100
 # Bouldering walls top out where a fall onto mats stays safe;
 # roped walls start where a rope earns its keep. The ranges do
@@ -47,15 +41,16 @@ BOULDER_HEIGHT_CM = (250, 500)
 ROPED_HEIGHT_CM = (600, 2000)
 MINIMUM_AGE = 5
 
-_SPEC = venue_bookings.venue_spec("climbing", "wall", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "climbing",
+    "wall",
+    3,
+    priced_lines=(
         ("Harness hire", "harnesses_used", "harness_cents"),
         ("Shoe hire", "shoes_used", "shoe_cents"),
     ),
-    venue_filters=(("kind", WALL_KINDS),),
+    kinds=WALL_KINDS,
 )
 
 
@@ -99,20 +94,22 @@ def create_wall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("height_cm", height_cm, "checked"),
-            ("routes", routes, "checked"),
-            ("auto_belays", auto_belays, "checked"),
-            ("harness_sets", harness_sets, "checked"),
-            ("shoe_pairs", shoe_pairs, "checked"),
-            ("harness_cents", harness_cents, "non_negative"),
-            ("shoe_cents", shoe_cents, "non_negative"),
+        prices=(
+            "harness_cents",
+            "shoe_cents",
         ),
+        kind=clean_kind,
+        height_cm=height_cm,
+        routes=routes,
+        auto_belays=auto_belays,
+        harness_sets=harness_sets,
+        shoe_pairs=shoe_pairs,
+        harness_cents=harness_cents,
+        shoe_cents=shoe_cents,
     )
 
 
-get_wall, list_walls, set_wall_status = _VENUE.venue_methods()
+get_wall, list_walls, set_wall_status = _VENUE.venues()
 
 
 def book_wall(
@@ -134,10 +131,8 @@ def book_wall(
     shoes_used: int = 0,
 ) -> dict[str, object]:
     clean_discipline = validate.require_choice(discipline, "discipline", DISCIPLINES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = validate.require_optional_name(
-        instructor, "invalid_climbing_instructor", "instructor"
-    )
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
     if clean_discipline == "lead" and clean_level == "beginner" and not clean_instructor:
         raise ValidationError(
             "climbing_beginner_lead_needs_instructor",
@@ -151,9 +146,13 @@ def book_wall(
             f"the youngest climber is {youngest_age}; nobody under {MINIMUM_AGE} climbs",
         )
     _VENUE.require_range(routes_used, 1, MAX_ROUTES, "routes_used")
-    venue_common.require_used("climbing", "climbers", auto_belays_used, climbers, "auto_belays")
-    venue_common.require_used("climbing", "climbers", harnesses_used, climbers, "harnesses")
-    venue_common.require_used("climbing", "climbers", shoes_used, climbers, "shoes")
+    _VENUE.require_used(
+        climbers,
+        "climbers",
+        auto_belays=auto_belays_used,
+        harnesses=harnesses_used,
+        shoes=shoes_used,
+    )
     if clean_discipline == "boulder" and (auto_belays_used or harnesses_used):
         raise ValidationError(
             "climbing_boulder_uses_no_ropes",
@@ -174,32 +173,28 @@ def book_wall(
             )
         _VENUE.require_held(
             wall,
-            ("routes", "routes", routes_used, "routes"),
-            ("auto_belays", "auto_belays", auto_belays_used, "auto_belays"),
-            ("harnesses", "harnesses", harnesses_used, "harness_sets"),
-            ("shoes", "shoes", shoes_used, "shoe_pairs"),
+            routes=(routes_used, "routes"),
+            auto_belays=(auto_belays_used, "auto_belays", "auto_belays"),
+            harnesses=(harnesses_used, "harness_sets"),
+            shoes=(shoes_used, "shoe_pairs"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             wall,
             venue_common.BookingShell(wall_id, customer_id, starts_at, ends_at, climbers),
-            extra=(
-                ("discipline", clean_discipline),
-                ("level", clean_level),
-                ("instructor", clean_instructor),
-                ("youngest_age", youngest_age),
-                ("routes_used", routes_used),
-                ("auto_belays_used", auto_belays_used),
-                ("harnesses_used", harnesses_used),
-                ("shoes_used", shoes_used),
-            ),
+            discipline=clean_discipline,
+            level=clean_level,
+            instructor=clean_instructor,
+            youngest_age=youngest_age,
+            routes_used=routes_used,
+            auto_belays_used=auto_belays_used,
+            harnesses_used=harnesses_used,
+            shoes_used=shoes_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def climbing_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -210,20 +205,20 @@ def climbing_report(conn: sqlite3.Connection) -> dict[str, object]:
             "walls_by_kind": _VENUE.venues_by(conn, "kind", WALL_KINDS),
             **_VENUE.venue_sums(
                 conn,
-                ("routes", "routes"),
-                ("auto_belays", "auto_belays"),
-                ("harness_sets", "harness_sets"),
-                ("shoe_pairs", "shoe_pairs"),
+                routes="routes",
+                auto_belays="auto_belays",
+                harness_sets="harness_sets",
+                shoe_pairs="shoe_pairs",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("climbers", "guests"),
-                ("routes_used", "routes_used"),
-                ("auto_belays_used", "auto_belays_used"),
-                ("harnesses_used", "harnesses_used"),
-                ("shoes_used", "shoes_used"),
+                climbers="guests",
+                routes_used="routes_used",
+                auto_belays_used="auto_belays_used",
+                harnesses_used="harnesses_used",
+                shoes_used="shoes_used",
             ),
             "bookings_by_discipline": _VENUE.bookings_by(conn, "discipline", DISCIPLINES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

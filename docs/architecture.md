@@ -105,8 +105,8 @@ docstring stating its invariants; that docstring is the contract.
 - `cli_admin.py` — Reports, data transfer, backup, and the audit trail.
 - `handlers.py` — CLI handlers: parse-shaped arguments in, domain call, payload out.
 - `handlers_operations.py` — CLI handlers for billing, operations, reports, and data transfer.
-- `handlers_depth.py` — Thin dispatcher over the grouped depth command handlers.
-- `handlers_common.py` — Table-driven dispatch for the depth command handlers.
+- `handlers_depth.py` — Thin dispatcher over the grouped depth command handlers; its command set is the union of the groups' route tables, each derived from its own table plus impure extras.
+- `handlers_common.py` — Table-driven dispatch for the depth command handlers; `route(..., same="code customer_id:customer")` forwards namespace attributes, renamed where parser and domain spellings differ.
 - `handlers_marina.py` — CLI handlers: Fuel dock, yard, crew, events, passes, tariffs, lockers, services and moorings.
 - `handlers_finance.py` — CLI handlers: Credits, winter storage, regattas, deposits, dunning, dry stack, documents, credit.
 - `handlers_site.py` — CLI handlers: Waste, keys, charters, sublets, storm preparation, memberships, bank.
@@ -325,7 +325,8 @@ docstring stating its invariants; that docstring is the contract.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
 - `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf).
-- `venue_bookings.py` — Venue mechanics bound to one family's spec; priced quantity extras declared once through `quantity_lines` are snapshotted onto the booking row at insert and invoiced from there.
+- `venue_bookings.py` — Venue mechanics bound to one family's spec through `bind_venue`; priced quantity extras declared once through `quantity_lines` are snapshotted onto the booking row at insert and invoiced from there.
+- `venue_spec.py` — Venue declarations: the naming-convention spec factory, priced quantity lines, and the bound method shapes families re-export.
 - `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges and boolean flags with family-derived codes), re-exported by `venue_common.py` and bound per family on `VenueBookings`.
 - `venue_tables.py` — Closed allowlists for the bound venue facade and venue reports.
 - `venue_reports.py` — Aggregate figures for venue family reports.

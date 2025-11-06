@@ -33,6 +33,7 @@ from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 from moorwise.registry import get_customer
 from moorwise.venue_guards import (
+    HeldItem,
     require_advanced_instructor,
     require_asked,
     require_flag,
@@ -50,6 +51,7 @@ __all__ = [
     "LEVELS",
     "VENUE_STATUSES",
     "BookingShell",
+    "HeldItem",
     "VenueShell",
     "VenueSpec",
     "book_exclusive",

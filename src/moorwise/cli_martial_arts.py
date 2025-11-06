@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     flag,
@@ -16,9 +15,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_martial_arts_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_martial_arts_commands(commands: Subparsers) -> None:
     martial, add_studio, book_studio = venue_group(
         commands,
         "martial-arts",
@@ -26,7 +23,6 @@ def add_martial_arts_commands(
         unit="studio",
         label="martial arts studio",
         guests="students",
-        list_filters=("--status", "--kind"),
     )
     choice(add_studio, "--kind", ["tatami", "ring", "cage", "mixed"], default="mixed")
     required_int(add_studio, "--capacity", "--mat-area-sqm")

@@ -38,10 +38,6 @@ from moorwise.errors import ValidationError
 
 RING_KINDS = ("competition", "training", "fitness")
 FORMATS = ("sparring", "bout", "technical", "fitness")
-LEVELS = venue_common.LEVELS
-RING_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
 MAX_BOOKING = timedelta(hours=3)
 MAX_ROUNDS = 12
 # Canvas side by kind. The ranges do not overlap, so a transposed
@@ -58,15 +54,16 @@ CONTACT_MINIMUM_AGE = 12
 ROUND_MINUTES = 3
 REST_MINUTES = 1
 
-_SPEC = venue_bookings.venue_spec("boxing", "ring", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "boxing",
+    "ring",
+    3,
+    priced_lines=(
         ("Glove hire", "gloves_used", "glove_cents"),
         ("Headgear hire", "headgear_used", "headgear_cents"),
     ),
-    venue_filters=(("kind", RING_KINDS),),
+    kinds=RING_KINDS,
 )
 
 
@@ -103,19 +100,21 @@ def create_ring(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("size_cm", size_cm, "checked"),
-            ("ropes", ropes, "checked"),
-            ("glove_pairs", glove_pairs, "checked"),
-            ("headgear_sets", headgear_sets, "checked"),
-            ("glove_cents", glove_cents, "non_negative"),
-            ("headgear_cents", headgear_cents, "non_negative"),
+        prices=(
+            "glove_cents",
+            "headgear_cents",
         ),
+        kind=clean_kind,
+        size_cm=size_cm,
+        ropes=ropes,
+        glove_pairs=glove_pairs,
+        headgear_sets=headgear_sets,
+        glove_cents=glove_cents,
+        headgear_cents=headgear_cents,
     )
 
 
-get_ring, list_rings, set_ring_status = _VENUE.venue_methods()
+get_ring, list_rings, set_ring_status = _VENUE.venues()
 
 
 def book_ring(
@@ -136,8 +135,8 @@ def book_ring(
     headgear_used: int = 0,
 ) -> dict[str, object]:
     clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_coach = validate.require_optional_name(coach, "invalid_boxing_coach", "coach")
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_coach = _VENUE.optional_name(coach, "coach")
     contact = clean_format in CONTACT_FORMATS
     if contact and not clean_coach:
         raise ValidationError(
@@ -168,8 +167,7 @@ def book_ring(
             f"nobody under {CONTACT_MINIMUM_AGE} spars or bouts",
         )
     _VENUE.require_range(rounds, 1, MAX_ROUNDS, "rounds")
-    venue_common.require_used("boxing", "boxers", gloves_used, boxers, "gloves")
-    venue_common.require_used("boxing", "boxers", headgear_used, boxers, "headgear")
+    _VENUE.require_used(boxers, "boxers", gloves=gloves_used, headgear=headgear_used)
     if contact and (gloves_used != boxers or headgear_used != boxers):
         raise ValidationError(
             "boxing_contact_needs_gloves_and_headgear",
@@ -184,9 +182,9 @@ def book_ring(
         starts_at,
         ends_at,
         maximum=MAX_BOOKING,
-        interval_code=_SPEC.interval_code,
+        interval_code=_VENUE.spec.interval_code,
         interval_message="ends_at must be after starts_at",
-        too_long_code=_SPEC.too_long_code,
+        too_long_code=_VENUE.spec.too_long_code,
         too_long_message="boxing bookings are at most 3 hours",
     )
     needed = rounds * ROUND_MINUTES + (rounds - 1) * REST_MINUTES
@@ -209,30 +207,24 @@ def book_ring(
                 "a fitness boxing ring does not take sparring",
             )
         _VENUE.require_held(
-            ring,
-            ("gloves", "gloves", gloves_used, "glove_pairs"),
-            ("headgear", "headgear", headgear_used, "headgear_sets"),
+            ring, gloves=(gloves_used, "glove_pairs"), headgear=(headgear_used, "headgear_sets")
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             ring,
             venue_common.BookingShell(ring_id, customer_id, starts_at, ends_at, boxers),
-            extra=(
-                ("format", clean_format),
-                ("level", clean_level),
-                ("coach", clean_coach),
-                ("youngest_age", youngest_age),
-                ("rounds", rounds),
-                ("gloves_used", gloves_used),
-                ("headgear_used", headgear_used),
-            ),
+            format=clean_format,
+            level=clean_level,
+            coach=clean_coach,
+            youngest_age=youngest_age,
+            rounds=rounds,
+            gloves_used=gloves_used,
+            headgear_used=headgear_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def boxing_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -241,19 +233,15 @@ def boxing_report(conn: sqlite3.Connection) -> dict[str, object]:
         {
             "rings": _VENUE.venue_count(conn),
             "rings_by_kind": _VENUE.venues_by(conn, "kind", RING_KINDS),
-            **_VENUE.venue_sums(
-                conn,
-                ("glove_pairs", "glove_pairs"),
-                ("headgear_sets", "headgear_sets"),
-            ),
+            **_VENUE.venue_sums(conn, glove_pairs="glove_pairs", headgear_sets="headgear_sets"),
             **_VENUE.booking_sums(
                 conn,
-                ("boxers", "guests"),
-                ("rounds", "rounds"),
-                ("gloves_used", "gloves_used"),
-                ("headgear_used", "headgear_used"),
+                boxers="guests",
+                rounds="rounds",
+                gloves_used="gloves_used",
+                headgear_used="headgear_used",
             ),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

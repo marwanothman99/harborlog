@@ -28,44 +28,35 @@ from moorwise import (
     wifi,
 )
 from moorwise.errors import ValidationError
-from moorwise.handlers_common import dispatch_route, route
-
-COMMANDS = frozenset(
-    "fuel-price tide budget asset dredging water buoy cart ferry diving sail-repair "
-    "transport wifi engine rigging electronics".split()
-)
-
+from moorwise.handlers_common import UNROUTED, dispatch_route, route, route_commands
 
 _ROUTES = {
     ("fuel-price", "set"): route(
         fuelprices.set_price,
         "@actor",
-        fuel_type="type",
-        price_cents_per_litre="price_cents",
-        effective_on="effective",
+        same="fuel_type:type price_cents_per_litre:price_cents effective_on:effective",
     ),
-    ("fuel-price", "list"): route(fuelprices.list_prices, limit="limit"),
+    ("fuel-price", "list"): route(fuelprices.list_prices, same="limit"),
     ("fuel-price", "report"): route(fuelprices.price_change_report),
-    ("tide", "record"): route(tides.record_event, "@actor", same="kind height_cm", event_at="at"),
-    ("tide", "list"): route(tides.list_events, limit="limit"),
+    ("tide", "record"): route(tides.record_event, "@actor", same="kind height_cm event_at:at"),
+    ("tide", "list"): route(tides.list_events, same="limit"),
     ("tide", "report"): route(tides.tides_report),
     ("budget", "set"): route(budgets.set_budget, "@actor", same="category month budgeted_cents"),
-    ("budget", "list"): route(budgets.list_budgets, limit="limit"),
+    ("budget", "list"): route(budgets.list_budgets, same="limit"),
     ("budget", "expense"): route(
-        budgets.record_expense, "@actor", same="category amount_cents description", spent_on="date"
+        budgets.record_expense, "@actor", same="category amount_cents description spent_on:date"
     ),
-    ("budget", "expenses"): route(budgets.list_expenses, limit="limit"),
+    ("budget", "expenses"): route(budgets.list_expenses, same="limit"),
     ("budget", "actual"): route(budgets.budget_vs_actual, "month"),
     ("budget", "overspent"): route(budgets.overspent_categories, "month"),
     ("budget", "yearly"): route(budgets.yearly_summary, "year"),
     ("asset", "register"): route(
         assets.register_asset,
         "@actor",
-        same="code name category cost_cents salvage_cents",
-        purchased_on="purchased",
-        useful_life_months="life_months",
+        same="code name category cost_cents salvage_cents purchased_on:purchased "
+        "useful_life_months:life_months",
     ),
-    ("asset", "list"): route(assets.list_assets, limit="limit"),
+    ("asset", "list"): route(assets.list_assets, same="limit"),
     ("asset", "show"): route(assets.get_asset, "id"),
     ("asset", "schedule"): route(assets.depreciation_schedule, "id"),
     ("asset", "dispose"): route(assets.dispose_asset, "@actor", "id", "date"),
@@ -73,109 +64,90 @@ _ROUTES = {
     ("dredging", "project-add"): route(
         dredging.create_project,
         "@actor",
-        same="name area budget_cents",
-        planned_volume_m3="planned_m3",
-        starts_on="starts",
+        same="name area budget_cents planned_volume_m3:planned_m3 starts_on:starts",
     ),
-    ("dredging", "list"): route(dredging.list_projects, limit="limit"),
+    ("dredging", "list"): route(dredging.list_projects, same="limit"),
     ("dredging", "show"): route(dredging.get_project, "id"),
     ("dredging", "start"): route(dredging.start_project, "@actor", "id"),
     ("dredging", "log"): route(
         dredging.log_dredging,
         "@actor",
-        same="volume_m3 cost_cents",
-        project_id="project",
-        logged_on="date",
+        same="volume_m3 cost_cents project_id:project logged_on:date",
     ),
-    ("dredging", "logs"): route(dredging.list_logs, limit="limit"),
-    ("dredging", "complete"): route(dredging.complete_project, "@actor", "id", force="force"),
+    ("dredging", "logs"): route(dredging.list_logs, same="limit"),
+    ("dredging", "complete"): route(dredging.complete_project, "@actor", "id", same="force"),
     ("dredging", "cancel"): route(dredging.cancel_project, "@actor", "id"),
     ("dredging", "report"): route(dredging.dredging_report),
     ("water", "record"): route(
         waterquality.record_sample,
         "@actor",
-        same="location ph_x100",
-        sampled_at="at",
-        dissolved_oxygen_x10="do_x10",
-        turbidity_ntu_x10="turbidity_x10",
-        ecoli_cfu="ecoli",
-        temperature_c_x10="temp_x10",
+        same="location ph_x100 sampled_at:at dissolved_oxygen_x10:do_x10 "
+        "turbidity_ntu_x10:turbidity_x10 ecoli_cfu:ecoli temperature_c_x10:temp_x10",
     ),
-    ("water", "list"): route(waterquality.list_samples, limit="limit"),
+    ("water", "list"): route(waterquality.list_samples, same="limit"),
     ("water", "show"): route(waterquality.get_sample, "id"),
     ("water", "monthly"): route(waterquality.monthly_report, "month"),
     ("water", "alerts"): route(waterquality.alerts),
     ("buoy", "add"): route(
         buoys.create_buoy,
         "@actor",
-        same="code name kind latitude_e6 longitude_e6",
-        light_characteristic="light",
-        inspection_interval_days="interval_days",
-        installed_on="installed",
+        same="code name kind latitude_e6 longitude_e6 light_characteristic:light "
+        "inspection_interval_days:interval_days installed_on:installed",
     ),
-    ("buoy", "list"): route(buoys.list_buoys, limit="limit"),
+    ("buoy", "list"): route(buoys.list_buoys, same="limit"),
     ("buoy", "show"): route(buoys.get_buoy, "id"),
     ("buoy", "status"): route(buoys.set_buoy_status, "@actor", "id", "status"),
     ("buoy", "inspect"): route(
         buoys.record_inspection,
         "@actor",
-        same="inspector condition light_out off_position notes defect_severity",
-        buoy_id="buoy",
-        inspected_on="date",
-        defect_description="defect",
+        same="inspector condition light_out off_position notes defect_severity buoy_id:buoy "
+        "inspected_on:date defect_description:defect",
     ),
-    ("buoy", "inspections"): route(buoys.list_inspections, limit="limit"),
+    ("buoy", "inspections"): route(buoys.list_inspections, same="limit"),
     ("buoy", "defect"): route(
-        buoys.report_defect,
-        "@actor",
-        same="severity description",
-        buoy_id="buoy",
-        reported_on="date",
+        buoys.report_defect, "@actor", same="severity description buoy_id:buoy reported_on:date"
     ),
-    ("buoy", "defects"): route(buoys.list_defects, limit="limit"),
+    ("buoy", "defects"): route(buoys.list_defects, same="limit"),
     ("buoy", "resolve"): route(
-        buoys.resolve_defect, "@actor", "id", resolved_on="date", resolution="resolution"
+        buoys.resolve_defect, "@actor", "id", same="resolved_on:date resolution"
     ),
     ("buoy", "schedule-work"): route(
         buoy_work.schedule_work,
         "@actor",
-        same="kind estimated_cents notes",
-        buoy_id="buoy",
-        scheduled_on="date",
-        defect_id="defect",
+        same="kind estimated_cents notes buoy_id:buoy scheduled_on:date defect_id:defect",
     ),
-    ("buoy", "work-jobs"): route(buoy_work.list_work, limit="limit"),
+    ("buoy", "work-jobs"): route(buoy_work.list_work, same="limit"),
     ("buoy", "start-work"): route(buoy_work.start_work, "@actor", "id"),
     ("buoy", "complete-work"): route(
-        buoy_work.complete_work, "@actor", "id", completed_on="date", actual_cents="actual_cents"
+        buoy_work.complete_work, "@actor", "id", same="completed_on:date actual_cents"
     ),
     ("buoy", "cancel-work"): route(buoy_work.cancel_work, "@actor", "id"),
     ("buoy", "overdue"): route(buoy_work.overdue),
     ("buoy", "report"): route(buoy_work.buoys_report),
-    ("cart", "add"): route(carts.create_cart, "@actor", code="code"),
-    ("cart", "list"): route(carts.list_carts, limit="limit"),
+    ("cart", "add"): route(carts.create_cart, "@actor", same="code"),
+    ("cart", "list"): route(carts.list_carts, same="limit"),
     ("cart", "show"): route(carts.get_cart, "id"),
     ("cart", "checkout"): route(
-        carts.checkout_cart, "@actor", cart_id="cart", customer_id="customer", checked_out_at="at"
+        carts.checkout_cart, "@actor", same="cart_id:cart customer_id:customer checked_out_at:at"
     ),
-    ("cart", "checkouts"): route(carts.list_checkouts, limit="limit"),
-    ("cart", "return"): route(carts.return_cart, "@actor", "id", returned_at="at"),
+    ("cart", "checkouts"): route(carts.list_checkouts, same="limit"),
+    ("cart", "return"): route(carts.return_cart, "@actor", "id", same="returned_at:at"),
     ("cart", "lost"): route(carts.mark_lost, "@actor", "id"),
     ("cart", "overdue"): route(carts.overdue_checkouts),
     ("cart", "report"): route(carts.carts_report),
     ("ferry", "route-add"): route(
         ferries.create_route, "@actor", same="code origin destination capacity fare_cents"
     ),
-    ("ferry", "routes"): route(ferries.list_routes, limit="limit"),
+    ("ferry", "routes"): route(ferries.list_routes, same="limit"),
     ("ferry", "schedule-trip"): route(
-        ferries.schedule_trip, "@actor", route_id="route", departs_at="departs"
+        ferries.schedule_trip, "@actor", same="route_id:route departs_at:departs"
     ),
-    ("ferry", "trips"): route(ferries.list_trips, limit="limit"),
+    ("ferry", "trips"): route(ferries.list_trips, same="limit"),
     ("ferry", "show"): route(ferries.get_trip, "id"),
     ("ferry", "book"): route(
-        ferries.book_ticket, "@actor", trip_id="trip", passenger_name="passenger", seats="seats"
+        ferries.book_ticket, "@actor", same="trip_id:trip passenger_name:passenger seats"
     ),
-    ("ferry", "tickets"): route(ferries.list_tickets, limit="limit"),
+    ("ferry", "tickets"): route(ferries.list_tickets, same="limit"),
     ("ferry", "board"): route(ferries.board_ticket, "@actor", "id"),
     ("ferry", "depart"): route(ferries.depart_trip, "@actor", "id"),
     ("ferry", "complete"): route(ferries.complete_trip, "@actor", "id"),
@@ -184,125 +156,102 @@ _ROUTES = {
     ("diving", "schedule-job"): route(
         diving.schedule_job,
         "@actor",
-        same="kind price_cents",
-        vessel_id="vessel",
-        customer_id="customer",
-        scheduled_on="date",
+        same="kind price_cents vessel_id:vessel customer_id:customer scheduled_on:date",
     ),
-    ("diving", "list"): route(diving.list_jobs, limit="limit"),
+    ("diving", "list"): route(diving.list_jobs, same="limit"),
     ("diving", "show"): route(diving.get_job, "id"),
     ("diving", "complete"): route(diving.complete_job, "@actor", "id"),
-    ("diving", "invoice"): route(diving.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("diving", "invoice"): route(diving.invoice_job, "@actor", same="job_id:id due_date:due"),
     ("diving", "overdue"): route(diving.overdue_jobs),
     ("diving", "report"): route(diving.diving_report),
     ("sail-repair", "receive"): route(
         sailrepair.create_job,
         "@actor",
-        customer_id="customer",
-        vessel_id="vessel",
-        sail_type="type",
-        received_on="date",
-        quote_cents="quote_cents",
+        same="customer_id:customer vessel_id:vessel sail_type:type received_on:date quote_cents",
     ),
-    ("sail-repair", "list"): route(sailrepair.list_jobs, limit="limit"),
+    ("sail-repair", "list"): route(sailrepair.list_jobs, same="limit"),
     ("sail-repair", "show"): route(sailrepair.get_job, "id"),
     ("sail-repair", "start"): route(sailrepair.start_job, "@actor", "id"),
-    ("sail-repair", "ready"): route(
-        sailrepair.complete_job, "@actor", "id", final_cents="final_cents"
-    ),
+    ("sail-repair", "ready"): route(sailrepair.complete_job, "@actor", "id", same="final_cents"),
     ("sail-repair", "collect"): route(sailrepair.collect_job, "@actor", "id"),
     ("sail-repair", "invoice"): route(
-        sailrepair.invoice_job, "@actor", job_id="id", due_date="due"
+        sailrepair.invoice_job, "@actor", same="job_id:id due_date:due"
     ),
     ("sail-repair", "report"): route(sailrepair.sail_repair_report, "@today"),
     ("transport", "book"): route(
         transport.book_job,
         "@actor",
-        same="origin destination distance_km",
-        vessel_id="vessel",
-        customer_id="customer",
-        scheduled_on="date",
-        rate_cents_per_km="rate_cents",
+        same="origin destination distance_km vessel_id:vessel customer_id:customer "
+        "scheduled_on:date rate_cents_per_km:rate_cents",
     ),
-    ("transport", "list"): route(transport.list_jobs, limit="limit"),
+    ("transport", "list"): route(transport.list_jobs, same="limit"),
     ("transport", "show"): route(transport.get_job, "id"),
     ("transport", "start"): route(transport.start_job, "@actor", "id"),
     ("transport", "deliver"): route(transport.deliver_job, "@actor", "id"),
-    ("transport", "invoice"): route(transport.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("transport", "invoice"): route(transport.invoice_job, "@actor", same="job_id:id due_date:due"),
     ("transport", "report"): route(transport.transport_report),
     ("wifi", "plan-add"): route(wifi.create_plan, "@actor", same="code days price_cents data_mb"),
-    ("wifi", "plans"): route(wifi.list_plans, limit="limit"),
+    ("wifi", "plans"): route(wifi.list_plans, same="limit"),
     ("wifi", "issue"): route(
-        wifi.issue_voucher,
-        "@actor",
-        plan_id="plan",
-        issued_on="date",
-        customer_id="customer",
-        code="code",
+        wifi.issue_voucher, "@actor", same="plan_id:plan issued_on:date customer_id:customer code"
     ),
-    ("wifi", "list"): route(wifi.list_vouchers, limit="limit"),
+    ("wifi", "list"): route(wifi.list_vouchers, same="limit"),
     ("wifi", "show"): route(wifi.get_voucher, "id"),
     ("wifi", "revoke"): route(wifi.revoke_voucher, "@actor", "id"),
     ("wifi", "report"): route(wifi.wifi_report),
     ("engine", "schedule-job"): route(
         engines.schedule_job,
         "@actor",
-        same="kind labour_cents parts_cents",
-        vessel_id="vessel",
-        customer_id="customer",
-        scheduled_on="date",
-        engine_hours="hours",
+        same="kind labour_cents parts_cents vessel_id:vessel customer_id:customer "
+        "scheduled_on:date engine_hours:hours",
     ),
-    ("engine", "list"): route(engines.list_jobs, limit="limit"),
+    ("engine", "list"): route(engines.list_jobs, same="limit"),
     ("engine", "show"): route(engines.get_job, "id"),
     ("engine", "complete"): route(engines.complete_job, "@actor", "id"),
-    ("engine", "invoice"): route(engines.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("engine", "invoice"): route(engines.invoice_job, "@actor", same="job_id:id due_date:due"),
     ("engine", "overdue"): route(engines.overdue_jobs),
     ("engine", "due"): route(engines.service_due_report),
     ("engine", "report"): route(engines.engines_report),
     ("rigging", "schedule-job"): route(
         rigging.schedule_job,
         "@actor",
-        same="kind price_cents",
-        vessel_id="vessel",
-        customer_id="customer",
-        scheduled_on="date",
+        same="kind price_cents vessel_id:vessel customer_id:customer scheduled_on:date",
     ),
-    ("rigging", "list"): route(rigging.list_jobs, limit="limit"),
+    ("rigging", "list"): route(rigging.list_jobs, same="limit"),
     ("rigging", "show"): route(rigging.get_job, "id"),
     ("rigging", "add-item"): route(
-        rigging.add_item, "@actor", same="description quantity unit_cents", job_id="job"
+        rigging.add_item, "@actor", same="description quantity unit_cents job_id:job"
     ),
-    ("rigging", "items"): route(rigging.list_items, job_id="id", limit="limit"),
+    ("rigging", "items"): route(rigging.list_items, same="job_id:id limit"),
     ("rigging", "complete"): route(rigging.complete_job, "@actor", "id"),
-    ("rigging", "invoice"): route(rigging.invoice_job, "@actor", job_id="id", due_date="due"),
+    ("rigging", "invoice"): route(rigging.invoice_job, "@actor", same="job_id:id due_date:due"),
     ("rigging", "overdue"): route(rigging.overdue_jobs),
     ("rigging", "report"): route(rigging.rigging_report),
     ("electronics", "schedule-job"): route(
         electronics.schedule_job,
         "@actor",
-        same="device kind price_cents",
-        vessel_id="vessel",
-        customer_id="customer",
-        scheduled_on="date",
+        same="device kind price_cents vessel_id:vessel customer_id:customer scheduled_on:date",
     ),
-    ("electronics", "list"): route(electronics.list_jobs, limit="limit"),
+    ("electronics", "list"): route(electronics.list_jobs, same="limit"),
     ("electronics", "show"): route(electronics.get_job, "id"),
     ("electronics", "complete"): route(electronics.complete_job, "@actor", "id"),
     ("electronics", "warranty"): route(electronics.warranty_check, "id"),
     ("electronics", "invoice"): route(
-        electronics.invoice_job, "@actor", job_id="id", due_date="due"
+        electronics.invoice_job, "@actor", same="job_id:id due_date:due"
     ),
     ("electronics", "overdue"): route(electronics.overdue_jobs),
     ("electronics", "report"): route(electronics.electronics_report),
 }
 
 
+COMMANDS = route_commands(_ROUTES)
+
+
 def dispatch_harbour(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
     command = args.command
     action = args.action
-    routed, payload = dispatch_route(_ROUTES, conn, actor, args)
-    if routed:
+    payload = dispatch_route(_ROUTES, conn, actor, args)
+    if payload is not UNROUTED:
         return payload
 
     if command == "fuel-price" and action == "on":

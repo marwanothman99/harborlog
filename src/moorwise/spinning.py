@@ -27,29 +27,23 @@ the studio-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("rhythm", "endurance", "mixed")
 STYLES = ("rhythm", "endurance", "hiit", "recovery")
-LEVELS = venue_common.LEVELS
-STUDIO_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=2)
-
-_SPEC = venue_bookings.venue_spec("spinning", "studio", MAX_BOOKING)
 
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "spinning",
+    "studio",
+    2,
+    priced_lines=(
         ("Heart-rate monitor hire", "monitors_used", "monitor_cents"),
         ("Shoe hire", "shoes_used", "shoe_cents"),
     ),
-    venue_filters=(("kind", STUDIO_KINDS),),
+    kinds=STUDIO_KINDS,
 )
 
 
@@ -92,20 +86,22 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("bikes", bikes, "checked"),
-            ("screens", screens, "checked"),
-            ("fans", fans, "checked"),
-            ("heart_monitors", heart_monitors, "checked"),
-            ("shoe_pairs", shoe_pairs, "checked"),
-            ("monitor_cents", monitor_cents, "non_negative"),
-            ("shoe_cents", shoe_cents, "non_negative"),
+        prices=(
+            "monitor_cents",
+            "shoe_cents",
         ),
+        kind=clean_kind,
+        bikes=bikes,
+        screens=screens,
+        fans=fans,
+        heart_monitors=heart_monitors,
+        shoe_pairs=shoe_pairs,
+        monitor_cents=monitor_cents,
+        shoe_cents=shoe_cents,
     )
 
 
-get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
+get_studio, list_studios, set_studio_status = _VENUE.venues()
 
 
 def book_studio(
@@ -125,10 +121,8 @@ def book_studio(
     shoes_used: int = 0,
 ) -> dict[str, object]:
     clean_style = validate.require_choice(style, "style", STYLES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = validate.require_optional_name(
-        instructor, "invalid_spinning_instructor", "instructor"
-    )
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
     _VENUE.require_advanced_instructor(
         "spinning", clean_instructor, needed=clean_level == "advanced"
     )
@@ -138,9 +132,9 @@ def book_studio(
             "a HIIT spinning class is never a beginner class",
         )
     validate.require_positive(riders, "riders")
-    venue_common.require_used("spinning", "riders", bikes_used, riders, "bikes")
-    venue_common.require_used("spinning", "riders", monitors_used, riders, "monitors")
-    venue_common.require_used("spinning", "riders", shoes_used, riders, "shoes")
+    _VENUE.require_used(
+        riders, "riders", bikes=bikes_used, monitors=monitors_used, shoes=shoes_used
+    )
     if bikes_used != riders:
         raise ValidationError(
             "spinning_each_rider_needs_a_bike",
@@ -160,29 +154,25 @@ def book_studio(
             )
         _VENUE.require_held(
             studio,
-            ("bikes", "bikes", bikes_used, "bikes"),
-            ("monitors", "monitors", monitors_used, "heart_monitors"),
-            ("shoes", "shoes", shoes_used, "shoe_pairs"),
+            bikes=(bikes_used, "bikes"),
+            monitors=(monitors_used, "heart_monitors"),
+            shoes=(shoes_used, "shoe_pairs"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, riders),
-            extra=(
-                ("style", clean_style),
-                ("level", clean_level),
-                ("instructor", clean_instructor),
-                ("bikes_used", bikes_used),
-                ("monitors_used", monitors_used),
-                ("shoes_used", shoes_used),
-            ),
+            style=clean_style,
+            level=clean_level,
+            instructor=clean_instructor,
+            bikes_used=bikes_used,
+            monitors_used=monitors_used,
+            shoes_used=shoes_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def spinning_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -193,20 +183,20 @@ def spinning_report(conn: sqlite3.Connection) -> dict[str, object]:
             "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
             **_VENUE.venue_sums(
                 conn,
-                ("bikes", "bikes"),
-                ("screens", "screens"),
-                ("fans", "fans"),
-                ("heart_monitors", "heart_monitors"),
-                ("shoe_pairs", "shoe_pairs"),
+                bikes="bikes",
+                screens="screens",
+                fans="fans",
+                heart_monitors="heart_monitors",
+                shoe_pairs="shoe_pairs",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("riders", "guests"),
-                ("bikes_used", "bikes_used"),
-                ("monitors_used", "monitors_used"),
-                ("shoes_used", "shoes_used"),
+                riders="guests",
+                bikes_used="bikes_used",
+                monitors_used="monitors_used",
+                shoes_used="shoes_used",
             ),
             "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

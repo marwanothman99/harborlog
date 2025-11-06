@@ -223,7 +223,7 @@ def test_bound_venue_refuses_unknown_booking_column_and_filter(
             ACTOR,
             {"code": "P1", "hourly_cents": 100, "deposit_cents": 0},
             venue_common.BookingShell(1, 1, "2027-01-01T10:00", "2027-01-01T11:00", 2),
-            extra=(("bogus", 1),),
+            bogus=1,
         )
     assert exc.value.code == "unknown_table"
 
@@ -233,10 +233,10 @@ def test_bound_methods_reexport_in_order(seeded: sqlite3.Connection) -> None:
         venue_bookings.venue_spec("arcade", "room", timedelta(hours=4)),
         venue_filters=(("kind", ("arcade", "games", "vr")),),
     )
-    get_room, list_rooms, set_room_status = venue.venue_methods()
+    get_room, list_rooms, set_room_status = venue.venues()
     assert list_rooms(seeded) == []
     assert list_rooms(seeded, kind="arcade") == []
-    get_booking, list_bookings, transition, settle, invoice = venue.booking_methods()
+    get_booking, list_bookings, transition, settle, invoice = venue.bookings()
     assert list_bookings(seeded) == []
     for method in (get_room, set_room_status, get_booking, transition, settle, invoice):
         assert callable(method)
@@ -251,15 +251,15 @@ def test_report_helpers_refuse_unknown_columns(seeded: sqlite3.Connection) -> No
         lambda: venue.venue_sum(seeded, "bogus"),
         lambda: venue.venues_by(seeded, "bogus", ("x",)),
         lambda: venue.bookings_by(seeded, "bogus", ("x",)),
-        lambda: venue.venue_sums(seeded, ("bogus", "bogus")),
-        lambda: venue.booking_sums(seeded, ("bogus", "bogus")),
+        lambda: venue.venue_sums(seeded, bogus="bogus"),
+        lambda: venue.booking_sums(seeded, bogus="bogus"),
     ]
     for call in calls:
         with pytest.raises(MoorwiseError) as exc:
             call()
         assert exc.value.code == "unknown_table"
     assert venue.venue_count(seeded) == 0
-    assert venue.booking_sums(seeded, ("guests", "guests")) == {"guests": 0}
+    assert venue.booking_sums(seeded, guests="guests") == {"guests": 0}
 
 
 def test_optional_name_and_used_guards() -> None:
@@ -296,18 +296,18 @@ def test_inventory_guard_codes_articles_and_bounds() -> None:
 def test_held_asked_room_and_instructor_guards() -> None:
     spec = venue_bookings.venue_spec("boxing", "ring", timedelta(hours=3), label="boxing ring")
     venue: dict[str, object] = {"code": "R1", "capacity": 8, "glove_pairs": 2, "headgear_sets": 1}
-    venue_common.require_held(spec, venue, ("gloves", "gloves", 2, "glove_pairs"))
+    venue_common.require_held(spec, venue, gloves=(2, "glove_pairs"))
     with pytest.raises(MoorwiseError) as exc:
         venue_common.require_held(
             spec,
             venue,
-            ("gloves", "gloves", 2, "glove_pairs"),
-            ("headgear", "headgear sets", 2, "headgear_sets"),
+            gloves=(2, "glove_pairs"),
+            headgear=(2, "headgear_sets", "headgear sets"),
         )
     assert exc.value.code == "boxing_headgear_exceed_ring"
     assert exc.value.message == "2 headgear sets for boxing ring R1 with 1 headgear sets"
     with pytest.raises(MoorwiseError) as exc:
-        venue_common.require_asked(spec, venue, ("gloves", "gloves", 3, "glove_pairs"))
+        venue_common.require_asked(spec, venue, gloves=(3, "glove_pairs"))
     assert exc.value.code == "boxing_not_enough_gloves"
     assert exc.value.message == "3 gloves asked of boxing ring R1 holding 2"
     venue_common.require_room_for(spec, venue, 8, "boxers")
@@ -371,3 +371,62 @@ def test_bound_guards_and_quantity_price_snapshot(seeded: sqlite3.Connection) ->
     # booking site repeating the snapshot.
     assert booking["token_pack_cents"] == 600
     assert booking["token_packs"] == 3
+
+
+def test_bind_venue_derives_spec_filters_and_priced_lines(
+    seeded: sqlite3.Connection,
+) -> None:
+    venue = venue_bookings.bind_venue(
+        "arcade",
+        "room",
+        4,
+        kinds=("arcade", "games", "vr"),
+        priced_lines=(("Token packs", "token_packs", "token_pack_cents"),),
+    )
+    assert venue.spec.venue_table == "arcade_rooms"
+    assert venue.spec.max_booking == timedelta(hours=4)
+    assert venue.list_venues(seeded, kind="vr") == []
+    with pytest.raises(MoorwiseError) as exc:
+        venue.create(
+            seeded,
+            ACTOR,
+            venue_common.VenueShell("ARC1", "Arcade", 8, 1000, 1000),
+            prices=("bogus_cents",),
+            kind="vr",
+        )
+    assert exc.value.code == "unknown_table"
+    room = venue.create(
+        seeded,
+        ACTOR,
+        venue_common.VenueShell("ARC1", "Arcade", 8, 1000, 1000),
+        prices=("token_pack_cents",),
+        kind="vr",
+        machines=4,
+        minimum_age=0,
+        token_pack_cents=250,
+    )
+    assert room["token_pack_cents"] == 250
+    with pytest.raises(MoorwiseError) as exc:
+        venue.create(
+            seeded,
+            ACTOR,
+            venue_common.VenueShell("ARC2", "Arcade", 8, 1000, 1000),
+            prices=("token_pack_cents",),
+            kind="vr",
+            machines=4,
+            minimum_age=0,
+            token_pack_cents=-1,
+        )
+    assert exc.value.code == "negative_value"
+
+
+def test_bound_used_and_optional_name_guards() -> None:
+    venue = venue_bookings.bind_venue("basketball", "court", 4)
+    venue.require_used(4, "players", bibs=4, shoes=2)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_used(4, "players", bibs=5)
+    assert exc.value.code == "invalid_basketball_bibs_used"
+    assert venue.optional_name("  Ada  ", "coach") == "Ada"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.optional_name("x" * 121, "coach")
+    assert exc.value.code == "invalid_basketball_coach"

@@ -27,7 +27,7 @@ report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time, timedelta
+from datetime import time
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -36,11 +36,6 @@ from moorwise.errors import ValidationError
 RANGE_KINDS = ("indoor", "outdoor", "field")
 DISCIPLINES = ("recurve", "compound", "barebow", "longbow")
 PURPOSES = ("practice", "coaching", "competition")
-LEVELS = venue_common.LEVELS
-RANGE_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=3)
 MAX_LANES = 24
 MAX_TARGET_FACES = 48
 MAX_ARCHERS = 64
@@ -60,16 +55,17 @@ JUNIOR_AGE = 12
 # is the marina's closing time for one.
 UNLIT_CLOSE = time(19, 0)
 
-_SPEC = venue_bookings.venue_spec("archery", "range", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "archery",
+    "range",
+    3,
+    priced_lines=(
         ("Bow hire", "bows_used", "bow_cents"),
         ("Arm guard hire", "arm_guards_used", "arm_guard_cents"),
         ("Target faces", "faces_used", "face_cents"),
     ),
-    venue_filters=(("kind", RANGE_KINDS),),
+    kinds=RANGE_KINDS,
 )
 
 
@@ -112,22 +108,25 @@ def create_range(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("lanes", lanes, "checked"),
-            ("max_distance_m", max_distance_m, "checked"),
-            ("target_faces", target_faces, "checked"),
-            ("bow_sets", bow_sets, "checked"),
-            ("arm_guard_sets", arm_guard_sets, "checked"),
-            ("floodlit", 1 if floodlit else 0, "checked"),
-            ("bow_cents", bow_cents, "non_negative"),
-            ("arm_guard_cents", arm_guard_cents, "non_negative"),
-            ("face_cents", face_cents, "non_negative"),
+        prices=(
+            "bow_cents",
+            "arm_guard_cents",
+            "face_cents",
         ),
+        kind=clean_kind,
+        lanes=lanes,
+        max_distance_m=max_distance_m,
+        target_faces=target_faces,
+        bow_sets=bow_sets,
+        arm_guard_sets=arm_guard_sets,
+        floodlit=1 if floodlit else 0,
+        bow_cents=bow_cents,
+        arm_guard_cents=arm_guard_cents,
+        face_cents=face_cents,
     )
 
 
-get_range, list_ranges, set_range_status = _VENUE.venue_methods()
+get_range, list_ranges, set_range_status = _VENUE.venues()
 
 
 def _require_daylight(range_row: dict[str, object], starts_at: str, ends_at: str) -> None:
@@ -165,10 +164,8 @@ def book_range(
 ) -> dict[str, object]:
     clean_discipline = validate.require_choice(discipline, "discipline", DISCIPLINES)
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = validate.require_optional_name(
-        instructor, "invalid_archery_instructor", "instructor"
-    )
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
     _VENUE.require_range(archers, 1, MAX_ARCHERS, "archers")
     _VENUE.require_range(distance_m, 5, 90, "distance_m")
     if clean_level == "beginner" and distance_m > BEGINNER_MAX_DISTANCE_M:
@@ -205,8 +202,7 @@ def book_range(
                 f"{JUNIOR_AGE} shoot under a named instructor",
             )
     _VENUE.require_range(lanes_used, 1, archers, "lanes_used")
-    venue_common.require_used("archery", "archers", bows_used, archers, "bows")
-    venue_common.require_used("archery", "archers", arm_guards_used, archers, "arm_guards")
+    _VENUE.require_used(archers, "archers", bows=bows_used, arm_guards=arm_guards_used)
     _VENUE.require_range(faces_used, 0, lanes_used, "faces_used")
     if clean_level == "beginner" and arm_guards_used != archers:
         raise ValidationError(
@@ -215,7 +211,7 @@ def book_range(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
-        range_row = venue_common.fetch_bookable(conn, _SPEC, range_id, customer_id)
+        range_row = _VENUE.fetch_bookable(conn, range_id, customer_id)
         _VENUE.require_room_for(range_row, archers, "archers")
         if distance_m > store.as_int(range_row["max_distance_m"]):
             raise ValidationError(
@@ -226,34 +222,30 @@ def book_range(
         _require_daylight(range_row, starts_at, ends_at)
         _VENUE.require_held(
             range_row,
-            ("lanes", "lanes", lanes_used, "lanes"),
-            ("bows", "bows", bows_used, "bow_sets"),
-            ("arm_guards", "arm guards", arm_guards_used, "arm_guard_sets"),
-            ("faces", "target faces", faces_used, "target_faces"),
+            lanes=(lanes_used, "lanes"),
+            bows=(bows_used, "bow_sets"),
+            arm_guards=(arm_guards_used, "arm_guard_sets"),
+            faces=(faces_used, "target_faces", "target faces"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             range_row,
             venue_common.BookingShell(range_id, customer_id, starts_at, ends_at, archers),
-            extra=(
-                ("discipline", clean_discipline),
-                ("purpose", clean_purpose),
-                ("level", clean_level),
-                ("instructor", clean_instructor),
-                ("distance_m", distance_m),
-                ("lanes_used", lanes_used),
-                ("bows_used", bows_used),
-                ("arm_guards_used", arm_guards_used),
-                ("faces_used", faces_used),
-                ("youngest_age", youngest_age),
-            ),
+            discipline=clean_discipline,
+            purpose=clean_purpose,
+            level=clean_level,
+            instructor=clean_instructor,
+            distance_m=distance_m,
+            lanes_used=lanes_used,
+            bows_used=bows_used,
+            arm_guards_used=arm_guards_used,
+            faces_used=faces_used,
+            youngest_age=youngest_age,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def archery_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -265,21 +257,21 @@ def archery_report(conn: sqlite3.Connection) -> dict[str, object]:
             "floodlit_ranges": _VENUE.venues_flagged(conn, "floodlit"),
             **_VENUE.venue_sums(
                 conn,
-                ("lanes", "lanes"),
-                ("target_faces", "target_faces"),
-                ("bow_sets", "bow_sets"),
-                ("arm_guard_sets", "arm_guard_sets"),
+                lanes="lanes",
+                target_faces="target_faces",
+                bow_sets="bow_sets",
+                arm_guard_sets="arm_guard_sets",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("archers", "guests"),
-                ("lanes_used", "lanes_used"),
-                ("bows_used", "bows_used"),
-                ("arm_guards_used", "arm_guards_used"),
-                ("faces_used", "faces_used"),
+                archers="guests",
+                lanes_used="lanes_used",
+                bows_used="bows_used",
+                arm_guards_used="arm_guards_used",
+                faces_used="faces_used",
             ),
             "bookings_by_discipline": _VENUE.bookings_by(conn, "discipline", DISCIPLINES),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

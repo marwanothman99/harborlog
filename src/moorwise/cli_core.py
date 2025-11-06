@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     actions,
     choice,
     flag,
@@ -22,9 +21,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_core_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_core_commands(commands: Subparsers) -> None:
     subcommand(commands, "init", "create or migrate the database")
     doctor = subcommand(commands, "doctor", "run deep database and operational checks")
     optional(doctor, "--backup-dir")

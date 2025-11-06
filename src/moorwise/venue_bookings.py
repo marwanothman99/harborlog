@@ -15,156 +15,31 @@ after the hourly hire line. The unbound mechanics stay in
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable
 from datetime import datetime, timedelta
-from typing import NamedTuple, Protocol
 
-from moorwise import booking_common, store, venue_common, venue_reports
+from moorwise import booking_common, store, validate, venue_common, venue_reports
 from moorwise.errors import ValidationError
 from moorwise.venue_common import VenueSpec
+from moorwise.venue_spec import (
+    BookingMethods,
+    Decorator,
+    ExtraLines,
+    QuantityLines,
+    VenueMethods,
+    quantity_lines,
+    venue_spec,
+)
 from moorwise.venue_tables import BOOKING_COLUMNS, FILTER_COLUMNS, VENUE_TABLES
 
-Decorator = Callable[[sqlite3.Connection, dict[str, object]], dict[str, object]]
-ExtraLines = Callable[[sqlite3.Connection, dict[str, object]], list[tuple[str, int, int]]]
-Row = dict[str, object]
-Getter = Callable[[sqlite3.Connection, int], Row]
-Transition = Callable[[sqlite3.Connection, str, int, str], Row]
-
-
-class ListVenues(Protocol):
-    """Coded venues filtered by status and the bound family columns."""
-
-    def __call__(
-        self, conn: sqlite3.Connection, *, status: str = "", limit: int = 500, **filters: str
-    ) -> list[Row]: ...
-
-
-class SetVenueStatus(Protocol):
-    """Move a venue to a new status, guarding future bookings."""
-
-    def __call__(
-        self,
-        conn: sqlite3.Connection,
-        actor: str,
-        venue_id: int,
-        status: str,
-        now: datetime | None = None,
-    ) -> Row: ...
-
-
-class ListBookings(Protocol):
-    """Bookings filtered by status, newest window first."""
-
-    def __call__(
-        self, conn: sqlite3.Connection, *, status: str = "", limit: int = 500
-    ) -> list[Row]: ...
-
-
-class InvoiceBooking(Protocol):
-    """Draft invoice for a completed booking, once only."""
-
-    def __call__(
-        self, conn: sqlite3.Connection, actor: str, *, booking_id: int, due_date: str
-    ) -> Row: ...
-
-
-class VenueMethods(NamedTuple):
-    """The venue-side operations a family re-exports under its own names."""
-
-    get_venue: Getter
-    list_venues: ListVenues
-    set_venue_status: SetVenueStatus
-
-
-class BookingMethods(NamedTuple):
-    """The booking-side operations a family re-exports under its own names."""
-
-    get_booking: Getter
-    list_bookings: ListBookings
-    transition_booking: Transition
-    settle_deposit: Transition
-    invoice_booking: InvoiceBooking
-
-
-def venue_spec(
-    family: str,
-    unit: str,
-    max_booking: timedelta,
-    *,
-    venue_table: str = "",
-    booking_table: str = "",
-    label: str = "",
-    duplicate_code: str = "",
-    occupied_code: str = "",
-    deposits: bool = True,
-) -> VenueSpec:
-    """Derive one family's spec from its naming convention.
-
-    Families name their tables ``<family>_<unit>s`` /
-    ``<family>_bookings``, their entities ``<family>_<unit>`` /
-    ``<family>_booking`` and their error codes after the family and
-    unit, so only genuine exceptions (the courts tables, the
-    clubhouse and gym duplicate codes, the gym's full-room code and
-    its lack of a deposit) are passed explicitly.
-    """
-    entity = family if family == unit else f"{family}_{unit}"
-    text = label or entity.replace("_", " ")
-    return VenueSpec(
-        venue_table=venue_table or f"{family}_{unit}s",
-        booking_table=booking_table or f"{family}_bookings",
-        parent_key=f"{unit}_id",
-        venue_entity=entity,
-        booking_entity=f"{family}_booking",
-        id_field=f"{unit}_id",
-        code_alias=f"{unit}_code",
-        label=text,
-        booking_label=f"{family} booking",
-        duplicate_code=duplicate_code or f"duplicate_{family}_code",
-        not_available_code=f"{entity}_not_available",
-        occupied_code=occupied_code or f"{entity}_occupied",
-        has_future_code=f"{entity}_has_future_bookings",
-        invalid_transition_code=f"invalid_{family}_transition",
-        interval_code=f"invalid_{family}_interval",
-        too_long_code=f"{family}_booking_too_long",
-        max_booking=max_booking,
-        invoice_label=text.capitalize(),
-        family=family,
-        unit=unit,
-        not_finished_code=f"{family}_booking_not_finished" if deposits else "",
-        deposit_settled_code=f"{family}_deposit_already_settled" if deposits else "",
-        forfeit_code=f"{family}_deposit_forfeit_needs_completed" if deposits else "",
-        not_completed_code=f"{family}_booking_not_completed",
-        already_invoiced_code=f"{family}_booking_already_invoiced",
-    )
-
-
-class QuantityLines:
-    """Invoice lines for snapshotted quantities on the booking row.
-
-    Each item is ``(label, quantity field, unit-price field)``; a
-    zero quantity contributes no line. The unit-price fields are
-    also the price columns ``insert_booking`` snapshots from the
-    venue row, so a family declares its priced extras once here
-    instead of repeating the snapshot at every booking site.
-    """
-
-    def __init__(self, items: tuple[tuple[str, str, str], ...]) -> None:
-        self.items = items
-
-    def __call__(
-        self, conn: sqlite3.Connection, booking: dict[str, object]
-    ) -> list[tuple[str, int, int]]:
-        del conn  # quantities and unit prices ride on the booking row
-        return [
-            (label, store.as_int(booking[quantity]), store.as_int(booking[cents]))
-            for label, quantity, cents in self.items
-            if store.as_int(booking[quantity])
-        ]
-
-
-def quantity_lines(*items: tuple[str, str, str]) -> QuantityLines:
-    """Bind priced quantity extras for one venue family."""
-    return QuantityLines(items)
+__all__ = [
+    "BookingMethods",
+    "QuantityLines",
+    "VenueBookings",
+    "VenueMethods",
+    "bind_venue",
+    "quantity_lines",
+    "venue_spec",
+]
 
 
 class VenueBookings:
@@ -209,13 +84,24 @@ class VenueBookings:
         """Refuse inventory outside this venue's capacity."""
         venue_common.require_inventory(self.spec, value, capacity, field, low=low, noun=noun)
 
-    def require_held(self, venue: dict[str, object], *items: tuple[str, str, int, str]) -> None:
+    def require_held(self, venue: dict[str, object], **items: venue_common.HeldItem) -> None:
         """Refuse equipment asks beyond what this venue holds."""
-        venue_common.require_held(self.spec, venue, *items)
+        venue_common.require_held(self.spec, venue, **items)
 
-    def require_asked(self, venue: dict[str, object], *items: tuple[str, str, int, str]) -> None:
+    def require_asked(self, venue: dict[str, object], **items: venue_common.HeldItem) -> None:
         """Refuse equipment asks beyond what this venue holds."""
-        venue_common.require_asked(self.spec, venue, *items)
+        venue_common.require_asked(self.spec, venue, **items)
+
+    def require_used(self, guests: int, guest_label: str, **fields: int) -> None:
+        """Refuse equipment counts beyond the party asking for them,
+        each ``field=value`` in order."""
+        for field, value in fields.items():
+            venue_common.require_used(self.spec.family, guest_label, value, guests, field)
+
+    def optional_name(self, value: str, field: str) -> str:
+        """An optional coach/instructor name under this family's
+        ``invalid_<family>_<field>`` code."""
+        return validate.require_optional_name(value, f"invalid_{self.spec.family}_{field}", field)
 
     def require_room_for(self, venue: dict[str, object], guests: int, noun: str) -> None:
         """Refuse a party beyond this venue's capacity."""
@@ -235,8 +121,19 @@ class VenueBookings:
         actor: str,
         shell: venue_common.VenueShell,
         *,
-        extra: tuple[tuple[str, object, str], ...] = (),
+        prices: tuple[str, ...] = (),
+        **fields: object,
     ) -> dict[str, object]:
+        """Create a venue with its family columns as keyword fields,
+        in column order; the ``prices`` among them are validated
+        non-negative, the rest the caller has already checked."""
+        unknown = sorted(set(prices) - set(fields))
+        if unknown:
+            raise ValidationError("unknown_table", f"no venue writer for {unknown[0]}")
+        extra = tuple(
+            (column, value, "non_negative" if column in prices else "checked")
+            for column, value in fields.items()
+        )
         return venue_common.create_venue(conn, actor, self.spec, shell, extra=extra)
 
     def get_venue(self, conn: sqlite3.Connection, venue_id: int) -> dict[str, object]:
@@ -324,8 +221,7 @@ class VenueBookings:
         actor: str,
         venue: dict[str, object],
         shell: venue_common.BookingShell,
-        *,
-        extra: tuple[tuple[str, object], ...] = (),
+        **extra_fields: object,
     ) -> dict[str, object]:
         """Insert a custom booking inside the caller's transaction.
 
@@ -337,6 +233,7 @@ class VenueBookings:
         ``quantity_lines`` are snapshotted from the venue row here
         unless the caller already supplied them.
         """
+        extra = tuple(extra_fields.items())
         if isinstance(self._invoice_extra_lines, QuantityLines):
             supplied = {column for column, _value in extra}
             extra = extra + tuple(
@@ -471,17 +368,19 @@ class VenueBookings:
     ) -> dict[str, int]:
         return venue_reports.bookings_by(conn, self.spec, column, choices)
 
-    def venue_sums(self, conn: sqlite3.Connection, *items: tuple[str, str]) -> dict[str, int]:
-        return venue_reports.venue_sums(conn, self.spec, items)
+    def venue_sums(self, conn: sqlite3.Connection, **items: str) -> dict[str, int]:
+        """Inventory totals as ``report_key=column`` pairs, in order."""
+        return venue_reports.venue_sums(conn, self.spec, tuple(items.items()))
 
-    def booking_sums(self, conn: sqlite3.Connection, *items: tuple[str, str]) -> dict[str, int]:
-        return venue_reports.booking_sums(conn, self.spec, items)
+    def booking_sums(self, conn: sqlite3.Connection, **items: str) -> dict[str, int]:
+        """Live booking totals as ``report_key=column`` pairs, in order."""
+        return venue_reports.booking_sums(conn, self.spec, tuple(items.items()))
 
-    def venue_methods(self) -> VenueMethods:
+    def venues(self) -> VenueMethods:
         """Bound venue operations, for one-line re-export by the family."""
         return VenueMethods(self.get_venue, self.list_venues, self.set_venue_status)
 
-    def booking_methods(self) -> BookingMethods:
+    def bookings(self) -> BookingMethods:
         """Bound booking operations, for one-line re-export by the family."""
         return BookingMethods(
             self.get_booking,
@@ -490,3 +389,51 @@ class VenueBookings:
             self.settle_deposit,
             self.invoice_booking,
         )
+
+
+def bind_venue(
+    family: str,
+    unit: str,
+    max_hours: int,
+    *,
+    kinds: tuple[str, ...] = (),
+    extra_filters: tuple[tuple[str, tuple[str, ...]], ...] = (),
+    priced_lines: tuple[tuple[str, str, str], ...] = (),
+    decorate_booking: Decorator | None = None,
+    list_extra_select: str = "",
+    invoice_extra_lines: ExtraLines | None = None,
+    venue_table: str = "",
+    booking_table: str = "",
+    label: str = "",
+    duplicate_code: str = "",
+    occupied_code: str = "",
+    deposits: bool = True,
+) -> VenueBookings:
+    """Bind one family's venue mechanics in a single declaration.
+
+    The spec derives from the family/unit naming convention (see
+    :func:`~moorwise.venue_spec.venue_spec`); ``kinds`` is the
+    family's kind choices for the venue list filter, ``priced_lines``
+    its snapshotted quantity invoice lines, and the remaining
+    keywords carry the genuine exceptions.
+    """
+    filters = ((("kind", kinds),) if kinds else ()) + extra_filters
+    return VenueBookings(
+        venue_spec(
+            family,
+            unit,
+            timedelta(hours=max_hours),
+            venue_table=venue_table,
+            booking_table=booking_table,
+            label=label,
+            duplicate_code=duplicate_code,
+            occupied_code=occupied_code,
+            deposits=deposits,
+        ),
+        decorate_booking=decorate_booking,
+        list_extra_select=list_extra_select,
+        invoice_extra_lines=(
+            quantity_lines(*priced_lines) if priced_lines else invoice_extra_lines
+        ),
+        venue_filters=filters,
+    )

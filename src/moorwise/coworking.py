@@ -23,27 +23,23 @@ the zone-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 ZONE_KINDS = ("open", "focus", "team")
 PURPOSES = ("solo", "team", "calls")
-ZONE_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=12)
 
-_SPEC = venue_bookings.venue_spec("coworking", "zone", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "coworking",
+    "zone",
+    12,
+    priced_lines=(
         ("Monitor hire", "monitors_used", "monitor_cents"),
         ("Locker hire", "lockers_used", "locker_cents"),
     ),
-    venue_filters=(("kind", ZONE_KINDS),),
+    kinds=ZONE_KINDS,
 )
 
 
@@ -74,19 +70,21 @@ def create_zone(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("desks", desks, "checked"),
-            ("monitors", monitors, "checked"),
-            ("phone_booths", phone_booths, "checked"),
-            ("lockers", lockers, "checked"),
-            ("monitor_cents", monitor_cents, "non_negative"),
-            ("locker_cents", locker_cents, "non_negative"),
+        prices=(
+            "monitor_cents",
+            "locker_cents",
         ),
+        kind=clean_kind,
+        desks=desks,
+        monitors=monitors,
+        phone_booths=phone_booths,
+        lockers=lockers,
+        monitor_cents=monitor_cents,
+        locker_cents=locker_cents,
     )
 
 
-get_zone, list_zones, set_zone_status = _VENUE.venue_methods()
+get_zone, list_zones, set_zone_status = _VENUE.venues()
 
 
 def book_zone(
@@ -130,29 +128,25 @@ def book_zone(
             )
         _VENUE.require_held(
             zone,
-            ("desks", "desks", desks_used, "desks"),
-            ("monitors", "monitors", monitors_used, "monitors"),
-            ("booths", "phone booths", booths_used, "phone_booths"),
-            ("lockers", "lockers", lockers_used, "lockers"),
+            desks=(desks_used, "desks"),
+            monitors=(monitors_used, "monitors"),
+            booths=(booths_used, "phone_booths", "phone booths"),
+            lockers=(lockers_used, "lockers"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             zone,
             venue_common.BookingShell(zone_id, customer_id, starts_at, ends_at, workers),
-            extra=(
-                ("purpose", clean_purpose),
-                ("desks_used", desks_used),
-                ("monitors_used", monitors_used),
-                ("booths_used", booths_used),
-                ("lockers_used", lockers_used),
-            ),
+            purpose=clean_purpose,
+            desks_used=desks_used,
+            monitors_used=monitors_used,
+            booths_used=booths_used,
+            lockers_used=lockers_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -163,18 +157,18 @@ def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
             "zones_by_kind": _VENUE.venues_by(conn, "kind", ZONE_KINDS),
             **_VENUE.venue_sums(
                 conn,
-                ("desks", "desks"),
-                ("monitors", "monitors"),
-                ("phone_booths", "phone_booths"),
-                ("lockers", "lockers"),
+                desks="desks",
+                monitors="monitors",
+                phone_booths="phone_booths",
+                lockers="lockers",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("workers", "guests"),
-                ("desks_used", "desks_used"),
-                ("monitors_used", "monitors_used"),
-                ("booths_used", "booths_used"),
-                ("lockers_used", "lockers_used"),
+                workers="guests",
+                desks_used="desks_used",
+                monitors_used="monitors_used",
+                booths_used="booths_used",
+                lockers_used="lockers_used",
             ),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },

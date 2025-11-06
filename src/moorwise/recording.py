@@ -27,7 +27,6 @@ the channel/mix/booth/purpose gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import booking_common, store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -35,16 +34,10 @@ from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("live", "vocal", "podcast", "production")
 PURPOSES = ("tracking", "overdub", "mixing", "mastering", "podcast")
-STUDIO_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=12)
 MAX_CHANNELS = 64
 MAX_MIXES = 16
 MAX_BOOTHS = 8
 MAX_TRACKS = 50
-
-_SPEC = venue_bookings.venue_spec("recording", "studio", MAX_BOOKING)
 
 
 def _session_lines(
@@ -75,10 +68,8 @@ def _session_lines(
     return lines
 
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=_session_lines,
-    venue_filters=(("kind", STUDIO_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "recording", "studio", 12, invoice_extra_lines=_session_lines, kinds=STUDIO_KINDS
 )
 
 
@@ -112,18 +103,20 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("input_channels", input_channels, "checked"),
-            ("headphone_mixes", headphone_mixes, "checked"),
-            ("isolation_booths", isolation_booths, "checked"),
-            ("engineer_hourly_cents", engineer_hourly_cents, "non_negative"),
-            ("mix_cents", mix_cents, "non_negative"),
+        prices=(
+            "engineer_hourly_cents",
+            "mix_cents",
         ),
+        kind=clean_kind,
+        input_channels=input_channels,
+        headphone_mixes=headphone_mixes,
+        isolation_booths=isolation_booths,
+        engineer_hourly_cents=engineer_hourly_cents,
+        mix_cents=mix_cents,
     )
 
 
-get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
+get_studio, list_studios, set_studio_status = _VENUE.venues()
 
 
 def book_studio(
@@ -177,13 +170,13 @@ def book_studio(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
-        studio = venue_common.fetch_bookable(conn, _SPEC, studio_id, customer_id)
+        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id)
         _VENUE.require_room_for(studio, musicians, "musicians")
         _VENUE.require_asked(
             studio,
-            ("channels", "channels", channels_used, "input_channels"),
-            ("mixes", "headphone mixes", mixes_used, "headphone_mixes"),
-            ("booths", "isolation booths", booths_used, "isolation_booths"),
+            channels=(channels_used, "input_channels"),
+            mixes=(mixes_used, "headphone_mixes", "headphone mixes"),
+            booths=(booths_used, "isolation_booths", "isolation booths"),
         )
         if clean_purpose == "mastering" and studio["kind"] != "production":
             raise ValidationError(
@@ -196,22 +189,18 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, musicians),
-            extra=(
-                ("purpose", clean_purpose),
-                ("channels_used", channels_used),
-                ("mixes_used", mixes_used),
-                ("booths_used", booths_used),
-                ("engineer", 1 if engineer else 0),
-                ("tracks", tracks),
-                ("engineer_hourly_cents", store.as_int(studio["engineer_hourly_cents"])),
-                ("mix_cents", store.as_int(studio["mix_cents"])),
-            ),
+            purpose=clean_purpose,
+            channels_used=channels_used,
+            mixes_used=mixes_used,
+            booths_used=booths_used,
+            engineer=1 if engineer else 0,
+            tracks=tracks,
+            engineer_hourly_cents=store.as_int(studio["engineer_hourly_cents"]),
+            mix_cents=store.as_int(studio["mix_cents"]),
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -224,10 +213,10 @@ def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
             "isolation_booths": _VENUE.venue_sum(conn, "isolation_booths"),
             **_VENUE.booking_sums(
                 conn,
-                ("musicians", "guests"),
-                ("channels_used", "channels_used"),
-                ("tracks_finished", "tracks"),
-                ("engineer_sessions", "engineer"),
+                musicians="guests",
+                channels_used="channels_used",
+                tracks_finished="tracks",
+                engineer_sessions="engineer",
             ),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },

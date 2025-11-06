@@ -39,12 +39,7 @@ from moorwise.errors import ValidationError
 BAY_KINDS = ("standard", "premium", "tour")
 FORMATS = ("stroke-play", "match-play", "scramble", "best-ball")
 PURPOSES = ("round", "practice", "coaching", "competition")
-LEVELS = venue_common.LEVELS
 TEES = ("championship", "regular", "forward")
-BAY_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=5)
 MAX_GOLFERS = 6
 MAX_SPECTATOR_SEATS = 40
 MAX_BALL_PACKS = 48
@@ -62,17 +57,19 @@ BEGINNER_MAX_SLOPE = 125
 # that, however brisk the group claims to be.
 HOLE_MINIMUMS = {9: timedelta(minutes=45), 18: timedelta(minutes=90)}
 
-_SPEC = venue_bookings.venue_spec("golf", "bay", MAX_BOOKING, label="golf simulator bay")
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "golf",
+    "bay",
+    5,
+    priced_lines=(
         ("Left-handed club hire", "left_club_sets_used", "club_cents"),
         ("Right-handed club hire", "right_club_sets_used", "club_cents"),
         ("Shoe hire", "shoes_used", "shoe_cents"),
         ("Ball packs", "ball_packs_used", "ball_pack_cents"),
     ),
-    venue_filters=(("kind", BAY_KINDS),),
+    kinds=BAY_KINDS,
+    label="golf simulator bay",
 )
 
 
@@ -134,25 +131,28 @@ def create_bay(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("screen_width_cm", screen_width_cm, "checked"),
-            ("launch_monitors", launch_monitors, "checked"),
-            ("spectator_seats", spectator_seats, "checked"),
-            ("auto_tee", 1 if auto_tee else 0, "checked"),
-            ("putting_green", 1 if putting_green else 0, "checked"),
-            ("left_handed_sets", left_handed_sets, "checked"),
-            ("right_handed_sets", right_handed_sets, "checked"),
-            ("shoe_pairs", shoe_pairs, "checked"),
-            ("ball_packs_available", ball_packs_available, "checked"),
-            ("club_cents", club_cents, "non_negative"),
-            ("shoe_cents", shoe_cents, "non_negative"),
-            ("ball_pack_cents", ball_pack_cents, "non_negative"),
+        prices=(
+            "club_cents",
+            "shoe_cents",
+            "ball_pack_cents",
         ),
+        kind=clean_kind,
+        screen_width_cm=screen_width_cm,
+        launch_monitors=launch_monitors,
+        spectator_seats=spectator_seats,
+        auto_tee=1 if auto_tee else 0,
+        putting_green=1 if putting_green else 0,
+        left_handed_sets=left_handed_sets,
+        right_handed_sets=right_handed_sets,
+        shoe_pairs=shoe_pairs,
+        ball_packs_available=ball_packs_available,
+        club_cents=club_cents,
+        shoe_cents=shoe_cents,
+        ball_pack_cents=ball_pack_cents,
     )
 
 
-get_bay, list_bays, set_bay_status = _VENUE.venue_methods()
+get_bay, list_bays, set_bay_status = _VENUE.venues()
 
 
 def book_bay(
@@ -182,9 +182,9 @@ def book_bay(
 ) -> dict[str, object]:
     clean_format = validate.require_choice(format, "format", FORMATS)
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
     clean_tee = validate.require_choice(tee, "tee", TEES)
-    clean_coach = validate.require_optional_name(coach, "invalid_golf_coach", "coach")
+    clean_coach = _VENUE.optional_name(coach, "coach")
     if clean_purpose == "coaching" and not clean_coach:
         raise ValidationError(
             "golf_coaching_needs_coach", "a golf coaching session must name its coach"
@@ -245,18 +245,14 @@ def book_bay(
         raise ValidationError(
             "golf_junior_needs_coach", "golfers under twelve play under a named coach"
         )
-    venue_common.require_used("golf", "golfers", left_handed_golfers, golfers, "left_handed")
-    venue_common.require_used(
-        "golf", "left-handed golfers", left_club_sets_used, left_handed_golfers, "left_club_sets"
+    _VENUE.require_used(golfers, "golfers", left_handed=left_handed_golfers)
+    _VENUE.require_used(
+        left_handed_golfers, "left-handed golfers", left_club_sets=left_club_sets_used
     )
-    venue_common.require_used(
-        "golf",
-        "right-handed golfers",
-        right_club_sets_used,
-        golfers - left_handed_golfers,
-        "right_club_sets",
+    _VENUE.require_used(
+        golfers - left_handed_golfers, "right-handed golfers", right_club_sets=right_club_sets_used
     )
-    venue_common.require_used("golf", "golfers", shoes_used, golfers, "shoes")
+    _VENUE.require_used(golfers, "golfers", shoes=shoes_used)
     _VENUE.require_range(ball_packs_used, 1, MAX_BALL_PACKS, "ball_packs_used")
     _VENUE.require_flag(auto_tee_used, "auto_tee_used")
     _VENUE.require_flag(putting_green_used, "putting_green_used")
@@ -282,47 +278,36 @@ def book_bay(
             )
         _VENUE.require_held(
             bay,
-            ("left_club_sets", "left-handed club sets", left_club_sets_used, "left_handed_sets"),
-            (
-                "right_club_sets",
-                "right-handed club sets",
-                right_club_sets_used,
-                "right_handed_sets",
-            ),
-            ("shoes", "shoes", shoes_used, "shoe_pairs"),
-            ("ball_packs", "ball packs", ball_packs_used, "ball_packs_available"),
+            left_club_sets=(left_club_sets_used, "left_handed_sets", "left-handed club sets"),
+            right_club_sets=(right_club_sets_used, "right_handed_sets", "right-handed club sets"),
+            shoes=(shoes_used, "shoe_pairs"),
+            ball_packs=(ball_packs_used, "ball_packs_available"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             bay,
             venue_common.BookingShell(bay_id, customer_id, starts_at, ends_at, golfers),
-            extra=(
-                ("format", clean_format),
-                ("purpose", clean_purpose),
-                ("level", clean_level),
-                ("coach", clean_coach),
-                ("holes", holes),
-                ("tee", clean_tee),
-                ("slope_rating", slope_rating),
-                ("youngest_age", youngest_age),
-                ("left_handed_golfers", left_handed_golfers),
-                ("left_club_sets_used", left_club_sets_used),
-                ("right_club_sets_used", right_club_sets_used),
-                ("shoes_used", shoes_used),
-                ("ball_packs_used", ball_packs_used),
-                ("auto_tee_used", 1 if auto_tee_used else 0),
-                ("putting_green_used", 1 if putting_green_used else 0),
-                # Both club lines share one price column; supply it
-                # once so the snapshot does not add it twice.
-                ("club_cents", store.as_int(bay["club_cents"])),
-            ),
+            format=clean_format,
+            purpose=clean_purpose,
+            level=clean_level,
+            coach=clean_coach,
+            holes=holes,
+            tee=clean_tee,
+            slope_rating=slope_rating,
+            youngest_age=youngest_age,
+            left_handed_golfers=left_handed_golfers,
+            left_club_sets_used=left_club_sets_used,
+            right_club_sets_used=right_club_sets_used,
+            shoes_used=shoes_used,
+            ball_packs_used=ball_packs_used,
+            auto_tee_used=1 if auto_tee_used else 0,
+            putting_green_used=1 if putting_green_used else 0,
+            club_cents=store.as_int(bay["club_cents"]),
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -335,26 +320,26 @@ def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
             "putting_green_bays": _VENUE.venues_flagged(conn, "putting_green"),
             **_VENUE.venue_sums(
                 conn,
-                ("launch_monitors", "launch_monitors"),
-                ("spectator_seats", "spectator_seats"),
-                ("left_handed_sets", "left_handed_sets"),
-                ("right_handed_sets", "right_handed_sets"),
-                ("shoe_pairs", "shoe_pairs"),
-                ("ball_packs_available", "ball_packs_available"),
+                launch_monitors="launch_monitors",
+                spectator_seats="spectator_seats",
+                left_handed_sets="left_handed_sets",
+                right_handed_sets="right_handed_sets",
+                shoe_pairs="shoe_pairs",
+                ball_packs_available="ball_packs_available",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("golfers", "guests"),
-                ("holes", "holes"),
-                ("left_handed_golfers", "left_handed_golfers"),
-                ("left_club_sets_used", "left_club_sets_used"),
-                ("right_club_sets_used", "right_club_sets_used"),
-                ("shoes_used", "shoes_used"),
-                ("ball_packs_used", "ball_packs_used"),
+                golfers="guests",
+                holes="holes",
+                left_handed_golfers="left_handed_golfers",
+                left_club_sets_used="left_club_sets_used",
+                right_club_sets_used="right_club_sets_used",
+                shoes_used="shoes_used",
+                ball_packs_used="ball_packs_used",
             ),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
             "bookings_by_tee": _VENUE.bookings_by(conn, "tee", TEES),
         },
     )

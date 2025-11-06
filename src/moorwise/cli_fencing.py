@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     flag,
@@ -16,9 +15,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_fencing_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_fencing_commands(commands: Subparsers) -> None:
     fencing, add_hall, book_hall = venue_group(
         commands,
         "fencing",
@@ -26,7 +23,6 @@ def add_fencing_commands(
         unit="hall",
         label="fencing hall",
         guests="fencers",
-        list_filters=("--status", "--kind"),
     )
     choice(add_hall, "--kind", ["foil", "epee", "sabre", "mixed"], default="mixed")
     required_int(add_hall, "--capacity", "--pistes")
