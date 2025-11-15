@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     flag,
@@ -16,9 +15,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_archery_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_archery_commands(commands: Subparsers) -> None:
     archery, add_range, book_range = venue_group(
         commands,
         "archery",
@@ -26,7 +23,6 @@ def add_archery_commands(
         unit="range",
         label="archery range",
         guests="archers",
-        list_filters=("--status", "--kind"),
     )
     choice(add_range, "--kind", ["indoor", "outdoor", "field"], default="outdoor")
     required_int(add_range, "--capacity", "--lanes", "--max-distance-m")

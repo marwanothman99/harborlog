@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     actions,
     booking_leaves,
     choice,
@@ -23,9 +22,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_facilities_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_facilities_commands(commands: Subparsers) -> None:
     rental = actions(subcommand(commands, "rental", "equipment rentals"))
     add_equipment = rental.add_parser("equipment-add", help="add equipment")
     required(add_equipment, "--code", "--name", "--kind")
@@ -435,7 +432,6 @@ def add_facilities_commands(
         label="library reading room",
         guests="readers",
         status_label="library room",
-        list_filters=("--status", "--kind"),
         book_required_ints=("--desks-used",),
     )
     choice(add_library_room, "--kind", ["silent", "group", "children"], default="silent")
@@ -468,7 +464,6 @@ def add_facilities_commands(
         label="coworking desk zone",
         guests="workers",
         status_label="coworking zone",
-        list_filters=("--status", "--kind"),
         book_required_ints=("--desks-used",),
     )
     choice(add_zone, "--kind", ["open", "focus", "team"], default="open")

@@ -22,29 +22,22 @@ room-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("silent", "group", "children")
 PURPOSES = ("reading", "study", "research", "meeting")
-ROOM_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=8)
 MAX_PRINTING_PAGES = 500
 MAX_RESERVED_ITEMS = 50
 
-_SPEC = venue_bookings.venue_spec("library", "room", MAX_BOOKING)
 
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
-        ("Printing", "printing_pages", "printing_cents")
-    ),
-    venue_filters=(("kind", ROOM_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "library",
+    "room",
+    8,
+    priced_lines=(("Printing", "printing_pages", "printing_cents"),),
+    kinds=ROOM_KINDS,
 )
 
 
@@ -71,17 +64,19 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("desks", desks, "checked"),
-            ("outlets", outlets, "checked"),
-            ("collection_items", collection_items, "non_negative"),
-            ("printing_cents", printing_cents, "non_negative"),
+        prices=(
+            "collection_items",
+            "printing_cents",
         ),
+        kind=clean_kind,
+        desks=desks,
+        outlets=outlets,
+        collection_items=collection_items,
+        printing_cents=printing_cents,
     )
 
 
-get_room, list_rooms, set_room_status = _VENUE.venue_methods()
+get_room, list_rooms, set_room_status = _VENUE.venues()
 
 
 def book_room(
@@ -113,11 +108,7 @@ def book_room(
                 "library_meeting_needs_group_room",
                 f"library room {room['code']} is a {room['kind']} room, not a group room",
             )
-        _VENUE.require_held(
-            room,
-            ("desks", "desks", desks_used, "desks"),
-            ("outlets", "outlets", outlets_used, "outlets"),
-        )
+        _VENUE.require_held(room, desks=(desks_used, "desks"), outlets=(outlets_used, "outlets"))
         if reserved_items > store.as_int(room["collection_items"]):
             raise ValidationError(
                 "library_reserved_items_exceed_collection",
@@ -129,19 +120,15 @@ def book_room(
             actor,
             room,
             venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, readers),
-            extra=(
-                ("purpose", clean_purpose),
-                ("desks_used", desks_used),
-                ("outlets_used", outlets_used),
-                ("reserved_items", reserved_items),
-                ("printing_pages", printing_pages),
-            ),
+            purpose=clean_purpose,
+            desks_used=desks_used,
+            outlets_used=outlets_used,
+            reserved_items=reserved_items,
+            printing_pages=printing_pages,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def library_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -151,18 +138,15 @@ def library_report(conn: sqlite3.Connection) -> dict[str, object]:
             "rooms": _VENUE.venue_count(conn),
             "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
             **_VENUE.venue_sums(
-                conn,
-                ("desks", "desks"),
-                ("outlets", "outlets"),
-                ("collection_items", "collection_items"),
+                conn, desks="desks", outlets="outlets", collection_items="collection_items"
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("readers", "guests"),
-                ("desks_used", "desks_used"),
-                ("outlets_used", "outlets_used"),
-                ("reserved_items", "reserved_items"),
-                ("printing_pages", "printing_pages"),
+                readers="guests",
+                desks_used="desks_used",
+                outlets_used="outlets_used",
+                reserved_items="reserved_items",
+                printing_pages="printing_pages",
             ),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
         },

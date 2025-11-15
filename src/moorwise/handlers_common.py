@@ -15,9 +15,11 @@ table instead of an if-chain per command:
         ),
     }
 
-Positional entries and keyword values name attributes of the parsed
-namespace; ``same="code name"`` forwards each named attribute under its
-own name, the common case for create/book leaves. ``"@actor"`` passes
+Positional entries name attributes of the parsed namespace;
+``same="code name customer_id:customer"`` forwards each named
+attribute under its own name, or under the name before the colon
+where the parser and domain spellings differ, the common case for
+create/book leaves. ``"@actor"`` passes
 the acting user and ``"@today"`` passes
 ``date.today()`` evaluated at dispatch time, matching the hand-written
 calls they replaced. Commands needing real logic (parsing, branching,
@@ -37,6 +39,10 @@ from typing import cast
 
 Handler = Callable[..., object]
 
+# Returned by dispatch_route when no route matched, so a routed
+# payload of None stays distinguishable from falling through.
+UNROUTED = object()
+
 
 @dataclass(frozen=True)
 class Route:
@@ -47,9 +53,12 @@ class Route:
     keywords: tuple[tuple[str, str], ...]
 
 
+Routes = Mapping[tuple[str, str], Route]
+
+
 def route(handler: Handler, *positional: str, same: str = "", **keywords: str) -> Route:
-    identity = tuple((name, name) for name in same.split())
-    return Route(handler, positional, identity + tuple(keywords.items()))
+    forwarded = tuple((token.split(":", 1)[0], token.split(":", 1)[-1]) for token in same.split())
+    return Route(handler, positional, forwarded + tuple(keywords.items()))
 
 
 def _value(name: str, actor: str, args: argparse.Namespace) -> object:
@@ -60,23 +69,32 @@ def _value(name: str, actor: str, args: argparse.Namespace) -> object:
     return getattr(args, name)
 
 
+def route_commands(routes: Routes, *extra: str) -> frozenset[str]:
+    """The commands a route table serves, plus any impure extras.
+
+    Deriving the set from the table keeps dispatch routing and the
+    table itself from drifting apart when a command is added.
+    """
+    return frozenset(command for command, _action in routes) | frozenset(extra)
+
+
 def dispatch_route(
-    routes: Mapping[tuple[str, str], Route],
+    routes: Routes,
     conn: sqlite3.Connection,
     actor: str,
     args: argparse.Namespace,
-) -> tuple[bool, object]:
+) -> object:
     """Run the route for ``args.command``/``args.action`` if one exists.
 
-    Returns ``(True, payload)`` when a route matched, ``(False, None)``
-    when the caller should fall through to its explicit handling.
+    Returns the routed payload, or ``UNROUTED`` when the caller
+    should fall through to its explicit handling.
     """
     matched = routes.get((args.command, args.action))
     if matched is None:
-        return False, None
+        return UNROUTED
     positional = [_value(name, actor, args) for name in matched.positional]
     keywords = {key: _value(name, actor, args) for key, name in matched.keywords}
-    return True, matched.handler(conn, *positional, **keywords)
+    return matched.handler(conn, *positional, **keywords)
 
 
 def venue_routes(
@@ -86,7 +104,7 @@ def venue_routes(
     *,
     create_same: str,
     book_same: str,
-    list_same: str = "limit",
+    list_same: str = "status kind limit",
 ) -> dict[tuple[str, str], Route]:
     """The nine routes every venue family shares.
 
@@ -110,18 +128,13 @@ def venue_routes(
         (command, "book"): route(
             handler(f"book_{unit}"),
             "@actor",
-            same=book_same,
-            **{
-                f"{unit}_id": unit,
-                "customer_id": "customer",
-                "starts_at": "starts",
-                "ends_at": "ends",
-            },
+            same=f"{book_same} {unit}_id:{unit} customer_id:customer "
+            "starts_at:starts ends_at:ends",
         ),
-        (command, "list"): route(handler("list_bookings"), limit="limit"),
+        (command, "list"): route(handler("list_bookings"), same="limit"),
         (command, "show"): route(handler("get_booking"), "id"),
         (command, "invoice"): route(
-            handler("invoice_booking"), "@actor", booking_id="id", due_date="due"
+            handler("invoice_booking"), "@actor", same="booking_id:id due_date:due"
         ),
         (command, "report"): route(handler(f"{command.replace('-', '_')}_report")),
     }

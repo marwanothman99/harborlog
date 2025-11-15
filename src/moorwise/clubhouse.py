@@ -19,19 +19,11 @@ hour plus one line per catering add-on, created exactly once.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings, venue_common
 
-ROOM_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
 CATERING_STATUSES = ("active", "discontinued")
-MAX_BOOKING = timedelta(hours=12)
 
-_SPEC = venue_bookings.venue_spec(
-    "clubhouse", "room", MAX_BOOKING, duplicate_code="duplicate_room_code"
-)
 
 _CATERING_TOTAL = (
     ", COALESCE((SELECT SUM(l.quantity * l.unit_cents) "
@@ -74,16 +66,17 @@ def _catering_lines(
     ]
 
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
+_VENUE = venue_bookings.bind_venue(
+    "clubhouse",
+    "room",
+    12,
     decorate_booking=_with_catering,
     list_extra_select=_CATERING_TOTAL,
     invoice_extra_lines=_catering_lines,
+    duplicate_code="duplicate_room_code",
 )
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def create_room(
@@ -103,7 +96,7 @@ def create_room(
     )
 
 
-get_room, list_rooms, set_room_status = _VENUE.venue_methods()
+get_room, list_rooms, set_room_status = _VENUE.venues()
 
 
 def book_room(

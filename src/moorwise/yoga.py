@@ -23,29 +23,19 @@ and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("indoor", "outdoor", "rooftop")
 STYLES = ("hatha", "vinyasa", "yin", "restorative", "hot", "prenatal")
-LEVELS = venue_common.LEVELS
-STUDIO_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=3)
 MAX_MATS = 200
 HEATED_TEMPERATURE_C = (30, 42)
 UNHEATED_TEMPERATURE_C = (10, 29)
 
-_SPEC = venue_bookings.venue_spec("yoga", "studio", MAX_BOOKING)
 
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(("Mat hire", "mats_used", "mat_cents")),
-    venue_filters=(("kind", STUDIO_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "yoga", "studio", 3, priced_lines=(("Mat hire", "mats_used", "mat_cents"),), kinds=STUDIO_KINDS
 )
 
 
@@ -76,18 +66,17 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("mats", mats, "checked"),
-            ("props", props, "checked"),
-            ("heated", int(heated), "checked"),
-            ("temperature_c", temperature_c, "checked"),
-            ("mat_cents", mat_cents, "non_negative"),
-        ),
+        prices=("mat_cents",),
+        kind=clean_kind,
+        mats=mats,
+        props=props,
+        heated=int(heated),
+        temperature_c=temperature_c,
+        mat_cents=mat_cents,
     )
 
 
-get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
+get_studio, list_studios, set_studio_status = _VENUE.venues()
 
 
 def book_studio(
@@ -106,10 +95,8 @@ def book_studio(
     props_used: int = 0,
 ) -> dict[str, object]:
     clean_style = validate.require_choice(style, "style", STYLES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = validate.require_optional_name(
-        instructor, "invalid_yoga_instructor", "instructor"
-    )
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
     validate.require_positive(participants, "participants")
     _VENUE.require_range(mats_used, 0, participants, "mats_used")
     _VENUE.require_range(props_used, 0, participants, "props_used")
@@ -122,28 +109,22 @@ def book_studio(
                 f"yoga studio {studio['code']} is not heated, so it cannot host hot yoga",
             )
         _VENUE.require_held(
-            studio,
-            ("mats", "mats", mats_used, "mats"),
-            ("props", "prop sets", props_used, "props"),
+            studio, mats=(mats_used, "mats"), props=(props_used, "props", "prop sets")
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, participants),
-            extra=(
-                ("style", clean_style),
-                ("level", clean_level),
-                ("instructor", clean_instructor),
-                ("mats_used", mats_used),
-                ("props_used", props_used),
-            ),
+            style=clean_style,
+            level=clean_level,
+            instructor=clean_instructor,
+            mats_used=mats_used,
+            props_used=props_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def yoga_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -152,19 +133,11 @@ def yoga_report(conn: sqlite3.Connection) -> dict[str, object]:
         {
             "studios": _VENUE.venue_count(conn),
             "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            **_VENUE.venue_sums(
-                conn,
-                ("heated_studios", "heated"),
-                ("mats", "mats"),
-                ("props", "props"),
-            ),
+            **_VENUE.venue_sums(conn, heated_studios="heated", mats="mats", props="props"),
             **_VENUE.booking_sums(
-                conn,
-                ("participants", "guests"),
-                ("mats_used", "mats_used"),
-                ("props_used", "props_used"),
+                conn, participants="guests", mats_used="mats_used", props_used="props_used"
             ),
             "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

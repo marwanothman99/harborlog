@@ -25,28 +25,20 @@ the studio-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("mat", "reformer", "mixed")
 FOCUSES = ("mat", "reformer", "chair", "barrel")
-LEVELS = venue_common.LEVELS
-STUDIO_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=2)
-
-_SPEC = venue_bookings.venue_spec("pilates", "studio", MAX_BOOKING)
 
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
-        ("Reformer hire", "reformers_used", "reformer_cents")
-    ),
-    venue_filters=(("kind", STUDIO_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "pilates",
+    "studio",
+    2,
+    priced_lines=(("Reformer hire", "reformers_used", "reformer_cents"),),
+    kinds=STUDIO_KINDS,
 )
 
 
@@ -89,17 +81,16 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("reformers", reformers, "checked"),
-            ("chairs", chairs, "checked"),
-            ("barrels", barrels, "checked"),
-            ("reformer_cents", reformer_cents, "non_negative"),
-        ),
+        prices=("reformer_cents",),
+        kind=clean_kind,
+        reformers=reformers,
+        chairs=chairs,
+        barrels=barrels,
+        reformer_cents=reformer_cents,
     )
 
 
-get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
+get_studio, list_studios, set_studio_status = _VENUE.venues()
 
 
 def book_studio(
@@ -119,17 +110,19 @@ def book_studio(
     barrels_used: int = 0,
 ) -> dict[str, object]:
     clean_focus = validate.require_choice(focus, "focus", FOCUSES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = validate.require_optional_name(
-        instructor, "invalid_pilates_instructor", "instructor"
-    )
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
     _VENUE.require_advanced_instructor(
         "pilates", clean_instructor, needed=clean_level == "advanced"
     )
     validate.require_positive(participants, "participants")
-    venue_common.require_used("pilates", "participants", reformers_used, participants, "reformers")
-    venue_common.require_used("pilates", "participants", chairs_used, participants, "chairs")
-    venue_common.require_used("pilates", "participants", barrels_used, participants, "barrels")
+    _VENUE.require_used(
+        participants,
+        "participants",
+        reformers=reformers_used,
+        chairs=chairs_used,
+        barrels=barrels_used,
+    )
     used = {
         "reformer": reformers_used,
         "chair": chairs_used,
@@ -151,29 +144,25 @@ def book_studio(
         studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, participants, "participants")
         _VENUE.require_held(
             studio,
-            ("reformers", "reformers", reformers_used, "reformers"),
-            ("chairs", "chairs", chairs_used, "chairs"),
-            ("barrels", "barrels", barrels_used, "barrels"),
+            reformers=(reformers_used, "reformers"),
+            chairs=(chairs_used, "chairs"),
+            barrels=(barrels_used, "barrels"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, participants),
-            extra=(
-                ("focus", clean_focus),
-                ("level", clean_level),
-                ("instructor", clean_instructor),
-                ("reformers_used", reformers_used),
-                ("chairs_used", chairs_used),
-                ("barrels_used", barrels_used),
-            ),
+            focus=clean_focus,
+            level=clean_level,
+            instructor=clean_instructor,
+            reformers_used=reformers_used,
+            chairs_used=chairs_used,
+            barrels_used=barrels_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def pilates_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -182,20 +171,15 @@ def pilates_report(conn: sqlite3.Connection) -> dict[str, object]:
         {
             "studios": _VENUE.venue_count(conn),
             "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            **_VENUE.venue_sums(
-                conn,
-                ("reformers", "reformers"),
-                ("chairs", "chairs"),
-                ("barrels", "barrels"),
-            ),
+            **_VENUE.venue_sums(conn, reformers="reformers", chairs="chairs", barrels="barrels"),
             **_VENUE.booking_sums(
                 conn,
-                ("participants", "guests"),
-                ("reformers_used", "reformers_used"),
-                ("chairs_used", "chairs_used"),
-                ("barrels_used", "barrels_used"),
+                participants="guests",
+                reformers_used="reformers_used",
+                chairs_used="chairs_used",
+                barrels_used="barrels_used",
             ),
             "bookings_by_focus": _VENUE.bookings_by(conn, "focus", FOCUSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

@@ -16,14 +16,9 @@ names, codes, dimension ranges and report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import validate, venue_bookings, venue_common
 
-LANE_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=4)
 # Plausible lane dimensions, inclusive: a training lane is at least
 # ten metres and no marina pool runs a lane past a hundred; depth
 # covers a shallow teaching lane through a diving end; water is
@@ -32,9 +27,8 @@ LENGTH_RANGE_M = (10, 100)
 DEPTH_RANGE_CM = (80, 500)
 TEMPERATURE_RANGE_C = (20, 34)
 
-_SPEC = venue_bookings.venue_spec("pool", "lane", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(_SPEC)
+_VENUE = venue_bookings.bind_venue("pool", "lane", 4)
 
 
 def _require_dimension(value: int, field: str, bounds: tuple[int, int], unit: str) -> None:
@@ -69,15 +63,13 @@ def create_lane(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("length_m", length_m, "checked"),
-            ("depth_cm", depth_cm, "checked"),
-            ("temperature_c", temperature_c, "checked"),
-        ),
+        length_m=length_m,
+        depth_cm=depth_cm,
+        temperature_c=temperature_c,
     )
 
 
-get_lane, list_lanes, set_lane_status = _VENUE.venue_methods()
+get_lane, list_lanes, set_lane_status = _VENUE.venues()
 
 
 def book_lane(
@@ -97,9 +89,7 @@ def book_lane(
     )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def pool_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -107,6 +97,6 @@ def pool_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         {
             "lanes": _VENUE.venue_count(conn),
-            "lanes_by_status": _VENUE.venues_by(conn, "status", LANE_STATUSES),
+            "lanes_by_status": _VENUE.venues_by(conn, "status", venue_common.VENUE_STATUSES),
         },
     )

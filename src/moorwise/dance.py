@@ -25,7 +25,6 @@ the studio-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
@@ -33,18 +32,14 @@ from moorwise.errors import ValidationError
 STUDIO_KINDS = ("ballet", "ballroom", "contemporary", "street")
 FLOORS = ("sprung", "marley", "parquet")
 STYLES = ("ballet", "ballroom", "contemporary", "street", "pointe")
-LEVELS = venue_common.LEVELS
-STUDIO_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=3)
 
-_SPEC = venue_bookings.venue_spec("dance", "studio", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(("Shoe hire", "shoes_used", "shoe_cents")),
-    venue_filters=(("kind", STUDIO_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "dance",
+    "studio",
+    3,
+    priced_lines=(("Shoe hire", "shoes_used", "shoe_cents"),),
+    kinds=STUDIO_KINDS,
 )
 
 
@@ -92,17 +87,16 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("floor", clean_floor, "checked"),
-            ("barre_places", barre_places, "checked"),
-            ("mirrors", mirrors, "checked"),
-            ("shoe_cents", shoe_cents, "non_negative"),
-        ),
+        prices=("shoe_cents",),
+        kind=clean_kind,
+        floor=clean_floor,
+        barre_places=barre_places,
+        mirrors=mirrors,
+        shoe_cents=shoe_cents,
     )
 
 
-get_studio, list_studios, set_studio_status = _VENUE.venue_methods()
+get_studio, list_studios, set_studio_status = _VENUE.venues()
 
 
 def book_studio(
@@ -121,10 +115,8 @@ def book_studio(
     shoes_used: int = 0,
 ) -> dict[str, object]:
     clean_style = validate.require_choice(style, "style", STYLES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_instructor = validate.require_optional_name(
-        instructor, "invalid_dance_instructor", "instructor"
-    )
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
     if clean_style == "pointe" and clean_level != "advanced":
         raise ValidationError(
             "dance_pointe_needs_advanced",
@@ -136,8 +128,7 @@ def book_studio(
         needed=clean_level == "advanced" or clean_style == "pointe",
     )
     validate.require_positive(dancers, "dancers")
-    venue_common.require_used("dance", "dancers", barre_used, dancers, "barre")
-    venue_common.require_used("dance", "dancers", shoes_used, dancers, "shoes")
+    _VENUE.require_used(dancers, "dancers", barre=barre_used, shoes=shoes_used)
     if clean_style == "pointe" and barre_used != dancers:
         raise ValidationError(
             "dance_pointe_needs_each_dancer_at_barre",
@@ -165,19 +156,15 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, dancers),
-            extra=(
-                ("style", clean_style),
-                ("level", clean_level),
-                ("instructor", clean_instructor),
-                ("barre_used", barre_used),
-                ("shoes_used", shoes_used),
-            ),
+            style=clean_style,
+            level=clean_level,
+            instructor=clean_instructor,
+            barre_used=barre_used,
+            shoes_used=shoes_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def dance_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -187,14 +174,11 @@ def dance_report(conn: sqlite3.Connection) -> dict[str, object]:
             "studios": _VENUE.venue_count(conn),
             "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
             "studios_by_floor": _VENUE.venues_by(conn, "floor", FLOORS),
-            **_VENUE.venue_sums(conn, ("barre_places", "barre_places"), ("mirrors", "mirrors")),
+            **_VENUE.venue_sums(conn, barre_places="barre_places", mirrors="mirrors"),
             **_VENUE.booking_sums(
-                conn,
-                ("dancers", "guests"),
-                ("barre_used", "barre_used"),
-                ("shoes_used", "shoes_used"),
+                conn, dancers="guests", barre_used="barre_used", shoes_used="shoes_used"
             ),
             "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

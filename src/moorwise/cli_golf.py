@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     flag,
@@ -16,9 +15,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_golf_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_golf_commands(commands: Subparsers) -> None:
     golf, add_bay, book_bay = venue_group(
         commands,
         "golf-sim",
@@ -26,7 +23,6 @@ def add_golf_commands(
         unit="bay",
         label="golf simulator bay",
         guests="golfers",
-        list_filters=("--status", "--kind"),
     )
     choice(add_bay, "--kind", ["standard", "premium", "tour"], default="standard")
     required_int(add_bay, "--capacity", "--screen-width-cm", "--hourly-cents", "--deposit-cents")

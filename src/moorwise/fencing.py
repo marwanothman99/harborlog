@@ -28,7 +28,6 @@ report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
@@ -37,11 +36,6 @@ HALL_KINDS = ("foil", "epee", "sabre", "mixed")
 WEAPONS = ("foil", "epee", "sabre")
 FLOORS = ("sprung", "metal", "vinyl")
 FORMATS = ("bout", "lesson", "training", "tournament")
-LEVELS = venue_common.LEVELS
-HALL_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=4)
 MAX_PISTES = 12
 # Nobody under seven fences; sabre, the fastest weapon, waits
 # until ten.
@@ -51,16 +45,17 @@ SABRE_MINIMUM_AGE = 10
 # which the pairing rule already spreads over two pistes.
 TOURNAMENT_MINIMUM_FENCERS = 4
 
-_SPEC = venue_bookings.venue_spec("fencing", "hall", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "fencing",
+    "hall",
+    4,
+    priced_lines=(
         ("Mask hire", "masks_used", "mask_cents"),
         ("Jacket hire", "jackets_used", "jacket_cents"),
         ("Weapon hire", "weapons_used", "weapon_cents"),
     ),
-    venue_filters=(("kind", HALL_KINDS),),
+    kinds=HALL_KINDS,
 )
 
 
@@ -112,23 +107,26 @@ def create_hall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("pistes", pistes, "checked"),
-            ("floor", clean_floor, "checked"),
-            ("electric", 1 if electric else 0, "checked"),
-            ("scoring_boxes", scoring_boxes, "checked"),
-            ("mask_sets", mask_sets, "checked"),
-            ("jacket_sets", jacket_sets, "checked"),
-            ("weapon_sets", weapon_sets, "checked"),
-            ("mask_cents", mask_cents, "non_negative"),
-            ("jacket_cents", jacket_cents, "non_negative"),
-            ("weapon_cents", weapon_cents, "non_negative"),
+        prices=(
+            "mask_cents",
+            "jacket_cents",
+            "weapon_cents",
         ),
+        kind=clean_kind,
+        pistes=pistes,
+        floor=clean_floor,
+        electric=1 if electric else 0,
+        scoring_boxes=scoring_boxes,
+        mask_sets=mask_sets,
+        jacket_sets=jacket_sets,
+        weapon_sets=weapon_sets,
+        mask_cents=mask_cents,
+        jacket_cents=jacket_cents,
+        weapon_cents=weapon_cents,
     )
 
 
-get_hall, list_halls, set_hall_status = _VENUE.venue_methods()
+get_hall, list_halls, set_hall_status = _VENUE.venues()
 
 
 def book_hall(
@@ -153,8 +151,8 @@ def book_hall(
 ) -> dict[str, object]:
     clean_weapon = validate.require_choice(weapon, "weapon", WEAPONS)
     clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_level = validate.require_choice(level, "level", LEVELS)
-    clean_coach = validate.require_optional_name(coach, "invalid_fencing_coach", "coach")
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_coach = _VENUE.optional_name(coach, "coach")
     if clean_format in ("lesson", "tournament") and not clean_coach:
         raise ValidationError(
             "fencing_format_needs_coach",
@@ -195,9 +193,9 @@ def book_hall(
             f"not {pistes_used}",
         )
     _VENUE.require_range(scoring_boxes_used, 0, pistes_used, "scoring_boxes_used")
-    venue_common.require_used("fencing", "fencers", masks_used, fencers, "masks")
-    venue_common.require_used("fencing", "fencers", jackets_used, fencers, "jackets")
-    venue_common.require_used("fencing", "fencers", weapons_used, fencers, "weapons")
+    _VENUE.require_used(
+        fencers, "fencers", masks=masks_used, jackets=jackets_used, weapons=weapons_used
+    )
     if clean_format == "bout" and (masks_used != fencers or jackets_used != fencers):
         raise ValidationError(
             "fencing_bout_needs_masks_and_jackets",
@@ -218,35 +216,31 @@ def book_hall(
             )
         _VENUE.require_held(
             hall,
-            ("pistes", "pistes", pistes_used, "pistes"),
-            ("scoring_boxes", "scoring boxes", scoring_boxes_used, "scoring_boxes"),
-            ("masks", "masks", masks_used, "mask_sets"),
-            ("jackets", "jackets", jackets_used, "jacket_sets"),
-            ("weapons", "weapons", weapons_used, "weapon_sets"),
+            pistes=(pistes_used, "pistes"),
+            scoring_boxes=(scoring_boxes_used, "scoring_boxes"),
+            masks=(masks_used, "mask_sets"),
+            jackets=(jackets_used, "jacket_sets"),
+            weapons=(weapons_used, "weapon_sets"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             hall,
             venue_common.BookingShell(hall_id, customer_id, starts_at, ends_at, fencers),
-            extra=(
-                ("weapon", clean_weapon),
-                ("format", clean_format),
-                ("level", clean_level),
-                ("coach", clean_coach),
-                ("youngest_age", youngest_age),
-                ("pistes_used", pistes_used),
-                ("scoring_boxes_used", scoring_boxes_used),
-                ("masks_used", masks_used),
-                ("jackets_used", jackets_used),
-                ("weapons_used", weapons_used),
-            ),
+            weapon=clean_weapon,
+            format=clean_format,
+            level=clean_level,
+            coach=clean_coach,
+            youngest_age=youngest_age,
+            pistes_used=pistes_used,
+            scoring_boxes_used=scoring_boxes_used,
+            masks_used=masks_used,
+            jackets_used=jackets_used,
+            weapons_used=weapons_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def fencing_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -259,23 +253,23 @@ def fencing_report(conn: sqlite3.Connection) -> dict[str, object]:
             "electric_halls": _VENUE.venues_flagged(conn, "electric"),
             **_VENUE.venue_sums(
                 conn,
-                ("pistes", "pistes"),
-                ("scoring_boxes", "scoring_boxes"),
-                ("mask_sets", "mask_sets"),
-                ("jacket_sets", "jacket_sets"),
-                ("weapon_sets", "weapon_sets"),
+                pistes="pistes",
+                scoring_boxes="scoring_boxes",
+                mask_sets="mask_sets",
+                jacket_sets="jacket_sets",
+                weapon_sets="weapon_sets",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("fencers", "guests"),
-                ("pistes_used", "pistes_used"),
-                ("scoring_boxes_used", "scoring_boxes_used"),
-                ("masks_used", "masks_used"),
-                ("jackets_used", "jackets_used"),
-                ("weapons_used", "weapons_used"),
+                fencers="guests",
+                pistes_used="pistes_used",
+                scoring_boxes_used="scoring_boxes_used",
+                masks_used="masks_used",
+                jackets_used="jackets_used",
+                weapons_used="weapons_used",
             ),
             "bookings_by_weapon": _VENUE.bookings_by(conn, "weapon", WEAPONS),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )

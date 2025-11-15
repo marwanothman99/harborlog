@@ -13,7 +13,7 @@ booking completes.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 from moorwise import (
     booking_common,
@@ -26,19 +26,7 @@ from moorwise import (
 )
 from moorwise.errors import ConflictError, StateError, ValidationError
 
-ROOM_STATUSES = venue_common.VENUE_STATUSES
 EQUIPMENT_STATUSES = ("available", "maintenance", "retired")
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-MAX_BOOKING = timedelta(hours=4)
-
-_SPEC = venue_bookings.venue_spec(
-    "gym",
-    "room",
-    MAX_BOOKING,
-    duplicate_code="duplicate_gym_room_code",
-    occupied_code="gym_room_full",
-    deposits=False,
-)
 
 
 def _with_equipment(conn: sqlite3.Connection, booking: dict[str, object]) -> dict[str, object]:
@@ -52,7 +40,15 @@ def _with_equipment(conn: sqlite3.Connection, booking: dict[str, object]) -> dic
     return booking
 
 
-_VENUE = venue_bookings.VenueBookings(_SPEC, decorate_booking=_with_equipment)
+_VENUE = venue_bookings.bind_venue(
+    "gym",
+    "room",
+    4,
+    decorate_booking=_with_equipment,
+    duplicate_code="duplicate_gym_room_code",
+    occupied_code="gym_room_full",
+    deposits=False,
+)
 
 
 def create_room(
@@ -69,11 +65,11 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents),
-        extra=(("members_only", int(members_only), "flag"),),
+        members_only=int(members_only),
     )
 
 
-get_room, list_rooms, set_room_status = _VENUE.venue_methods()
+get_room, list_rooms, set_room_status = _VENUE.venues()
 
 
 def add_equipment(
@@ -200,7 +196,7 @@ def book_room(
     _VENUE.parse_booking_window(starts_at, ends_at)
     requests = _parse_equipment_requests(equipment)
     with store.write_transaction(conn):
-        room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
+        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
         if store.as_int(room["members_only"]):
             start_day = date.fromisoformat(starts_at[:10])
             if not memberships.has_active_membership(conn, customer_id, start_day):
@@ -279,9 +275,7 @@ def book_room(
     return get_booking(conn, booking_id)
 
 
-get_booking, list_bookings, transition_booking, _settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, _settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def gym_report(conn: sqlite3.Connection) -> dict[str, object]:

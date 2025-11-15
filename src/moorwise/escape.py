@@ -24,7 +24,6 @@ party/age/experience/duration gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -32,27 +31,23 @@ from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("mystery", "horror", "adventure", "family")
 EXPERIENCE_LEVELS = ("first-time", "casual", "experienced")
-ROOM_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=2)
 MIN_DURATION_MINUTES = 30
 MAX_DURATION_MINUTES = 120
 MAX_PUZZLES = 100
 MAX_MINIMUM_AGE = 21
 MAX_HINT_PACKS = 10
 
-_SPEC = venue_bookings.venue_spec("escape", "room", MAX_BOOKING)
 
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "escape",
+    "room",
+    2,
+    priced_lines=(
         ("Hint packs", "hints_bought", "hint_cents"),
         ("Photo packs", "photo_packs", "photo_cents"),
         ("Live actor", "actor_requested", "actor_cents"),
     ),
-    venue_filters=(("kind", ROOM_KINDS),),
+    kinds=ROOM_KINDS,
 )
 
 
@@ -95,22 +90,25 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("difficulty", difficulty, "checked"),
-            ("puzzles", puzzles, "checked"),
-            ("duration_minutes", duration_minutes, "checked"),
-            ("min_players", min_players, "checked"),
-            ("minimum_age", minimum_age, "checked"),
-            ("live_actor", 1 if live_actor else 0, "checked"),
-            ("hint_cents", hint_cents, "non_negative"),
-            ("photo_cents", photo_cents, "non_negative"),
-            ("actor_cents", actor_cents, "non_negative"),
+        prices=(
+            "hint_cents",
+            "photo_cents",
+            "actor_cents",
         ),
+        kind=clean_kind,
+        difficulty=difficulty,
+        puzzles=puzzles,
+        duration_minutes=duration_minutes,
+        min_players=min_players,
+        minimum_age=minimum_age,
+        live_actor=1 if live_actor else 0,
+        hint_cents=hint_cents,
+        photo_cents=photo_cents,
+        actor_cents=actor_cents,
     )
 
 
-get_room, list_rooms, set_room_status = _VENUE.venue_methods()
+get_room, list_rooms, set_room_status = _VENUE.venues()
 
 
 def book_room(
@@ -149,7 +147,7 @@ def book_room(
         // 60
     )
     with store.write_transaction(conn):
-        room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
+        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
         _VENUE.require_room_for(room, players, "players")
         if players < store.as_int(room["min_players"]):
             raise ValidationError(
@@ -192,19 +190,15 @@ def book_room(
             actor,
             room,
             venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("youngest_age", youngest_age),
-                ("experience", clean_experience),
-                ("hints_bought", hints_bought),
-                ("photo_packs", photo_packs),
-                ("actor_requested", 1 if actor_requested else 0),
-            ),
+            youngest_age=youngest_age,
+            experience=clean_experience,
+            hints_bought=hints_bought,
+            photo_packs=photo_packs,
+            actor_requested=1 if actor_requested else 0,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def escape_room_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -215,13 +209,13 @@ def escape_room_report(conn: sqlite3.Connection) -> dict[str, object]:
             "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
             "live_actor_rooms": _VENUE.venues_flagged(conn, "live_actor"),
             "puzzles": _VENUE.venue_sum(conn, "puzzles"),
-            **_VENUE.booking_sums(conn, ("players", "guests")),
+            **_VENUE.booking_sums(conn, players="guests"),
             "bookings_by_experience": _VENUE.bookings_by(conn, "experience", EXPERIENCE_LEVELS),
             **_VENUE.booking_sums(
                 conn,
-                ("hint_packs_sold", "hints_bought"),
-                ("photo_packs_sold", "photo_packs"),
-                ("actor_sessions", "actor_requested"),
+                hint_packs_sold="hints_bought",
+                photo_packs_sold="photo_packs",
+                actor_sessions="actor_requested",
             ),
         },
     )

@@ -26,17 +26,12 @@ tub names, codes, shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 TUB_KINDS = ("cedar", "acrylic", "inflatable")
 COVER_KINDS = ("hard", "soft", "none")
-TUB_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=4)
 MAX_JETS = 200
 MIN_VOLUME_LITRES = 200
 MAX_VOLUME_LITRES = 10000
@@ -48,19 +43,16 @@ LITRES_PER_GUEST = 150
 TEMPERATURE_C = (32, 40)
 MINIMUM_AGE = 5
 
-_SPEC = venue_bookings.venue_spec(
+
+_VENUE = venue_bookings.bind_venue(
     "hottub",
     "tub",
-    MAX_BOOKING,
+    4,
+    priced_lines=(("Towel hire", "towels", "towel_cents"),),
+    kinds=TUB_KINDS,
     venue_table="hot_tubs",
     booking_table="hot_tub_bookings",
     label="hot tub",
-)
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(("Towel hire", "towels", "towel_cents")),
-    venue_filters=(("kind", TUB_KINDS),),
 )
 
 
@@ -99,19 +91,18 @@ def create_tub(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("jet_seats", jet_seats, "checked"),
-            ("jets", jets, "checked"),
-            ("volume_litres", volume_litres, "checked"),
-            ("max_temperature_c", max_temperature_c, "checked"),
-            ("cover", clean_cover, "checked"),
-            ("towel_cents", towel_cents, "non_negative"),
-        ),
+        prices=("towel_cents",),
+        kind=clean_kind,
+        jet_seats=jet_seats,
+        jets=jets,
+        volume_litres=volume_litres,
+        max_temperature_c=max_temperature_c,
+        cover=clean_cover,
+        towel_cents=towel_cents,
     )
 
 
-get_tub, list_tubs, set_tub_status = _VENUE.venue_methods()
+get_tub, list_tubs, set_tub_status = _VENUE.venues()
 
 
 def book_tub(
@@ -149,24 +140,20 @@ def book_tub(
                 f"{temperature_c} C for hot tub {tub['code']} "
                 f"limited to {tub['max_temperature_c']} C",
             )
-        _VENUE.require_held(tub, ("jets", "jet seats", jets_used, "jet_seats"))
+        _VENUE.require_held(tub, jets=(jets_used, "jet_seats", "jet seats"))
         return _VENUE.insert_booking(
             conn,
             actor,
             tub,
             venue_common.BookingShell(tub_id, customer_id, starts_at, ends_at, guests),
-            extra=(
-                ("youngest_age", youngest_age),
-                ("jets_used", jets_used),
-                ("towels", towels),
-                ("temperature_c", temperature_c),
-            ),
+            youngest_age=youngest_age,
+            jets_used=jets_used,
+            towels=towels,
+            temperature_c=temperature_c,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -177,16 +164,8 @@ def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:
             "tubs_by_kind": _VENUE.venues_by(conn, "kind", TUB_KINDS),
             "tubs_by_cover": _VENUE.venues_by(conn, "cover", COVER_KINDS),
             **_VENUE.venue_sums(
-                conn,
-                ("jet_seats", "jet_seats"),
-                ("jets", "jets"),
-                ("volume_litres", "volume_litres"),
+                conn, jet_seats="jet_seats", jets="jets", volume_litres="volume_litres"
             ),
-            **_VENUE.booking_sums(
-                conn,
-                ("guests", "guests"),
-                ("jets_used", "jets_used"),
-                ("towels", "towels"),
-            ),
+            **_VENUE.booking_sums(conn, guests="guests", jets_used="jets_used", towels="towels"),
         },
     )

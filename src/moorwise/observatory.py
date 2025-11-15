@@ -16,19 +16,12 @@ names, codes, telescope/guide rules and report shape.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import booking_common, store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
-DECK_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
 PURPOSES = ("stargazing", "event", "photography", "private")
-MAX_BOOKING = timedelta(hours=6)
-
-_SPEC = venue_bookings.venue_spec("observatory", "deck", MAX_BOOKING)
 
 
 def _guide_lines(
@@ -50,7 +43,7 @@ def _guide_lines(
     ]
 
 
-_VENUE = venue_bookings.VenueBookings(_SPEC, invoice_extra_lines=_guide_lines)
+_VENUE = venue_bookings.bind_venue("observatory", "deck", 6, invoice_extra_lines=_guide_lines)
 
 
 def create_deck(
@@ -69,14 +62,16 @@ def create_deck(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("telescopes", telescopes, "non_negative"),
-            ("guide_hourly_cents", guide_hourly_cents, "non_negative"),
+        prices=(
+            "telescopes",
+            "guide_hourly_cents",
         ),
+        telescopes=telescopes,
+        guide_hourly_cents=guide_hourly_cents,
     )
 
 
-get_deck, list_decks, set_deck_status = _VENUE.venue_methods()
+get_deck, list_decks, set_deck_status = _VENUE.venues()
 
 
 def book_deck(
@@ -117,18 +112,14 @@ def book_deck(
             actor,
             deck,
             venue_common.BookingShell(deck_id, customer_id, starts_at, ends_at, guests),
-            extra=(
-                ("purpose", purpose),
-                ("telescopes", telescopes),
-                ("guide_requested", 1 if guide else 0),
-                ("guide_hourly_cents", store.as_int(deck["guide_hourly_cents"]) if guide else 0),
-            ),
+            purpose=purpose,
+            telescopes=telescopes,
+            guide_requested=1 if guide else 0,
+            guide_hourly_cents=store.as_int(deck["guide_hourly_cents"]) if guide else 0,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -138,9 +129,7 @@ def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:
             "decks": _VENUE.venue_count(conn),
             "telescopes": _VENUE.venue_sum(conn, "telescopes"),
             **_VENUE.booking_sums(
-                conn,
-                ("telescopes_reserved", "telescopes"),
-                ("guided_bookings", "guide_requested"),
+                conn, telescopes_reserved="telescopes", guided_bookings="guide_requested"
             ),
         },
     )

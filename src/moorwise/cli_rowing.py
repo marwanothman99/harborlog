@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     level_choice,
@@ -15,9 +14,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_rowing_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_rowing_commands(commands: Subparsers) -> None:
     rowing, add_studio, book_studio = venue_group(
         commands,
         "rowing",
@@ -25,7 +22,6 @@ def add_rowing_commands(
         unit="studio",
         label="rowing studio",
         guests="rowers",
-        list_filters=("--status", "--kind"),
         book_required_ints=("--ergs-used",),
     )
     choice(add_studio, "--kind", ["air", "water", "mixed"], default="mixed")

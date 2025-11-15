@@ -41,10 +41,6 @@ FORMATS = ("singles", "doubles", "mixed-doubles")
 PURPOSES = ("match", "practice", "coaching")
 SCORING = ("rally-21", "rally-15")
 SHUTTLE_TYPES = ("feather", "nylon")
-COURT_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=3)
 MAX_PLAYERS = 4
 MAX_SPECTATOR_SEATS = 200
 MAX_SHUTTLES = 24
@@ -59,16 +55,17 @@ MAX_WIND_KNOTS = 15
 # half-hour slot is a scheduling error, not a short match.
 BEST_OF_FIVE_MINIMUM = timedelta(minutes=60)
 
-_SPEC = venue_bookings.venue_spec("badminton", "court", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "badminton",
+    "court",
+    3,
+    priced_lines=(
         ("Racket hire", "rackets_used", "racket_cents"),
         ("Shuttles", "shuttles_used", "shuttle_cents"),
         ("Shoe hire", "shoes_used", "shoe_cents"),
     ),
-    venue_filters=(("kind", COURT_KINDS),),
+    kinds=COURT_KINDS,
 )
 
 
@@ -122,23 +119,26 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("surface", clean_surface, "checked"),
-            ("ceiling_cm", ceiling_cm, "checked"),
-            ("spectator_seats", spectator_seats, "checked"),
-            ("air_conditioned", 1 if air_conditioned else 0, "checked"),
-            ("racket_sets", racket_sets, "checked"),
-            ("shoe_pairs", shoe_pairs, "checked"),
-            ("shuttles_available", shuttles_available, "checked"),
-            ("racket_cents", racket_cents, "non_negative"),
-            ("shuttle_cents", shuttle_cents, "non_negative"),
-            ("shoe_cents", shoe_cents, "non_negative"),
+        prices=(
+            "racket_cents",
+            "shuttle_cents",
+            "shoe_cents",
         ),
+        kind=clean_kind,
+        surface=clean_surface,
+        ceiling_cm=ceiling_cm,
+        spectator_seats=spectator_seats,
+        air_conditioned=1 if air_conditioned else 0,
+        racket_sets=racket_sets,
+        shoe_pairs=shoe_pairs,
+        shuttles_available=shuttles_available,
+        racket_cents=racket_cents,
+        shuttle_cents=shuttle_cents,
+        shoe_cents=shoe_cents,
     )
 
 
-get_court, list_courts, set_court_status = _VENUE.venue_methods()
+get_court, list_courts, set_court_status = _VENUE.venues()
 
 
 def book_court(
@@ -165,7 +165,7 @@ def book_court(
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
     clean_shuttle = validate.require_choice(shuttle_type, "shuttle_type", SHUTTLE_TYPES)
-    clean_coach = validate.require_optional_name(coach, "invalid_badminton_coach", "coach")
+    clean_coach = _VENUE.optional_name(coach, "coach")
     if clean_purpose == "coaching" and not clean_coach:
         raise ValidationError(
             "badminton_coaching_needs_coach", "a badminton coaching session must name its coach"
@@ -186,8 +186,7 @@ def book_court(
         )
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(shuttles_used, 1, MAX_SHUTTLES, "shuttles_used")
-    venue_common.require_used("badminton", "players", rackets_used, players, "rackets")
-    venue_common.require_used("badminton", "players", shoes_used, players, "shoes")
+    _VENUE.require_used(players, "players", rackets=rackets_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
     if best_of == 5:
         window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
@@ -197,7 +196,7 @@ def book_court(
                 "a best-of-five badminton match needs at least 60 minutes on court",
             )
     with store.write_transaction(conn):
-        court = venue_common.fetch_bookable(conn, _SPEC, court_id, customer_id)
+        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         if court["kind"] == "indoor" and wind_knots:
             raise ValidationError(
                 "badminton_indoor_wind",
@@ -215,33 +214,29 @@ def book_court(
             )
         _VENUE.require_held(
             court,
-            ("rackets", "rackets", rackets_used, "racket_sets"),
-            ("shoes", "shoes", shoes_used, "shoe_pairs"),
-            ("shuttles", "shuttles", shuttles_used, "shuttles_available"),
+            rackets=(rackets_used, "racket_sets"),
+            shoes=(shoes_used, "shoe_pairs"),
+            shuttles=(shuttles_used, "shuttles_available"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("format", clean_format),
-                ("purpose", clean_purpose),
-                ("scoring", clean_scoring),
-                ("best_of", best_of),
-                ("coach", clean_coach),
-                ("shuttle_type", clean_shuttle),
-                ("wind_knots", wind_knots),
-                ("rackets_used", rackets_used),
-                ("shuttles_used", shuttles_used),
-                ("shoes_used", shoes_used),
-            ),
+            format=clean_format,
+            purpose=clean_purpose,
+            scoring=clean_scoring,
+            best_of=best_of,
+            coach=clean_coach,
+            shuttle_type=clean_shuttle,
+            wind_knots=wind_knots,
+            rackets_used=rackets_used,
+            shuttles_used=shuttles_used,
+            shoes_used=shoes_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def badminton_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -254,17 +249,17 @@ def badminton_report(conn: sqlite3.Connection) -> dict[str, object]:
             "air_conditioned_courts": _VENUE.venues_flagged(conn, "air_conditioned"),
             **_VENUE.venue_sums(
                 conn,
-                ("spectator_seats", "spectator_seats"),
-                ("racket_sets", "racket_sets"),
-                ("shoe_pairs", "shoe_pairs"),
-                ("shuttles_available", "shuttles_available"),
+                spectator_seats="spectator_seats",
+                racket_sets="racket_sets",
+                shoe_pairs="shoe_pairs",
+                shuttles_available="shuttles_available",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("players", "guests"),
-                ("rackets_used", "rackets_used"),
-                ("shuttles_used", "shuttles_used"),
-                ("shoes_used", "shoes_used"),
+                players="guests",
+                rackets_used="rackets_used",
+                shuttles_used="shuttles_used",
+                shoes_used="shoes_used",
             ),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),

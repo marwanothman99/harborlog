@@ -14,7 +14,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import cli_common, handlers_common
+from moorwise import cli_common, handlers, handlers_common, handlers_depth
+from moorwise.errors import ValidationError
 
 
 def _parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:  # type: ignore[type-arg]
@@ -149,8 +150,7 @@ def test_dispatch_route_maps_actor_today_and_namespace_values(
         ("thing", "show"): handlers_common.route(handler, "@actor", "@today", "id", limit="limit")
     }
     args = argparse.Namespace(command="thing", action="show", id=9, limit=3)
-    matched, payload = handlers_common.dispatch_route(routes, conn, "ada", args)
-    assert matched is True
+    payload = handlers_common.dispatch_route(routes, conn, "ada", args)
     assert payload == {"ok": True}
     assert seen == {"actor": "ada", "today": date.today(), "item_id": 9, "limit": 3}
 
@@ -161,16 +161,47 @@ def test_dispatch_route_falls_through_when_no_route_matches(
     routes = {("thing", "show"): handlers_common.route(lambda c: {"ok": True})}
     for command, action in [("thing", "list"), ("other", "show")]:
         args = argparse.Namespace(command=command, action=action)
-        assert handlers_common.dispatch_route(routes, conn, "ada", args) == (False, None)
-    assert handlers_common.dispatch_route({}, conn, "ada", args) == (False, None)
+        assert handlers_common.dispatch_route(routes, conn, "ada", args) is handlers_common.UNROUTED
+    assert handlers_common.dispatch_route({}, conn, "ada", args) is handlers_common.UNROUTED
 
 
 def test_route_same_forwards_attributes_under_their_own_names() -> None:
     def handler(conn: sqlite3.Connection) -> None:
         return None
 
-    built = handlers_common.route(handler, "@actor", same="code name", room_id="room")
+    built = handlers_common.route(handler, "@actor", same="code name room_id:room")
     assert built.keywords == (("code", "code"), ("name", "name"), ("room_id", "room"))
+
+
+def test_route_commands_derives_the_set_from_the_table() -> None:
+    def handler(conn: sqlite3.Connection) -> None:
+        return None
+
+    routes = {
+        ("thing", "show"): handlers_common.route(handler),
+        ("thing", "list"): handlers_common.route(handler),
+        ("other", "show"): handlers_common.route(handler),
+    }
+    assert handlers_common.route_commands(routes) == {"thing", "other"}
+    assert handlers_common.route_commands(routes, "impure") == {"thing", "other", "impure"}
+
+
+def test_depth_commands_are_the_union_of_the_group_tables() -> None:
+    assert "basketball" in handlers_depth.COMMANDS
+    assert "csv" in handlers_depth.COMMANDS
+    assert "customer" not in handlers_depth.COMMANDS
+    assert len(handlers_depth.COMMANDS) == 128
+
+
+def test_dispatch_show_uses_core_getters_and_rejects_unknown(
+    seeded: sqlite3.Connection,
+) -> None:
+    args = argparse.Namespace(command="customer", action="show", id=1)
+    assert handlers.dispatch(seeded, "ada", args)["id"] == 1
+    args = argparse.Namespace(command="nope", action="show", id=1)
+    with pytest.raises(ValidationError) as caught:
+        handlers.dispatch(seeded, "ada", args)
+    assert caught.value.code == "unknown_command"
 
 
 def test_status_and_booking_leaves_build_the_shared_shapes() -> None:

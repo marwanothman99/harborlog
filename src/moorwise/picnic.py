@@ -12,18 +12,10 @@ the picnic names, codes and report shape.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import venue_bookings, venue_common
 
-AREA_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=8)
-
-_SPEC = venue_bookings.venue_spec("picnic", "area", MAX_BOOKING)
-
-_VENUE = venue_bookings.VenueBookings(_SPEC)
+_VENUE = venue_bookings.bind_venue("picnic", "area", 8)
 
 
 def create_area(
@@ -41,11 +33,12 @@ def create_area(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(("grills", grills, "non_negative"),),
+        prices=("grills",),
+        grills=grills,
     )
 
 
-get_area, list_areas, set_area_status = _VENUE.venue_methods()
+get_area, list_areas, set_area_status = _VENUE.venues()
 
 
 def book_area(
@@ -65,9 +58,7 @@ def book_area(
     )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def picnic_report(conn: sqlite3.Connection) -> dict[str, object]:

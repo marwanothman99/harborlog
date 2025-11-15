@@ -7,9 +7,8 @@ venue families in ``handlers_leisure``.
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     flag,
@@ -19,9 +18,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_photo_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_photo_commands(commands: Subparsers) -> None:
     photo, add_studio, book = venue_group(
         commands,
         "photo-studio",
@@ -29,7 +26,6 @@ def add_photo_commands(
         unit="studio",
         label="photo studio",
         guests="subjects",
-        list_filters=("--status", "--kind"),
     )
     choice(
         add_studio,

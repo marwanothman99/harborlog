@@ -44,12 +44,7 @@ COURT_SIZES = ("full", "half")
 SURFACES = ("maple", "synthetic", "asphalt", "concrete")
 FORMATS = ("3x3", "5v5", "shootaround")
 PURPOSES = ("match", "practice", "coaching", "tournament")
-LEVELS = venue_common.LEVELS
 BALL_SIZES = ("youth", "women", "men")
-COURT_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=4)
 MAX_PLAYERS = 30
 MAX_SPECTATOR_SEATS = 500
 MAX_BALLS = 24
@@ -84,16 +79,17 @@ TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"3x3": 6, "5v5": 10, "shootaround": 1}
 HOOPS_USED = {"3x3": 1, "5v5": 2}
 
-_SPEC = venue_bookings.venue_spec("basketball", "court", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "basketball",
+    "court",
+    4,
+    priced_lines=(
         ("Ball hire", "balls_used", "ball_cents"),
         ("Bib hire", "bibs_used", "bib_cents"),
         ("Shoe hire", "shoes_used", "shoe_cents"),
     ),
-    venue_filters=(("kind", COURT_KINDS),),
+    kinds=COURT_KINDS,
 )
 
 
@@ -178,28 +174,31 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("court_size", clean_size, "checked"),
-            ("surface", clean_surface, "checked"),
-            ("length_cm", length_cm, "checked"),
-            ("ceiling_cm", ceiling_cm, "checked"),
-            ("hoops", hoops, "checked"),
-            ("spectator_seats", spectator_seats, "checked"),
-            ("floodlit", 1 if floodlit else 0, "checked"),
-            ("scoreboard", 1 if scoreboard else 0, "checked"),
-            ("shot_clock", 1 if shot_clock else 0, "checked"),
-            ("balls_available", balls_available, "checked"),
-            ("bib_sets", bib_sets, "checked"),
-            ("shoe_pairs", shoe_pairs, "checked"),
-            ("ball_cents", ball_cents, "non_negative"),
-            ("bib_cents", bib_cents, "non_negative"),
-            ("shoe_cents", shoe_cents, "non_negative"),
+        prices=(
+            "ball_cents",
+            "bib_cents",
+            "shoe_cents",
         ),
+        kind=clean_kind,
+        court_size=clean_size,
+        surface=clean_surface,
+        length_cm=length_cm,
+        ceiling_cm=ceiling_cm,
+        hoops=hoops,
+        spectator_seats=spectator_seats,
+        floodlit=1 if floodlit else 0,
+        scoreboard=1 if scoreboard else 0,
+        shot_clock=1 if shot_clock else 0,
+        balls_available=balls_available,
+        bib_sets=bib_sets,
+        shoe_pairs=shoe_pairs,
+        ball_cents=ball_cents,
+        bib_cents=bib_cents,
+        shoe_cents=shoe_cents,
     )
 
 
-get_court, list_courts, set_court_status = _VENUE.venue_methods()
+get_court, list_courts, set_court_status = _VENUE.venues()
 
 
 def _require_daylight(court: dict[str, object], starts_at: str, ends_at: str) -> None:
@@ -241,10 +240,10 @@ def book_court(
 ) -> dict[str, object]:
     clean_format = validate.require_choice(format, "format", FORMATS)
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_level = validate.require_choice(level, "level", LEVELS)
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
     clean_ball = validate.require_choice(ball_size, "ball_size", BALL_SIZES)
-    clean_coach = validate.require_optional_name(coach, "invalid_basketball_coach", "coach")
-    clean_referee = validate.require_optional_name(referee, "invalid_basketball_referee", "referee")
+    clean_coach = _VENUE.optional_name(coach, "coach")
+    clean_referee = _VENUE.optional_name(referee, "referee")
     if clean_format == "shootaround" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
             "basketball_shootaround_not_competitive",
@@ -321,8 +320,7 @@ def book_court(
         )
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    venue_common.require_used("basketball", "players", bibs_used, players, "bibs")
-    venue_common.require_used("basketball", "players", shoes_used, players, "shoes")
+    _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
     if clean_purpose in {"match", "tournament"}:
         window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
@@ -371,37 +369,33 @@ def book_court(
         _require_daylight(court, starts_at, ends_at)
         _VENUE.require_held(
             court,
-            ("balls", "balls", balls_used, "balls_available"),
-            ("bibs", "bibs", bibs_used, "bib_sets"),
-            ("shoes", "shoes", shoes_used, "shoe_pairs"),
+            balls=(balls_used, "balls_available"),
+            bibs=(bibs_used, "bib_sets"),
+            shoes=(shoes_used, "shoe_pairs"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("format", clean_format),
-                ("purpose", clean_purpose),
-                ("level", clean_level),
-                ("coach", clean_coach),
-                ("referee", clean_referee),
-                ("youngest_age", youngest_age),
-                ("ball_size", clean_ball),
-                ("periods", periods),
-                ("period_minutes", period_minutes),
-                ("hoops_used", hoops_used),
-                ("wind_knots", wind_knots),
-                ("balls_used", balls_used),
-                ("bibs_used", bibs_used),
-                ("shoes_used", shoes_used),
-            ),
+            format=clean_format,
+            purpose=clean_purpose,
+            level=clean_level,
+            coach=clean_coach,
+            referee=clean_referee,
+            youngest_age=youngest_age,
+            ball_size=clean_ball,
+            periods=periods,
+            period_minutes=period_minutes,
+            hoops_used=hoops_used,
+            wind_knots=wind_knots,
+            balls_used=balls_used,
+            bibs_used=bibs_used,
+            shoes_used=shoes_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def basketball_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -417,22 +411,22 @@ def basketball_report(conn: sqlite3.Connection) -> dict[str, object]:
             "shot_clock_courts": _VENUE.venues_flagged(conn, "shot_clock"),
             **_VENUE.venue_sums(
                 conn,
-                ("hoops", "hoops"),
-                ("spectator_seats", "spectator_seats"),
-                ("balls_available", "balls_available"),
-                ("bib_sets", "bib_sets"),
-                ("shoe_pairs", "shoe_pairs"),
+                hoops="hoops",
+                spectator_seats="spectator_seats",
+                balls_available="balls_available",
+                bib_sets="bib_sets",
+                shoe_pairs="shoe_pairs",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("players", "guests"),
-                ("balls_used", "balls_used"),
-                ("bibs_used", "bibs_used"),
-                ("shoes_used", "shoes_used"),
+                players="guests",
+                balls_used="balls_used",
+                bibs_used="bibs_used",
+                shoes_used="shoes_used",
             ),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
             "bookings_by_ball_size": _VENUE.bookings_by(conn, "ball_size", BALL_SIZES),
         },
     )

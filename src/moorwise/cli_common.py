@@ -18,13 +18,21 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 LEVELS = ("beginner", "intermediate", "advanced", "all-levels")
 
+# The subparsers action every command group registers into; the
+# private argparse type is named exactly once, here. It is not
+# subscriptable at runtime, so the parameterised form is typing-only.
+if TYPE_CHECKING:
+    Subparsers = argparse._SubParsersAction[argparse.ArgumentParser]
+else:
+    Subparsers = argparse._SubParsersAction
+
 
 def subcommand(
-    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    parent: Subparsers,
     name: str,
     help_text: str,
 ) -> argparse.ArgumentParser:
@@ -34,7 +42,7 @@ def subcommand(
 
 
 def list_action(
-    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    parent: Subparsers,
     name: str,
     help_text: str,
 ) -> argparse.ArgumentParser:
@@ -51,7 +59,7 @@ def id_argument(parser: argparse.ArgumentParser) -> None:
 
 
 def id_leaf(
-    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    parent: Subparsers,
     name: str,
     help_text: str,
 ) -> argparse.ArgumentParser:
@@ -109,12 +117,12 @@ def positional(parser: argparse.ArgumentParser, name: str) -> None:
 
 def actions(
     parser: argparse.ArgumentParser,
-) -> argparse._SubParsersAction:  # type: ignore[type-arg]
+) -> Subparsers:
     return parser.add_subparsers(dest="action", required=True)
 
 
 def status_leaf(
-    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    parent: Subparsers,
     name: str,
     help_text: str,
     choices: Sequence[str] = ("available", "maintenance", "closed"),
@@ -126,7 +134,7 @@ def status_leaf(
 
 
 def booking_leaves(
-    parent: argparse._SubParsersAction,  # type: ignore[type-arg]
+    parent: Subparsers,
     label: str,
     *,
     deposit: bool = True,
@@ -157,22 +165,22 @@ def level_choice(parser: argparse.ArgumentParser) -> None:
 class VenueGroup(NamedTuple):
     """The parsers a venue family fills with its own options."""
 
-    actions: argparse._SubParsersAction  # type: ignore[type-arg]
+    actions: Subparsers
     add: argparse.ArgumentParser
     book: argparse.ArgumentParser
 
 
 def venue_group(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
+    commands: Subparsers,
     command: str,
     help_text: str,
     *,
     unit: str,
     label: str,
-    guests: str,
+    guests: str = "guests",
     plural_label: str = "",
     status_label: str = "",
-    list_filters: Sequence[str] = (),
+    list_filters: Sequence[str] = ("--status", "--kind"),
     book_required_ints: Sequence[str] = (),
 ) -> VenueGroup:
     """The shared venue command shell: add/list/show/status/book.
@@ -183,7 +191,9 @@ def venue_group(
     and ``book`` with the venue, customer, party size and window --
     so they are declared once here and the family adds only its
     specific options to the returned add/book parsers, then the
-    shared booking tail via :func:`booking_leaves`.
+    shared booking tail via :func:`booking_leaves`. The venue list
+    filters by ``--status`` and ``--kind`` unless ``list_filters``
+    says otherwise (an empty tuple for no filters).
     """
     group = actions(subcommand(commands, command, help_text))
     article = "an" if label[:1] in "aeiou" else "a"

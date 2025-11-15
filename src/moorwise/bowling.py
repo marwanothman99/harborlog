@@ -21,27 +21,23 @@ player/game/shoe/bumper gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 LANE_KINDS = ("tenpin", "duckpin")
 PINSETTERS = ("freefall", "string")
-LANE_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=3)
 MAX_PLAYERS = 6
 MAX_GAMES = 10
 
-_SPEC = venue_bookings.venue_spec("bowling", "lane", MAX_BOOKING)
 
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(("Shoe hire", "shoes", "shoe_cents")),
-    venue_filters=(("kind", LANE_KINDS), ("pinsetter", PINSETTERS)),
+_VENUE = venue_bookings.bind_venue(
+    "bowling",
+    "lane",
+    3,
+    priced_lines=(("Shoe hire", "shoes", "shoe_cents"),),
+    kinds=LANE_KINDS,
+    extra_filters=(("pinsetter", PINSETTERS),),
 )
 
 
@@ -65,16 +61,15 @@ def create_lane(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("pinsetter", clean_pinsetter, "checked"),
-            ("bumpers", 1 if bumpers else 0, "checked"),
-            ("shoe_cents", shoe_cents, "non_negative"),
-        ),
+        prices=("shoe_cents",),
+        kind=clean_kind,
+        pinsetter=clean_pinsetter,
+        bumpers=1 if bumpers else 0,
+        shoe_cents=shoe_cents,
     )
 
 
-get_lane, list_lanes, set_lane_status = _VENUE.venue_methods()
+get_lane, list_lanes, set_lane_status = _VENUE.venues()
 
 
 def book_lane(
@@ -101,7 +96,7 @@ def book_lane(
     _VENUE.require_flag(bumpers, "bumpers")
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
-        lane = venue_common.fetch_bookable(conn, _SPEC, lane_id, customer_id)
+        lane = _VENUE.fetch_bookable(conn, lane_id, customer_id)
         if bumpers and not store.as_int(lane["bumpers"]):
             raise ValidationError(
                 "bowling_lane_no_bumpers",
@@ -112,17 +107,13 @@ def book_lane(
             actor,
             lane,
             venue_common.BookingShell(lane_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("games", games),
-                ("shoes", shoes),
-                ("bumpers", 1 if bumpers else 0),
-            ),
+            games=games,
+            shoes=shoes,
+            bumpers=1 if bumpers else 0,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def bowling_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -135,10 +126,10 @@ def bowling_report(conn: sqlite3.Connection) -> dict[str, object]:
             "bumper_lanes": _VENUE.venues_flagged(conn, "bumpers"),
             **_VENUE.booking_sums(
                 conn,
-                ("players", "guests"),
-                ("games", "games"),
-                ("shoes_hired", "shoes"),
-                ("bumper_bookings", "bumpers"),
+                players="guests",
+                games="games",
+                shoes_hired="shoes",
+                bumper_bookings="bumpers",
             ),
         },
     )

@@ -19,5 +19,4 @@ ROUTES = venue_routes(
     "mask_cents jacket_cents weapon_cents",
     book_same="fencers weapon format level coach youngest_age pistes_used "
     "scoring_boxes_used masks_used jackets_used weapons_used",
-    list_same="status kind limit",
 )

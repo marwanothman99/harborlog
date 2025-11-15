@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     flag,
@@ -16,9 +15,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_table_tennis_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_table_tennis_commands(commands: Subparsers) -> None:
     table_tennis, add_hall, book_hall = venue_group(
         commands,
         "table-tennis",
@@ -26,7 +23,6 @@ def add_table_tennis_commands(
         unit="hall",
         label="table tennis hall",
         guests="players",
-        list_filters=("--status", "--kind"),
     )
     choice(add_hall, "--kind", ["indoor", "outdoor"], default="indoor")
     choice(add_hall, "--floor", ["sprung-wood", "synthetic", "concrete"], default="synthetic")

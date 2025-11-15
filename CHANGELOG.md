@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-23
+
+### Changed
+
+- Handler and venue bundles; duplication 35.18%, ceiling 35.2.
+
 ## [0.56.0] - 2026-12-23
 
 ### Added

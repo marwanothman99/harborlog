@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     level_choice,
@@ -15,9 +14,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_climbing_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_climbing_commands(commands: Subparsers) -> None:
     climbing, add_wall, book_wall = venue_group(
         commands,
         "climbing",
@@ -25,7 +22,6 @@ def add_climbing_commands(
         unit="wall",
         label="climbing wall",
         guests="climbers",
-        list_filters=("--status", "--kind"),
     )
     choice(add_wall, "--kind", ["boulder", "top-rope", "lead", "mixed"], default="mixed")
     required_int(add_wall, "--capacity", "--height-cm", "--routes")

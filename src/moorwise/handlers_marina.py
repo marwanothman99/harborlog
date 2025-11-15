@@ -20,7 +20,7 @@ from moorwise import (
     yard,
 )
 from moorwise.errors import ValidationError
-from moorwise.handlers_common import dispatch_route, route
+from moorwise.handlers_common import UNROUTED, dispatch_route, route, route_commands
 from moorwise.validate import parse_date
 
 MAX_CSV_BYTES = 64 * 1024 * 1024
@@ -35,145 +35,128 @@ def _write_csv(text: str, out: str) -> object:
     return {"exported_to": out, "bytes": len(text.encode())}
 
 
-COMMANDS = frozenset("fuel yard crew csv event pass tariff locker service mooring".split())
-
-
 _ROUTES = {
     ("fuel", "tank-add"): route(
         fuel.create_tank,
         "@actor",
         same="code fuel_type capacity_litres reorder_litres initial_litres",
     ),
-    ("fuel", "tank-list"): route(fuel.list_tanks, limit="limit"),
+    ("fuel", "tank-list"): route(fuel.list_tanks, same="limit"),
     ("fuel", "status"): route(fuel.fuel_status),
     ("fuel", "deliver"): route(
         fuel.record_delivery,
         "@actor",
-        same="tank_id litres unit_cost_cents supplier",
-        delivered_on="date",
+        same="tank_id litres unit_cost_cents supplier delivered_on:date",
     ),
     ("fuel", "sell"): route(
-        fuel.record_sale, "@actor", same="tank_id vessel_id litres unit_cents", sold_on="date"
+        fuel.record_sale, "@actor", same="tank_id vessel_id litres unit_cents sold_on:date"
     ),
-    ("fuel", "invoice-sale"): route(fuel.invoice_sale, "@actor", sale_id="id", due_date="due"),
+    ("fuel", "invoice-sale"): route(fuel.invoice_sale, "@actor", same="sale_id:id due_date:due"),
     ("fuel", "report"): route(fuel.sales_report),
     ("yard", "space-add"): route(yard.create_space, "@actor", same="code length_cm beam_cm"),
-    ("yard", "space-list"): route(yard.list_spaces, limit="limit"),
+    ("yard", "space-list"): route(yard.list_spaces, same="limit"),
     ("yard", "space-status"): route(yard.set_space_status, "@actor", "id", "status"),
     ("yard", "schedule"): route(
         yard.schedule_haul_out,
         "@actor",
-        same="vessel_id space_id daily_cents",
-        lift_on="lift",
-        launch_on="launch",
+        same="vessel_id space_id daily_cents lift_on:lift launch_on:launch",
     ),
-    ("yard", "list"): route(yard.list_haul_outs, limit="limit"),
+    ("yard", "list"): route(yard.list_haul_outs, same="limit"),
     ("yard", "show"): route(yard.get_haul_out, "id"),
-    ("yard", "invoice"): route(yard.invoice_haul_out, "@actor", haul_id="id", due_date="due"),
+    ("yard", "invoice"): route(yard.invoice_haul_out, "@actor", same="haul_id:id due_date:due"),
     ("yard", "report"): route(yard.yard_report, "@today"),
     ("crew", "staff-add"): route(crew.create_staff, "@actor", same="name email role hourly_cents"),
-    ("crew", "staff-list"): route(crew.list_staff, limit="limit"),
+    ("crew", "staff-list"): route(crew.list_staff, same="limit"),
     ("crew", "staff-status"): route(crew.set_staff_status, "@actor", "id", "status"),
     ("crew", "shift"): route(
-        crew.schedule_shift, "@actor", staff_id="staff_id", starts_at="starts", ends_at="ends"
+        crew.schedule_shift, "@actor", same="staff_id starts_at:starts ends_at:ends"
     ),
-    ("crew", "shift-list"): route(crew.list_shifts, limit="limit"),
+    ("crew", "shift-list"): route(crew.list_shifts, same="limit"),
     ("crew", "weekly"): route(crew.weekly_hours, "week_start"),
     ("crew", "payroll"): route(crew.payroll_report, "start", "end"),
     ("event", "venue-add"): route(
         events.create_venue, "@actor", same="code name capacity hourly_cents"
     ),
-    ("event", "venue-list"): route(events.list_venues, limit="limit"),
+    ("event", "venue-list"): route(events.list_venues, same="limit"),
     ("event", "venue-status"): route(events.set_venue_status, "@actor", "id", "status"),
     ("event", "book"): route(
         events.book_event,
         "@actor",
-        same="venue_id customer_id title guests",
-        starts_at="starts",
-        ends_at="ends",
+        same="venue_id customer_id title guests starts_at:starts ends_at:ends",
     ),
-    ("event", "list"): route(events.list_events, limit="limit"),
+    ("event", "list"): route(events.list_events, same="limit"),
     ("event", "show"): route(events.get_event, "id"),
-    ("event", "invoice"): route(events.invoice_event, "@actor", event_id="id", due_date="due"),
+    ("event", "invoice"): route(events.invoice_event, "@actor", same="event_id:id due_date:due"),
     ("event", "report"): route(events.events_report),
     ("pass", "issue"): route(
         passes.issue_pass,
         "@actor",
-        same="customer_id kind plate valid_from valid_to",
-        holder_name="holder",
+        same="customer_id kind plate valid_from valid_to holder_name:holder",
     ),
-    ("pass", "list"): route(passes.list_passes, limit="limit"),
+    ("pass", "list"): route(passes.list_passes, same="limit"),
     ("pass", "show"): route(passes.get_pass, "id"),
     ("pass", "revoke"): route(passes.revoke_pass, "@actor", "id"),
-    ("pass", "check"): route(passes.check_pass, pass_id="id", on_date="date"),  # noqa: S106
+    ("pass", "check"): route(passes.check_pass, same="pass_id:id on_date:date"),
     ("pass", "report"): route(passes.passes_report, "@today"),
     ("tariff", "add"): route(
         tariffs.create_rate,
         "@actor",
-        same="name multiplier_basis_points",
-        starts_on="starts",
-        ends_on="ends",
+        same="name multiplier_basis_points starts_on:starts ends_on:ends",
     ),
-    ("tariff", "list"): route(tariffs.list_rates, limit="limit"),
+    ("tariff", "list"): route(tariffs.list_rates, same="limit"),
     ("tariff", "delete"): route(tariffs.delete_rate, "@actor", "id"),
     ("locker", "add"): route(
-        lockers.create_locker, "@actor", same="code kind monthly_cents", size_label="size"
+        lockers.create_locker, "@actor", same="code kind monthly_cents size_label:size"
     ),
-    ("locker", "list"): route(lockers.list_lockers, limit="limit"),
+    ("locker", "list"): route(lockers.list_lockers, same="limit"),
     ("locker", "status"): route(lockers.set_locker_status, "@actor", "id", "status"),
     ("locker", "rent"): route(
-        lockers.rent_locker,
-        "@actor",
-        same="locker_id customer_id",
-        starts_on="starts",
-        ends_on="ends",
+        lockers.rent_locker, "@actor", same="locker_id customer_id starts_on:starts ends_on:ends"
     ),
-    ("locker", "rentals"): route(lockers.list_rentals, limit="limit"),
+    ("locker", "rentals"): route(lockers.list_rentals, same="limit"),
     ("locker", "end"): route(lockers.end_rental, "@actor", "id"),
     ("locker", "cancel"): route(lockers.cancel_rental, "@actor", "id"),
     ("locker", "invoice"): route(
-        lockers.invoice_rental_months, "@actor", rental_id="id", months="months", due_date="due"
+        lockers.invoice_rental_months, "@actor", same="rental_id:id months due_date:due"
     ),
     ("locker", "report"): route(lockers.lockers_report, "@today"),
     ("service", "book"): route(
         services.book_service,
         "@actor",
-        same="kind customer_id vessel_id units unit_cents",
-        scheduled_at="at",
+        same="kind customer_id vessel_id units unit_cents scheduled_at:at",
     ),
-    ("service", "list"): route(services.list_services, limit="limit"),
+    ("service", "list"): route(services.list_services, same="limit"),
     ("service", "show"): route(services.get_service, "id"),
     ("service", "invoice"): route(
-        services.invoice_service, "@actor", service_id="id", due_date="due"
+        services.invoice_service, "@actor", same="service_id:id due_date:due"
     ),
     ("service", "report"): route(services.services_report),
     ("mooring", "add"): route(
         moorings.create_mooring,
         "@actor",
-        same="code max_length_cm max_weight_kg nightly_cents",
-        last_inspected_on="inspected",
+        same="code max_length_cm max_weight_kg nightly_cents last_inspected_on:inspected",
     ),
-    ("mooring", "list"): route(moorings.list_moorings, limit="limit"),
+    ("mooring", "list"): route(moorings.list_moorings, same="limit"),
     ("mooring", "inspect"): route(moorings.record_inspection, "@actor", "id", "date"),
     ("mooring", "status"): route(moorings.set_mooring_status, "@actor", "id", "status"),
     ("mooring", "book"): route(
         moorings.book_mooring,
         "@actor",
-        same="mooring_id vessel_id",
-        vessel_weight_kg="weight_kg",
-        starts_on="starts",
-        ends_on="ends",
+        same="mooring_id vessel_id vessel_weight_kg:weight_kg starts_on:starts ends_on:ends",
     ),
-    ("mooring", "stays"): route(moorings.list_stays, limit="limit"),
+    ("mooring", "stays"): route(moorings.list_stays, same="limit"),
     ("mooring", "report"): route(moorings.moorings_report, "@today"),
 }
+
+
+COMMANDS = route_commands(_ROUTES, "csv")
 
 
 def dispatch_marina(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
     command = args.command
     action = args.action
-    routed, payload = dispatch_route(_ROUTES, conn, actor, args)
-    if routed:
+    payload = dispatch_route(_ROUTES, conn, actor, args)
+    if payload is not UNROUTED:
         return payload
 
     if command == "yard":

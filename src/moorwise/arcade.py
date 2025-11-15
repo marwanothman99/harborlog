@@ -19,29 +19,22 @@ names, codes, the player/age/token gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("arcade", "games", "vr")
-ROOM_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=4)
 MAX_MACHINES = 200
 MAX_MINIMUM_AGE = 21
 MAX_TOKEN_PACKS = 100
 
-_SPEC = venue_bookings.venue_spec("arcade", "room", MAX_BOOKING)
 
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
-        ("Token packs", "token_packs", "token_pack_cents")
-    ),
-    venue_filters=(("kind", ROOM_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "arcade",
+    "room",
+    4,
+    priced_lines=(("Token packs", "token_packs", "token_pack_cents"),),
+    kinds=ROOM_KINDS,
 )
 
 
@@ -66,16 +59,15 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("machines", machines, "checked"),
-            ("minimum_age", minimum_age, "checked"),
-            ("token_pack_cents", token_pack_cents, "non_negative"),
-        ),
+        prices=("token_pack_cents",),
+        kind=clean_kind,
+        machines=machines,
+        minimum_age=minimum_age,
+        token_pack_cents=token_pack_cents,
     )
 
 
-get_room, list_rooms, set_room_status = _VENUE.venue_methods()
+get_room, list_rooms, set_room_status = _VENUE.venues()
 
 
 def book_room(
@@ -95,7 +87,7 @@ def book_room(
     _VENUE.require_range(token_packs, 0, MAX_TOKEN_PACKS, "token_packs")
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
-        room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
+        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
         _VENUE.require_room_for(room, players, "players")
         if youngest_age < store.as_int(room["minimum_age"]):
             raise ValidationError(
@@ -108,16 +100,12 @@ def book_room(
             actor,
             room,
             venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("youngest_age", youngest_age),
-                ("token_packs", token_packs),
-            ),
+            youngest_age=youngest_age,
+            token_packs=token_packs,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -127,6 +115,6 @@ def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
             "rooms": _VENUE.venue_count(conn),
             "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
             "machines": _VENUE.venue_sum(conn, "machines"),
-            **_VENUE.booking_sums(conn, ("players", "guests"), ("token_packs_sold", "token_packs")),
+            **_VENUE.booking_sums(conn, players="guests", token_packs_sold="token_packs"),  # noqa: S106 - report key, not a credential
         },
     )

@@ -24,31 +24,24 @@ gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("standard", "party", "vip")
-ROOM_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=5)
 MAX_MICROPHONES = 12
 MAX_SCREENS = 4
 MAX_SONGS = 100000
 MAX_SONG_REQUESTS = 100
 CURFEW = "23:00"
 
-_SPEC = venue_bookings.venue_spec("karaoke", "room", MAX_BOOKING)
 
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
-        ("Refreshment packs", "refreshment_packs", "refreshment_cents")
-    ),
-    venue_filters=(("kind", ROOM_KINDS),),
+_VENUE = venue_bookings.bind_venue(
+    "karaoke",
+    "room",
+    5,
+    priced_lines=(("Refreshment packs", "refreshment_packs", "refreshment_cents"),),
+    kinds=ROOM_KINDS,
 )
 
 
@@ -83,18 +76,17 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("microphones", microphones, "checked"),
-            ("screens", screens, "checked"),
-            ("songs", songs, "checked"),
-            ("soundproof", 1 if soundproof else 0, "checked"),
-            ("refreshment_cents", refreshment_cents, "non_negative"),
-        ),
+        prices=("refreshment_cents",),
+        kind=clean_kind,
+        microphones=microphones,
+        screens=screens,
+        songs=songs,
+        soundproof=1 if soundproof else 0,
+        refreshment_cents=refreshment_cents,
     )
 
 
-get_room, list_rooms, set_room_status = _VENUE.venue_methods()
+get_room, list_rooms, set_room_status = _VENUE.venues()
 
 
 def book_room(
@@ -126,9 +118,9 @@ def book_room(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
-        room = venue_common.fetch_bookable(conn, _SPEC, room_id, customer_id)
+        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
         _VENUE.require_room_for(room, singers, "singers")
-        _VENUE.require_asked(room, ("microphones", "microphones", microphones_used, "microphones"))
+        _VENUE.require_asked(room, microphones=(microphones_used, "microphones"))
         late = ends_at[:10] != starts_at[:10] or ends_at[11:16] > CURFEW
         if late and not store.as_int(room["soundproof"]):
             raise ValidationError(
@@ -140,17 +132,13 @@ def book_room(
             actor,
             room,
             venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, singers),
-            extra=(
-                ("microphones_used", microphones_used),
-                ("song_requests", song_requests),
-                ("refreshment_packs", refreshment_packs),
-            ),
+            microphones_used=microphones_used,
+            song_requests=song_requests,
+            refreshment_packs=refreshment_packs,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -163,9 +151,9 @@ def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
             "microphones": _VENUE.venue_sum(conn, "microphones"),
             **_VENUE.booking_sums(
                 conn,
-                ("singers", "guests"),
-                ("song_requests", "song_requests"),
-                ("refreshment_packs_sold", "refreshment_packs"),
+                singers="guests",
+                song_requests="song_requests",
+                refreshment_packs_sold="refreshment_packs",
             ),
         },
     )

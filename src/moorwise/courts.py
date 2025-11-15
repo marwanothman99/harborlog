@@ -21,7 +21,7 @@ player/surface/floodlight gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time, timedelta
+from datetime import time
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -29,10 +29,6 @@ from moorwise.errors import ValidationError
 
 COURT_KINDS = ("tennis", "padel")
 SURFACES = ("hard", "clay", "grass", "artificial")
-COURT_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=4)
 MAX_PLAYERS = 4
 MAX_BALL_TUBES = 4
 # An unlit court is unusable after dusk; 19:00 is the marina's
@@ -45,23 +41,20 @@ _KIND_SURFACES = {
     "padel": ("artificial",),
 }
 
-_SPEC = venue_bookings.venue_spec(
+
+_VENUE = venue_bookings.bind_venue(
     "court",
     "court",
-    MAX_BOOKING,
-    venue_table="courts",
-    booking_table="court_bookings",
-    label="court",
-)
-
-
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+    4,
+    priced_lines=(
         ("Racket hire", "rackets", "racket_cents"),
         ("Balls (tube)", "ball_tubes", "ball_cents"),
     ),
-    venue_filters=(("kind", COURT_KINDS), ("surface", SURFACES)),
+    kinds=COURT_KINDS,
+    extra_filters=(("surface", SURFACES),),
+    venue_table="courts",
+    booking_table="court_bookings",
+    label="court",
 )
 
 
@@ -96,17 +89,19 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("surface", clean_surface, "checked"),
-            ("floodlit", 1 if floodlit else 0, "checked"),
-            ("racket_cents", racket_cents, "non_negative"),
-            ("ball_cents", ball_cents, "non_negative"),
+        prices=(
+            "racket_cents",
+            "ball_cents",
         ),
+        kind=clean_kind,
+        surface=clean_surface,
+        floodlit=1 if floodlit else 0,
+        racket_cents=racket_cents,
+        ball_cents=ball_cents,
     )
 
 
-get_court, list_courts, set_court_status = _VENUE.venue_methods()
+get_court, list_courts, set_court_status = _VENUE.venues()
 
 
 def _require_players(kind: str, players: int) -> None:
@@ -159,7 +154,7 @@ def book_court(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
-        court = venue_common.fetch_bookable(conn, _SPEC, court_id, customer_id)
+        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         _require_players(str(court["kind"]), players)
         if rackets > players:
             raise ValidationError(
@@ -172,16 +167,12 @@ def book_court(
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("rackets", rackets),
-                ("ball_tubes", ball_tubes),
-            ),
+            rackets=rackets,
+            ball_tubes=ball_tubes,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def court_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -193,10 +184,7 @@ def court_report(conn: sqlite3.Connection) -> dict[str, object]:
             "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
             "floodlit_courts": _VENUE.venues_flagged(conn, "floodlit"),
             **_VENUE.booking_sums(
-                conn,
-                ("players", "guests"),
-                ("rackets_hired", "rackets"),
-                ("ball_tubes_hired", "ball_tubes"),
+                conn, players="guests", rackets_hired="rackets", ball_tubes_hired="ball_tubes"
             ),
         },
     )

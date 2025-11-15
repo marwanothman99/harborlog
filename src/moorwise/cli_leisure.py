@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     actions,
     booking_leaves,
     choice,
@@ -21,9 +20,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_leisure_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_leisure_commands(commands: Subparsers) -> None:
     shuttle = actions(subcommand(commands, "shuttle", "marina shuttle"))
     schedule_run = shuttle.add_parser("schedule-run", help="schedule")
     required(schedule_run, "--route", "--departs")
@@ -233,7 +230,7 @@ def add_leisure_commands(
         "barbecue and picnic areas",
         unit="area",
         label="picnic area",
-        guests="guests",
+        list_filters=(),
     )
     required_int(add_area, "--capacity", "--hourly-cents", "--deposit-cents")
     optional_int(add_area, "--grills", default=0)
@@ -263,7 +260,13 @@ def add_leisure_commands(
     ramp.add_parser("report", help="boat ramp report")
 
     gym, add_room, book_gym = venue_group(
-        commands, "gym", "gym and fitness rooms", unit="room", label="gym room", guests="people"
+        commands,
+        "gym",
+        "gym and fitness rooms",
+        unit="room",
+        label="gym room",
+        guests="people",
+        list_filters=(),
     )
     required_int(add_room, "--capacity", "--hourly-cents")
     flag(add_room, "--members-only")
@@ -320,7 +323,7 @@ def add_leisure_commands(
         "clubhouse room hire",
         unit="room",
         label="clubhouse room",
-        guests="guests",
+        list_filters=(),
     )
     required_int(add_room, "--capacity", "--hourly-cents", "--deposit-cents")
     list_action(clubhouse, "list", "list clubhouse bookings")
@@ -355,7 +358,7 @@ def add_leisure_commands(
         "observatory deck hire",
         unit="deck",
         label="observatory deck",
-        guests="guests",
+        list_filters=(),
     )
     required_int(
         add_deck, "--capacity", "--hourly-cents", "--guide-hourly-cents", "--deposit-cents"
@@ -377,10 +380,8 @@ def add_leisure_commands(
         "sauna and steam rooms",
         unit="room",
         label="sauna or steam room",
-        guests="guests",
         plural_label="sauna and steam rooms",
         status_label="sauna room",
-        list_filters=("--status", "--kind"),
     )
     choice(add_sauna_room, "--kind", ["sauna", "steam"], default="sauna")
     required_int(
@@ -394,7 +395,6 @@ def add_leisure_commands(
         "swimming pool lanes",
         unit="lane",
         label="swimming pool lane",
-        guests="guests",
         status_label="pool lane",
         list_filters=("--status",),
     )
@@ -463,7 +463,6 @@ def add_leisure_commands(
         guests="players",
         plural_label="arcade and game rooms",
         status_label="arcade room",
-        list_filters=("--status", "--kind"),
         book_required_ints=("--youngest-age",),
     )
     choice(add_arcade_room, "--kind", ["arcade", "games", "vr"], default="arcade")
@@ -480,7 +479,6 @@ def add_leisure_commands(
         unit="room",
         label="karaoke room",
         guests="singers",
-        list_filters=("--status", "--kind"),
     )
     choice(add_karaoke_room, "--kind", ["standard", "party", "vip"], default="standard")
     required_int(add_karaoke_room, "--capacity", "--microphones")

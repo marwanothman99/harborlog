@@ -19,5 +19,4 @@ ROUTES = venue_routes(
     "ball_cents knee_pad_cents shoe_cents",
     book_same="players format purpose scoring best_of division level coach "
     "youngest_age wind_knots balls_used knee_pads_used shoes_used",
-    list_same="status kind limit",
 )

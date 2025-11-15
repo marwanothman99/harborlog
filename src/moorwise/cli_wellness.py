@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     booking_leaves,
     choice,
     flag,
@@ -15,17 +14,13 @@ from moorwise.cli_common import (
 )
 
 
-def add_wellness_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_wellness_commands(commands: Subparsers) -> None:
     massage, add_room, book_room = venue_group(
         commands,
         "massage",
         "massage rooms",
         unit="room",
         label="massage room",
-        guests="guests",
-        list_filters=("--status", "--kind"),
     )
     choice(add_room, "--kind", ["single", "couples", "suite"], default="single")
     required_int(add_room, "--capacity", "--tables", "--hourly-cents", "--deposit-cents")

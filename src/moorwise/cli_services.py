@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import argparse
-
 from moorwise.cli_common import (
+    Subparsers,
     actions,
     booking_leaves,
     choice,
@@ -24,9 +23,7 @@ from moorwise.cli_common import (
 )
 
 
-def add_services_commands(
-    commands: argparse._SubParsersAction,  # type: ignore[type-arg]
-) -> None:
+def add_services_commands(commands: Subparsers) -> None:
     charter = actions(subcommand(commands, "charter", "charter fleet"))
     add_boat = charter.add_parser("boat-add", help="add a charter boat")
     required_int(add_boat, "--vessel-id", "--hourly-cents", "--max-guests")
@@ -352,7 +349,6 @@ def add_services_commands(
         unit="studio",
         label="yoga studio",
         guests="participants",
-        list_filters=("--status", "--kind"),
     )
     choice(add_yoga_studio, "--kind", ["indoor", "outdoor", "rooftop"], default="indoor")
     required_int(add_yoga_studio, "--capacity", "--mats", "--hourly-cents", "--deposit-cents")
@@ -379,7 +375,6 @@ def add_services_commands(
         unit="studio",
         label="pilates studio",
         guests="participants",
-        list_filters=("--status", "--kind"),
     )
     choice(add_pilates_studio, "--kind", ["mat", "reformer", "mixed"], default="mat")
     required_int(add_pilates_studio, "--capacity", "--hourly-cents", "--deposit-cents")

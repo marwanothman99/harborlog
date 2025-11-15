@@ -39,10 +39,6 @@ FLOORS = ("maple", "synthetic")
 FORMATS = ("singles", "doubles")
 PURPOSES = ("match", "practice", "coaching")
 SCORING = ("par-11", "english-9")
-COURT_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=2)
 MAX_PLAYERS = 4
 MAX_SPECTATOR_SEATS = 100
 MAX_BALLS = 12
@@ -58,16 +54,17 @@ JUNIOR_AGE = 19
 # half-hour slot is a scheduling error, not a short match.
 BEST_OF_FIVE_MINIMUM = timedelta(minutes=60)
 
-_SPEC = venue_bookings.venue_spec("squash", "court", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "squash",
+    "court",
+    2,
+    priced_lines=(
         ("Racket hire", "rackets_used", "racket_cents"),
         ("Balls", "balls_used", "ball_cents"),
         ("Eyewear hire", "eyewear_used", "eyewear_cents"),
     ),
-    venue_filters=(("kind", COURT_KINDS),),
+    kinds=COURT_KINDS,
 )
 
 
@@ -113,24 +110,27 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("width_cm", width_cm, "checked"),
-            ("back_wall", clean_back_wall, "checked"),
-            ("floor", clean_floor, "checked"),
-            ("spectator_seats", spectator_seats, "checked"),
-            ("air_conditioned", 1 if air_conditioned else 0, "checked"),
-            ("racket_sets", racket_sets, "checked"),
-            ("eyewear_sets", eyewear_sets, "checked"),
-            ("balls_available", balls_available, "checked"),
-            ("racket_cents", racket_cents, "non_negative"),
-            ("ball_cents", ball_cents, "non_negative"),
-            ("eyewear_cents", eyewear_cents, "non_negative"),
+        prices=(
+            "racket_cents",
+            "ball_cents",
+            "eyewear_cents",
         ),
+        kind=clean_kind,
+        width_cm=width_cm,
+        back_wall=clean_back_wall,
+        floor=clean_floor,
+        spectator_seats=spectator_seats,
+        air_conditioned=1 if air_conditioned else 0,
+        racket_sets=racket_sets,
+        eyewear_sets=eyewear_sets,
+        balls_available=balls_available,
+        racket_cents=racket_cents,
+        ball_cents=ball_cents,
+        eyewear_cents=eyewear_cents,
     )
 
 
-get_court, list_courts, set_court_status = _VENUE.venue_methods()
+get_court, list_courts, set_court_status = _VENUE.venues()
 
 
 def book_court(
@@ -155,7 +155,7 @@ def book_court(
     clean_format = validate.require_choice(format, "format", FORMATS)
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
-    clean_coach = validate.require_optional_name(coach, "invalid_squash_coach", "coach")
+    clean_coach = _VENUE.optional_name(coach, "coach")
     if clean_purpose == "coaching" and not clean_coach:
         raise ValidationError(
             "squash_coaching_needs_coach", "a squash coaching session must name its coach"
@@ -174,8 +174,7 @@ def book_court(
         )
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    venue_common.require_used("squash", "players", rackets_used, players, "rackets")
-    venue_common.require_used("squash", "players", eyewear_used, players, "eyewear")
+    _VENUE.require_used(players, "players", rackets=rackets_used, eyewear=eyewear_used)
     if youngest_age and youngest_age < JUNIOR_AGE and eyewear_used != players:
         raise ValidationError(
             "squash_junior_needs_eyewear",
@@ -191,7 +190,7 @@ def book_court(
                 "a best-of-five squash match needs at least 60 minutes on court",
             )
     with store.write_transaction(conn):
-        court = venue_common.fetch_bookable(conn, _SPEC, court_id, customer_id)
+        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         if clean_format == "doubles" and court["kind"] != "doubles":
             raise ValidationError(
                 "squash_doubles_needs_doubles_court",
@@ -199,32 +198,28 @@ def book_court(
             )
         _VENUE.require_held(
             court,
-            ("rackets", "rackets", rackets_used, "racket_sets"),
-            ("eyewear", "eyewear", eyewear_used, "eyewear_sets"),
-            ("balls", "balls", balls_used, "balls_available"),
+            rackets=(rackets_used, "racket_sets"),
+            eyewear=(eyewear_used, "eyewear_sets"),
+            balls=(balls_used, "balls_available"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("format", clean_format),
-                ("purpose", clean_purpose),
-                ("scoring", clean_scoring),
-                ("best_of", best_of),
-                ("coach", clean_coach),
-                ("youngest_age", youngest_age),
-                ("rackets_used", rackets_used),
-                ("balls_used", balls_used),
-                ("eyewear_used", eyewear_used),
-            ),
+            format=clean_format,
+            purpose=clean_purpose,
+            scoring=clean_scoring,
+            best_of=best_of,
+            coach=clean_coach,
+            youngest_age=youngest_age,
+            rackets_used=rackets_used,
+            balls_used=balls_used,
+            eyewear_used=eyewear_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def squash_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -237,17 +232,17 @@ def squash_report(conn: sqlite3.Connection) -> dict[str, object]:
             "air_conditioned_courts": _VENUE.venues_flagged(conn, "air_conditioned"),
             **_VENUE.venue_sums(
                 conn,
-                ("spectator_seats", "spectator_seats"),
-                ("racket_sets", "racket_sets"),
-                ("eyewear_sets", "eyewear_sets"),
-                ("balls_available", "balls_available"),
+                spectator_seats="spectator_seats",
+                racket_sets="racket_sets",
+                eyewear_sets="eyewear_sets",
+                balls_available="balls_available",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("players", "guests"),
-                ("rackets_used", "rackets_used"),
-                ("balls_used", "balls_used"),
-                ("eyewear_used", "eyewear_used"),
+                players="guests",
+                rackets_used="rackets_used",
+                balls_used="balls_used",
+                eyewear_used="eyewear_used",
             ),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),

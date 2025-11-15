@@ -42,11 +42,6 @@ FORMATS = ("singles", "doubles")
 PURPOSES = ("match", "practice", "coaching", "tournament")
 SCORING = ("games-11", "games-21")
 BALL_TYPES = ("plastic", "celluloid")
-LEVELS = venue_common.LEVELS
-HALL_STATUSES = venue_common.VENUE_STATUSES
-BOOKING_STATUSES = venue_common.BOOKING_STATUSES
-DEPOSIT_STATUSES = venue_common.DEPOSIT_STATUSES
-MAX_BOOKING = timedelta(hours=4)
 MAX_TABLES = 12
 PLAYERS_PER_TABLE = 4
 MAX_SPECTATOR_SEATS = 300
@@ -58,17 +53,18 @@ MAX_WIND_KNOTS = 12
 # short slot is a scheduling error, not a short match.
 BEST_OF_SEVEN_MINIMUM = timedelta(minutes=90)
 
-_SPEC = venue_bookings.venue_spec("table_tennis", "hall", MAX_BOOKING)
 
-_VENUE = venue_bookings.VenueBookings(
-    _SPEC,
-    invoice_extra_lines=venue_bookings.quantity_lines(
+_VENUE = venue_bookings.bind_venue(
+    "table_tennis",
+    "hall",
+    4,
+    priced_lines=(
         ("Bat hire", "bats_used", "bat_cents"),
         ("Balls", "balls_used", "ball_cents"),
         ("Shoe hire", "shoes_used", "shoe_cents"),
         ("Ball robot hire", "robots_used", "robot_cents"),
     ),
-    venue_filters=(("kind", HALL_KINDS),),
+    kinds=HALL_KINDS,
 )
 
 
@@ -119,25 +115,29 @@ def create_hall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        extra=(
-            ("kind", clean_kind, "checked"),
-            ("floor", clean_floor, "checked"),
-            ("tables", tables, "checked"),
-            ("spectator_seats", spectator_seats, "checked"),
-            ("air_conditioned", 1 if air_conditioned else 0, "checked"),
-            ("bat_sets", bat_sets, "checked"),
-            ("shoe_pairs", shoe_pairs, "checked"),
-            ("balls_available", balls_available, "checked"),
-            ("robots", robots, "checked"),
-            ("bat_cents", bat_cents, "non_negative"),
-            ("ball_cents", ball_cents, "non_negative"),
-            ("shoe_cents", shoe_cents, "non_negative"),
-            ("robot_cents", robot_cents, "non_negative"),
+        prices=(
+            "bat_cents",
+            "ball_cents",
+            "shoe_cents",
+            "robot_cents",
         ),
+        kind=clean_kind,
+        floor=clean_floor,
+        tables=tables,
+        spectator_seats=spectator_seats,
+        air_conditioned=1 if air_conditioned else 0,
+        bat_sets=bat_sets,
+        shoe_pairs=shoe_pairs,
+        balls_available=balls_available,
+        robots=robots,
+        bat_cents=bat_cents,
+        ball_cents=ball_cents,
+        shoe_cents=shoe_cents,
+        robot_cents=robot_cents,
     )
 
 
-get_hall, list_halls, set_hall_status = _VENUE.venue_methods()
+get_hall, list_halls, set_hall_status = _VENUE.venues()
 
 
 def book_hall(
@@ -168,10 +168,10 @@ def book_hall(
     clean_format = validate.require_choice(format, "format", FORMATS)
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
-    clean_level = validate.require_choice(level, "level", LEVELS)
+    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
     clean_ball = validate.require_choice(ball_type, "ball_type", BALL_TYPES)
-    clean_coach = validate.require_optional_name(coach, "invalid_table_tennis_coach", "coach")
-    clean_umpire = validate.require_optional_name(umpire, "invalid_table_tennis_umpire", "umpire")
+    clean_coach = _VENUE.optional_name(coach, "coach")
+    clean_umpire = _VENUE.optional_name(umpire, "umpire")
     if clean_purpose == "coaching" and not clean_coach:
         raise ValidationError(
             "table_tennis_coaching_needs_coach",
@@ -234,9 +234,8 @@ def book_hall(
             "table_tennis_balls_per_table",
             "every table in use needs at least one ball",
         )
-    venue_common.require_used("table_tennis", "players", bats_used, players, "bats")
-    venue_common.require_used("table_tennis", "players", shoes_used, players, "shoes")
-    venue_common.require_used("table_tennis", "tables", robots_used, tables_used, "robots")
+    _VENUE.require_used(players, "players", bats=bats_used, shoes=shoes_used)
+    _VENUE.require_used(tables_used, "tables", robots=robots_used)
     if robots_used and clean_purpose not in ("practice", "coaching"):
         raise ValidationError(
             "table_tennis_robot_needs_practice",
@@ -251,7 +250,7 @@ def book_hall(
                 "a best-of-seven table tennis match needs at least 90 minutes in the hall",
             )
     with store.write_transaction(conn):
-        hall = venue_common.fetch_bookable(conn, _SPEC, hall_id, customer_id)
+        hall = _VENUE.fetch_bookable(conn, hall_id, customer_id)
         if hall["kind"] == "indoor" and wind_knots:
             raise ValidationError(
                 "table_tennis_indoor_wind",
@@ -269,39 +268,35 @@ def book_hall(
             )
         _VENUE.require_held(
             hall,
-            ("bats", "bats", bats_used, "bat_sets"),
-            ("shoes", "shoes", shoes_used, "shoe_pairs"),
-            ("balls", "balls", balls_used, "balls_available"),
-            ("robots", "robots", robots_used, "robots"),
+            bats=(bats_used, "bat_sets"),
+            shoes=(shoes_used, "shoe_pairs"),
+            balls=(balls_used, "balls_available"),
+            robots=(robots_used, "robots"),
         )
         return _VENUE.insert_booking(
             conn,
             actor,
             hall,
             venue_common.BookingShell(hall_id, customer_id, starts_at, ends_at, players),
-            extra=(
-                ("tables_used", tables_used),
-                ("format", clean_format),
-                ("purpose", clean_purpose),
-                ("scoring", clean_scoring),
-                ("best_of", best_of),
-                ("level", clean_level),
-                ("coach", clean_coach),
-                ("umpire", clean_umpire),
-                ("youngest_age", youngest_age),
-                ("ball_type", clean_ball),
-                ("wind_knots", wind_knots),
-                ("bats_used", bats_used),
-                ("balls_used", balls_used),
-                ("shoes_used", shoes_used),
-                ("robots_used", robots_used),
-            ),
+            tables_used=tables_used,
+            format=clean_format,
+            purpose=clean_purpose,
+            scoring=clean_scoring,
+            best_of=best_of,
+            level=clean_level,
+            coach=clean_coach,
+            umpire=clean_umpire,
+            youngest_age=youngest_age,
+            ball_type=clean_ball,
+            wind_knots=wind_knots,
+            bats_used=bats_used,
+            balls_used=balls_used,
+            shoes_used=shoes_used,
+            robots_used=robots_used,
         )
 
 
-get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = (
-    _VENUE.booking_methods()
-)
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
 def table_tennis_report(conn: sqlite3.Connection) -> dict[str, object]:
@@ -314,26 +309,26 @@ def table_tennis_report(conn: sqlite3.Connection) -> dict[str, object]:
             "air_conditioned_halls": _VENUE.venues_flagged(conn, "air_conditioned"),
             **_VENUE.venue_sums(
                 conn,
-                ("tables", "tables"),
-                ("spectator_seats", "spectator_seats"),
-                ("bat_sets", "bat_sets"),
-                ("shoe_pairs", "shoe_pairs"),
-                ("balls_available", "balls_available"),
-                ("robots", "robots"),
+                tables="tables",
+                spectator_seats="spectator_seats",
+                bat_sets="bat_sets",
+                shoe_pairs="shoe_pairs",
+                balls_available="balls_available",
+                robots="robots",
             ),
             **_VENUE.booking_sums(
                 conn,
-                ("players", "guests"),
-                ("tables_used", "tables_used"),
-                ("bats_used", "bats_used"),
-                ("balls_used", "balls_used"),
-                ("shoes_used", "shoes_used"),
-                ("robots_used", "robots_used"),
+                players="guests",
+                tables_used="tables_used",
+                bats_used="bats_used",
+                balls_used="balls_used",
+                shoes_used="shoes_used",
+                robots_used="robots_used",
             ),
             "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
             "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
             "bookings_by_scoring": _VENUE.bookings_by(conn, "scoring", SCORING),
             "bookings_by_ball_type": _VENUE.bookings_by(conn, "ball_type", BALL_TYPES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", LEVELS),
+            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
         },
     )
