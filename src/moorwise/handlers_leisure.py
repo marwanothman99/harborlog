@@ -21,16 +21,23 @@ from moorwise import (
     courts,
     coworking,
     dance,
+    dodgeball,
     escape,
     fencing,
+    futsal,
     golf,
     gym,
+    handball,
     handlers_archery,
     handlers_badminton,
     handlers_basketball,
+    handlers_dodgeball,
     handlers_fencing,
+    handlers_futsal,
     handlers_golf,
+    handlers_handball,
     handlers_leisure_venues,
+    handlers_pickleball,
     handlers_table_tennis,
     handlers_volleyball,
     hottubs,
@@ -42,6 +49,7 @@ from moorwise import (
     observatory,
     parasailing,
     photo,
+    pickleball,
     picnic,
     pilates,
     pool,
@@ -194,6 +202,10 @@ _ROUTES = {
     **handlers_golf.ROUTES,
     **handlers_table_tennis.ROUTES,
     **handlers_volleyball.ROUTES,
+    **handlers_dodgeball.ROUTES,
+    **handlers_pickleball.ROUTES,
+    **handlers_handball.ROUTES,
+    **handlers_futsal.ROUTES,
 }
 
 
@@ -233,6 +245,10 @@ _TRANSITIONS = {
     "golf-sim": golf,
     "table-tennis": table_tennis,
     "volleyball": volleyball,
+    "dodgeball": dodgeball,
+    "pickleball": pickleball,
+    "handball": handball,
+    "futsal": futsal,
 }
 _DEPOSITS = {k: v for k, v in _TRANSITIONS.items() if k != "gym"}
 

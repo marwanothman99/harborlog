@@ -24,14 +24,18 @@ from moorwise.cli_basketball import add_basketball_commands
 from moorwise.cli_boxing import add_boxing_commands
 from moorwise.cli_climbing import add_climbing_commands
 from moorwise.cli_core import add_core_commands
+from moorwise.cli_dodgeball import add_dodgeball_commands
 from moorwise.cli_facilities import add_facilities_commands
 from moorwise.cli_fencing import add_fencing_commands
+from moorwise.cli_futsal import add_futsal_commands
 from moorwise.cli_golf import add_golf_commands
+from moorwise.cli_handball import add_handball_commands
 from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_leisure import add_leisure_commands
 from moorwise.cli_martial_arts import add_martial_arts_commands
 from moorwise.cli_operations import add_operations_commands
 from moorwise.cli_photo import add_photo_commands
+from moorwise.cli_pickleball import add_pickleball_commands
 from moorwise.cli_readonly import is_read_only
 from moorwise.cli_rowing import add_rowing_commands
 from moorwise.cli_runtime import (
@@ -133,6 +137,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_golf_commands(commands)
     add_table_tennis_commands(commands)
     add_volleyball_commands(commands)
+    add_dodgeball_commands(commands)
+    add_pickleball_commands(commands)
+    add_handball_commands(commands)
+    add_futsal_commands(commands)
     add_admin_commands(commands)
     return parser
 

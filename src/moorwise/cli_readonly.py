@@ -229,6 +229,10 @@ def is_read_only(command: str, action: str) -> bool:
                 "golf-sim",
                 "table-tennis",
                 "volleyball",
+                "dodgeball",
+                "pickleball",
+                "handball",
+                "futsal",
             }
             and action in {"report", "list"}
         )

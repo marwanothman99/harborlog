@@ -1,4 +1,4 @@
-"""Append-only migrations 135 onwards.
+"""Append-only migrations 135-137.
 
 Never edit a shipped migration; add the next one to the last chunk
 module (or a new chunk) and keep versions contiguous from 1.
