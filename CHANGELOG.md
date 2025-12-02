@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-23
+
+### Added
+
+- Futsal, handball, dodgeball and pickleball.
+
 ## [0.57.0] - 2026-12-23
 
 ### Changed
