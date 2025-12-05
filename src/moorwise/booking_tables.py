@@ -38,7 +38,8 @@ COUNT_TABLES = frozenset(
     "massage_bookings climbing_bookings squash_bookings spinning_bookings "
     "martial_arts_bookings boxing_bookings rowing_bookings fencing_bookings "
     "archery_bookings badminton_bookings basketball_bookings golf_bookings table_tennis_bookings "
-    "volleyball_bookings".split()
+    "volleyball_bookings dodgeball_bookings pickleball_bookings handball_bookings "
+    "futsal_bookings".split()
 )
 
 PRICE_COLUMNS = {
@@ -85,4 +86,20 @@ WINDOW_TABLES = {
     ("golf_bookings", "bay_id"),
     ("table_tennis_bookings", "hall_id"),
     ("volleyball_bookings", "court_id"),
+    ("dodgeball_bookings", "court_id"),
+    ("pickleball_bookings", "court_id"),
+    ("handball_bookings", "court_id"),
+    ("futsal_bookings", "court_id"),
 }
+
+REVENUE_TABLES = frozenset(
+    "charter_bookings event_bookings picnic_bookings gym_bookings clubhouse_bookings "
+    "observatory_bookings sauna_bookings pool_bookings court_bookings bowling_bookings "
+    "arcade_bookings library_bookings yoga_bookings coworking_bookings karaoke_bookings "
+    "recording_bookings hot_tub_bookings pilates_bookings escape_bookings dance_bookings "
+    "photo_bookings massage_bookings climbing_bookings squash_bookings spinning_bookings "
+    "martial_arts_bookings boxing_bookings rowing_bookings fencing_bookings archery_bookings "
+    "badminton_bookings basketball_bookings golf_bookings table_tennis_bookings "
+    "volleyball_bookings dodgeball_bookings pickleball_bookings handball_bookings "
+    "futsal_bookings".split()
+)

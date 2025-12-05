@@ -43,6 +43,10 @@ VENUE_TABLES = {
     "golf_bays",
     "volleyball_courts",
     "table_tennis_halls",
+    "dodgeball_courts",
+    "pickleball_courts",
+    "handball_courts",
+    "futsal_courts",
 }
 
 # Venue columns a filtered list may match on.
@@ -201,6 +205,17 @@ BOOKING_COLUMNS = {
     "division",
     "knee_pads_used",
     "knee_pad_cents",
+    "paddles_used",
+    "paddle_cents",
+    "timekeeper",
+    "goals_used",
+    "defense",
+    "resin_used",
+    "second_referee",
+    "halves",
+    "half_minutes",
+    "foul_limit",
+    "extra_time_minutes",
 }
 
 # Extra venue columns a create may set, beyond the shared shell.
@@ -353,6 +368,13 @@ EXTRA_COLUMNS = {
     "net_height_cm",
     "knee_pads",
     "knee_pad_cents",
+    "net_type",
+    "paddle_sets",
+    "paddle_cents",
+    "goals",
+    "suspension_clock",
+    "resin_allowed",
+    "foul_board",
 }
 
 # Columns a venue report may sum, count by, or flag-count. The

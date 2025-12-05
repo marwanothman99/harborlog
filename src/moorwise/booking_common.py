@@ -26,6 +26,7 @@ from moorwise.booking_tables import (
     BOOKING_PARENTS,
     COUNT_TABLES,
     PRICE_COLUMNS,
+    REVENUE_TABLES,
     STATUS_ENTITIES,
     UNIQUE_CODE_TABLES,
     WINDOW_TABLES,
@@ -447,43 +448,7 @@ def monthly_revenue(
     conn: sqlite3.Connection, table: str, *, coalesce: bool
 ) -> list[dict[str, object]]:
     """Invoiced revenue by booking month for a window-booking table."""
-    if table not in {
-        "charter_bookings",
-        "event_bookings",
-        "picnic_bookings",
-        "gym_bookings",
-        "clubhouse_bookings",
-        "observatory_bookings",
-        "sauna_bookings",
-        "pool_bookings",
-        "court_bookings",
-        "bowling_bookings",
-        "arcade_bookings",
-        "library_bookings",
-        "yoga_bookings",
-        "coworking_bookings",
-        "karaoke_bookings",
-        "recording_bookings",
-        "hot_tub_bookings",
-        "pilates_bookings",
-        "escape_bookings",
-        "dance_bookings",
-        "photo_bookings",
-        "massage_bookings",
-        "climbing_bookings",
-        "squash_bookings",
-        "spinning_bookings",
-        "martial_arts_bookings",
-        "boxing_bookings",
-        "rowing_bookings",
-        "fencing_bookings",
-        "archery_bookings",
-        "badminton_bookings",
-        "basketball_bookings",
-        "golf_bookings",
-        "table_tennis_bookings",
-        "volleyball_bookings",
-    }:
+    if table not in REVENUE_TABLES:
         raise ValidationError("unknown_table", f"no monthly revenue for {table}")
     total = (
         "COALESCE(SUM(l.quantity * l.unit_cents), 0)"

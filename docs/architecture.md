@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_13`, concatenated in order
+`schema_migrations_1` … `schema_migrations_14`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -300,6 +300,18 @@ docstring stating its invariants; that docstring is the contract.
 - `volleyball.py` — Volleyball courts: kind/surface/ceiling/floodlight gates, division net heights, format, purpose and scoring, beach and wind rules, ball/knee-pad/shoe hire lines, exclusive bookings with held deposits.
 - `cli_volleyball.py` — Volleyball court parser leaves (split out at the jobs/leisure line cap).
 - `handlers_volleyball.py` — Volleyball court routes (split out at the handlers_leisure line cap).
+- `dodgeball.py` — Dodgeball courts: kind/surface/ceiling/floodlight gates, format, purpose and ball type, junior foam-ball and wind rules, ball/knee-pad/bib/shoe hire lines, exclusive bookings with held deposits.
+- `cli_dodgeball.py` — Dodgeball court parser leaves (split out at the jobs/leisure line cap).
+- `handlers_dodgeball.py` — Dodgeball court routes (split out at the handlers_leisure line cap).
+- `pickleball.py` — Pickleball courts: kind/surface/ceiling/floodlight gates, format, purpose and scoring, ball-type and wind rules, paddle/ball/shoe hire lines, exclusive bookings with held deposits.
+- `cli_pickleball.py` — Pickleball court parser leaves (split out at the jobs/leisure line cap).
+- `handlers_pickleball.py` — Pickleball court routes (split out at the handlers_leisure line cap).
+- `handball.py` — Handball courts: kind/size/surface/ceiling/floodlight gates, format, purpose and defense, scoreboard, suspension-clock and resin rules, ball-size and junior rules, ball/bib/shoe/goalkeeper-glove hire lines, exclusive bookings with held deposits.
+- `cli_handball.py` — Handball court parser leaves (split out at the jobs/leisure line cap).
+- `handlers_handball.py` — Handball court routes (split out at the handlers_leisure line cap).
+- `futsal.py` — Futsal courts: kind/size/surface/ceiling/floodlight gates, format, purpose, division and level, referee, foul-board, halves and accumulated-foul rules, ball-size and junior rules, ball/bib/shoe/goalkeeper-glove hire lines, exclusive bookings with held deposits.
+- `cli_futsal.py` — Futsal court parser leaves (split out at the jobs/leisure line cap).
+- `handlers_futsal.py` — Futsal court routes (split out at the handlers_leisure line cap).
 - `golf.py` — Indoor golf simulator bays: kind/screen/monitor gates, format, purpose, holes, tee and slope rules, handedness club-set gates, club/shoe/ball-pack hire lines, exclusive bookings with held deposits.
 - `cli_golf.py` — Golf simulator bay parser leaves (split out at the jobs/leisure line cap).
 - `handlers_golf.py` — Golf simulator bay routes (split out at the handlers_leisure line cap).
@@ -324,7 +336,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec through `bind_venue`; priced quantity extras declared once through `quantity_lines` are snapshotted onto the booking row at insert and invoiced from there.
 - `venue_spec.py` — Venue declarations: the naming-convention spec factory, priced quantity lines, and the bound method shapes families re-export.
 - `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges and boolean flags with family-derived codes), re-exported by `venue_common.py` and bound per family on `VenueBookings`.
@@ -357,7 +369,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_10.py` — Append-only migrations 118-124.
 - `schema_migrations_11.py` — Append-only migrations 125-129.
 - `schema_migrations_12.py` — Append-only migrations 130-134.
-- `schema_migrations_13.py` — Append-only migrations 135 onwards.
+- `schema_migrations_13.py` — Append-only migrations 135-137.
+- `schema_migrations_14.py` — Append-only migrations 138 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.
