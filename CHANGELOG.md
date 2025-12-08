@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-23
+
+### Fixed
+
+- Depth command count in tests after round 37.
+
 ## [0.58.0] - 2026-12-23
 
 ### Added
