@@ -94,18 +94,13 @@ def create_wall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "harness_cents",
-            "shoe_cents",
-        ),
+        prices={"harness_cents": harness_cents, "shoe_cents": shoe_cents},
         kind=clean_kind,
         height_cm=height_cm,
         routes=routes,
         auto_belays=auto_belays,
         harness_sets=harness_sets,
         shoe_pairs=shoe_pairs,
-        harness_cents=harness_cents,
-        shoe_cents=shoe_cents,
     )
 
 
@@ -200,25 +195,15 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def climbing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "walls": _VENUE.venue_count(conn),
-            "walls_by_kind": _VENUE.venues_by(conn, "kind", WALL_KINDS),
-            **_VENUE.venue_sums(
-                conn,
-                routes="routes",
-                auto_belays="auto_belays",
-                harness_sets="harness_sets",
-                shoe_pairs="shoe_pairs",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                climbers="guests",
-                routes_used="routes_used",
-                auto_belays_used="auto_belays_used",
-                harnesses_used="harnesses_used",
-                shoes_used="shoes_used",
-            ),
-            "bookings_by_discipline": _VENUE.bookings_by(conn, "discipline", DISCIPLINES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="walls",
+        venue_by={"kind": WALL_KINDS},
+        venue_sums=("routes", "auto_belays", "harness_sets", "shoe_pairs"),
+        booking_sums=(
+            ("climbers", "guests"),
+            "routes_used",
+            "auto_belays_used",
+            "harnesses_used",
+            "shoes_used",
+        ),
+        booking_by={"discipline": DISCIPLINES, "level": venue_common.LEVELS},
     )

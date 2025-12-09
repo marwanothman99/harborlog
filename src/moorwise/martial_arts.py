@@ -129,18 +129,13 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "glove_cents",
-            "shin_guard_cents",
-        ),
+        prices={"glove_cents": glove_cents, "shin_guard_cents": shin_guard_cents},
         kind=clean_kind,
         mat_area_sqm=mat_area_sqm,
         heavy_bags=heavy_bags,
         glove_pairs=glove_pairs,
         shin_guard_sets=shin_guard_sets,
         allows_sparring=int(allows_sparring),
-        glove_cents=glove_cents,
-        shin_guard_cents=shin_guard_cents,
     )
 
 
@@ -254,26 +249,16 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def martial_arts_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            "sparring_studios": _VENUE.venues_flagged(conn, "allows_sparring"),
-            **_VENUE.venue_sums(
-                conn,
-                mat_area_sqm="mat_area_sqm",
-                heavy_bags="heavy_bags",
-                glove_pairs="glove_pairs",
-                shin_guard_sets="shin_guard_sets",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                students="guests",
-                sparring_sessions="sparring",
-                bags_used="bags_used",
-                gloves_used="gloves_used",
-                shin_guards_used="shin_guards_used",
-            ),
-            "bookings_by_discipline": _VENUE.bookings_by(conn, "discipline", DISCIPLINES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS},
+        flagged={"sparring_studios": "allows_sparring"},
+        venue_sums=("mat_area_sqm", "heavy_bags", "glove_pairs", "shin_guard_sets"),
+        booking_sums=(
+            ("students", "guests"),
+            ("sparring_sessions", "sparring"),
+            "bags_used",
+            "gloves_used",
+            "shin_guards_used",
+        ),
+        booking_by={"discipline": DISCIPLINES, "level": venue_common.LEVELS},
     )

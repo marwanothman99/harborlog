@@ -391,7 +391,7 @@ def test_bind_venue_derives_spec_filters_and_priced_lines(
             seeded,
             ACTOR,
             venue_common.VenueShell("ARC1", "Arcade", 8, 1000, 1000),
-            prices=("bogus_cents",),
+            prices={"bogus_cents": 1},
             kind="vr",
         )
     assert exc.value.code == "unknown_table"
@@ -399,23 +399,32 @@ def test_bind_venue_derives_spec_filters_and_priced_lines(
         seeded,
         ACTOR,
         venue_common.VenueShell("ARC1", "Arcade", 8, 1000, 1000),
-        prices=("token_pack_cents",),
+        prices={"token_pack_cents": 250},
         kind="vr",
         machines=4,
         minimum_age=0,
-        token_pack_cents=250,
     )
     assert room["token_pack_cents"] == 250
     with pytest.raises(MoorwiseError) as exc:
         venue.create(
             seeded,
             ACTOR,
-            venue_common.VenueShell("ARC2", "Arcade", 8, 1000, 1000),
-            prices=("token_pack_cents",),
+            venue_common.VenueShell("ARC3", "Arcade", 8, 1000, 1000),
+            prices={"machines": 1},
             kind="vr",
             machines=4,
             minimum_age=0,
-            token_pack_cents=-1,
+        )
+    assert exc.value.code == "unknown_table"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.create(
+            seeded,
+            ACTOR,
+            venue_common.VenueShell("ARC2", "Arcade", 8, 1000, 1000),
+            prices={"token_pack_cents": -1},
+            kind="vr",
+            machines=4,
+            minimum_age=0,
         )
     assert exc.value.code == "negative_value"
 
@@ -430,3 +439,74 @@ def test_bound_used_and_optional_name_guards() -> None:
     with pytest.raises(MoorwiseError) as exc:
         venue.optional_name("x" * 121, "coach")
     assert exc.value.code == "invalid_basketball_coach"
+
+
+def test_weather_ceiling_and_floodlit_guards() -> None:
+    venue = venue_bookings.bind_venue("pickleball", "court", 3)
+    venue.require_ceiling("indoor", 500, 500, 1200)
+    venue.require_ceiling("outdoor", 0, 500, 1200)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_ceiling("outdoor", 800, 500, 1200)
+    assert exc.value.code == "invalid_pickleball_ceiling_cm"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_ceiling("indoor", 499, 500, 1200)
+    assert exc.value.code == "invalid_pickleball_ceiling_cm"
+    venue.require_floodlit("outdoor", True)
+    venue.require_floodlit("indoor", False)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_floodlit("indoor", True)
+    assert exc.value.code == "pickleball_indoor_not_floodlit"
+    indoor = {"kind": "indoor", "code": "PB1", "floodlit": 0}
+    outdoor = {"kind": "outdoor", "code": "PB2", "floodlit": 0}
+    venue.require_wind(outdoor, 15, 15)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_wind(indoor, 1, 15)
+    assert exc.value.code == "pickleball_indoor_wind"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_wind(outdoor, 16, 15)
+    assert exc.value.code == "pickleball_wind_too_strong"
+    venue.require_daylight(indoor, "2027-01-01T18:00", "2027-01-01T20:00")
+    venue.require_daylight(outdoor, "2027-01-01T18:00", "2027-01-01T19:00")
+    venue.require_daylight({**outdoor, "floodlit": 1}, "2027-01-01T18:00", "2027-01-01T20:00")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_daylight(outdoor, "2027-01-01T18:00", "2027-01-01T19:01")
+    assert exc.value.code == "pickleball_court_not_floodlit"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_daylight(outdoor, "2027-01-01T18:00", "2027-01-02T01:00")
+    assert exc.value.code == "pickleball_court_not_floodlit"
+    court = venue_bookings.bind_venue("court", "court", 4)
+    with pytest.raises(MoorwiseError) as exc:
+        court.require_daylight(
+            {"kind": "tennis", "code": "T1", "floodlit": 0},
+            "2027-01-01T18:00",
+            "2027-01-01T20:00",
+        )
+    assert exc.value.code == "court_not_floodlit"
+
+
+def test_report_declared_head(seeded: sqlite3.Connection) -> None:
+    venue = venue_bookings.bind_venue("pickleball", "court", 3)
+    report = venue.report(
+        seeded,
+        count="courts",
+        venue_by={"kind": ("indoor", "outdoor")},
+        flagged={"floodlit_courts": "floodlit"},
+        venue_sums=("spectator_seats",),
+        booking_sums=(("players", "guests"), "paddles_used"),
+        booking_by={"level": venue_common.LEVELS},
+    )
+    assert report["courts"] == 0
+    assert report["courts_by_kind"] == {"indoor": 0, "outdoor": 0}
+    assert report["floodlit_courts"] == 0
+    assert report["spectator_seats"] == 0
+    assert report["players"] == 0
+    assert report["paddles_used"] == 0
+    assert list(report)[:7] == [
+        "courts",
+        "courts_by_kind",
+        "floodlit_courts",
+        "spectator_seats",
+        "players",
+        "paddles_used",
+        "bookings_by_level",
+    ]

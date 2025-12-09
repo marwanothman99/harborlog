@@ -64,15 +64,10 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "collection_items",
-            "printing_cents",
-        ),
+        prices={"collection_items": collection_items, "printing_cents": printing_cents},
         kind=clean_kind,
         desks=desks,
         outlets=outlets,
-        collection_items=collection_items,
-        printing_cents=printing_cents,
     )
 
 
@@ -134,20 +129,15 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def library_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "rooms": _VENUE.venue_count(conn),
-            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
-            **_VENUE.venue_sums(
-                conn, desks="desks", outlets="outlets", collection_items="collection_items"
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                readers="guests",
-                desks_used="desks_used",
-                outlets_used="outlets_used",
-                reserved_items="reserved_items",
-                printing_pages="printing_pages",
-            ),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-        },
+        count="rooms",
+        venue_by={"kind": ROOM_KINDS},
+        venue_sums=("desks", "outlets", "collection_items"),
+        booking_sums=(
+            ("readers", "guests"),
+            "desks_used",
+            "outlets_used",
+            "reserved_items",
+            "printing_pages",
+        ),
+        booking_by={"purpose": PURPOSES},
     )

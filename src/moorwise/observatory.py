@@ -62,12 +62,7 @@ def create_deck(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "telescopes",
-            "guide_hourly_cents",
-        ),
-        telescopes=telescopes,
-        guide_hourly_cents=guide_hourly_cents,
+        prices={"telescopes": telescopes, "guide_hourly_cents": guide_hourly_cents},
     )
 
 
@@ -125,11 +120,10 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "decks": _VENUE.venue_count(conn),
-            "telescopes": _VENUE.venue_sum(conn, "telescopes"),
-            **_VENUE.booking_sums(
-                conn, telescopes_reserved="telescopes", guided_bookings="guide_requested"
-            ),
-        },
+        count="decks",
+        venue_sums=("telescopes",),
+        booking_sums=(
+            ("telescopes_reserved", "telescopes"),
+            ("guided_bookings", "guide_requested"),
+        ),
     )

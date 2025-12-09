@@ -100,17 +100,12 @@ def create_ring(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "glove_cents",
-            "headgear_cents",
-        ),
+        prices={"glove_cents": glove_cents, "headgear_cents": headgear_cents},
         kind=clean_kind,
         size_cm=size_cm,
         ropes=ropes,
         glove_pairs=glove_pairs,
         headgear_sets=headgear_sets,
-        glove_cents=glove_cents,
-        headgear_cents=headgear_cents,
     )
 
 
@@ -230,18 +225,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def boxing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "rings": _VENUE.venue_count(conn),
-            "rings_by_kind": _VENUE.venues_by(conn, "kind", RING_KINDS),
-            **_VENUE.venue_sums(conn, glove_pairs="glove_pairs", headgear_sets="headgear_sets"),
-            **_VENUE.booking_sums(
-                conn,
-                boxers="guests",
-                rounds="rounds",
-                gloves_used="gloves_used",
-                headgear_used="headgear_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="rings",
+        venue_by={"kind": RING_KINDS},
+        venue_sums=("glove_pairs", "headgear_sets"),
+        booking_sums=(("boxers", "guests"), "rounds", "gloves_used", "headgear_used"),
+        booking_by={"format": FORMATS, "level": venue_common.LEVELS},
     )

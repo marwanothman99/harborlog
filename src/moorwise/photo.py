@@ -114,16 +114,14 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "photographer_hourly_cents",
-            "retouch_cents",
-        ),
+        prices={
+            "photographer_hourly_cents": photographer_hourly_cents,
+            "retouch_cents": retouch_cents,
+        },
         kind=clean_kind,
         backdrops=backdrops,
         strobes=strobes,
         changing_rooms=changing_rooms,
-        photographer_hourly_cents=photographer_hourly_cents,
-        retouch_cents=retouch_cents,
     )
 
 
@@ -206,21 +204,17 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def photo_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            "backdrops": _VENUE.venue_sum(conn, "backdrops"),
-            "strobes": _VENUE.venue_sum(conn, "strobes"),
-            **_VENUE.booking_sums(
-                conn,
-                subjects="guests",
-                backdrops_used="backdrops_used",
-                strobes_used="strobes_used",
-                retouched_images="retouches",
-                photographer_sessions="photographer",
-            ),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS},
+        venue_sums=("backdrops", "strobes"),
+        booking_sums=(
+            ("subjects", "guests"),
+            "backdrops_used",
+            "strobes_used",
+            ("retouched_images", "retouches"),
+            ("photographer_sessions", "photographer"),
+        ),
+        booking_by={"purpose": PURPOSES},
     )
 
 

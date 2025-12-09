@@ -21,10 +21,8 @@ player/surface/floodlight gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("tennis", "padel")
@@ -33,7 +31,6 @@ MAX_PLAYERS = 4
 MAX_BALL_TUBES = 4
 # An unlit court is unusable after dusk; 19:00 is the marina's
 # fixed close for courts without floodlights, all year round.
-UNLIT_CLOSE = time(19, 0)
 # Surfaces each kind is actually built with. Padel is artificial
 # turf inside glass walls; recording one as grass is a data error.
 _KIND_SURFACES = {
@@ -89,15 +86,10 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=(
-            "racket_cents",
-            "ball_cents",
-        ),
+        prices={"racket_cents": racket_cents, "ball_cents": ball_cents},
         kind=clean_kind,
         surface=clean_surface,
         floodlit=1 if floodlit else 0,
-        racket_cents=racket_cents,
-        ball_cents=ball_cents,
     )
 
 
@@ -117,19 +109,6 @@ def _require_players(kind: str, players: int) -> None:
         raise ValidationError(
             "invalid_court_players",
             f"tennis is singles or doubles: 2..{MAX_PLAYERS} players, not {players}",
-        )
-
-
-def _require_daylight(court: dict[str, object], starts_at: str, ends_at: str) -> None:
-    if store.as_int(court["floodlit"]):
-        return
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end.date() != start.date() or end.time() > UNLIT_CLOSE:
-        raise ValidationError(
-            "court_not_floodlit",
-            f"court {court['code']} has no floodlights and closes at "
-            f"{UNLIT_CLOSE.strftime('%H:%M')}",
         )
 
 
@@ -161,7 +140,7 @@ def book_court(
                 "rackets_exceed_players",
                 f"{rackets} rackets for {players} players",
             )
-        _require_daylight(court, starts_at, ends_at)
+        _VENUE.require_daylight(court, starts_at, ends_at)
         return _VENUE.insert_booking(
             conn,
             actor,
@@ -178,13 +157,12 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def court_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "courts": _VENUE.venue_count(conn),
-            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
-            "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
-            "floodlit_courts": _VENUE.venues_flagged(conn, "floodlit"),
-            **_VENUE.booking_sums(
-                conn, players="guests", rackets_hired="rackets", ball_tubes_hired="ball_tubes"
-            ),
-        },
+        count="courts",
+        venue_by={"kind": COURT_KINDS, "surface": SURFACES},
+        flagged={"floodlit_courts": "floodlit"},
+        booking_sums=(
+            ("players", "guests"),
+            ("rackets_hired", "rackets"),
+            ("ball_tubes_hired", "ball_tubes"),
+        ),
     )

@@ -97,14 +97,7 @@ def create_court(
             "badminton_wood_floor_needs_indoor",
             "a sprung-wood badminton court is an indoor court",
         )
-    if clean_kind == "indoor":
-        low, high = INDOOR_CEILING_CM
-        _VENUE.require_range(ceiling_cm, low, high, "ceiling_cm")
-    elif ceiling_cm != 0:
-        raise ValidationError(
-            "invalid_badminton_ceiling_cm",
-            "an outdoor badminton court records no ceiling",
-        )
+    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_flag(air_conditioned, "air_conditioned")
     if air_conditioned and clean_kind != "indoor":
@@ -119,11 +112,11 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=(
-            "racket_cents",
-            "shuttle_cents",
-            "shoe_cents",
-        ),
+        prices={
+            "racket_cents": racket_cents,
+            "shuttle_cents": shuttle_cents,
+            "shoe_cents": shoe_cents,
+        },
         kind=clean_kind,
         surface=clean_surface,
         ceiling_cm=ceiling_cm,
@@ -132,9 +125,6 @@ def create_court(
         racket_sets=racket_sets,
         shoe_pairs=shoe_pairs,
         shuttles_available=shuttles_available,
-        racket_cents=racket_cents,
-        shuttle_cents=shuttle_cents,
-        shoe_cents=shoe_cents,
     )
 
 
@@ -242,28 +232,15 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def badminton_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "courts": _VENUE.venue_count(conn),
-            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
-            "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
-            "air_conditioned_courts": _VENUE.venues_flagged(conn, "air_conditioned"),
-            **_VENUE.venue_sums(
-                conn,
-                spectator_seats="spectator_seats",
-                racket_sets="racket_sets",
-                shoe_pairs="shoe_pairs",
-                shuttles_available="shuttles_available",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                rackets_used="rackets_used",
-                shuttles_used="shuttles_used",
-                shoes_used="shoes_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_scoring": _VENUE.bookings_by(conn, "scoring", SCORING),
-            "bookings_by_shuttle_type": _VENUE.bookings_by(conn, "shuttle_type", SHUTTLE_TYPES),
+        count="courts",
+        venue_by={"kind": COURT_KINDS, "surface": SURFACES},
+        flagged={"air_conditioned_courts": "air_conditioned"},
+        venue_sums=("spectator_seats", "racket_sets", "shoe_pairs", "shuttles_available"),
+        booking_sums=(("players", "guests"), "rackets_used", "shuttles_used", "shoes_used"),
+        booking_by={
+            "format": FORMATS,
+            "purpose": PURPOSES,
+            "scoring": SCORING,
+            "shuttle_type": SHUTTLE_TYPES,
         },
     )

@@ -61,11 +61,10 @@ def create_lane(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=("shoe_cents",),
+        prices={"shoe_cents": shoe_cents},
         kind=clean_kind,
         pinsetter=clean_pinsetter,
         bumpers=1 if bumpers else 0,
-        shoe_cents=shoe_cents,
     )
 
 
@@ -119,17 +118,13 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def bowling_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "lanes": _VENUE.venue_count(conn),
-            "lanes_by_kind": _VENUE.venues_by(conn, "kind", LANE_KINDS),
-            "lanes_by_pinsetter": _VENUE.venues_by(conn, "pinsetter", PINSETTERS),
-            "bumper_lanes": _VENUE.venues_flagged(conn, "bumpers"),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                games="games",
-                shoes_hired="shoes",
-                bumper_bookings="bumpers",
-            ),
-        },
+        count="lanes",
+        venue_by={"kind": LANE_KINDS, "pinsetter": PINSETTERS},
+        flagged={"bumper_lanes": "bumpers"},
+        booking_sums=(
+            ("players", "guests"),
+            "games",
+            ("shoes_hired", "shoes"),
+            ("bumper_bookings", "bumpers"),
+        ),
     )

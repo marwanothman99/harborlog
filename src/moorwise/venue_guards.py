@@ -10,9 +10,11 @@ these guards for the existing call sites.
 
 from __future__ import annotations
 
+from datetime import time
 from typing import TYPE_CHECKING
 
 from moorwise import store, validate
+from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 if TYPE_CHECKING:
@@ -154,3 +156,74 @@ def require_flag(spec: VenueSpec, value: bool, field: str) -> bool:
     if not isinstance(value, bool):
         raise ValidationError(f"invalid_{spec.family}_{field}", f"{field} must be true or false")
     return value
+
+
+def require_ceiling(spec: VenueSpec, kind: str, ceiling_cm: int, low: int, high: int) -> None:
+    """An indoor venue's ceiling height, held to the hall built.
+
+    Indoors the ceiling sits inside ``low..high`` centimetres;
+    outdoors (or on the beach) there is no ceiling to record, so a
+    declared height is a data error, refused whole.
+    """
+    if kind == "indoor":
+        require_range(spec, ceiling_cm, low, high, "ceiling_cm")
+    elif ceiling_cm != 0:
+        article = "an" if kind[:1] in "aeiou" else "a"
+        raise ValidationError(
+            f"invalid_{spec.family}_ceiling_cm",
+            f"{article} {kind} {spec.label} records no ceiling",
+        )
+
+
+def require_floodlit(spec: VenueSpec, kind: str, floodlit: bool) -> None:
+    """Floodlights are an outdoor fitting, never an indoor one."""
+    require_flag(spec, floodlit, "floodlit")
+    if floodlit and kind == "indoor":
+        raise ValidationError(
+            f"{spec.family}_indoor_not_floodlit",
+            f"an indoor {spec.label} carries no floodlights",
+        )
+
+
+def require_wind(spec: VenueSpec, venue: dict[str, object], wind_knots: int, limit: int) -> None:
+    """Declared wind: none indoors, and play stops over the limit.
+
+    Exactly at the limit still plays; one knot over is refused
+    whole rather than played in unsafe conditions.
+    """
+    if venue["kind"] == "indoor" and wind_knots:
+        raise ValidationError(
+            f"{spec.family}_indoor_wind",
+            f"{spec.unit} {venue['code']} is indoors; it declares no wind",
+        )
+    if wind_knots > limit:
+        raise ValidationError(
+            f"{spec.family}_wind_too_strong",
+            f"{wind_knots} knots of wind is over the {limit}-knot limit",
+        )
+
+
+def require_daylight(
+    spec: VenueSpec,
+    venue: dict[str, object],
+    starts_at: str,
+    ends_at: str,
+    close: time = time(19, 0),
+) -> None:
+    """An unlit outdoor venue closes at dusk, same day only.
+
+    A booking ending exactly at the close is allowed; one running
+    past it, or across midnight, needs floodlights and is refused
+    whole rather than truncated.
+    """
+    if venue.get("kind") == "indoor" or store.as_int(venue["floodlit"]):
+        return
+    start = parse_datetime(starts_at, "starts_at")
+    end = parse_datetime(ends_at, "ends_at")
+    if end.date() != start.date() or end.time() > close:
+        prefix = spec.family if spec.family == spec.unit else f"{spec.family}_{spec.unit}"
+        raise ValidationError(
+            f"{prefix}_not_floodlit",
+            f"{spec.unit} {venue['code']} has no floodlights and closes at "
+            f"{close.strftime('%H:%M')}",
+        )

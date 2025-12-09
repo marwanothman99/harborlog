@@ -16,7 +16,7 @@ deposit is held outside the invoice and settled explicitly.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time, timedelta
+from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -44,7 +44,6 @@ MAX_WIND_KNOTS = 20
 MINIMUM_AGE, JUNIOR_BALL_AGE = 6, 12
 JUNIOR_COACH_AGE, JUNIOR_DIVISION_AGE = 14, 18
 # Unlit outdoor courts close at dusk.
-UNLIT_CLOSE = time(19, 0)
 # Stopped-clock breaks around a match / a tournament.
 MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=15), timedelta(minutes=25)
 MINIMUM_PLAYERS = {"5v5": 10, "4v4": 8, "3v3": 6, "shooting": 1}
@@ -119,20 +118,9 @@ def create_court(
             "invalid_futsal_goals",
             f"a {clean_size} futsal court carries 2 goals, not {goals}",
         )
-    if clean_kind == "indoor":
-        _VENUE.require_range(ceiling_cm, *INDOOR_CEILING_CM, "ceiling_cm")
-    elif ceiling_cm != 0:
-        raise ValidationError(
-            "invalid_futsal_ceiling_cm",
-            "an outdoor futsal court records no ceiling",
-        )
+    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_flag(floodlit, "floodlit")
-    if floodlit and clean_kind != "outdoor":
-        raise ValidationError(
-            "futsal_indoor_not_floodlit",
-            "an indoor futsal court carries no floodlights",
-        )
+    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flag(scoreboard, "scoreboard")
     _VENUE.require_flag(foul_board, "foul_board")
     if foul_board and not scoreboard:
@@ -149,12 +137,12 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "ball_cents",
-            "bib_cents",
-            "shoe_cents",
-            "glove_cents",
-        ),
+        prices={
+            "ball_cents": ball_cents,
+            "bib_cents": bib_cents,
+            "shoe_cents": shoe_cents,
+            "glove_cents": glove_cents,
+        },
         kind=clean_kind,
         court_size=clean_size,
         surface=clean_surface,
@@ -170,27 +158,10 @@ def create_court(
         bib_sets=bib_sets,
         shoe_pairs=shoe_pairs,
         glove_pairs=glove_pairs,
-        ball_cents=ball_cents,
-        bib_cents=bib_cents,
-        shoe_cents=shoe_cents,
-        glove_cents=glove_cents,
     )
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
-
-
-def _require_daylight(court: dict[str, object], starts_at: str, ends_at: str) -> None:
-    if court["kind"] == "indoor" or store.as_int(court["floodlit"]):
-        return
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end.date() != start.date() or end.time() > UNLIT_CLOSE:
-        raise ValidationError(
-            "futsal_court_not_floodlit",
-            f"court {court['code']} has no floodlights and closes at "
-            f"{UNLIT_CLOSE.strftime('%H:%M')}",
-        )
 
 
 def book_court(
@@ -415,17 +386,8 @@ def book_court(
                 "futsal_tournament_needs_foul_board",
                 f"court {court['code']} has no foul board for a tournament",
             )
-        if court["kind"] == "indoor" and wind_knots:
-            raise ValidationError(
-                "futsal_indoor_wind",
-                f"court {court['code']} is indoors; it declares no wind",
-            )
-        if wind_knots > MAX_WIND_KNOTS:
-            raise ValidationError(
-                "futsal_wind_too_strong",
-                f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
-            )
-        _require_daylight(court, starts_at, ends_at)
+        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
+        _VENUE.require_daylight(court, starts_at, ends_at)
         _VENUE.require_held(
             court,
             balls=(balls_used, "balls_available"),
@@ -466,35 +428,33 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def futsal_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "courts": _VENUE.venue_count(conn),
-            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
-            "courts_by_court_size": _VENUE.venues_by(conn, "court_size", COURT_SIZES),
-            "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
-            "floodlit_courts": _VENUE.venues_flagged(conn, "floodlit"),
-            "scoreboard_courts": _VENUE.venues_flagged(conn, "scoreboard"),
-            "foul_board_courts": _VENUE.venues_flagged(conn, "foul_board"),
-            **_VENUE.venue_sums(
-                conn,
-                goals="goals",
-                spectator_seats="spectator_seats",
-                balls_available="balls_available",
-                bib_sets="bib_sets",
-                shoe_pairs="shoe_pairs",
-                glove_pairs="glove_pairs",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                balls_used="balls_used",
-                bibs_used="bibs_used",
-                shoes_used="shoes_used",
-                gloves_used="gloves_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_division": _VENUE.bookings_by(conn, "division", DIVISIONS),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-            "bookings_by_ball_size": _VENUE.bookings_by(conn, "ball_size", BALL_SIZES),
+        count="courts",
+        venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
+        flagged={
+            "floodlit_courts": "floodlit",
+            "scoreboard_courts": "scoreboard",
+            "foul_board_courts": "foul_board",
+        },
+        venue_sums=(
+            "goals",
+            "spectator_seats",
+            "balls_available",
+            "bib_sets",
+            "shoe_pairs",
+            "glove_pairs",
+        ),
+        booking_sums=(
+            ("players", "guests"),
+            "balls_used",
+            "bibs_used",
+            "shoes_used",
+            "gloves_used",
+        ),
+        booking_by={
+            "format": FORMATS,
+            "purpose": PURPOSES,
+            "division": DIVISIONS,
+            "level": venue_common.LEVELS,
+            "ball_size": BALL_SIZES,
         },
     )

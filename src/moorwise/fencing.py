@@ -107,11 +107,11 @@ def create_hall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "mask_cents",
-            "jacket_cents",
-            "weapon_cents",
-        ),
+        prices={
+            "mask_cents": mask_cents,
+            "jacket_cents": jacket_cents,
+            "weapon_cents": weapon_cents,
+        },
         kind=clean_kind,
         pistes=pistes,
         floor=clean_floor,
@@ -120,9 +120,6 @@ def create_hall(
         mask_sets=mask_sets,
         jacket_sets=jacket_sets,
         weapon_sets=weapon_sets,
-        mask_cents=mask_cents,
-        jacket_cents=jacket_cents,
-        weapon_cents=weapon_cents,
     )
 
 
@@ -246,30 +243,17 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def fencing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "halls": _VENUE.venue_count(conn),
-            "halls_by_kind": _VENUE.venues_by(conn, "kind", HALL_KINDS),
-            "halls_by_floor": _VENUE.venues_by(conn, "floor", FLOORS),
-            "electric_halls": _VENUE.venues_flagged(conn, "electric"),
-            **_VENUE.venue_sums(
-                conn,
-                pistes="pistes",
-                scoring_boxes="scoring_boxes",
-                mask_sets="mask_sets",
-                jacket_sets="jacket_sets",
-                weapon_sets="weapon_sets",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                fencers="guests",
-                pistes_used="pistes_used",
-                scoring_boxes_used="scoring_boxes_used",
-                masks_used="masks_used",
-                jackets_used="jackets_used",
-                weapons_used="weapons_used",
-            ),
-            "bookings_by_weapon": _VENUE.bookings_by(conn, "weapon", WEAPONS),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="halls",
+        venue_by={"kind": HALL_KINDS, "floor": FLOORS},
+        flagged={"electric_halls": "electric"},
+        venue_sums=("pistes", "scoring_boxes", "mask_sets", "jacket_sets", "weapon_sets"),
+        booking_sums=(
+            ("fencers", "guests"),
+            "pistes_used",
+            "scoring_boxes_used",
+            "masks_used",
+            "jackets_used",
+            "weapons_used",
+        ),
+        booking_by={"weapon": WEAPONS, "format": FORMATS, "level": venue_common.LEVELS},
     )

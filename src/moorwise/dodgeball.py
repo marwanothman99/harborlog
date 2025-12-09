@@ -40,7 +40,7 @@ booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time, timedelta
+from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -73,7 +73,6 @@ MAX_WIND_KNOTS = 15
 # half-hour slot is a scheduling error.
 BEST_OF_SEVEN_MINIMUM = timedelta(minutes=60)
 # An unlit outdoor court is unusable after dusk.
-UNLIT_CLOSE = time(19, 0)
 # Nobody under six plays, juniors under twelve play under a
 # named coach, and nobody under fourteen takes a hard ball.
 MINIMUM_AGE = 6
@@ -123,21 +122,9 @@ def create_court(
             "dodgeball_surface_needs_kind",
             f"a {clean_surface} dodgeball court is an {SURFACE_KINDS[clean_surface]} court",
         )
-    if clean_kind == "indoor":
-        low, high = INDOOR_CEILING_CM
-        _VENUE.require_range(ceiling_cm, low, high, "ceiling_cm")
-    elif ceiling_cm != 0:
-        raise ValidationError(
-            "invalid_dodgeball_ceiling_cm",
-            "an outdoor dodgeball court records no ceiling",
-        )
+    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_flag(floodlit, "floodlit")
-    if floodlit and clean_kind == "indoor":
-        raise ValidationError(
-            "dodgeball_indoor_not_floodlit",
-            "an indoor dodgeball court carries no floodlights",
-        )
+    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventory(knee_pads, MAX_PLAYERS, "knee_pads")
     _VENUE.require_inventory(bib_sets, MAX_PLAYERS, "bib_sets")
@@ -146,12 +133,12 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=(
-            "ball_cents",
-            "knee_pad_cents",
-            "bib_cents",
-            "shoe_cents",
-        ),
+        prices={
+            "ball_cents": ball_cents,
+            "knee_pad_cents": knee_pad_cents,
+            "bib_cents": bib_cents,
+            "shoe_cents": shoe_cents,
+        },
         kind=clean_kind,
         surface=clean_surface,
         ceiling_cm=ceiling_cm,
@@ -161,27 +148,10 @@ def create_court(
         knee_pads=knee_pads,
         bib_sets=bib_sets,
         shoe_pairs=shoe_pairs,
-        ball_cents=ball_cents,
-        knee_pad_cents=knee_pad_cents,
-        bib_cents=bib_cents,
-        shoe_cents=shoe_cents,
     )
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
-
-
-def _require_daylight(court: dict[str, object], starts_at: str, ends_at: str) -> None:
-    if court["kind"] == "indoor" or store.as_int(court["floodlit"]):
-        return
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end.date() != start.date() or end.time() > UNLIT_CLOSE:
-        raise ValidationError(
-            "dodgeball_court_not_floodlit",
-            f"court {court['code']} has no floodlights and closes at "
-            f"{UNLIT_CLOSE.strftime('%H:%M')}",
-        )
 
 
 def book_court(
@@ -296,17 +266,8 @@ def book_court(
                 "dodgeball_rubber_not_outdoor",
                 f"court {court['code']} is outdoors; a rubber ball skids on a wet hard court",
             )
-        if court["kind"] == "indoor" and wind_knots:
-            raise ValidationError(
-                "dodgeball_indoor_wind",
-                f"court {court['code']} is indoors; it declares no wind",
-            )
-        if wind_knots > MAX_WIND_KNOTS:
-            raise ValidationError(
-                "dodgeball_wind_too_strong",
-                f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
-            )
-        _require_daylight(court, starts_at, ends_at)
+        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
+        _VENUE.require_daylight(court, starts_at, ends_at)
         _VENUE.require_held(
             court,
             balls=(balls_used, "balls_available"),
@@ -341,30 +302,21 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def dodgeball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "courts": _VENUE.venue_count(conn),
-            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
-            "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
-            "floodlit_courts": _VENUE.venues_flagged(conn, "floodlit"),
-            **_VENUE.venue_sums(
-                conn,
-                spectator_seats="spectator_seats",
-                balls_available="balls_available",
-                knee_pads="knee_pads",
-                bib_sets="bib_sets",
-                shoe_pairs="shoe_pairs",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                balls_used="balls_used",
-                knee_pads_used="knee_pads_used",
-                bibs_used="bibs_used",
-                shoes_used="shoes_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_ball_type": _VENUE.bookings_by(conn, "ball_type", BALL_TYPES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
+        count="courts",
+        venue_by={"kind": COURT_KINDS, "surface": SURFACES},
+        flagged={"floodlit_courts": "floodlit"},
+        venue_sums=("spectator_seats", "balls_available", "knee_pads", "bib_sets", "shoe_pairs"),
+        booking_sums=(
+            ("players", "guests"),
+            "balls_used",
+            "knee_pads_used",
+            "bibs_used",
+            "shoes_used",
+        ),
+        booking_by={
+            "format": FORMATS,
+            "purpose": PURPOSES,
+            "ball_type": BALL_TYPES,
+            "level": venue_common.LEVELS,
         },
     )

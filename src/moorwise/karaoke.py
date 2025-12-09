@@ -76,13 +76,12 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=("refreshment_cents",),
+        prices={"refreshment_cents": refreshment_cents},
         kind=clean_kind,
         microphones=microphones,
         screens=screens,
         songs=songs,
         soundproof=1 if soundproof else 0,
-        refreshment_cents=refreshment_cents,
     )
 
 
@@ -144,16 +143,13 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "rooms": _VENUE.venue_count(conn),
-            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
-            "soundproof_rooms": _VENUE.venues_flagged(conn, "soundproof"),
-            "microphones": _VENUE.venue_sum(conn, "microphones"),
-            **_VENUE.booking_sums(
-                conn,
-                singers="guests",
-                song_requests="song_requests",
-                refreshment_packs_sold="refreshment_packs",
-            ),
-        },
+        count="rooms",
+        venue_by={"kind": ROOM_KINDS},
+        flagged={"soundproof_rooms": "soundproof"},
+        venue_sums=("microphones",),
+        booking_sums=(
+            ("singers", "guests"),
+            "song_requests",
+            ("refreshment_packs_sold", "refreshment_packs"),
+        ),
     )
