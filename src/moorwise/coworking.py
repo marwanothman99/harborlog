@@ -70,17 +70,12 @@ def create_zone(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "monitor_cents",
-            "locker_cents",
-        ),
+        prices={"monitor_cents": monitor_cents, "locker_cents": locker_cents},
         kind=clean_kind,
         desks=desks,
         monitors=monitors,
         phone_booths=phone_booths,
         lockers=lockers,
-        monitor_cents=monitor_cents,
-        locker_cents=locker_cents,
     )
 
 
@@ -152,24 +147,15 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "zones": _VENUE.venue_count(conn),
-            "zones_by_kind": _VENUE.venues_by(conn, "kind", ZONE_KINDS),
-            **_VENUE.venue_sums(
-                conn,
-                desks="desks",
-                monitors="monitors",
-                phone_booths="phone_booths",
-                lockers="lockers",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                workers="guests",
-                desks_used="desks_used",
-                monitors_used="monitors_used",
-                booths_used="booths_used",
-                lockers_used="lockers_used",
-            ),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-        },
+        count="zones",
+        venue_by={"kind": ZONE_KINDS},
+        venue_sums=("desks", "monitors", "phone_booths", "lockers"),
+        booking_sums=(
+            ("workers", "guests"),
+            "desks_used",
+            "monitors_used",
+            "booths_used",
+            "lockers_used",
+        ),
+        booking_by={"purpose": PURPOSES},
     )

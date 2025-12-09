@@ -35,7 +35,11 @@ UNHEATED_TEMPERATURE_C = (10, 29)
 
 
 _VENUE = venue_bookings.bind_venue(
-    "yoga", "studio", 3, priced_lines=(("Mat hire", "mats_used", "mat_cents"),), kinds=STUDIO_KINDS
+    "yoga",
+    "studio",
+    3,
+    priced_lines=(("Mat hire", "mats_used", "mat_cents"),),
+    kinds=STUDIO_KINDS,
 )
 
 
@@ -66,13 +70,12 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=("mat_cents",),
+        prices={"mat_cents": mat_cents},
         kind=clean_kind,
         mats=mats,
         props=props,
         heated=int(heated),
         temperature_c=temperature_c,
-        mat_cents=mat_cents,
     )
 
 
@@ -130,14 +133,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def yoga_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            **_VENUE.venue_sums(conn, heated_studios="heated", mats="mats", props="props"),
-            **_VENUE.booking_sums(
-                conn, participants="guests", mats_used="mats_used", props_used="props_used"
-            ),
-            "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS},
+        venue_sums=(("heated_studios", "heated"), "mats", "props"),
+        booking_sums=(("participants", "guests"), "mats_used", "props_used"),
+        booking_by={"style": STYLES, "level": venue_common.LEVELS},
     )

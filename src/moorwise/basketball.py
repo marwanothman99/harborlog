@@ -33,7 +33,7 @@ and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time, timedelta
+from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -71,7 +71,6 @@ JUNIOR_AGE = 12
 YOUTH_BALL_AGE = 14
 # An unlit outdoor court is unusable after dusk; 19:00 is the
 # marina's closing time for one.
-UNLIT_CLOSE = time(19, 0)
 # A game window holds the game clock plus breaks and warm-up:
 # twenty minutes around a match, thirty around a tournament.
 MATCH_BREAKS = timedelta(minutes=20)
@@ -145,21 +144,9 @@ def create_court(
             f"a {clean_size}-court basketball court carries "
             f"{expected_hoops} hoop(s), not {hoops}",
         )
-    if clean_kind == "indoor":
-        low, high = INDOOR_CEILING_CM
-        _VENUE.require_range(ceiling_cm, low, high, "ceiling_cm")
-    elif ceiling_cm != 0:
-        raise ValidationError(
-            "invalid_basketball_ceiling_cm",
-            "an outdoor basketball court records no ceiling",
-        )
+    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_flag(floodlit, "floodlit")
-    if floodlit and clean_kind != "outdoor":
-        raise ValidationError(
-            "basketball_indoor_not_floodlit",
-            "an indoor basketball court carries no floodlights",
-        )
+    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flag(scoreboard, "scoreboard")
     _VENUE.require_flag(shot_clock, "shot_clock")
     if shot_clock and not scoreboard:
@@ -174,11 +161,7 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "ball_cents",
-            "bib_cents",
-            "shoe_cents",
-        ),
+        prices={"ball_cents": ball_cents, "bib_cents": bib_cents, "shoe_cents": shoe_cents},
         kind=clean_kind,
         court_size=clean_size,
         surface=clean_surface,
@@ -192,26 +175,10 @@ def create_court(
         balls_available=balls_available,
         bib_sets=bib_sets,
         shoe_pairs=shoe_pairs,
-        ball_cents=ball_cents,
-        bib_cents=bib_cents,
-        shoe_cents=shoe_cents,
     )
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
-
-
-def _require_daylight(court: dict[str, object], starts_at: str, ends_at: str) -> None:
-    if court["kind"] == "indoor" or store.as_int(court["floodlit"]):
-        return
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end.date() != start.date() or end.time() > UNLIT_CLOSE:
-        raise ValidationError(
-            "basketball_court_not_floodlit",
-            f"court {court['code']} has no floodlights and closes at "
-            f"{UNLIT_CLOSE.strftime('%H:%M')}",
-        )
 
 
 def book_court(
@@ -356,17 +323,8 @@ def book_court(
                 "basketball_tournament_needs_shot_clock",
                 f"court {court['code']} has no shot clock for a tournament",
             )
-        if court["kind"] == "indoor" and wind_knots:
-            raise ValidationError(
-                "basketball_indoor_wind",
-                f"court {court['code']} is indoors; it declares no wind",
-            )
-        if wind_knots > MAX_WIND_KNOTS:
-            raise ValidationError(
-                "basketball_wind_too_strong",
-                f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
-            )
-        _require_daylight(court, starts_at, ends_at)
+        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
+        _VENUE.require_daylight(court, starts_at, ends_at)
         _VENUE.require_held(
             court,
             balls=(balls_used, "balls_available"),
@@ -401,32 +359,19 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def basketball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "courts": _VENUE.venue_count(conn),
-            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
-            "courts_by_court_size": _VENUE.venues_by(conn, "court_size", COURT_SIZES),
-            "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
-            "floodlit_courts": _VENUE.venues_flagged(conn, "floodlit"),
-            "scoreboard_courts": _VENUE.venues_flagged(conn, "scoreboard"),
-            "shot_clock_courts": _VENUE.venues_flagged(conn, "shot_clock"),
-            **_VENUE.venue_sums(
-                conn,
-                hoops="hoops",
-                spectator_seats="spectator_seats",
-                balls_available="balls_available",
-                bib_sets="bib_sets",
-                shoe_pairs="shoe_pairs",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                balls_used="balls_used",
-                bibs_used="bibs_used",
-                shoes_used="shoes_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-            "bookings_by_ball_size": _VENUE.bookings_by(conn, "ball_size", BALL_SIZES),
+        count="courts",
+        venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
+        flagged={
+            "floodlit_courts": "floodlit",
+            "scoreboard_courts": "scoreboard",
+            "shot_clock_courts": "shot_clock",
+        },
+        venue_sums=("hoops", "spectator_seats", "balls_available", "bib_sets", "shoe_pairs"),
+        booking_sums=(("players", "guests"), "balls_used", "bibs_used", "shoes_used"),
+        booking_by={
+            "format": FORMATS,
+            "purpose": PURPOSES,
+            "level": venue_common.LEVELS,
+            "ball_size": BALL_SIZES,
         },
     )

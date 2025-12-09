@@ -109,10 +109,7 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "monitor_cents",
-            "seat_pad_cents",
-        ),
+        prices={"monitor_cents": monitor_cents, "seat_pad_cents": seat_pad_cents},
         kind=clean_kind,
         air_ergs=air_ergs,
         water_ergs=water_ergs,
@@ -120,8 +117,6 @@ def create_studio(
         screens=screens,
         heart_monitors=heart_monitors,
         seat_pads=seat_pads,
-        monitor_cents=monitor_cents,
-        seat_pad_cents=seat_pad_cents,
     )
 
 
@@ -266,27 +261,15 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def rowing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            **_VENUE.venue_sums(
-                conn,
-                air_ergs="air_ergs",
-                water_ergs="water_ergs",
-                sliders="sliders",
-                screens="screens",
-                heart_monitors="heart_monitors",
-                seat_pads="seat_pads",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                rowers="guests",
-                ergs_used="ergs_used",
-                sliders_used="sliders_used",
-                monitors_used="monitors_used",
-                seat_pads_used="seat_pads_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS},
+        venue_sums=("air_ergs", "water_ergs", "sliders", "screens", "heart_monitors", "seat_pads"),
+        booking_sums=(
+            ("rowers", "guests"),
+            "ergs_used",
+            "sliders_used",
+            "monitors_used",
+            "seat_pads_used",
+        ),
+        booking_by={"format": FORMATS, "level": venue_common.LEVELS},
     )

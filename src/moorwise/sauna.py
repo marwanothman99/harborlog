@@ -91,8 +91,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def sauna_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "rooms": _VENUE.venue_count(conn),
-            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
-        },
+        count="rooms",
+        venue_by={"kind": ROOM_KINDS},
     )

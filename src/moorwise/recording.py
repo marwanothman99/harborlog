@@ -103,16 +103,11 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "engineer_hourly_cents",
-            "mix_cents",
-        ),
+        prices={"engineer_hourly_cents": engineer_hourly_cents, "mix_cents": mix_cents},
         kind=clean_kind,
         input_channels=input_channels,
         headphone_mixes=headphone_mixes,
         isolation_booths=isolation_booths,
-        engineer_hourly_cents=engineer_hourly_cents,
-        mix_cents=mix_cents,
     )
 
 
@@ -206,18 +201,14 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            "input_channels": _VENUE.venue_sum(conn, "input_channels"),
-            "isolation_booths": _VENUE.venue_sum(conn, "isolation_booths"),
-            **_VENUE.booking_sums(
-                conn,
-                musicians="guests",
-                channels_used="channels_used",
-                tracks_finished="tracks",
-                engineer_sessions="engineer",
-            ),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS},
+        venue_sums=("input_channels", "isolation_booths"),
+        booking_sums=(
+            ("musicians", "guests"),
+            "channels_used",
+            ("tracks_finished", "tracks"),
+            ("engineer_sessions", "engineer"),
+        ),
+        booking_by={"purpose": PURPOSES},
     )

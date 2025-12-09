@@ -81,12 +81,11 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=("reformer_cents",),
+        prices={"reformer_cents": reformer_cents},
         kind=clean_kind,
         reformers=reformers,
         chairs=chairs,
         barrels=barrels,
-        reformer_cents=reformer_cents,
     )
 
 
@@ -168,18 +167,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def pilates_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            **_VENUE.venue_sums(conn, reformers="reformers", chairs="chairs", barrels="barrels"),
-            **_VENUE.booking_sums(
-                conn,
-                participants="guests",
-                reformers_used="reformers_used",
-                chairs_used="chairs_used",
-                barrels_used="barrels_used",
-            ),
-            "bookings_by_focus": _VENUE.bookings_by(conn, "focus", FOCUSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS},
+        venue_sums=("reformers", "chairs", "barrels"),
+        booking_sums=(("participants", "guests"), "reformers_used", "chairs_used", "barrels_used"),
+        booking_by={"focus": FOCUSES, "level": venue_common.LEVELS},
     )

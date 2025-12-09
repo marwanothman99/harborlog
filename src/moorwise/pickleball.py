@@ -31,7 +31,7 @@ the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time, timedelta
+from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
 from moorwise.crew import parse_datetime
@@ -55,7 +55,6 @@ INDOOR_CEILING_CM = (500, 1200)
 # it will not fly true, indoors there is no wind to declare,
 # and an unlit outdoor court closes at dusk.
 MAX_WIND_KNOTS = 15
-UNLIT_CLOSE = time(19, 0)
 # Nobody under six plays here, and juniors under twelve play
 # under a named coach; zero declares no youngest player.
 MINIMUM_AGE = 6
@@ -116,14 +115,7 @@ def create_court(
             "pickleball_synthetic_needs_indoor",
             "a synthetic pickleball court is an indoor court",
         )
-    if clean_kind == "indoor":
-        low, high = INDOOR_CEILING_CM
-        _VENUE.require_range(ceiling_cm, low, high, "ceiling_cm")
-    elif ceiling_cm != 0:
-        raise ValidationError(
-            "invalid_pickleball_ceiling_cm",
-            "an outdoor pickleball court records no ceiling",
-        )
+    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_flag(floodlit, "floodlit")
     if floodlit and clean_kind != "outdoor":
@@ -138,11 +130,7 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=(
-            "paddle_cents",
-            "ball_cents",
-            "shoe_cents",
-        ),
+        prices={"paddle_cents": paddle_cents, "ball_cents": ball_cents, "shoe_cents": shoe_cents},
         kind=clean_kind,
         surface=clean_surface,
         ceiling_cm=ceiling_cm,
@@ -152,27 +140,10 @@ def create_court(
         paddle_sets=paddle_sets,
         shoe_pairs=shoe_pairs,
         balls_available=balls_available,
-        paddle_cents=paddle_cents,
-        ball_cents=ball_cents,
-        shoe_cents=shoe_cents,
     )
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
-
-
-def _require_daylight(court: dict[str, object], starts_at: str, ends_at: str) -> None:
-    """An unlit outdoor court closes at dusk, same day only."""
-    if court["kind"] != "outdoor" or court["floodlit"]:
-        return
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end.date() != start.date() or end.time() > UNLIT_CLOSE:
-        raise ValidationError(
-            "pickleball_court_not_floodlit",
-            f"court {court['code']} has no floodlights and closes at "
-            f"{UNLIT_CLOSE.strftime('%H:%M')}",
-        )
 
 
 def book_court(
@@ -277,17 +248,8 @@ def book_court(
                 f"court {court['code']} is {court['kind']}; it plays "
                 f"{court['kind']} balls, not {clean_ball}",
             )
-        if court["kind"] == "indoor" and wind_knots:
-            raise ValidationError(
-                "pickleball_indoor_wind",
-                f"court {court['code']} is indoors; it declares no wind",
-            )
-        if wind_knots > MAX_WIND_KNOTS:
-            raise ValidationError(
-                "pickleball_wind_too_strong",
-                f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
-            )
-        _require_daylight(court, starts_at, ends_at)
+        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
+        _VENUE.require_daylight(court, starts_at, ends_at)
         _VENUE.require_held(
             court,
             paddles=(paddles_used, "paddle_sets"),
@@ -321,30 +283,16 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def pickleball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "courts": _VENUE.venue_count(conn),
-            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
-            "courts_by_surface": _VENUE.venues_by(conn, "surface", SURFACES),
-            "courts_by_net_type": _VENUE.venues_by(conn, "net_type", NET_TYPES),
-            "floodlit_courts": _VENUE.venues_flagged(conn, "floodlit"),
-            **_VENUE.venue_sums(
-                conn,
-                spectator_seats="spectator_seats",
-                paddle_sets="paddle_sets",
-                shoe_pairs="shoe_pairs",
-                balls_available="balls_available",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                paddles_used="paddles_used",
-                balls_used="balls_used",
-                shoes_used="shoes_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_scoring": _VENUE.bookings_by(conn, "scoring", SCORING),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-            "bookings_by_ball_type": _VENUE.bookings_by(conn, "ball_type", BALL_TYPES),
+        count="courts",
+        venue_by={"kind": COURT_KINDS, "surface": SURFACES, "net_type": NET_TYPES},
+        flagged={"floodlit_courts": "floodlit"},
+        venue_sums=("spectator_seats", "paddle_sets", "shoe_pairs", "balls_available"),
+        booking_sums=(("players", "guests"), "paddles_used", "balls_used", "shoes_used"),
+        booking_by={
+            "format": FORMATS,
+            "purpose": PURPOSES,
+            "scoring": SCORING,
+            "level": venue_common.LEVELS,
+            "ball_type": BALL_TYPES,
         },
     )

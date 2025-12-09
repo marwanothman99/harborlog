@@ -27,10 +27,8 @@ report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import time
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 RANGE_KINDS = ("indoor", "outdoor", "field")
@@ -53,7 +51,6 @@ MINIMUM_AGE = 8
 JUNIOR_AGE = 12
 # An unlit outdoor or field range is unusable after dusk; 19:00
 # is the marina's closing time for one.
-UNLIT_CLOSE = time(19, 0)
 
 
 _VENUE = venue_bookings.bind_venue(
@@ -97,22 +94,16 @@ def create_range(
     _VENUE.require_range(target_faces, 0, MAX_TARGET_FACES, "target_faces")
     _VENUE.require_inventory(bow_sets, capacity, "bow_sets", noun="bow sets")
     _VENUE.require_inventory(arm_guard_sets, capacity, "arm_guard_sets", noun="arm guard sets")
-    _VENUE.require_flag(floodlit, "floodlit")
-    # An indoor hall is lit by the building; floodlights there are
-    # a data error, not a feature.
-    if clean_kind == "indoor" and floodlit:
-        raise ValidationError(
-            "archery_indoor_not_floodlit", "an indoor archery range carries no floodlights"
-        )
+    _VENUE.require_floodlit(clean_kind, floodlit)
     return _VENUE.create(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "bow_cents",
-            "arm_guard_cents",
-            "face_cents",
-        ),
+        prices={
+            "bow_cents": bow_cents,
+            "arm_guard_cents": arm_guard_cents,
+            "face_cents": face_cents,
+        },
         kind=clean_kind,
         lanes=lanes,
         max_distance_m=max_distance_m,
@@ -120,26 +111,10 @@ def create_range(
         bow_sets=bow_sets,
         arm_guard_sets=arm_guard_sets,
         floodlit=1 if floodlit else 0,
-        bow_cents=bow_cents,
-        arm_guard_cents=arm_guard_cents,
-        face_cents=face_cents,
     )
 
 
 get_range, list_ranges, set_range_status = _VENUE.venues()
-
-
-def _require_daylight(range_row: dict[str, object], starts_at: str, ends_at: str) -> None:
-    if range_row["kind"] == "indoor" or store.as_int(range_row["floodlit"]):
-        return
-    start = parse_datetime(starts_at, "starts_at")
-    end = parse_datetime(ends_at, "ends_at")
-    if end.date() != start.date() or end.time() > UNLIT_CLOSE:
-        raise ValidationError(
-            "archery_range_not_floodlit",
-            f"range {range_row['code']} has no floodlights and closes at "
-            f"{UNLIT_CLOSE.strftime('%H:%M')}",
-        )
 
 
 def book_range(
@@ -219,7 +194,7 @@ def book_range(
                 f"{distance_m} m for range {range_row['code']} "
                 f"shooting at most {range_row['max_distance_m']} m",
             )
-        _require_daylight(range_row, starts_at, ends_at)
+        _VENUE.require_daylight(range_row, starts_at, ends_at)
         _VENUE.require_held(
             range_row,
             lanes=(lanes_used, "lanes"),
@@ -251,27 +226,16 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def archery_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "ranges": _VENUE.venue_count(conn),
-            "ranges_by_kind": _VENUE.venues_by(conn, "kind", RANGE_KINDS),
-            "floodlit_ranges": _VENUE.venues_flagged(conn, "floodlit"),
-            **_VENUE.venue_sums(
-                conn,
-                lanes="lanes",
-                target_faces="target_faces",
-                bow_sets="bow_sets",
-                arm_guard_sets="arm_guard_sets",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                archers="guests",
-                lanes_used="lanes_used",
-                bows_used="bows_used",
-                arm_guards_used="arm_guards_used",
-                faces_used="faces_used",
-            ),
-            "bookings_by_discipline": _VENUE.bookings_by(conn, "discipline", DISCIPLINES),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="ranges",
+        venue_by={"kind": RANGE_KINDS},
+        flagged={"floodlit_ranges": "floodlit"},
+        venue_sums=("lanes", "target_faces", "bow_sets", "arm_guard_sets"),
+        booking_sums=(
+            ("archers", "guests"),
+            "lanes_used",
+            "bows_used",
+            "arm_guards_used",
+            "faces_used",
+        ),
+        booking_by={"discipline": DISCIPLINES, "purpose": PURPOSES, "level": venue_common.LEVELS},
     )

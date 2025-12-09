@@ -110,11 +110,11 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=(
-            "racket_cents",
-            "ball_cents",
-            "eyewear_cents",
-        ),
+        prices={
+            "racket_cents": racket_cents,
+            "ball_cents": ball_cents,
+            "eyewear_cents": eyewear_cents,
+        },
         kind=clean_kind,
         width_cm=width_cm,
         back_wall=clean_back_wall,
@@ -124,9 +124,6 @@ def create_court(
         racket_sets=racket_sets,
         eyewear_sets=eyewear_sets,
         balls_available=balls_available,
-        racket_cents=racket_cents,
-        ball_cents=ball_cents,
-        eyewear_cents=eyewear_cents,
     )
 
 
@@ -225,27 +222,10 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def squash_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "courts": _VENUE.venue_count(conn),
-            "courts_by_kind": _VENUE.venues_by(conn, "kind", COURT_KINDS),
-            "courts_by_back_wall": _VENUE.venues_by(conn, "back_wall", BACK_WALLS),
-            "air_conditioned_courts": _VENUE.venues_flagged(conn, "air_conditioned"),
-            **_VENUE.venue_sums(
-                conn,
-                spectator_seats="spectator_seats",
-                racket_sets="racket_sets",
-                eyewear_sets="eyewear_sets",
-                balls_available="balls_available",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                rackets_used="rackets_used",
-                balls_used="balls_used",
-                eyewear_used="eyewear_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_scoring": _VENUE.bookings_by(conn, "scoring", SCORING),
-        },
+        count="courts",
+        venue_by={"kind": COURT_KINDS, "back_wall": BACK_WALLS},
+        flagged={"air_conditioned_courts": "air_conditioned"},
+        venue_sums=("spectator_seats", "racket_sets", "eyewear_sets", "balls_available"),
+        booking_sums=(("players", "guests"), "rackets_used", "balls_used", "eyewear_used"),
+        booking_by={"format": FORMATS, "purpose": PURPOSES, "scoring": SCORING},
     )

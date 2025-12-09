@@ -115,12 +115,12 @@ def create_hall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "bat_cents",
-            "ball_cents",
-            "shoe_cents",
-            "robot_cents",
-        ),
+        prices={
+            "bat_cents": bat_cents,
+            "ball_cents": ball_cents,
+            "shoe_cents": shoe_cents,
+            "robot_cents": robot_cents,
+        },
         kind=clean_kind,
         floor=clean_floor,
         tables=tables,
@@ -130,10 +130,6 @@ def create_hall(
         shoe_pairs=shoe_pairs,
         balls_available=balls_available,
         robots=robots,
-        bat_cents=bat_cents,
-        ball_cents=ball_cents,
-        shoe_cents=shoe_cents,
-        robot_cents=robot_cents,
     )
 
 
@@ -251,16 +247,7 @@ def book_hall(
             )
     with store.write_transaction(conn):
         hall = _VENUE.fetch_bookable(conn, hall_id, customer_id)
-        if hall["kind"] == "indoor" and wind_knots:
-            raise ValidationError(
-                "table_tennis_indoor_wind",
-                f"hall {hall['code']} is indoors; it declares no wind",
-            )
-        if wind_knots > MAX_WIND_KNOTS:
-            raise ValidationError(
-                "table_tennis_wind_too_strong",
-                f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
-            )
+        _VENUE.require_wind(hall, wind_knots, MAX_WIND_KNOTS)
         if tables_used > store.as_int(hall["tables"]):
             raise ValidationError(
                 "table_tennis_tables_exceed_hall",
@@ -302,33 +289,30 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def table_tennis_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "halls": _VENUE.venue_count(conn),
-            "halls_by_kind": _VENUE.venues_by(conn, "kind", HALL_KINDS),
-            "halls_by_floor": _VENUE.venues_by(conn, "floor", FLOORS),
-            "air_conditioned_halls": _VENUE.venues_flagged(conn, "air_conditioned"),
-            **_VENUE.venue_sums(
-                conn,
-                tables="tables",
-                spectator_seats="spectator_seats",
-                bat_sets="bat_sets",
-                shoe_pairs="shoe_pairs",
-                balls_available="balls_available",
-                robots="robots",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                players="guests",
-                tables_used="tables_used",
-                bats_used="bats_used",
-                balls_used="balls_used",
-                shoes_used="shoes_used",
-                robots_used="robots_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_scoring": _VENUE.bookings_by(conn, "scoring", SCORING),
-            "bookings_by_ball_type": _VENUE.bookings_by(conn, "ball_type", BALL_TYPES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
+        count="halls",
+        venue_by={"kind": HALL_KINDS, "floor": FLOORS},
+        flagged={"air_conditioned_halls": "air_conditioned"},
+        venue_sums=(
+            "tables",
+            "spectator_seats",
+            "bat_sets",
+            "shoe_pairs",
+            "balls_available",
+            "robots",
+        ),
+        booking_sums=(
+            ("players", "guests"),
+            "tables_used",
+            "bats_used",
+            "balls_used",
+            "shoes_used",
+            "robots_used",
+        ),
+        booking_by={
+            "format": FORMATS,
+            "purpose": PURPOSES,
+            "scoring": SCORING,
+            "ball_type": BALL_TYPES,
+            "level": venue_common.LEVELS,
         },
     )

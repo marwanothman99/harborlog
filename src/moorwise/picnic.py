@@ -33,8 +33,7 @@ def create_area(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=("grills",),
-        grills=grills,
+        prices={"grills": grills},
     )
 
 
@@ -62,4 +61,7 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 
 
 def picnic_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(conn, {"areas": _VENUE.venue_count(conn)})
+    return _VENUE.report(
+        conn,
+        count="areas",
+    )

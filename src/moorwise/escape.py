@@ -90,11 +90,7 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "hint_cents",
-            "photo_cents",
-            "actor_cents",
-        ),
+        prices={"hint_cents": hint_cents, "photo_cents": photo_cents, "actor_cents": actor_cents},
         kind=clean_kind,
         difficulty=difficulty,
         puzzles=puzzles,
@@ -102,9 +98,6 @@ def create_room(
         min_players=min_players,
         minimum_age=minimum_age,
         live_actor=1 if live_actor else 0,
-        hint_cents=hint_cents,
-        photo_cents=photo_cents,
-        actor_cents=actor_cents,
     )
 
 

@@ -78,6 +78,22 @@ class VenueBookings:
         """Refuse a non-boolean flag for this family."""
         return venue_common.require_flag(self.spec, value, field)
 
+    def require_ceiling(self, kind: str, ceiling_cm: int, low: int, high: int) -> None:
+        """Indoor ceiling held to the hall; none recorded outdoors."""
+        venue_common.require_ceiling(self.spec, kind, ceiling_cm, low, high)
+
+    def require_floodlit(self, kind: str, floodlit: bool) -> None:
+        """Floodlights only outdoors, as a real boolean flag."""
+        venue_common.require_floodlit(self.spec, kind, floodlit)
+
+    def require_wind(self, venue: dict[str, object], wind_knots: int, limit: int) -> None:
+        """No declared wind indoors; play stops over the limit."""
+        venue_common.require_wind(self.spec, venue, wind_knots, limit)
+
+    def require_daylight(self, venue: dict[str, object], starts_at: str, ends_at: str) -> None:
+        """An unlit outdoor venue closes at dusk, same day only."""
+        venue_common.require_daylight(self.spec, venue, starts_at, ends_at)
+
     def require_inventory(
         self, value: int, capacity: int, field: str, *, low: int = 0, noun: str = ""
     ) -> None:
@@ -121,18 +137,21 @@ class VenueBookings:
         actor: str,
         shell: venue_common.VenueShell,
         *,
-        prices: tuple[str, ...] = (),
+        prices: dict[str, object] | None = None,
         **fields: object,
     ) -> dict[str, object]:
         """Create a venue with its family columns as keyword fields,
-        in column order; the ``prices`` among them are validated
-        non-negative, the rest the caller has already checked."""
-        unknown = sorted(set(prices) - set(fields))
-        if unknown:
-            raise ValidationError("unknown_table", f"no venue writer for {unknown[0]}")
+        in column order; the ``prices`` mapping carries the hire
+        prices (validated non-negative, stored after the checked
+        fields in mapping order), the rest the caller has already
+        checked."""
+        priced = prices or {}
+        overlap = sorted(set(priced) & set(fields))
+        if overlap:
+            raise ValidationError("unknown_table", f"no venue writer for {overlap[0]}")
         extra = tuple(
-            (column, value, "non_negative" if column in prices else "checked")
-            for column, value in fields.items()
+            [(column, value, "checked") for column, value in fields.items()]
+            + [(column, value, "non_negative") for column, value in priced.items()]
         )
         return venue_common.create_venue(conn, actor, self.spec, shell, extra=extra)
 
@@ -329,25 +348,57 @@ class VenueBookings:
     def report(
         self,
         conn: sqlite3.Connection,
-        head: dict[str, object],
+        head: dict[str, object] | None = None,
         *,
+        count: str = "",
+        venue_by: dict[str, tuple[str, ...]] | None = None,
+        flagged: dict[str, str] | None = None,
+        venue_sums: tuple[str | tuple[str, str], ...] = (),
+        booking_sums: tuple[str | tuple[str, str], ...] = (),
+        booking_by: dict[str, tuple[str, ...]] | None = None,
         deposits: bool = True,
     ) -> dict[str, object]:
-        """Family ``head`` figures plus the shared booking tail:
-        status counts, deposit totals (unless the family takes no
-        deposit) and invoiced revenue by month."""
+        """The family report head plus the shared booking tail.
+
+        The head is declared, in report order: the venue ``count``
+        key, ``venue_by`` groupings (reported as
+        ``<count>_by_<column>``), ``flagged`` venue counts under
+        their own keys, venue and booking ``*_sums`` (a bare column
+        name totals under itself; a ``(key, column)`` pair renames
+        it), and ``booking_by`` groupings (``bookings_by_<column>``).
+        Families with figures outside that shape pass a ready
+        ``head`` dict instead. The tail is status counts, deposit
+        totals (unless the family takes no deposit) and invoiced
+        revenue by month.
+        """
+        figures: dict[str, object] = {}
+        if count:
+            figures[count] = venue_reports.venue_count(conn, self.spec)
+        for column, choices in (venue_by or {}).items():
+            figures[f"{count}_by_{column}"] = venue_reports.venues_by(
+                conn, self.spec, column, choices
+            )
+        for key, column in (flagged or {}).items():
+            figures[key] = venue_reports.venues_flagged(conn, self.spec, column)
+        if venue_sums:
+            figures.update(venue_reports.venue_sums(conn, self.spec, _sum_items(venue_sums)))
+        if booking_sums:
+            figures.update(venue_reports.booking_sums(conn, self.spec, _sum_items(booking_sums)))
+        for column, choices in (booking_by or {}).items():
+            figures[f"bookings_by_{column}"] = venue_reports.bookings_by(
+                conn, self.spec, column, choices
+            )
+        figures.update(head or {})
         counts = venue_common.booking_counts(conn, self.spec)
-        tail: dict[str, object] = {
-            "booked": counts["booked"],
-            "completed": counts["completed"],
-            "cancelled": counts["cancelled"],
-        }
+        figures["booked"] = counts["booked"]
+        figures["completed"] = counts["completed"]
+        figures["cancelled"] = counts["cancelled"]
         if deposits:
             held, forfeited = venue_common.deposit_totals(conn, self.spec)
-            tail["deposits_held_cents"] = held
-            tail["deposits_forfeited_cents"] = forfeited
-        tail["revenue_by_month"] = venue_common.revenue_by_month(conn, self.spec)
-        return {**head, **tail}
+            figures["deposits_held_cents"] = held
+            figures["deposits_forfeited_cents"] = forfeited
+        figures["revenue_by_month"] = venue_common.revenue_by_month(conn, self.spec)
+        return figures
 
     def venue_count(self, conn: sqlite3.Connection) -> int:
         return venue_reports.venue_count(conn, self.spec)
@@ -389,6 +440,13 @@ class VenueBookings:
             self.settle_deposit,
             self.invoice_booking,
         )
+
+
+def _sum_items(
+    sums: tuple[str | tuple[str, str], ...],
+) -> tuple[tuple[str, str], ...]:
+    """Normalise report sums: a bare column totals under itself."""
+    return tuple((item, item) if isinstance(item, str) else item for item in sums)
 
 
 def bind_venue(

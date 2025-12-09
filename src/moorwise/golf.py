@@ -131,11 +131,11 @@ def create_bay(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "club_cents",
-            "shoe_cents",
-            "ball_pack_cents",
-        ),
+        prices={
+            "club_cents": club_cents,
+            "shoe_cents": shoe_cents,
+            "ball_pack_cents": ball_pack_cents,
+        },
         kind=clean_kind,
         screen_width_cm=screen_width_cm,
         launch_monitors=launch_monitors,
@@ -146,9 +146,6 @@ def create_bay(
         right_handed_sets=right_handed_sets,
         shoe_pairs=shoe_pairs,
         ball_packs_available=ball_packs_available,
-        club_cents=club_cents,
-        shoe_cents=shoe_cents,
-        ball_pack_cents=ball_pack_cents,
     )
 
 
@@ -313,33 +310,30 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "bays": _VENUE.venue_count(conn),
-            "bays_by_kind": _VENUE.venues_by(conn, "kind", BAY_KINDS),
-            "auto_tee_bays": _VENUE.venues_flagged(conn, "auto_tee"),
-            "putting_green_bays": _VENUE.venues_flagged(conn, "putting_green"),
-            **_VENUE.venue_sums(
-                conn,
-                launch_monitors="launch_monitors",
-                spectator_seats="spectator_seats",
-                left_handed_sets="left_handed_sets",
-                right_handed_sets="right_handed_sets",
-                shoe_pairs="shoe_pairs",
-                ball_packs_available="ball_packs_available",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                golfers="guests",
-                holes="holes",
-                left_handed_golfers="left_handed_golfers",
-                left_club_sets_used="left_club_sets_used",
-                right_club_sets_used="right_club_sets_used",
-                shoes_used="shoes_used",
-                ball_packs_used="ball_packs_used",
-            ),
-            "bookings_by_format": _VENUE.bookings_by(conn, "format", FORMATS),
-            "bookings_by_purpose": _VENUE.bookings_by(conn, "purpose", PURPOSES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-            "bookings_by_tee": _VENUE.bookings_by(conn, "tee", TEES),
+        count="bays",
+        venue_by={"kind": BAY_KINDS},
+        flagged={"auto_tee_bays": "auto_tee", "putting_green_bays": "putting_green"},
+        venue_sums=(
+            "launch_monitors",
+            "spectator_seats",
+            "left_handed_sets",
+            "right_handed_sets",
+            "shoe_pairs",
+            "ball_packs_available",
+        ),
+        booking_sums=(
+            ("golfers", "guests"),
+            "holes",
+            "left_handed_golfers",
+            "left_club_sets_used",
+            "right_club_sets_used",
+            "shoes_used",
+            "ball_packs_used",
+        ),
+        booking_by={
+            "format": FORMATS,
+            "purpose": PURPOSES,
+            "level": venue_common.LEVELS,
+            "tee": TEES,
         },
     )

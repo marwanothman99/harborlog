@@ -59,11 +59,10 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=("token_pack_cents",),
+        prices={"token_pack_cents": token_pack_cents},
         kind=clean_kind,
         machines=machines,
         minimum_age=minimum_age,
-        token_pack_cents=token_pack_cents,
     )
 
 
@@ -111,10 +110,8 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "rooms": _VENUE.venue_count(conn),
-            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
-            "machines": _VENUE.venue_sum(conn, "machines"),
-            **_VENUE.booking_sums(conn, players="guests", token_packs_sold="token_packs"),  # noqa: S106 - report key, not a credential
-        },
+        count="rooms",
+        venue_by={"kind": ROOM_KINDS},
+        venue_sums=("machines",),
+        booking_sums=(("players", "guests"), ("token_packs_sold", "token_packs")),
     )

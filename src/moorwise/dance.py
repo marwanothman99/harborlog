@@ -87,12 +87,11 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=("shoe_cents",),
+        prices={"shoe_cents": shoe_cents},
         kind=clean_kind,
         floor=clean_floor,
         barre_places=barre_places,
         mirrors=mirrors,
-        shoe_cents=shoe_cents,
     )
 
 
@@ -170,15 +169,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def dance_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            "studios_by_floor": _VENUE.venues_by(conn, "floor", FLOORS),
-            **_VENUE.venue_sums(conn, barre_places="barre_places", mirrors="mirrors"),
-            **_VENUE.booking_sums(
-                conn, dancers="guests", barre_used="barre_used", shoes_used="shoes_used"
-            ),
-            "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS, "floor": FLOORS},
+        venue_sums=("barre_places", "mirrors"),
+        booking_sums=(("dancers", "guests"), "barre_used", "shoes_used"),
+        booking_by={"style": STYLES, "level": venue_common.LEVELS},
     )

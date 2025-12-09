@@ -86,18 +86,13 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=(
-            "monitor_cents",
-            "shoe_cents",
-        ),
+        prices={"monitor_cents": monitor_cents, "shoe_cents": shoe_cents},
         kind=clean_kind,
         bikes=bikes,
         screens=screens,
         fans=fans,
         heart_monitors=heart_monitors,
         shoe_pairs=shoe_pairs,
-        monitor_cents=monitor_cents,
-        shoe_cents=shoe_cents,
     )
 
 
@@ -178,25 +173,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def spinning_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        {
-            "studios": _VENUE.venue_count(conn),
-            "studios_by_kind": _VENUE.venues_by(conn, "kind", STUDIO_KINDS),
-            **_VENUE.venue_sums(
-                conn,
-                bikes="bikes",
-                screens="screens",
-                fans="fans",
-                heart_monitors="heart_monitors",
-                shoe_pairs="shoe_pairs",
-            ),
-            **_VENUE.booking_sums(
-                conn,
-                riders="guests",
-                bikes_used="bikes_used",
-                monitors_used="monitors_used",
-                shoes_used="shoes_used",
-            ),
-            "bookings_by_style": _VENUE.bookings_by(conn, "style", STYLES),
-            "bookings_by_level": _VENUE.bookings_by(conn, "level", venue_common.LEVELS),
-        },
+        count="studios",
+        venue_by={"kind": STUDIO_KINDS},
+        venue_sums=("bikes", "screens", "fans", "heart_monitors", "shoe_pairs"),
+        booking_sums=(("riders", "guests"), "bikes_used", "monitors_used", "shoes_used"),
+        booking_by={"style": STYLES, "level": venue_common.LEVELS},
     )
