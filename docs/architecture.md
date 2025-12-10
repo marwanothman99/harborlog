@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_14`, concatenated in order
+`schema_migrations_1` … `schema_migrations_16`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -312,6 +312,18 @@ docstring stating its invariants; that docstring is the contract.
 - `futsal.py` — Futsal courts: kind/size/surface/ceiling/floodlight gates, format, purpose, division and level, referee, foul-board, halves and accumulated-foul rules, ball-size and junior rules, ball/bib/shoe/goalkeeper-glove hire lines, exclusive bookings with held deposits.
 - `cli_futsal.py` — Futsal court parser leaves (split out at the jobs/leisure line cap).
 - `handlers_futsal.py` — Futsal court routes (split out at the handlers_leisure line cap).
+- `lacrosse.py` — Lacrosse fields: kind/shape/surface/ceiling/floodlight/board gates, format, purpose, division and contact, scoreboard and shot-clock rules, quarter and junior rules, ball/stick/helmet/glove/goalie-set hire lines, exclusive bookings with held deposits.
+- `cli_lacrosse.py` — Lacrosse field parser leaves (split out at the jobs/leisure line cap).
+- `handlers_lacrosse.py` — Lacrosse field routes (split out at the handlers_leisure line cap).
+- `softball.py` — Softball diamonds: kind/capacity/base/fence gates, format, purpose, division and level, umpire and scorekeeper, backstop/dugout/scoreboard, innings and ball-size rules, bat/glove/helmet/ball hire lines, exclusive bookings with held deposits.
+- `cli_softball.py` — Softball diamond parser leaves (split out at the jobs/leisure line cap).
+- `handlers_softball.py` — Softball diamond routes (split out at the handlers_leisure line cap).
+- `rugby.py` — Rugby pitches: kind/surface/dimension/post gates, format, purpose, division and level, referee and touch-judge, scrum and lineout, scoreboard and padded-post rules, ball-size and junior rules, ball/bib/headguard/mouthguard/boot hire lines, exclusive bookings with held deposits.
+- `cli_rugby.py` — Rugby pitch parser leaves (split out at the jobs/leisure line cap).
+- `handlers_rugby.py` — Rugby pitch routes (split out at the handlers_leisure line cap).
+- `field_hockey.py` — Field hockey pitches: kind/size/surface/ceiling/floodlight/watering gates, format, purpose, division and level, umpire and second-umpire, scoreboard and video-umpire, quarter and junior rules, ball/stick/shin-guard/bib/goalkeeper-kit hire lines, exclusive bookings with held deposits.
+- `cli_field_hockey.py` — Field hockey pitch parser leaves (split out at the jobs/leisure line cap).
+- `handlers_field_hockey.py` — Field hockey pitch routes (split out at the handlers_leisure line cap).
 - `golf.py` — Indoor golf simulator bays: kind/screen/monitor gates, format, purpose, holes, tee and slope rules, handedness club-set gates, club/shoe/ball-pack hire lines, exclusive bookings with held deposits.
 - `cli_golf.py` — Golf simulator bay parser leaves (split out at the jobs/leisure line cap).
 - `handlers_golf.py` — Golf simulator bay routes (split out at the handlers_leisure line cap).
@@ -336,7 +348,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball, softball, lacrosse, rugby, field hockey).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec through `bind_venue`; priced quantity extras declared once through `quantity_lines` are snapshotted onto the booking row at insert and invoiced from there. Creation takes the hire prices as one validated `prices` mapping, and reports declare their head figures (`count`, groupings, flagged counts and sums) instead of assembling the aggregate dict per family.
 - `venue_spec.py` — Venue declarations: the naming-convention spec factory, priced quantity lines, and the bound method shapes families re-export.
 - `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges, boolean flags, indoor ceilings, floodlights, declared wind and unlit daylight closes with family-derived codes), re-exported by `venue_common.py` and bound per family on `VenueBookings`.
@@ -370,7 +382,9 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_11.py` — Append-only migrations 125-129.
 - `schema_migrations_12.py` — Append-only migrations 130-134.
 - `schema_migrations_13.py` — Append-only migrations 135-137.
-- `schema_migrations_14.py` — Append-only migrations 138 onwards.
+- `schema_migrations_14.py` — Append-only migrations 138-141.
+- `schema_migrations_15.py` — Append-only migrations 142-144.
+- `schema_migrations_16.py` — Append-only migrations 145 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

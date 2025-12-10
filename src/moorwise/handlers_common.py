@@ -105,6 +105,7 @@ def venue_routes(
     create_same: str,
     book_same: str,
     list_same: str = "status kind limit",
+    plural: str = "",
 ) -> dict[tuple[str, str], Route]:
     """The nine routes every venue family shares.
 
@@ -122,7 +123,9 @@ def venue_routes(
 
     return {
         (command, f"add-{unit}"): route(handler(f"create_{unit}"), "@actor", same=create_same),
-        (command, f"{unit}s"): route(handler(f"list_{unit}s"), same=list_same),
+        (command, plural or f"{unit}s"): route(
+            handler(f"list_{plural or unit + 's'}"), same=list_same
+        ),
         (command, f"show-{unit}"): route(handler(f"get_{unit}"), "id"),
         (command, f"{unit}-status"): route(handler(f"set_{unit}_status"), "@actor", "id", "status"),
         (command, "book"): route(

@@ -179,6 +179,7 @@ def venue_group(
     label: str,
     guests: str = "guests",
     plural_label: str = "",
+    plural: str = "",
     status_label: str = "",
     list_filters: Sequence[str] = ("--status", "--kind"),
     book_required_ints: Sequence[str] = (),
@@ -199,7 +200,7 @@ def venue_group(
     article = "an" if label[:1] in "aeiou" else "a"
     add = group.add_parser(f"add-{unit}", help=f"add {article} {label}")
     required(add, "--code", "--name")
-    venues = list_action(group, f"{unit}s", f"list {plural_label or label + 's'}")
+    venues = list_action(group, plural or f"{unit}s", f"list {plural_label or label + 's'}")
     if list_filters:
         optional(venues, *list_filters)
     id_leaf(group, f"show-{unit}", f"show one {label}")
