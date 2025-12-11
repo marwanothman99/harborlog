@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-23
+
+### Added
+
+- Lacrosse, field hockey, rugby and softball.
+
 ## [0.59.0] - 2026-12-23
 
 ### Changed
