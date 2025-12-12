@@ -274,4 +274,12 @@ TABLES = (
     "handball_bookings",
     "futsal_courts",
     "futsal_bookings",
+    "lacrosse_fields",
+    "lacrosse_bookings",
+    "field_hockey_pitches",
+    "field_hockey_bookings",
+    "softball_diamonds",
+    "softball_bookings",
+    "rugby_pitches",
+    "rugby_bookings",
 )
