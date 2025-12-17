@@ -510,3 +510,182 @@ def test_report_declared_head(seeded: sqlite3.Connection) -> None:
         "paddles_used",
         "bookings_by_level",
     ]
+
+
+def test_sport_guards_coach_official_and_level() -> None:
+    venue = venue_bookings.bind_venue("softball", "diamond", 4)
+    venue.require_coaching_coach("practice", "")
+    venue.require_coaching_coach("coaching", "Ada")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_coaching_coach("coaching", "")
+    assert exc.value.code == "softball_coaching_needs_coach"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_coaching_coach("tournament", "", ("coaching", "tournament"))
+    assert exc.value.code == "softball_tournament_needs_coach"
+    venue.require_advanced_coach("beginner", "")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_advanced_coach("advanced", "")
+    assert exc.value.code == "softball_advanced_needs_coach"
+    venue.require_official("practice", "", "umpire")
+    venue.require_official("match", "Ada", "umpire")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_official("tournament", "", "umpire")
+    assert exc.value.code == "softball_match_needs_umpire"
+    assert exc.value.message == "a softball tournament must name its umpire"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_official("tournament", "", "scorekeeper", ("tournament",))
+    assert exc.value.code == "softball_tournament_needs_scorekeeper"
+    lacrosse = venue_bookings.bind_venue("lacrosse", "field", 4)
+    with pytest.raises(MoorwiseError) as exc:
+        lacrosse.require_official("tournament", "", "referee", code_purpose="tournament")
+    assert exc.value.code == "lacrosse_tournament_needs_referee"
+    venue.require_distinct_officials("", "Ada", "scorekeeper", "umpire")
+    venue.require_distinct_officials("Bea", "Ada", "scorekeeper", "umpire")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_distinct_officials("ada", "Ada", "scorekeeper", "umpire")
+    assert exc.value.code == "softball_scorekeeper_is_umpire"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_distinct_officials(
+            "Ada", "Ada", "second_umpire", "umpire", code="umpires_must_differ"
+        )
+    assert exc.value.code == "softball_umpires_must_differ"
+    venue.require_tournament_level("match", "beginner")
+    venue.require_tournament_level("tournament", "advanced")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_tournament_level("tournament", "beginner")
+    assert exc.value.code == "softball_beginner_tournament"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_tournament_level("tournament", "beginner", code="tournament_not_beginner")
+    assert exc.value.code == "softball_tournament_not_beginner"
+
+
+def test_sport_guards_players_youngest_and_junior() -> None:
+    venue = venue_bookings.bind_venue("softball", "diamond", 4)
+    venue.require_players(18, "fastpitch", exact=18)
+    venue.require_players(10, "slowpitch", minimum=9, maximum=20)
+    venue.require_players(30, "slowpitch", minimum=9)
+    for kwargs, players in [
+        ({"exact": 18}, 17),
+        ({"minimum": 9, "maximum": 20}, 21),
+        ({"minimum": 9}, 8),
+    ]:
+        with pytest.raises(MoorwiseError) as exc:
+            venue.require_players(players, "slowpitch", **kwargs)  # type: ignore[arg-type]
+        assert exc.value.code == "invalid_softball_players"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_players(True, "slowpitch", minimum=9)  # type: ignore[arg-type]
+    assert exc.value.code == "invalid_softball_players"
+    venue.require_youngest(0, 8)
+    venue.require_youngest(8, 8)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_youngest(7, 8)
+    assert exc.value.code == "softball_too_young"
+    assert exc.value.message == "nobody under 8 plays softball here"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_youngest(7, 8, code="player_too_young")
+    assert exc.value.code == "softball_player_too_young"
+    venue.require_junior_coach(0, 14, "")
+    venue.require_junior_coach(14, 14, "")
+    venue.require_junior_coach(10, 14, "Ada")
+    venue.require_junior_coach(10, 14, "", "practice", ("match", "tournament"))
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_junior_coach(10, 14, "")
+    assert exc.value.code == "softball_junior_needs_coach"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_junior_coach(10, 14, "", "match", ("match", "tournament"))
+    assert exc.value.code == "softball_junior_needs_coach"
+    venue.require_junior_division("men", 0, 8)
+    venue.require_junior_division("junior", 17, 8)
+    venue.require_junior_division("junior", 5, 1)
+    for age, minimum in [(0, 8), (7, 8), (18, 8), (18, 1)]:
+        with pytest.raises(MoorwiseError) as exc:
+            venue.require_junior_division("junior", age, minimum)
+        assert exc.value.code == "softball_junior_division_age"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_junior_division("junior", 0, 8, code="junior_needs_youngest_age")
+    assert exc.value.code == "softball_junior_needs_youngest_age"
+
+
+def test_sport_guards_fitting_and_windows() -> None:
+    venue = venue_bookings.bind_venue("softball", "diamond", 4)
+    diamond: dict[str, object] = {"code": "D1", "scoreboard": 0}
+    venue.require_fitting(diamond, "practice", "scoreboard")
+    venue.require_fitting({"code": "D1", "scoreboard": 1}, "match", "scoreboard")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_fitting(diamond, "match", "scoreboard")
+    assert exc.value.code == "softball_match_needs_scoreboard"
+    assert exc.value.message == "diamond D1 has no scoreboard for a match"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_fitting(diamond, "tournament", "scoreboard", ("tournament",))
+    assert exc.value.code == "softball_tournament_needs_scoreboard"
+    breaks = timedelta(minutes=15)
+    venue.require_competitive_window(
+        "2027-01-01T10:00", "2027-01-01T10:30", "practice", 120, breaks, breaks, "7-inning softball"
+    )
+    venue.require_competitive_window(
+        "2027-01-01T10:00", "2027-01-01T12:15", "match", 120, breaks, breaks, "7-inning softball"
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_competitive_window(
+            "2027-01-01T10:00",
+            "2027-01-01T12:14",
+            "tournament",
+            120,
+            breaks,
+            timedelta(minutes=25),
+            "7-inning softball",
+        )
+    assert exc.value.code == "softball_window_too_short"
+    assert "needs at least 145 minutes on diamond" in exc.value.message
+    court = venue_bookings.bind_venue("badminton", "court", 4)
+    court.require_best_of_window(
+        "2027-01-01T10:00", "2027-01-01T10:30", 3, 5, timedelta(minutes=60)
+    )
+    court.require_best_of_window(
+        "2027-01-01T10:00", "2027-01-01T11:00", 5, 5, timedelta(minutes=60)
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        court.require_best_of_window(
+            "2027-01-01T10:00", "2027-01-01T10:59", 5, 5, timedelta(minutes=60)
+        )
+    assert exc.value.code == "badminton_best_of_five_too_short"
+    assert exc.value.message.endswith("60 minutes on court")
+    hall = venue_bookings.bind_venue("table_tennis", "hall", 4)
+    with pytest.raises(MoorwiseError) as exc:
+        hall.require_best_of_window(
+            "2027-01-01T10:00", "2027-01-01T11:29", 7, 7, timedelta(minutes=90)
+        )
+    assert exc.value.code == "table_tennis_best_of_seven_too_short"
+    assert exc.value.message.endswith("90 minutes in the hall")
+
+
+def test_plural_bound_guards_and_choices() -> None:
+    venue = venue_bookings.bind_venue("softball", "diamond", 4)
+    venue.require_flags(floodlit=True, scoreboard=False)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_flags(floodlit=1)  # type: ignore[arg-type]
+    assert exc.value.code == "invalid_softball_floodlit"
+    venue.require_inventories(20, bat_sets=4, glove_pairs=20)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_inventories(20, bat_sets=21)
+    assert exc.value.code == "invalid_softball_bat_sets"
+    assert "takes 0..20 bat sets, not 21" in exc.value.message
+    venue.require_kind_range("fastpitch", "capacity", 20, {"fastpitch": (10, 30)})
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_kind_range("fastpitch", "capacity", 31, {"fastpitch": (10, 30)})
+    assert exc.value.code == "invalid_softball_capacity"
+    venue.require_ranges(wind_knots=(10, 0, 60), innings=(7, 5, 7))
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_ranges(innings=(8, 5, 7))
+    assert exc.value.code == "invalid_softball_innings"
+    assert venue.optional_names(coach=" Ada ", umpire="") == ("Ada", "")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.optional_names(coach="x" * 121)
+    assert exc.value.code == "invalid_softball_coach"
+    assert validate.require_choices(
+        format=("fastpitch", ("fastpitch", "slowpitch")),
+        purpose=("match", ("match", "practice")),
+    ) == ("fastpitch", "match")
+    with pytest.raises(MoorwiseError) as exc:
+        validate.require_choices(format=("bogus", ("fastpitch",)))
+    assert exc.value.code == "invalid_choice"

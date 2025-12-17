@@ -44,7 +44,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "beach", "outdoor")
@@ -135,8 +134,7 @@ def create_court(
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventory(knee_pads, MAX_PLAYERS, "knee_pads")
-    _VENUE.require_inventory(shoe_pairs, MAX_PLAYERS, "shoe_pairs")
+    _VENUE.require_inventories(MAX_PLAYERS, knee_pads=knee_pads, shoe_pairs=shoe_pairs)
     if clean_kind == "beach" and shoe_pairs:
         raise ValidationError(
             "volleyball_beach_no_shoes",
@@ -156,7 +154,7 @@ def create_court(
         net_height_cm=net_height_cm,
         ceiling_cm=ceiling_cm,
         spectator_seats=spectator_seats,
-        floodlit=1 if floodlit else 0,
+        floodlit=floodlit,
         balls_available=balls_available,
         knee_pads=knee_pads,
         shoe_pairs=shoe_pairs,
@@ -188,23 +186,19 @@ def book_court(
     knee_pads_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
-    clean_division = validate.require_choice(division, "division", DIVISIONS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_format, clean_purpose, clean_scoring, clean_division, clean_level = (
+        validate.require_choices(
+            format=(format, FORMATS),
+            purpose=(purpose, PURPOSES),
+            scoring=(scoring, SCORING),
+            division=(division, DIVISIONS),
+            level=(level, venue_common.LEVELS),
+        )
+    )
     clean_coach = _VENUE.optional_name(coach, "coach")
-    if clean_purpose in ("coaching", "tournament") and not clean_coach:
-        raise ValidationError(
-            f"volleyball_{clean_purpose}_needs_coach",
-            f"a volleyball {clean_purpose} session must name its coach",
-        )
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach, ("coaching", "tournament"))
     _VENUE.require_advanced_instructor("volleyball", clean_coach, needed=clean_level == "advanced")
-    if clean_purpose == "tournament" and clean_level == "beginner":
-        raise ValidationError(
-            "volleyball_beginner_tournament",
-            "a volleyball tournament is not beginner play",
-        )
+    _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(best_of, 3, 5, "best_of")
     if best_of == 4:
         raise ValidationError(
@@ -215,41 +209,16 @@ def book_court(
             "volleyball_best_of_five_needs_sixes",
             "a best-of-five volleyball match is a sixes match",
         )
-    validate.require_whole_number(
-        players, "invalid_volleyball_players", "players must be a whole number"
-    )
-    expected = FORMAT_PLAYERS[clean_format]
-    if players != expected:
-        raise ValidationError(
-            "invalid_volleyball_players",
-            f"volleyball {clean_format} is exactly {expected} players, not {players}",
-        )
+    _VENUE.require_players(players, clean_format, exact=FORMAT_PLAYERS[clean_format])
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if 0 < youngest_age < MINIMUM_AGE:
-        raise ValidationError(
-            "volleyball_too_young", f"nobody under {MINIMUM_AGE} plays volleyball here"
-        )
-    if 0 < youngest_age < SUPERVISED_AGE and not clean_coach:
-        raise ValidationError(
-            "volleyball_junior_needs_coach",
-            f"juniors under {SUPERVISED_AGE} play under a named coach",
-        )
-    if clean_division == "junior" and not 0 < youngest_age < 18:
-        raise ValidationError(
-            "volleyball_junior_division_age",
-            "the junior division declares a youngest player under eighteen",
-        )
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
+    _VENUE.require_junior_coach(youngest_age, SUPERVISED_AGE, clean_coach)
+    _VENUE.require_junior_division(clean_division, youngest_age, 1)
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
     _VENUE.require_used(players, "players", knee_pads=knee_pads_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if best_of == 5:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < BEST_OF_FIVE_MINIMUM:
-            raise ValidationError(
-                "volleyball_best_of_five_too_short",
-                "a best-of-five volleyball match needs at least 90 minutes on court",
-            )
+    _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with store.write_transaction(conn):
         court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         if clean_format == "pairs" and court["kind"] != "beach":

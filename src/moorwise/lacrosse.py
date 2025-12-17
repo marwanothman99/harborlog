@@ -140,9 +140,11 @@ def create_field(
             f"a {clean_surface} lacrosse field is not a {clean_kind} field",
         )
     (cap_low, cap_high), (len_low, len_high), (wid_low, wid_high) = KIND_SHAPES[clean_kind]
-    _VENUE.require_range(capacity, cap_low, cap_high, "capacity")
-    _VENUE.require_range(length_cm, len_low, len_high, "length_cm")
-    _VENUE.require_range(width_cm, wid_low, wid_high, "width_cm")
+    _VENUE.require_ranges(
+        capacity=(capacity, cap_low, cap_high),
+        length_cm=(length_cm, len_low, len_high),
+        width_cm=(width_cm, wid_low, wid_high),
+    )
     if clean_kind == "outdoor":
         _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     else:
@@ -155,8 +157,7 @@ def create_field(
             "lacrosse_indoor_not_floodlit",
             f"a {clean_kind} lacrosse field carries no floodlights",
         )
-    _VENUE.require_flag(scoreboard, "scoreboard")
-    _VENUE.require_flag(shot_clock, "shot_clock")
+    _VENUE.require_flags(scoreboard=scoreboard, shot_clock=shot_clock)
     if shot_clock and not scoreboard:
         raise ValidationError(
             "lacrosse_shot_clock_needs_scoreboard",
@@ -172,9 +173,9 @@ def create_field(
             "lacrosse_boards_only_box", f"a {clean_kind} lacrosse field has no boards"
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventory(stick_sets, capacity, "stick_sets")
-    _VENUE.require_inventory(helmet_sets, capacity, "helmet_sets")
-    _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs")
+    _VENUE.require_inventories(
+        capacity, stick_sets=stick_sets, helmet_sets=helmet_sets, glove_pairs=glove_pairs
+    )
     _VENUE.require_range(goalie_sets, 0, 2, "goalie_sets")
     return _VENUE.create(
         conn,
@@ -194,10 +195,10 @@ def create_field(
         ceiling_cm=ceiling_cm,
         goals=goals,
         spectator_seats=spectator_seats,
-        floodlit=1 if floodlit else 0,
-        scoreboard=1 if scoreboard else 0,
-        shot_clock=1 if shot_clock else 0,
-        boards=1 if boards else 0,
+        floodlit=floodlit,
+        scoreboard=scoreboard,
+        shot_clock=shot_clock,
+        boards=boards,
         balls_available=balls_available,
         stick_sets=stick_sets,
         helmet_sets=helmet_sets,
@@ -236,29 +237,21 @@ def book_field(
     gloves_used: int = 0,
     goalie_sets_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_division = validate.require_choice(division, "division", DIVISIONS)
-    clean_contact = validate.require_choice(contact, "contact", CONTACTS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_coach = _VENUE.optional_name(coach, "coach")
-    clean_referee = _VENUE.optional_name(referee, "referee")
+    clean_format, clean_purpose, clean_division, clean_contact, clean_level = (
+        validate.require_choices(
+            format=(format, FORMATS),
+            purpose=(purpose, PURPOSES),
+            division=(division, DIVISIONS),
+            contact=(contact, CONTACTS),
+            level=(level, venue_common.LEVELS),
+        )
+    )
+    clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
     competitive = clean_purpose in ("match", "tournament")
-    if clean_purpose in ("coaching", "tournament") and not clean_coach:
-        raise ValidationError(
-            f"lacrosse_{clean_purpose}_needs_coach",
-            f"a lacrosse {clean_purpose} session must name its coach",
-        )
-    if competitive and not clean_referee:
-        raise ValidationError(
-            f"lacrosse_{clean_purpose}_needs_referee",
-            f"a lacrosse {clean_purpose} must name its referee",
-        )
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach, ("coaching", "tournament"))
+    _VENUE.require_official(clean_purpose, clean_referee, "referee", code_purpose=clean_purpose)
     _VENUE.require_advanced_instructor("lacrosse", clean_coach, needed=clean_level == "advanced")
-    if clean_purpose == "tournament" and clean_level == "beginner":
-        raise ValidationError(
-            "lacrosse_beginner_tournament", "a lacrosse tournament is not beginner play"
-        )
+    _VENUE.require_tournament_level(clean_purpose, clean_level)
     if clean_purpose == "tournament" and clean_format not in ("tens", "box"):
         raise ValidationError(
             "lacrosse_tournament_format",
@@ -269,30 +262,11 @@ def book_field(
             "lacrosse_full_contact_division",
             f"full-contact lacrosse is the men's game, not the {clean_division} division",
         )
-    validate.require_whole_number(
-        players, "invalid_lacrosse_players", "players must be a whole number"
-    )
-    expected = FORMAT_PLAYERS[clean_format]
-    if players != expected:
-        raise ValidationError(
-            "invalid_lacrosse_players",
-            f"lacrosse {clean_format} is exactly {expected} players, not {players}",
-        )
+    _VENUE.require_players(players, clean_format, exact=FORMAT_PLAYERS[clean_format])
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if 0 < youngest_age < MINIMUM_AGE:
-        raise ValidationError(
-            "lacrosse_too_young", f"nobody under {MINIMUM_AGE} plays lacrosse here"
-        )
-    if 0 < youngest_age < SUPERVISED_AGE and not clean_coach:
-        raise ValidationError(
-            "lacrosse_junior_needs_coach",
-            f"juniors under {SUPERVISED_AGE} play under a named coach",
-        )
-    if clean_division == "junior" and not 0 < youngest_age < 18:
-        raise ValidationError(
-            "lacrosse_junior_division_age",
-            "the junior division declares a youngest player under eighteen",
-        )
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
+    _VENUE.require_junior_coach(youngest_age, SUPERVISED_AGE, clean_coach)
+    _VENUE.require_junior_division(clean_division, youngest_age, 1)
     if clean_contact == "full" and 0 < youngest_age < FULL_CONTACT_AGE:
         raise ValidationError(
             "lacrosse_full_contact_age",
@@ -373,16 +347,8 @@ def book_field(
                 f"{goals_used} goals for lacrosse field {field['code']} "
                 f"with {field['goals']} goals",
             )
-        if competitive and not store.as_int(field["scoreboard"]):
-            raise ValidationError(
-                "lacrosse_match_needs_scoreboard",
-                f"field {field['code']} has no scoreboard for a {clean_purpose}",
-            )
-        if clean_purpose == "tournament" and not store.as_int(field["shot_clock"]):
-            raise ValidationError(
-                "lacrosse_tournament_needs_shot_clock",
-                f"field {field['code']} has no shot clock for a tournament",
-            )
+        _VENUE.require_fitting(field, clean_purpose, "scoreboard")
+        _VENUE.require_fitting(field, clean_purpose, "shot_clock", ("tournament",))
         if field["kind"] == "outdoor":
             _VENUE.require_wind(field, wind_knots, MAX_WIND_KNOTS)
             _VENUE.require_daylight(field, starts_at, ends_at)

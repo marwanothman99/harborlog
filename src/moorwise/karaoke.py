@@ -81,7 +81,7 @@ def create_room(
         microphones=microphones,
         screens=screens,
         songs=songs,
-        soundproof=1 if soundproof else 0,
+        soundproof=soundproof,
     )
 
 

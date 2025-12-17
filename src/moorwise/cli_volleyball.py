@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -38,12 +39,7 @@ def add_volleyball_commands(commands: Subparsers) -> None:
     required_int(add_court, "--hourly-cents", "--deposit-cents")
     optional_int(add_court, "--ball-cents", "--knee-pad-cents", "--shoe-cents", default=0)
     choice(book_court, "--format", ["pairs", "triples", "fours", "sixes"], default="sixes")
-    choice(
-        book_court,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_court)
     choice(book_court, "--scoring", ["rally-25", "rally-21", "rally-15"], default="rally-25")
     optional_int(book_court, "--best-of", default=3)
     choice(book_court, "--division", ["men", "women", "mixed", "junior"], default="men")

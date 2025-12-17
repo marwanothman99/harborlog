@@ -89,7 +89,7 @@ def create_court(
         prices={"racket_cents": racket_cents, "ball_cents": ball_cents},
         kind=clean_kind,
         surface=clean_surface,
-        floodlit=1 if floodlit else 0,
+        floodlit=floodlit,
     )
 
 

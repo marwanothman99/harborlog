@@ -37,7 +37,6 @@ def add_squash_commands(commands: Subparsers) -> None:
     choice(book_court, "--scoring", ["par-11", "english-9"], default="par-11")
     optional_int(book_court, "--best-of", default=5)
     optional(book_court, "--coach")
-    optional_int(book_court, "--youngest-age", default=0)
-    optional_int(book_court, "--rackets-used", "--eyewear-used", default=0)
+    optional_int(book_court, "--youngest-age", "--rackets-used", "--eyewear-used", default=0)
     optional_int(book_court, "--balls-used", default=1)
     booking_leaves(squash, "squash")

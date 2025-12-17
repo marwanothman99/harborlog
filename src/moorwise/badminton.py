@@ -32,7 +32,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -105,8 +104,7 @@ def create_court(
             "badminton_air_conditioning_needs_indoor",
             "only an indoor badminton court is air-conditioned",
         )
-    _VENUE.require_inventory(racket_sets, MAX_PLAYERS, "racket_sets")
-    _VENUE.require_inventory(shoe_pairs, MAX_PLAYERS, "shoe_pairs")
+    _VENUE.require_inventories(MAX_PLAYERS, racket_sets=racket_sets, shoe_pairs=shoe_pairs)
     _VENUE.require_range(shuttles_available, 0, MAX_SHUTTLES, "shuttles_available")
     return _VENUE.create(
         conn,
@@ -121,7 +119,7 @@ def create_court(
         surface=clean_surface,
         ceiling_cm=ceiling_cm,
         spectator_seats=spectator_seats,
-        air_conditioned=1 if air_conditioned else 0,
+        air_conditioned=air_conditioned,
         racket_sets=racket_sets,
         shoe_pairs=shoe_pairs,
         shuttles_available=shuttles_available,
@@ -151,40 +149,27 @@ def book_court(
     shuttles_used: int = 1,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
-    clean_shuttle = validate.require_choice(shuttle_type, "shuttle_type", SHUTTLE_TYPES)
+    clean_format, clean_purpose, clean_scoring, clean_shuttle = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        scoring=(scoring, SCORING),
+        shuttle_type=(shuttle_type, SHUTTLE_TYPES),
+    )
     clean_coach = _VENUE.optional_name(coach, "coach")
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "badminton_coaching_needs_coach", "a badminton coaching session must name its coach"
-        )
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_range(best_of, 3, 5, "best_of")
     if best_of == 4:
         raise ValidationError(
             "invalid_badminton_best_of", "a badminton match is best of 3 or 5, not 4"
         )
-    validate.require_whole_number(
-        players, "invalid_badminton_players", "players must be a whole number"
+    _VENUE.require_players(
+        players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
-    expected = 2 if clean_format == "singles" else MAX_PLAYERS
-    if players != expected:
-        raise ValidationError(
-            "invalid_badminton_players",
-            f"badminton {clean_format} is exactly {expected} players, not {players}",
-        )
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(shuttles_used, 1, MAX_SHUTTLES, "shuttles_used")
     _VENUE.require_used(players, "players", rackets=rackets_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if best_of == 5:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < BEST_OF_FIVE_MINIMUM:
-            raise ValidationError(
-                "badminton_best_of_five_too_short",
-                "a best-of-five badminton match needs at least 60 minutes on court",
-            )
+    _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with store.write_transaction(conn):
         court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         if court["kind"] == "indoor" and wind_knots:

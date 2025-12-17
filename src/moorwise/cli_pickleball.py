@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -33,12 +34,7 @@ def add_pickleball_commands(commands: Subparsers) -> None:
     required_int(add_court, "--hourly-cents", "--deposit-cents")
     optional_int(add_court, "--paddle-cents", "--ball-cents", "--shoe-cents", default=0)
     choice(book_court, "--format", ["singles", "doubles", "mixed-doubles"], default="doubles")
-    choice(
-        book_court,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_court)
     choice(book_court, "--scoring", ["rally-11", "rally-15", "rally-21"], default="rally-11")
     optional_int(book_court, "--best-of", default=3)
     level_choice(book_court)

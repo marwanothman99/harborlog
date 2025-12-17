@@ -24,7 +24,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 PITCH_KINDS, PITCH_SIZES = ("outdoor", "indoor"), ("full", "half", "training")
@@ -98,9 +97,9 @@ def create_pitch(
     bib_cents: int = 0,
     keeper_kit_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", PITCH_KINDS)
-    clean_size = validate.require_choice(pitch_size, "pitch_size", PITCH_SIZES)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
+    clean_kind, clean_size, clean_surface = validate.require_choices(
+        kind=(kind, PITCH_KINDS), pitch_size=(pitch_size, PITCH_SIZES), surface=(surface, SURFACES)
+    )
     if clean_kind == "indoor" and clean_size != "training":
         raise ValidationError(
             "field_hockey_indoor_needs_training_pitch",
@@ -111,12 +110,9 @@ def create_pitch(
             "field_hockey_indoor_needs_synthetic",
             "an indoor field hockey pitch is synthetic",
         )
-    low, high = CAPACITY[clean_size]
-    _VENUE.require_range(capacity, low, high, "capacity")
-    low, high = LENGTH_CM[clean_size]
-    _VENUE.require_range(length_cm, low, high, "length_cm")
-    low, high = WIDTH_CM[clean_size]
-    _VENUE.require_range(width_cm, low, high, "width_cm")
+    _VENUE.require_kind_range(clean_size, "capacity", capacity, CAPACITY)
+    _VENUE.require_kind_range(clean_size, "length_cm", length_cm, LENGTH_CM)
+    _VENUE.require_kind_range(clean_size, "width_cm", width_cm, WIDTH_CM)
     _VENUE.require_range(goals, 1, 2, "goals")
     if clean_size in {"full", "half"} and goals != 2:
         raise ValidationError(
@@ -126,8 +122,7 @@ def create_pitch(
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flag(scoreboard, "scoreboard")
-    _VENUE.require_flag(video_umpire, "video_umpire")
+    _VENUE.require_flags(scoreboard=scoreboard, video_umpire=video_umpire)
     if video_umpire and not scoreboard:
         raise ValidationError(
             "field_hockey_video_umpire_needs_scoreboard",
@@ -142,9 +137,9 @@ def create_pitch(
         )
     _VENUE.require_range(dugouts, 0, MAX_DUGOUTS, "dugouts")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventory(stick_sets, capacity, "stick_sets", noun="stick sets")
-    _VENUE.require_inventory(shin_guard_sets, capacity, "shin_guard_sets", noun="shin guard sets")
-    _VENUE.require_inventory(bib_sets, capacity, "bib_sets", noun="bib sets")
+    _VENUE.require_inventories(
+        capacity, stick_sets=stick_sets, shin_guard_sets=shin_guard_sets, bib_sets=bib_sets
+    )
     _VENUE.require_range(keeper_kits, 0, MAX_KEEPER_KITS, "keeper_kits")
     return _VENUE.create(
         conn,
@@ -165,10 +160,10 @@ def create_pitch(
         ceiling_cm=ceiling_cm,
         goals=goals,
         spectator_seats=spectator_seats,
-        floodlit=1 if floodlit else 0,
-        scoreboard=1 if scoreboard else 0,
-        video_umpire=1 if video_umpire else 0,
-        watering_system=1 if watering_system else 0,
+        floodlit=floodlit,
+        scoreboard=scoreboard,
+        video_umpire=video_umpire,
+        watering_system=watering_system,
         dugouts=dugouts,
         balls_available=balls_available,
         stick_sets=stick_sets,
@@ -210,13 +205,15 @@ def book_pitch(
     bibs_used: int = 0,
     keeper_kits_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_division = validate.require_choice(division, "division", DIVISIONS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_coach = _VENUE.optional_name(coach, "coach")
-    clean_umpire = _VENUE.optional_name(umpire, "umpire")
-    clean_second = _VENUE.optional_name(second_umpire, "second_umpire")
+    clean_format, clean_purpose, clean_division, clean_level = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        division=(division, DIVISIONS),
+        level=(level, venue_common.LEVELS),
+    )
+    clean_coach, clean_umpire, clean_second = _VENUE.optional_names(
+        coach=coach, umpire=umpire, second_umpire=second_umpire
+    )
     _VENUE.require_flag(pitch_watered, "pitch_watered")
     if clean_format == "goalkeeper-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -228,74 +225,31 @@ def book_pitch(
             "field_hockey_tournament_needs_11v11",
             "a field hockey tournament is 11v11",
         )
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "field_hockey_coaching_needs_coach",
-            "a field hockey coaching session must name its coach",
-        )
-    if clean_purpose in {"match", "tournament"} and not clean_umpire:
-        raise ValidationError(
-            "field_hockey_match_needs_umpire",
-            f"a field hockey {clean_purpose} must name its umpire",
-        )
-    if clean_purpose == "tournament" and not clean_second:
-        raise ValidationError(
-            "field_hockey_tournament_needs_second_umpire",
-            "a field hockey tournament must name its second umpire",
-        )
-    if clean_second and clean_second == clean_umpire:
-        raise ValidationError(
-            "field_hockey_umpires_must_differ",
-            "the two umpires are two people, not one name twice",
-        )
-    if clean_purpose == "tournament" and clean_level == "beginner":
-        raise ValidationError(
-            "field_hockey_tournament_not_beginner",
-            "a field hockey tournament is not beginner play",
-        )
-    if clean_level == "advanced" and not clean_coach:
-        raise ValidationError(
-            "field_hockey_advanced_needs_coach",
-            "an advanced field hockey session must name its coach",
-        )
-    validate.require_whole_number(
-        players, "invalid_field_hockey_players", "players must be a whole number"
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
+    _VENUE.require_official(clean_purpose, clean_umpire, "umpire")
+    _VENUE.require_official(clean_purpose, clean_second, "second_umpire", ("tournament",))
+    _VENUE.require_distinct_officials(
+        clean_second, clean_umpire, "second_umpire", "umpire", code="umpires_must_differ"
     )
-    minimum = MINIMUM_PLAYERS[clean_format]
-    if players < minimum or players > MAX_PLAYERS:
-        raise ValidationError(
-            "invalid_field_hockey_players",
-            f"field hockey {clean_format} fields {minimum}..{MAX_PLAYERS} "
-            f"players, not {players}",
-        )
+    _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
+    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_players(
+        players, clean_format, minimum=MINIMUM_PLAYERS[clean_format], maximum=MAX_PLAYERS
+    )
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if youngest_age and youngest_age < MINIMUM_AGE:
-        raise ValidationError(
-            "field_hockey_player_too_young",
-            f"nobody under {MINIMUM_AGE} plays field hockey; the youngest "
-            f"player is {youngest_age}",
-        )
-    if clean_division == "junior" and not MINIMUM_AGE <= youngest_age < 18:
-        raise ValidationError(
-            "field_hockey_junior_needs_youngest_age",
-            "a junior division declares a youngest player aged 6..17",
-        )
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE, code="player_too_young")
+    _VENUE.require_junior_division(
+        clean_division, youngest_age, MINIMUM_AGE, code="junior_needs_youngest_age"
+    )
     if clean_division == "masters" and youngest_age and youngest_age < MASTERS_AGE:
         raise ValidationError(
             "field_hockey_masters_needs_35",
             f"a masters division's youngest player is {youngest_age}; "
             f"masters hockey starts at {MASTERS_AGE}",
         )
-    if (
-        youngest_age
-        and youngest_age < JUNIOR_AGE
-        and clean_purpose in {"match", "tournament"}
-        and not clean_coach
-    ):
-        raise ValidationError(
-            "field_hockey_junior_needs_coach",
-            f"the youngest player is {youngest_age}; a junior " f"{clean_purpose} names its coach",
-        )
+    _VENUE.require_junior_coach(
+        youngest_age, JUNIOR_AGE, clean_coach, clean_purpose, ("match", "tournament")
+    )
     _VENUE.require_range(quarters, 1, 4, "quarters")
     if clean_purpose in {"match", "tournament"} and quarters != 4:
         raise ValidationError(
@@ -357,17 +311,15 @@ def book_pitch(
             f"a field hockey game fields two goalkeepers, not {keeper_kits_used} kits",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if clean_purpose in {"match", "tournament"}:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        breaks = MATCH_BREAKS if clean_purpose == "match" else TOURNAMENT_BREAKS
-        needed = timedelta(minutes=quarters * quarter_minutes + extra_time_minutes) + breaks
-        if window < needed:
-            raise ValidationError(
-                "field_hockey_window_too_short",
-                f"a {quarters}x{quarter_minutes}-minute field hockey "
-                f"{clean_purpose} needs at least "
-                f"{int(needed.total_seconds() // 60)} minutes on pitch",
-            )
+    _VENUE.require_competitive_window(
+        starts_at,
+        ends_at,
+        clean_purpose,
+        quarters * quarter_minutes + extra_time_minutes,
+        MATCH_BREAKS,
+        TOURNAMENT_BREAKS,
+        f"{quarters}x{quarter_minutes}-minute field hockey",
+    )
     with store.write_transaction(conn):
         pitch = _VENUE.fetch_bookable(conn, pitch_id, customer_id, players, "players")
         if clean_format == "11v11" and pitch["pitch_size"] != "full":
@@ -386,16 +338,8 @@ def book_pitch(
                 f"{goals_used} goals for field hockey pitch {pitch['code']} "
                 f"with {pitch['goals']} goals",
             )
-        if clean_purpose in {"match", "tournament"} and not store.as_int(pitch["scoreboard"]):
-            raise ValidationError(
-                "field_hockey_match_needs_scoreboard",
-                f"pitch {pitch['code']} has no scoreboard for a {clean_purpose}",
-            )
-        if clean_purpose == "tournament" and not store.as_int(pitch["video_umpire"]):
-            raise ValidationError(
-                "field_hockey_tournament_needs_video_umpire",
-                f"pitch {pitch['code']} has no video umpire for a tournament",
-            )
+        _VENUE.require_fitting(pitch, clean_purpose, "scoreboard")
+        _VENUE.require_fitting(pitch, clean_purpose, "video_umpire", ("tournament",))
         if pitch_watered and not store.as_int(pitch["watering_system"]):
             raise ValidationError(
                 "field_hockey_pitch_not_watered",
@@ -438,7 +382,7 @@ def book_pitch(
             quarter_minutes=quarter_minutes,
             goals_used=goals_used,
             extra_time_minutes=extra_time_minutes,
-            pitch_watered=1 if pitch_watered else 0,
+            pitch_watered=pitch_watered,
             wind_knots=wind_knots,
             balls_used=balls_used,
             sticks_used=sticks_used,

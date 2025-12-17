@@ -69,9 +69,9 @@ def create_studio(
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(bikes, capacity, "bikes", low=1)
     _VENUE.require_range(screens, 0, 12, "screens")
-    _VENUE.require_inventory(fans, capacity, "fans")
-    _VENUE.require_inventory(heart_monitors, capacity, "heart_monitors")
-    _VENUE.require_inventory(shoe_pairs, capacity, "shoe_pairs")
+    _VENUE.require_inventories(
+        capacity, fans=fans, heart_monitors=heart_monitors, shoe_pairs=shoe_pairs
+    )
     if clean_kind in {"rhythm", "mixed"} and not screens:
         raise ValidationError(
             "spinning_rhythm_studio_needs_screens",

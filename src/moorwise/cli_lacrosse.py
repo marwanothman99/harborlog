@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -36,10 +37,7 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
     optional_int(add_field, "--width-cm", default=5500)
     optional_int(add_field, "--ceiling-cm", "--spectator-seats", default=0)
     optional_int(add_field, "--goals", default=2)
-    flag(add_field, "--floodlit")
-    flag(add_field, "--scoreboard")
-    flag(add_field, "--shot-clock")
-    flag(add_field, "--boards")
+    flag(add_field, "--floodlit", "--scoreboard", "--shot-clock", "--boards")
     optional_int(
         add_field,
         "--balls-available",
@@ -60,12 +58,7 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
         default=0,
     )
     choice(book_field, "--format", ["tens", "sevens", "sixes", "box"], default="tens")
-    choice(
-        book_field,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_field)
     choice(book_field, "--division", ["men", "women", "mixed", "junior"], default="men")
     choice(book_field, "--contact", ["full", "limited", "no-contact"], default="full")
     level_choice(book_field)
@@ -73,8 +66,7 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
     optional_int(book_field, "--youngest-age", "--wind-knots", default=0)
     optional_int(book_field, "--periods", default=4)
     optional_int(book_field, "--period-minutes", default=12)
-    optional_int(book_field, "--goals-used", default=2)
-    optional_int(book_field, "--balls-used", default=2)
+    optional_int(book_field, "--goals-used", "--balls-used", default=2)
     optional_int(
         book_field,
         "--sticks-used",

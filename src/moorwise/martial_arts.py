@@ -101,9 +101,9 @@ def create_studio(
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
     _VENUE.require_range(mat_area_sqm, 10, 500, "mat_area_sqm")
-    _VENUE.require_inventory(heavy_bags, capacity, "heavy_bags")
-    _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs")
-    _VENUE.require_inventory(shin_guard_sets, capacity, "shin_guard_sets")
+    _VENUE.require_inventories(
+        capacity, heavy_bags=heavy_bags, glove_pairs=glove_pairs, shin_guard_sets=shin_guard_sets
+    )
     _VENUE.require_flag(allows_sparring, "allows_sparring")
     if clean_kind in {"tatami", "mixed"} and mat_area_sqm < 30:
         raise ValidationError(

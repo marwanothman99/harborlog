@@ -25,8 +25,7 @@ def add_martial_arts_commands(commands: Subparsers) -> None:
         guests="students",
     )
     choice(add_studio, "--kind", ["tatami", "ring", "cage", "mixed"], default="mixed")
-    required_int(add_studio, "--capacity", "--mat-area-sqm")
-    required_int(add_studio, "--hourly-cents", "--deposit-cents")
+    required_int(add_studio, "--capacity", "--mat-area-sqm", "--hourly-cents", "--deposit-cents")
     optional_int(add_studio, "--heavy-bags", "--glove-pairs", "--shin-guard-sets", default=0)
     flag(add_studio, "--allows-sparring")
     optional_int(add_studio, "--glove-cents", "--shin-guard-cents", default=0)

@@ -429,10 +429,8 @@ def add_leisure_commands(commands: Subparsers) -> None:
     )
     flag(add_court, "--floodlit")
     required_int(add_court, "--hourly-cents", "--deposit-cents")
-    optional_int(add_court, "--racket-cents", default=0)
-    optional_int(add_court, "--ball-cents", default=0)
-    optional_int(book_court, "--rackets", default=0)
-    optional_int(book_court, "--ball-tubes", default=0)
+    optional_int(add_court, "--racket-cents", "--ball-cents", default=0)
+    optional_int(book_court, "--rackets", "--ball-tubes", default=0)
     booking_leaves(court, "court")
 
     bowling, add_bowling_lane, book_bowling = venue_group(
@@ -467,8 +465,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     )
     choice(add_arcade_room, "--kind", ["arcade", "games", "vr"], default="arcade")
     required_int(add_arcade_room, "--capacity", "--machines", "--hourly-cents", "--deposit-cents")
-    optional_int(add_arcade_room, "--minimum-age", default=0)
-    optional_int(add_arcade_room, "--token-pack-cents", default=0)
+    optional_int(add_arcade_room, "--minimum-age", "--token-pack-cents", default=0)
     optional_int(book_arcade, "--token-packs", default=0)
     booking_leaves(arcade, "arcade")
 

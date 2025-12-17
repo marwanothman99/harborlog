@@ -20,6 +20,7 @@ from datetime import datetime, timedelta
 from moorwise import booking_common, store, validate, venue_common, venue_reports
 from moorwise.errors import ValidationError
 from moorwise.venue_common import VenueSpec
+from moorwise.venue_guards import SportGuards
 from moorwise.venue_spec import (
     BookingMethods,
     Decorator,
@@ -42,7 +43,7 @@ __all__ = [
 ]
 
 
-class VenueBookings:
+class VenueBookings(SportGuards, venue_reports.VenueReports):
     """The shared venue mechanics bound to one family's spec.
 
     Each venue module binds its spec once and re-exports the bound
@@ -150,7 +151,10 @@ class VenueBookings:
         if overlap:
             raise ValidationError("unknown_table", f"no venue writer for {overlap[0]}")
         extra = tuple(
-            [(column, value, "checked") for column, value in fields.items()]
+            [
+                (column, int(value) if isinstance(value, bool) else value, "checked")
+                for column, value in fields.items()
+            ]
             + [(column, value, "non_negative") for column, value in priced.items()]
         )
         return venue_common.create_venue(conn, actor, self.spec, shell, extra=extra)
@@ -252,7 +256,10 @@ class VenueBookings:
         ``quantity_lines`` are snapshotted from the venue row here
         unless the caller already supplied them.
         """
-        extra = tuple(extra_fields.items())
+        extra = tuple(
+            (column, int(value) if isinstance(value, bool) else value)
+            for column, value in extra_fields.items()
+        )
         if isinstance(self._invoice_extra_lines, QuantityLines):
             supplied = {column for column, _value in extra}
             extra = extra + tuple(
@@ -345,88 +352,6 @@ class VenueBookings:
             extra_lines=self._invoice_extra_lines,
         )
 
-    def report(
-        self,
-        conn: sqlite3.Connection,
-        head: dict[str, object] | None = None,
-        *,
-        count: str = "",
-        venue_by: dict[str, tuple[str, ...]] | None = None,
-        flagged: dict[str, str] | None = None,
-        venue_sums: tuple[str | tuple[str, str], ...] = (),
-        booking_sums: tuple[str | tuple[str, str], ...] = (),
-        booking_by: dict[str, tuple[str, ...]] | None = None,
-        deposits: bool = True,
-    ) -> dict[str, object]:
-        """The family report head plus the shared booking tail.
-
-        The head is declared, in report order: the venue ``count``
-        key, ``venue_by`` groupings (reported as
-        ``<count>_by_<column>``), ``flagged`` venue counts under
-        their own keys, venue and booking ``*_sums`` (a bare column
-        name totals under itself; a ``(key, column)`` pair renames
-        it), and ``booking_by`` groupings (``bookings_by_<column>``).
-        Families with figures outside that shape pass a ready
-        ``head`` dict instead. The tail is status counts, deposit
-        totals (unless the family takes no deposit) and invoiced
-        revenue by month.
-        """
-        figures: dict[str, object] = {}
-        if count:
-            figures[count] = venue_reports.venue_count(conn, self.spec)
-        for column, choices in (venue_by or {}).items():
-            figures[f"{count}_by_{column}"] = venue_reports.venues_by(
-                conn, self.spec, column, choices
-            )
-        for key, column in (flagged or {}).items():
-            figures[key] = venue_reports.venues_flagged(conn, self.spec, column)
-        if venue_sums:
-            figures.update(venue_reports.venue_sums(conn, self.spec, _sum_items(venue_sums)))
-        if booking_sums:
-            figures.update(venue_reports.booking_sums(conn, self.spec, _sum_items(booking_sums)))
-        for column, choices in (booking_by or {}).items():
-            figures[f"bookings_by_{column}"] = venue_reports.bookings_by(
-                conn, self.spec, column, choices
-            )
-        figures.update(head or {})
-        counts = venue_common.booking_counts(conn, self.spec)
-        figures["booked"] = counts["booked"]
-        figures["completed"] = counts["completed"]
-        figures["cancelled"] = counts["cancelled"]
-        if deposits:
-            held, forfeited = venue_common.deposit_totals(conn, self.spec)
-            figures["deposits_held_cents"] = held
-            figures["deposits_forfeited_cents"] = forfeited
-        figures["revenue_by_month"] = venue_common.revenue_by_month(conn, self.spec)
-        return figures
-
-    def venue_count(self, conn: sqlite3.Connection) -> int:
-        return venue_reports.venue_count(conn, self.spec)
-
-    def venues_flagged(self, conn: sqlite3.Connection, column: str) -> int:
-        return venue_reports.venues_flagged(conn, self.spec, column)
-
-    def venue_sum(self, conn: sqlite3.Connection, column: str) -> int:
-        return venue_reports.venue_sum(conn, self.spec, column)
-
-    def venues_by(
-        self, conn: sqlite3.Connection, column: str, choices: tuple[str, ...]
-    ) -> dict[str, int]:
-        return venue_reports.venues_by(conn, self.spec, column, choices)
-
-    def bookings_by(
-        self, conn: sqlite3.Connection, column: str, choices: tuple[str, ...]
-    ) -> dict[str, int]:
-        return venue_reports.bookings_by(conn, self.spec, column, choices)
-
-    def venue_sums(self, conn: sqlite3.Connection, **items: str) -> dict[str, int]:
-        """Inventory totals as ``report_key=column`` pairs, in order."""
-        return venue_reports.venue_sums(conn, self.spec, tuple(items.items()))
-
-    def booking_sums(self, conn: sqlite3.Connection, **items: str) -> dict[str, int]:
-        """Live booking totals as ``report_key=column`` pairs, in order."""
-        return venue_reports.booking_sums(conn, self.spec, tuple(items.items()))
-
     def venues(self) -> VenueMethods:
         """Bound venue operations, for one-line re-export by the family."""
         return VenueMethods(self.get_venue, self.list_venues, self.set_venue_status)
@@ -440,13 +365,6 @@ class VenueBookings:
             self.settle_deposit,
             self.invoice_booking,
         )
-
-
-def _sum_items(
-    sums: tuple[str | tuple[str, str], ...],
-) -> tuple[tuple[str, str], ...]:
-    """Normalise report sums: a bare column totals under itself."""
-    return tuple((item, item) if isinstance(item, str) else item for item in sums)
 
 
 def bind_venue(

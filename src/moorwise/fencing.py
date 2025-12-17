@@ -100,9 +100,9 @@ def create_hall(
             "fencing_scoring_boxes_need_electric",
             "scoring boxes belong on electric pistes",
         )
-    _VENUE.require_inventory(mask_sets, capacity, "mask_sets")
-    _VENUE.require_inventory(jacket_sets, capacity, "jacket_sets")
-    _VENUE.require_inventory(weapon_sets, capacity, "weapon_sets")
+    _VENUE.require_inventories(
+        capacity, mask_sets=mask_sets, jacket_sets=jacket_sets, weapon_sets=weapon_sets
+    )
     return _VENUE.create(
         conn,
         actor,
@@ -115,7 +115,7 @@ def create_hall(
         kind=clean_kind,
         pistes=pistes,
         floor=clean_floor,
-        electric=1 if electric else 0,
+        electric=electric,
         scoring_boxes=scoring_boxes,
         mask_sets=mask_sets,
         jacket_sets=jacket_sets,
@@ -146,9 +146,9 @@ def book_hall(
     jackets_used: int = 0,
     weapons_used: int = 0,
 ) -> dict[str, object]:
-    clean_weapon = validate.require_choice(weapon, "weapon", WEAPONS)
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_weapon, clean_format, clean_level = validate.require_choices(
+        weapon=(weapon, WEAPONS), format=(format, FORMATS), level=(level, venue_common.LEVELS)
+    )
     clean_coach = _VENUE.optional_name(coach, "coach")
     if clean_format in ("lesson", "tournament") and not clean_coach:
         raise ValidationError(

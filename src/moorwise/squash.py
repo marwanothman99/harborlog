@@ -30,7 +30,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("singles", "doubles")
@@ -89,9 +88,9 @@ def create_court(
     ball_cents: int = 0,
     eyewear_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
-    clean_back_wall = validate.require_choice(back_wall, "back_wall", BACK_WALLS)
-    clean_floor = validate.require_choice(floor, "floor", FLOORS)
+    clean_kind, clean_back_wall, clean_floor = validate.require_choices(
+        kind=(kind, COURT_KINDS), back_wall=(back_wall, BACK_WALLS), floor=(floor, FLOORS)
+    )
     low, high = SINGLES_WIDTH_CM if clean_kind == "singles" else DOUBLES_WIDTH_CM
     _VENUE.require_range(width_cm, low, high, "width_cm")
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
@@ -103,9 +102,11 @@ def create_court(
             "a glass-backed squash court carries spectator seats",
         )
     _VENUE.require_flag(air_conditioned, "air_conditioned")
-    _VENUE.require_range(racket_sets, 0, MAX_PLAYERS, "racket_sets")
-    _VENUE.require_range(eyewear_sets, 0, MAX_PLAYERS, "eyewear_sets")
-    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
+    _VENUE.require_ranges(
+        racket_sets=(racket_sets, 0, MAX_PLAYERS),
+        eyewear_sets=(eyewear_sets, 0, MAX_PLAYERS),
+        balls_available=(balls_available, 0, MAX_BALLS),
+    )
     return _VENUE.create(
         conn,
         actor,
@@ -120,7 +121,7 @@ def create_court(
         back_wall=clean_back_wall,
         floor=clean_floor,
         spectator_seats=spectator_seats,
-        air_conditioned=1 if air_conditioned else 0,
+        air_conditioned=air_conditioned,
         racket_sets=racket_sets,
         eyewear_sets=eyewear_sets,
         balls_available=balls_available,
@@ -149,26 +150,17 @@ def book_court(
     balls_used: int = 1,
     eyewear_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
+    clean_format, clean_purpose, clean_scoring = validate.require_choices(
+        format=(format, FORMATS), purpose=(purpose, PURPOSES), scoring=(scoring, SCORING)
+    )
     clean_coach = _VENUE.optional_name(coach, "coach")
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "squash_coaching_needs_coach", "a squash coaching session must name its coach"
-        )
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_range(best_of, 3, 5, "best_of")
     if best_of == 4:
         raise ValidationError("invalid_squash_best_of", "a squash match is best of 3 or 5, not 4")
-    validate.require_whole_number(
-        players, "invalid_squash_players", "players must be a whole number"
+    _VENUE.require_players(
+        players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
-    expected = 2 if clean_format == "singles" else MAX_PLAYERS
-    if players != expected:
-        raise ValidationError(
-            "invalid_squash_players",
-            f"squash {clean_format} is exactly {expected} players, not {players}",
-        )
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
     _VENUE.require_used(players, "players", rackets=rackets_used, eyewear=eyewear_used)
@@ -179,13 +171,7 @@ def book_court(
             f"all {players} players wear protective eyewear",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if best_of == 5:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < BEST_OF_FIVE_MINIMUM:
-            raise ValidationError(
-                "squash_best_of_five_too_short",
-                "a best-of-five squash match needs at least 60 minutes on court",
-            )
+    _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with store.write_transaction(conn):
         court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         if clean_format == "doubles" and court["kind"] != "doubles":

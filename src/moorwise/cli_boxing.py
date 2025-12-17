@@ -24,8 +24,7 @@ def add_boxing_commands(commands: Subparsers) -> None:
         guests="boxers",
     )
     choice(add_ring, "--kind", ["competition", "training", "fitness"], default="training")
-    required_int(add_ring, "--capacity", "--size-cm")
-    required_int(add_ring, "--hourly-cents", "--deposit-cents")
+    required_int(add_ring, "--capacity", "--size-cm", "--hourly-cents", "--deposit-cents")
     optional_int(add_ring, "--ropes", default=4)
     optional_int(add_ring, "--glove-pairs", "--headgear-sets", default=0)
     optional_int(add_ring, "--glove-cents", "--headgear-cents", default=0)

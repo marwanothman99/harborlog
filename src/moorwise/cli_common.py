@@ -162,6 +162,11 @@ def level_choice(parser: argparse.ArgumentParser) -> None:
     choice(parser, "--level", LEVELS, default="all-levels")
 
 
+def purpose_choice(parser: argparse.ArgumentParser) -> None:
+    """The shared match-sport purpose option, defaulting to a match."""
+    choice(parser, "--purpose", ["match", "practice", "coaching", "tournament"], default="match")
+
+
 class VenueGroup(NamedTuple):
     """The parsers a venue family fills with its own options."""
 

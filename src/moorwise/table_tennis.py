@@ -33,7 +33,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 HALL_KINDS = ("indoor", "outdoor")
@@ -107,8 +106,7 @@ def create_hall(
             "only an indoor table tennis hall is air-conditioned",
         )
     capacity = tables * PLAYERS_PER_TABLE
-    _VENUE.require_inventory(bat_sets, capacity, "bat_sets")
-    _VENUE.require_inventory(shoe_pairs, capacity, "shoe_pairs")
+    _VENUE.require_inventories(capacity, bat_sets=bat_sets, shoe_pairs=shoe_pairs)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventory(robots, tables, "robots")
     return _VENUE.create(
@@ -125,7 +123,7 @@ def create_hall(
         floor=clean_floor,
         tables=tables,
         spectator_seats=spectator_seats,
-        air_conditioned=1 if air_conditioned else 0,
+        air_conditioned=air_conditioned,
         bat_sets=bat_sets,
         shoe_pairs=shoe_pairs,
         balls_available=balls_available,
@@ -161,29 +159,18 @@ def book_hall(
     shoes_used: int = 0,
     robots_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_ball = validate.require_choice(ball_type, "ball_type", BALL_TYPES)
-    clean_coach = _VENUE.optional_name(coach, "coach")
-    clean_umpire = _VENUE.optional_name(umpire, "umpire")
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "table_tennis_coaching_needs_coach",
-            "a table tennis coaching session must name its coach",
-        )
-    if clean_level == "advanced" and not clean_coach:
-        raise ValidationError(
-            "table_tennis_advanced_needs_coach",
-            "an advanced table tennis session must name its coach",
-        )
+    clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        scoring=(scoring, SCORING),
+        level=(level, venue_common.LEVELS),
+        ball_type=(ball_type, BALL_TYPES),
+    )
+    clean_coach, clean_umpire = _VENUE.optional_names(coach=coach, umpire=umpire)
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
+    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_official(clean_purpose, clean_umpire, "umpire", ("tournament",))
     if clean_purpose == "tournament":
-        if not clean_umpire:
-            raise ValidationError(
-                "table_tennis_tournament_needs_umpire",
-                "a table tennis tournament must name its umpire",
-            )
         if clean_ball != "plastic":
             raise ValidationError(
                 "table_tennis_tournament_needs_plastic",
@@ -218,11 +205,7 @@ def book_hall(
             f"{expected} players, not {players}",
         )
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if 0 < youngest_age < 6:
-        raise ValidationError(
-            "table_tennis_youngest_too_young",
-            "nobody under six plays table tennis in the hall",
-        )
+    _VENUE.require_youngest(youngest_age, 6, code="youngest_too_young")
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
     if balls_used < tables_used:
@@ -238,13 +221,7 @@ def book_hall(
             "a ball robot feeds practice and coaching, never a match",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if best_of == 7:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < BEST_OF_SEVEN_MINIMUM:
-            raise ValidationError(
-                "table_tennis_best_of_seven_too_short",
-                "a best-of-seven table tennis match needs at least 90 minutes in the hall",
-            )
+    _VENUE.require_best_of_window(starts_at, ends_at, best_of, 7, BEST_OF_SEVEN_MINIMUM)
     with store.write_transaction(conn):
         hall = _VENUE.fetch_bookable(conn, hall_id, customer_id)
         _VENUE.require_wind(hall, wind_knots, MAX_WIND_KNOTS)

@@ -19,7 +19,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -93,9 +92,9 @@ def create_court(
     shoe_cents: int = 0,
     glove_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
-    clean_size = validate.require_choice(court_size, "court_size", COURT_SIZES)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
+    clean_kind, clean_size, clean_surface = validate.require_choices(
+        kind=(kind, COURT_KINDS), court_size=(court_size, COURT_SIZES), surface=(surface, SURFACES)
+    )
     # Wood is a hall floor; hard surfaces are laid outdoors.
     if clean_surface == "wood" and clean_kind != "indoor":
         raise ValidationError(
@@ -121,16 +120,14 @@ def create_court(
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flag(scoreboard, "scoreboard")
-    _VENUE.require_flag(foul_board, "foul_board")
+    _VENUE.require_flags(scoreboard=scoreboard, foul_board=foul_board)
     if foul_board and not scoreboard:
         raise ValidationError(
             "futsal_foul_board_needs_scoreboard",
             "a foul board is wired to a scoreboard",
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventory(bib_sets, capacity, "bib_sets", noun="bib sets")
-    _VENUE.require_inventory(shoe_pairs, capacity, "shoe_pairs", noun="shoe pairs")
+    _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
     _VENUE.require_range(glove_pairs, 0, MAX_GLOVE_PAIRS, "glove_pairs")
     _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
     return _VENUE.create(
@@ -151,9 +148,9 @@ def create_court(
         ceiling_cm=ceiling_cm,
         goals=goals,
         spectator_seats=spectator_seats,
-        floodlit=1 if floodlit else 0,
-        scoreboard=1 if scoreboard else 0,
-        foul_board=1 if foul_board else 0,
+        floodlit=floodlit,
+        scoreboard=scoreboard,
+        foul_board=foul_board,
         balls_available=balls_available,
         bib_sets=bib_sets,
         shoe_pairs=shoe_pairs,
@@ -193,14 +190,16 @@ def book_court(
     shoes_used: int = 0,
     gloves_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_division = validate.require_choice(division, "division", DIVISIONS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_ball = validate.require_choice(ball_size, "ball_size", BALL_SIZES)
-    clean_coach = _VENUE.optional_name(coach, "coach")
-    clean_referee = _VENUE.optional_name(referee, "referee")
-    clean_second = _VENUE.optional_name(second_referee, "second_referee")
+    clean_format, clean_purpose, clean_division, clean_level, clean_ball = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        division=(division, DIVISIONS),
+        level=(level, venue_common.LEVELS),
+        ball_size=(ball_size, BALL_SIZES),
+    )
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names(
+        coach=coach, referee=referee, second_referee=second_referee
+    )
     if clean_format == "shooting" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
             "futsal_shooting_not_competitive",
@@ -211,52 +210,21 @@ def book_court(
             "futsal_tournament_needs_5v5",
             f"a futsal tournament is 5v5, not {clean_format}",
         )
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "futsal_coaching_needs_coach",
-            "a futsal coaching session must name its coach",
-        )
-    if clean_purpose in {"match", "tournament"} and not clean_referee:
-        raise ValidationError(
-            "futsal_match_needs_referee",
-            f"a futsal {clean_purpose} must name its referee",
-        )
-    if clean_purpose == "tournament" and not clean_second:
-        raise ValidationError(
-            "futsal_tournament_needs_second_referee",
-            "a futsal tournament must name its second referee",
-        )
-    if clean_second and clean_second.casefold() == clean_referee.casefold():
-        raise ValidationError(
-            "futsal_referees_must_differ",
-            "the second referee is not the referee",
-        )
-    if clean_level == "advanced" and not clean_coach:
-        raise ValidationError(
-            "futsal_advanced_needs_coach",
-            "an advanced futsal session must name its coach",
-        )
-    validate.require_whole_number(
-        players, "invalid_futsal_players", "players must be a whole number"
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
+    _VENUE.require_official(clean_purpose, clean_referee, "referee")
+    _VENUE.require_official(clean_purpose, clean_second, "second_referee", ("tournament",))
+    _VENUE.require_distinct_officials(
+        clean_second, clean_referee, "second_referee", "referee", code="referees_must_differ"
     )
-    minimum = MINIMUM_PLAYERS[clean_format]
-    if players < minimum or players > MAX_PLAYERS:
-        raise ValidationError(
-            "invalid_futsal_players",
-            f"futsal {clean_format} fields {minimum}..{MAX_PLAYERS} players, not {players}",
-        )
+    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_players(
+        players, clean_format, minimum=MINIMUM_PLAYERS[clean_format], maximum=MAX_PLAYERS
+    )
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if clean_division == "junior" and not (MINIMUM_AGE <= youngest_age < JUNIOR_DIVISION_AGE):
-        raise ValidationError(
-            "futsal_junior_division_needs_age",
-            "the junior division declares a youngest player aged "
-            f"{MINIMUM_AGE}..{JUNIOR_DIVISION_AGE - 1}",
-        )
-    if youngest_age and youngest_age < MINIMUM_AGE:
-        raise ValidationError(
-            "futsal_player_too_young",
-            f"nobody under {MINIMUM_AGE} plays futsal; the youngest " f"player is {youngest_age}",
-        )
+    _VENUE.require_junior_division(
+        clean_division, youngest_age, MINIMUM_AGE, code="junior_division_needs_age"
+    )
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE, code="player_too_young")
     if youngest_age and youngest_age < JUNIOR_BALL_AGE and clean_ball != "junior":
         raise ValidationError(
             "futsal_junior_needs_junior_ball",
@@ -269,16 +237,9 @@ def book_court(
             f"the youngest player is {youngest_age}; play from "
             f"{JUNIOR_COACH_AGE} uses a standard ball",
         )
-    if (
-        youngest_age
-        and youngest_age < JUNIOR_COACH_AGE
-        and clean_purpose in {"match", "tournament"}
-        and not clean_coach
-    ):
-        raise ValidationError(
-            "futsal_junior_needs_coach",
-            f"the youngest player is {youngest_age}; a junior " f"{clean_purpose} names its coach",
-        )
+    _VENUE.require_junior_coach(
+        youngest_age, JUNIOR_COACH_AGE, clean_coach, clean_purpose, ("match", "tournament")
+    )
     _VENUE.require_range(halves, 1, 4, "halves")
     if clean_purpose in {"match", "tournament"} and halves != 2:
         raise ValidationError(
@@ -340,16 +301,15 @@ def book_court(
             f"at most {MAX_GLOVES_USED} goalkeeper glove pairs are hired, " f"not {gloves_used}",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if clean_purpose in {"match", "tournament"}:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        breaks = MATCH_BREAKS if clean_purpose == "match" else TOURNAMENT_BREAKS
-        needed = timedelta(minutes=halves * half_minutes + extra_time_minutes) + breaks
-        if window < needed:
-            raise ValidationError(
-                "futsal_window_too_short",
-                f"a {halves}x{half_minutes}-minute futsal {clean_purpose} "
-                f"needs at least {int(needed.total_seconds() // 60)} minutes on court",
-            )
+    _VENUE.require_competitive_window(
+        starts_at,
+        ends_at,
+        clean_purpose,
+        halves * half_minutes + extra_time_minutes,
+        MATCH_BREAKS,
+        TOURNAMENT_BREAKS,
+        f"{halves}x{half_minutes}-minute futsal",
+    )
     with store.write_transaction(conn):
         court = _VENUE.fetch_bookable(conn, court_id, customer_id, players, "players")
         if clean_purpose == "tournament" and court["court_size"] != "international":
@@ -376,16 +336,8 @@ def book_court(
                 f"{goals_used} goals for futsal court {court['code']} "
                 f"with {court['goals']} goal(s)",
             )
-        if clean_purpose in {"match", "tournament"} and not store.as_int(court["scoreboard"]):
-            raise ValidationError(
-                "futsal_match_needs_scoreboard",
-                f"court {court['code']} has no scoreboard for a {clean_purpose}",
-            )
-        if clean_purpose == "tournament" and not store.as_int(court["foul_board"]):
-            raise ValidationError(
-                "futsal_tournament_needs_foul_board",
-                f"court {court['code']} has no foul board for a tournament",
-            )
+        _VENUE.require_fitting(court, clean_purpose, "scoreboard")
+        _VENUE.require_fitting(court, clean_purpose, "foul_board", ("tournament",))
         _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
         _VENUE.require_daylight(court, starts_at, ends_at)
         _VENUE.require_held(

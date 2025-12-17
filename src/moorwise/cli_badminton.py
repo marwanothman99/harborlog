@@ -36,7 +36,6 @@ def add_badminton_commands(commands: Subparsers) -> None:
     optional_int(book_court, "--best-of", default=3)
     optional(book_court, "--coach")
     choice(book_court, "--shuttle-type", ["feather", "nylon"], default="nylon")
-    optional_int(book_court, "--wind-knots", default=0)
-    optional_int(book_court, "--rackets-used", "--shoes-used", default=0)
+    optional_int(book_court, "--wind-knots", "--rackets-used", "--shoes-used", default=0)
     optional_int(book_court, "--shuttles-used", default=1)
     booking_leaves(badminton, "badminton")

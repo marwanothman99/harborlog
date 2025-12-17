@@ -76,9 +76,11 @@ def create_tub(
     clean_kind = validate.require_choice(kind, "kind", TUB_KINDS)
     clean_cover = validate.require_choice(cover, "cover", COVER_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_range(jet_seats, 0, capacity, "jet_seats")
-    _VENUE.require_range(jets, jet_seats, MAX_JETS, "jets")
-    _VENUE.require_range(volume_litres, MIN_VOLUME_LITRES, MAX_VOLUME_LITRES, "volume_litres")
+    _VENUE.require_ranges(
+        jet_seats=(jet_seats, 0, capacity),
+        jets=(jets, jet_seats, MAX_JETS),
+        volume_litres=(volume_litres, MIN_VOLUME_LITRES, MAX_VOLUME_LITRES),
+    )
     if volume_litres < capacity * LITRES_PER_GUEST:
         raise ValidationError(
             "invalid_hottub_volume_litres",

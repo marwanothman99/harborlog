@@ -364,8 +364,7 @@ def add_services_commands(commands: Subparsers) -> None:
     )
     level_choice(book_yoga)
     optional(book_yoga, "--instructor")
-    optional_int(book_yoga, "--mats-used", default=0)
-    optional_int(book_yoga, "--props-used", default=0)
+    optional_int(book_yoga, "--mats-used", "--props-used", default=0)
     booking_leaves(yoga, "yoga")
 
     pilates, add_pilates_studio, book_pilates = venue_group(

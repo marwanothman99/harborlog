@@ -98,8 +98,7 @@ def create_bay(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", BAY_KINDS)
     _VENUE.require_range(capacity, 1, MAX_GOLFERS, "capacity")
-    low, high = SCREEN_WIDTH_CM[clean_kind]
-    _VENUE.require_range(screen_width_cm, low, high, "screen_width_cm")
+    _VENUE.require_kind_range(clean_kind, "screen_width_cm", screen_width_cm, SCREEN_WIDTH_CM)
     _VENUE.require_range(launch_monitors, 1, 2, "launch_monitors")
     # A tour bay reads every shot twice; a standard bay does not
     # carry a second monitor it cannot use.
@@ -123,9 +122,12 @@ def create_bay(
         raise ValidationError(
             "golf_putting_green_needs_tour", "only a tour golf simulator bay has a putting green"
         )
-    _VENUE.require_inventory(left_handed_sets, capacity, "left_handed_sets")
-    _VENUE.require_inventory(right_handed_sets, capacity, "right_handed_sets")
-    _VENUE.require_inventory(shoe_pairs, capacity, "shoe_pairs")
+    _VENUE.require_inventories(
+        capacity,
+        left_handed_sets=left_handed_sets,
+        right_handed_sets=right_handed_sets,
+        shoe_pairs=shoe_pairs,
+    )
     _VENUE.require_range(ball_packs_available, 0, MAX_BALL_PACKS, "ball_packs_available")
     return _VENUE.create(
         conn,
@@ -140,8 +142,8 @@ def create_bay(
         screen_width_cm=screen_width_cm,
         launch_monitors=launch_monitors,
         spectator_seats=spectator_seats,
-        auto_tee=1 if auto_tee else 0,
-        putting_green=1 if putting_green else 0,
+        auto_tee=auto_tee,
+        putting_green=putting_green,
         left_handed_sets=left_handed_sets,
         right_handed_sets=right_handed_sets,
         shoe_pairs=shoe_pairs,
@@ -177,15 +179,14 @@ def book_bay(
     auto_tee_used: bool = False,
     putting_green_used: bool = False,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_tee = validate.require_choice(tee, "tee", TEES)
+    clean_format, clean_purpose, clean_level, clean_tee = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        level=(level, venue_common.LEVELS),
+        tee=(tee, TEES),
+    )
     clean_coach = _VENUE.optional_name(coach, "coach")
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "golf_coaching_needs_coach", "a golf coaching session must name its coach"
-        )
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor(
         "golf", clean_coach, needed=clean_level == "advanced" and clean_purpose == "coaching"
     )
@@ -236,12 +237,8 @@ def book_bay(
             f"a slope rating of {slope_rating} is over the beginner limit of {BEGINNER_MAX_SLOPE}",
         )
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if 0 < youngest_age < 6:
-        raise ValidationError("golf_too_young", "nobody under six plays the golf simulator")
-    if 0 < youngest_age < 12 and not clean_coach:
-        raise ValidationError(
-            "golf_junior_needs_coach", "golfers under twelve play under a named coach"
-        )
+    _VENUE.require_youngest(youngest_age, 6)
+    _VENUE.require_junior_coach(youngest_age, 12, clean_coach)
     _VENUE.require_used(golfers, "golfers", left_handed=left_handed_golfers)
     _VENUE.require_used(
         left_handed_golfers, "left-handed golfers", left_club_sets=left_club_sets_used
@@ -251,8 +248,7 @@ def book_bay(
     )
     _VENUE.require_used(golfers, "golfers", shoes=shoes_used)
     _VENUE.require_range(ball_packs_used, 1, MAX_BALL_PACKS, "ball_packs_used")
-    _VENUE.require_flag(auto_tee_used, "auto_tee_used")
-    _VENUE.require_flag(putting_green_used, "putting_green_used")
+    _VENUE.require_flags(auto_tee_used=auto_tee_used, putting_green_used=putting_green_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
     if holes:
         window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
@@ -298,8 +294,8 @@ def book_bay(
             right_club_sets_used=right_club_sets_used,
             shoes_used=shoes_used,
             ball_packs_used=ball_packs_used,
-            auto_tee_used=1 if auto_tee_used else 0,
-            putting_green_used=1 if putting_green_used else 0,
+            auto_tee_used=auto_tee_used,
+            putting_green_used=putting_green_used,
             club_cents=store.as_int(bay["club_cents"]),
         )
 

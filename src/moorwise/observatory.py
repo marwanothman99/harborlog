@@ -109,7 +109,7 @@ def book_deck(
             venue_common.BookingShell(deck_id, customer_id, starts_at, ends_at, guests),
             purpose=purpose,
             telescopes=telescopes,
-            guide_requested=1 if guide else 0,
+            guide_requested=guide,
             guide_hourly_cents=store.as_int(deck["guide_hourly_cents"]) if guide else 0,
         )
 

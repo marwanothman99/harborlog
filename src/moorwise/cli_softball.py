@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -28,9 +29,7 @@ def add_softball_commands(commands: Subparsers) -> None:
     required_int(add_diamond, "--capacity", "--base-distance-m", "--fence-distance-m")
     choice(add_diamond, "--surface", ["grass", "turf", "clay"], default="grass")
     optional_int(add_diamond, "--spectator-seats", default=0)
-    flag(add_diamond, "--floodlit")
-    flag(add_diamond, "--scoreboard")
-    flag(add_diamond, "--backstop")
+    flag(add_diamond, "--floodlit", "--scoreboard", "--backstop")
     optional_int(add_diamond, "--dugouts", default=2)
     optional_int(
         add_diamond, "--bat-sets", "--glove-pairs", "--helmet-sets", "--balls-available", default=0
@@ -45,12 +44,7 @@ def add_softball_commands(commands: Subparsers) -> None:
         ["ten-a-side", "nine-a-side", "batting-practice"],
         default="ten-a-side",
     )
-    choice(
-        book_diamond,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_diamond)
     choice(book_diamond, "--division", ["men", "women", "mixed", "junior"], default="mixed")
     level_choice(book_diamond)
     optional(book_diamond, "--coach", "--umpire", "--scorekeeper")
