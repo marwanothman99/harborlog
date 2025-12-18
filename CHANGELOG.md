@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-23
+
+### Changed
+
+- Sport guard bundles; duplication 36.35%, ceiling 36.4.
+
 ## [0.60.0] - 2026-12-23
 
 ### Added

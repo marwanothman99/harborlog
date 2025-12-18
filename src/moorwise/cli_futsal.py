@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -49,12 +50,7 @@ def add_futsal_commands(commands: Subparsers) -> None:
         add_court, "--ball-cents", "--bib-cents", "--shoe-cents", "--glove-cents", default=0
     )
     choice(book_court, "--format", ["5v5", "4v4", "3v3", "shooting"], default="5v5")
-    choice(
-        book_court,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_court)
     choice(book_court, "--division", ["men", "women", "mixed", "junior"], default="mixed")
     level_choice(book_court)
     optional(book_court, "--coach", "--referee", "--second-referee")

@@ -90,6 +90,16 @@ def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:
     return value
 
 
+def require_choices(
+    **fields: tuple[str, tuple[str, ...]],
+) -> tuple[str, ...]:
+    """Several choice fields checked together, in declaration
+    order, returned in the same order for unpacking."""
+    return tuple(
+        require_choice(value, field, choices) for field, (value, choices) in fields.items()
+    )
+
+
 def parse_date(value: str, field: str) -> date:
     try:
         parsed = date.fromisoformat(value.strip())

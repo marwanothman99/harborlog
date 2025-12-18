@@ -127,9 +127,11 @@ def book_room(
     clean_pressure = validate.require_choice(pressure, "pressure", PRESSURES)
     clean_therapist = _VENUE.optional_name(therapist, "therapist")
     validate.require_positive(guests, "guests")
-    _VENUE.require_range(tables_used, 1, guests, "tables_used")
-    _VENUE.require_range(showers_used, 0, guests, "showers_used")
-    _VENUE.require_range(aromatherapy_packs, 0, guests, "aromatherapy_packs")
+    _VENUE.require_ranges(
+        tables_used=(tables_used, 1, guests),
+        showers_used=(showers_used, 0, guests),
+        aromatherapy_packs=(aromatherapy_packs, 0, guests),
+    )
     if clean_treatment == "deep-tissue" and clean_pressure != "firm":
         raise ValidationError(
             "massage_deep_tissue_needs_firm",

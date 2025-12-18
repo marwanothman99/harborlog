@@ -91,10 +91,12 @@ def book_room(
 ) -> dict[str, object]:
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     validate.require_positive(readers, "readers")
-    _VENUE.require_range(desks_used, 1, readers, "desks_used")
-    _VENUE.require_range(outlets_used, 0, desks_used, "outlets_used")
-    _VENUE.require_range(reserved_items, 0, MAX_RESERVED_ITEMS, "reserved_items")
-    _VENUE.require_range(printing_pages, 0, MAX_PRINTING_PAGES, "printing_pages")
+    _VENUE.require_ranges(
+        desks_used=(desks_used, 1, readers),
+        outlets_used=(outlets_used, 0, desks_used),
+        reserved_items=(reserved_items, 0, MAX_RESERVED_ITEMS),
+        printing_pages=(printing_pages, 0, MAX_PRINTING_PAGES),
+    )
     _VENUE.parse_booking_window(starts_at, ends_at)
     with store.write_transaction(conn):
         room = _VENUE.fetch_bookable(conn, room_id, customer_id, readers, "readers")

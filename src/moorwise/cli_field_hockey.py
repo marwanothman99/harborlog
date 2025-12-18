@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -63,12 +64,7 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
         ["11v11", "7v7", "5v5", "goalkeeper-practice"],
         default="11v11",
     )
-    choice(
-        book_pitch,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_pitch)
     choice(
         book_pitch,
         "--division",

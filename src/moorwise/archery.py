@@ -87,13 +87,11 @@ def create_range(
     face_cents: int = 0,
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", RANGE_KINDS)
-    low, high = MAX_DISTANCE_M[clean_kind]
-    _VENUE.require_range(max_distance_m, low, high, "max_distance_m")
+    _VENUE.require_kind_range(clean_kind, "max_distance_m", max_distance_m, MAX_DISTANCE_M)
     _VENUE.require_range(lanes, 1, MAX_LANES, "lanes")
     _VENUE.require_inventory(lanes, capacity, "lanes")
     _VENUE.require_range(target_faces, 0, MAX_TARGET_FACES, "target_faces")
-    _VENUE.require_inventory(bow_sets, capacity, "bow_sets", noun="bow sets")
-    _VENUE.require_inventory(arm_guard_sets, capacity, "arm_guard_sets", noun="arm guard sets")
+    _VENUE.require_inventories(capacity, bow_sets=bow_sets, arm_guard_sets=arm_guard_sets)
     _VENUE.require_floodlit(clean_kind, floodlit)
     return _VENUE.create(
         conn,
@@ -110,7 +108,7 @@ def create_range(
         target_faces=target_faces,
         bow_sets=bow_sets,
         arm_guard_sets=arm_guard_sets,
-        floodlit=1 if floodlit else 0,
+        floodlit=floodlit,
     )
 
 
@@ -137,9 +135,11 @@ def book_range(
     faces_used: int = 1,
     youngest_age: int = 0,
 ) -> dict[str, object]:
-    clean_discipline = validate.require_choice(discipline, "discipline", DISCIPLINES)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_discipline, clean_purpose, clean_level = validate.require_choices(
+        discipline=(discipline, DISCIPLINES),
+        purpose=(purpose, PURPOSES),
+        level=(level, venue_common.LEVELS),
+    )
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
     _VENUE.require_range(archers, 1, MAX_ARCHERS, "archers")
     _VENUE.require_range(distance_m, 5, 90, "distance_m")

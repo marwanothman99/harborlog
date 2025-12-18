@@ -25,8 +25,7 @@ def add_wellness_commands(commands: Subparsers) -> None:
     choice(add_room, "--kind", ["single", "couples", "suite"], default="single")
     required_int(add_room, "--capacity", "--tables", "--hourly-cents", "--deposit-cents")
     optional_int(add_room, "--showers", "--aromatherapy-cents", default=0)
-    flag(add_room, "--heated-tables")
-    flag(add_room, "--aromatherapy")
+    flag(add_room, "--heated-tables", "--aromatherapy")
     optional_int(add_room, "--temperature-c", default=24)
     choice(
         book_room,

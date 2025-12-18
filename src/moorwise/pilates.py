@@ -59,9 +59,7 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_inventory(reformers, capacity, "reformers")
-    _VENUE.require_inventory(chairs, capacity, "chairs")
-    _VENUE.require_inventory(barrels, capacity, "barrels")
+    _VENUE.require_inventories(capacity, reformers=reformers, chairs=chairs, barrels=barrels)
     if clean_kind == "mat" and (reformers or chairs or barrels):
         raise ValidationError(
             "pilates_mat_studio_has_apparatus",

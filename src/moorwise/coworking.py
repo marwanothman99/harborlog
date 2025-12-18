@@ -63,9 +63,11 @@ def create_zone(
     clean_kind = validate.require_choice(kind, "kind", ZONE_KINDS)
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(desks, capacity, "desks", low=1)
-    _VENUE.require_range(monitors, 0, desks, "monitors")
-    _VENUE.require_range(phone_booths, 0, capacity, "phone_booths")
-    _VENUE.require_range(lockers, 0, capacity, "lockers")
+    _VENUE.require_ranges(
+        monitors=(monitors, 0, desks),
+        phone_booths=(phone_booths, 0, capacity),
+        lockers=(lockers, 0, capacity),
+    )
     return _VENUE.create(
         conn,
         actor,
@@ -99,10 +101,12 @@ def book_zone(
 ) -> dict[str, object]:
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     validate.require_positive(workers, "workers")
-    _VENUE.require_range(desks_used, 1, workers, "desks_used")
-    _VENUE.require_range(monitors_used, 0, desks_used, "monitors_used")
-    _VENUE.require_range(booths_used, 0, workers, "booths_used")
-    _VENUE.require_range(lockers_used, 0, workers, "lockers_used")
+    _VENUE.require_ranges(
+        desks_used=(desks_used, 1, workers),
+        monitors_used=(monitors_used, 0, desks_used),
+        booths_used=(booths_used, 0, workers),
+        lockers_used=(lockers_used, 0, workers),
+    )
     if clean_purpose == "team" and workers < 2:
         raise ValidationError(
             "coworking_team_needs_two_workers",

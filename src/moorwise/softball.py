@@ -38,7 +38,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 DIAMOND_KINDS = ("slow-pitch", "fast-pitch", "youth")
@@ -123,20 +122,15 @@ def create_diamond(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", DIAMOND_KINDS)
     clean_surface = validate.require_choice(surface, "surface", SURFACES)
-    low, high = CAPACITY[clean_kind]
-    _VENUE.require_range(capacity, low, high, "capacity")
-    low, high = BASE_DISTANCE_M[clean_kind]
-    _VENUE.require_range(base_distance_m, low, high, "base_distance_m")
-    low, high = FENCE_DISTANCE_M[clean_kind]
-    _VENUE.require_range(fence_distance_m, low, high, "fence_distance_m")
+    _VENUE.require_kind_range(clean_kind, "capacity", capacity, CAPACITY)
+    _VENUE.require_kind_range(clean_kind, "base_distance_m", base_distance_m, BASE_DISTANCE_M)
+    _VENUE.require_kind_range(clean_kind, "fence_distance_m", fence_distance_m, FENCE_DISTANCE_M)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_flag(floodlit, "floodlit")
-    _VENUE.require_flag(scoreboard, "scoreboard")
-    _VENUE.require_flag(backstop, "backstop")
+    _VENUE.require_flags(floodlit=floodlit, scoreboard=scoreboard, backstop=backstop)
     _VENUE.require_range(dugouts, 0, 2, "dugouts")
-    _VENUE.require_inventory(bat_sets, capacity, "bat_sets", noun="bat sets")
-    _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
-    _VENUE.require_inventory(helmet_sets, capacity, "helmet_sets", noun="helmet sets")
+    _VENUE.require_inventories(
+        capacity, bat_sets=bat_sets, glove_pairs=glove_pairs, helmet_sets=helmet_sets
+    )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     return _VENUE.create(
         conn,
@@ -153,9 +147,9 @@ def create_diamond(
         base_distance_m=base_distance_m,
         fence_distance_m=fence_distance_m,
         spectator_seats=spectator_seats,
-        floodlit=1 if floodlit else 0,
-        scoreboard=1 if scoreboard else 0,
-        backstop=1 if backstop else 0,
+        floodlit=floodlit,
+        scoreboard=scoreboard,
+        backstop=backstop,
         dugouts=dugouts,
         bat_sets=bat_sets,
         glove_pairs=glove_pairs,
@@ -192,75 +186,38 @@ def book_diamond(
     helmets_used: int = 0,
     balls_used: int = 1,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_division = validate.require_choice(division, "division", DIVISIONS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_ball = validate.require_choice(ball_size, "ball_size", BALL_SIZES)
-    clean_coach = _VENUE.optional_name(coach, "coach")
-    clean_umpire = _VENUE.optional_name(umpire, "umpire")
-    clean_scorekeeper = _VENUE.optional_name(scorekeeper, "scorekeeper")
+    clean_format, clean_purpose, clean_division, clean_level, clean_ball = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        division=(division, DIVISIONS),
+        level=(level, venue_common.LEVELS),
+        ball_size=(ball_size, BALL_SIZES),
+    )
+    clean_coach, clean_umpire, clean_scorekeeper = _VENUE.optional_names(
+        coach=coach, umpire=umpire, scorekeeper=scorekeeper
+    )
     if clean_format == "batting-practice" and clean_purpose in ("match", "tournament"):
         raise ValidationError(
             "softball_batting_practice_not_competitive",
             "batting practice is not a match or a tournament",
         )
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "softball_coaching_needs_coach",
-            "a softball coaching session must name its coach",
-        )
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("softball", clean_coach, needed=clean_level == "advanced")
-    if clean_purpose in ("match", "tournament") and not clean_umpire:
-        raise ValidationError(
-            "softball_match_needs_umpire",
-            "a softball match or tournament must name its umpire",
-        )
-    if clean_purpose == "tournament" and not clean_scorekeeper:
-        raise ValidationError(
-            "softball_tournament_needs_scorekeeper",
-            "a softball tournament must name its scorekeeper",
-        )
-    if clean_scorekeeper and clean_scorekeeper == clean_umpire:
-        raise ValidationError(
-            "softball_scorekeeper_is_umpire",
-            "the scorekeeper and the umpire are different people",
-        )
-    if clean_purpose == "tournament" and clean_level == "beginner":
-        raise ValidationError(
-            "softball_beginner_tournament",
-            "a softball tournament is not beginner play",
-        )
+    _VENUE.require_official(clean_purpose, clean_umpire, "umpire")
+    _VENUE.require_official(clean_purpose, clean_scorekeeper, "scorekeeper", ("tournament",))
+    _VENUE.require_distinct_officials(clean_scorekeeper, clean_umpire, "scorekeeper", "umpire")
+    _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(innings, 5, 7, "innings")
     if innings not in INNINGS:
         raise ValidationError(
             "invalid_softball_innings",
             f"a softball game runs 5 or 7 innings, not {innings}",
         )
-    validate.require_whole_number(
-        players, "invalid_softball_players", "players must be a whole number"
-    )
-    minimum = MINIMUM_PLAYERS[clean_format]
-    if players < minimum:
-        raise ValidationError(
-            "invalid_softball_players",
-            f"softball {clean_format} fields at least {minimum} players, not {players}",
-        )
+    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if 0 < youngest_age < MINIMUM_AGE:
-        raise ValidationError(
-            "softball_too_young", f"nobody under {MINIMUM_AGE} plays softball here"
-        )
-    if 0 < youngest_age < JUNIOR_AGE and not clean_coach:
-        raise ValidationError(
-            "softball_junior_needs_coach",
-            f"juniors under {JUNIOR_AGE} play under a named coach",
-        )
-    if clean_division == "junior" and not MINIMUM_AGE <= youngest_age < 18:
-        raise ValidationError(
-            "softball_junior_division_age",
-            "the junior division declares a youngest player aged 8 to 17",
-        )
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
+    _VENUE.require_junior_coach(youngest_age, JUNIOR_AGE, clean_coach)
+    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "11-inch":
         raise ValidationError(
             "softball_junior_ball_size",
@@ -287,16 +244,15 @@ def book_diamond(
         players, "players", bats=bats_used, gloves=gloves_used, helmets=helmets_used
     )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if clean_purpose in ("match", "tournament"):
-        breaks = TOURNAMENT_BREAKS if clean_purpose == "tournament" else MATCH_BREAKS
-        needed = timedelta(minutes=innings * INNING_MINUTES) + breaks
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < needed:
-            raise ValidationError(
-                "softball_window_too_short",
-                f"a {innings}-inning softball {clean_purpose} needs at least "
-                f"{int(needed.total_seconds() // 60)} minutes on the diamond",
-            )
+    _VENUE.require_competitive_window(
+        starts_at,
+        ends_at,
+        clean_purpose,
+        innings * INNING_MINUTES,
+        MATCH_BREAKS,
+        TOURNAMENT_BREAKS,
+        f"{innings}-inning softball",
+    )
     with store.write_transaction(conn):
         diamond = _VENUE.fetch_bookable(conn, diamond_id, customer_id, players, "players")
         if diamond["kind"] not in FORMAT_KINDS[clean_format]:
@@ -328,11 +284,7 @@ def book_diamond(
                     "softball_match_needs_dugouts",
                     f"diamond {diamond['code']} needs two dugouts for a competitive game",
                 )
-        if clean_purpose == "tournament" and not store.as_int(diamond["scoreboard"]):
-            raise ValidationError(
-                "softball_tournament_needs_scoreboard",
-                f"diamond {diamond['code']} has no scoreboard for a tournament",
-            )
+        _VENUE.require_fitting(diamond, clean_purpose, "scoreboard", ("tournament",))
         _VENUE.require_wind(diamond, wind_knots, MAX_WIND_KNOTS)
         _VENUE.require_daylight(diamond, starts_at, ends_at)
         _VENUE.require_held(

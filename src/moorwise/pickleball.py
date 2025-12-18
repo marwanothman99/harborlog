@@ -34,7 +34,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -99,9 +98,9 @@ def create_court(
     ball_cents: int = 0,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
-    clean_net = validate.require_choice(net_type, "net_type", NET_TYPES)
+    clean_kind, clean_surface, clean_net = validate.require_choices(
+        kind=(kind, COURT_KINDS), surface=(surface, SURFACES), net_type=(net_type, NET_TYPES)
+    )
     # Concrete is an outdoor slab; indoors the hall floor is
     # synthetic or acrylic, and a synthetic mat outdoors would
     # lift in the harbour wind.
@@ -123,8 +122,7 @@ def create_court(
             "pickleball_floodlights_need_outdoor",
             "only an outdoor pickleball court is floodlit",
         )
-    _VENUE.require_inventory(paddle_sets, MAX_PLAYERS, "paddle_sets")
-    _VENUE.require_inventory(shoe_pairs, MAX_PLAYERS, "shoe_pairs")
+    _VENUE.require_inventories(MAX_PLAYERS, paddle_sets=paddle_sets, shoe_pairs=shoe_pairs)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     return _VENUE.create(
         conn,
@@ -135,7 +133,7 @@ def create_court(
         surface=clean_surface,
         ceiling_cm=ceiling_cm,
         spectator_seats=spectator_seats,
-        floodlit=1 if floodlit else 0,
+        floodlit=floodlit,
         net_type=clean_net,
         paddle_sets=paddle_sets,
         shoe_pairs=shoe_pairs,
@@ -169,29 +167,18 @@ def book_court(
     balls_used: int = 1,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_scoring = validate.require_choice(scoring, "scoring", SCORING)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_ball = validate.require_choice(ball_type, "ball_type", BALL_TYPES)
-    clean_coach = _VENUE.optional_name(coach, "coach")
-    clean_referee = _VENUE.optional_name(referee, "referee")
-    if clean_purpose == "coaching" and not clean_coach:
-        raise ValidationError(
-            "pickleball_coaching_needs_coach",
-            "a pickleball coaching session must name its coach",
-        )
+    clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        scoring=(scoring, SCORING),
+        level=(level, venue_common.LEVELS),
+        ball_type=(ball_type, BALL_TYPES),
+    )
+    clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("pickleball", clean_coach, needed=clean_level == "advanced")
-    if clean_purpose == "tournament" and not clean_referee:
-        raise ValidationError(
-            "pickleball_tournament_needs_referee",
-            "a pickleball tournament must name its referee",
-        )
-    if clean_purpose == "tournament" and clean_level == "beginner":
-        raise ValidationError(
-            "pickleball_beginner_tournament",
-            "a pickleball tournament is not beginner play",
-        )
+    _VENUE.require_official(clean_purpose, clean_referee, "referee", ("tournament",))
+    _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(best_of, 1, 5, "best_of")
     if best_of not in (1, 3, 5):
         raise ValidationError(
@@ -210,36 +197,17 @@ def book_court(
             "pickleball_series_scoring",
             f"a best-of-{best_of} pickleball series is rally-11, not {clean_scoring}",
         )
-    validate.require_whole_number(
-        players, "invalid_pickleball_players", "players must be a whole number"
+    _VENUE.require_players(
+        players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
-    expected = 2 if clean_format == "singles" else MAX_PLAYERS
-    if players != expected:
-        raise ValidationError(
-            "invalid_pickleball_players",
-            f"pickleball {clean_format} is exactly {expected} players, not {players}",
-        )
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if 0 < youngest_age < MINIMUM_AGE:
-        raise ValidationError(
-            "pickleball_too_young", f"nobody under {MINIMUM_AGE} plays pickleball here"
-        )
-    if 0 < youngest_age < SUPERVISED_AGE and not clean_coach:
-        raise ValidationError(
-            "pickleball_junior_needs_coach",
-            f"juniors under {SUPERVISED_AGE} play under a named coach",
-        )
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
+    _VENUE.require_junior_coach(youngest_age, SUPERVISED_AGE, clean_coach)
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
     _VENUE.require_used(players, "players", paddles=paddles_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if best_of == 5:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < BEST_OF_FIVE_MINIMUM:
-            raise ValidationError(
-                "pickleball_best_of_five_too_short",
-                "a best-of-five pickleball match needs at least 90 minutes on court",
-            )
+    _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with store.write_transaction(conn):
         court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         if clean_ball != court["kind"]:

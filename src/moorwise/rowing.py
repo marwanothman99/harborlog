@@ -78,8 +78,7 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_inventory(air_ergs, capacity, "air_ergs")
-    _VENUE.require_inventory(water_ergs, capacity, "water_ergs")
+    _VENUE.require_inventories(capacity, air_ergs=air_ergs, water_ergs=water_ergs)
     if not 1 <= air_ergs + water_ergs <= capacity:
         raise ValidationError(
             "invalid_rowing_ergs",
@@ -103,8 +102,7 @@ def create_studio(
         )
     _VENUE.require_inventory(sliders, air_ergs + water_ergs, "sliders")
     _VENUE.require_range(screens, 0, 12, "screens")
-    _VENUE.require_inventory(heart_monitors, capacity, "heart_monitors")
-    _VENUE.require_inventory(seat_pads, capacity, "seat_pads")
+    _VENUE.require_inventories(capacity, heart_monitors=heart_monitors, seat_pads=seat_pads)
     return _VENUE.create(
         conn,
         actor,

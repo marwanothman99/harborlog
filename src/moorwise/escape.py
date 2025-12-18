@@ -97,7 +97,7 @@ def create_room(
         duration_minutes=duration_minutes,
         min_players=min_players,
         minimum_age=minimum_age,
-        live_actor=1 if live_actor else 0,
+        live_actor=live_actor,
     )
 
 
@@ -187,7 +187,7 @@ def book_room(
             experience=clean_experience,
             hints_bought=hints_bought,
             photo_packs=photo_packs,
-            actor_requested=1 if actor_requested else 0,
+            actor_requested=actor_requested,
         )
 
 

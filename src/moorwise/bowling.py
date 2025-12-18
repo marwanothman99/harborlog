@@ -64,7 +64,7 @@ def create_lane(
         prices={"shoe_cents": shoe_cents},
         kind=clean_kind,
         pinsetter=clean_pinsetter,
-        bumpers=1 if bumpers else 0,
+        bumpers=bumpers,
     )
 
 
@@ -108,7 +108,7 @@ def book_lane(
             venue_common.BookingShell(lane_id, customer_id, starts_at, ends_at, players),
             games=games,
             shoes=shoes,
-            bumpers=1 if bumpers else 0,
+            bumpers=bumpers,
         )
 
 

@@ -188,7 +188,7 @@ def book_studio(
             channels_used=channels_used,
             mixes_used=mixes_used,
             booths_used=booths_used,
-            engineer=1 if engineer else 0,
+            engineer=engineer,
             tracks=tracks,
             engineer_hourly_cents=store.as_int(studio["engineer_hourly_cents"]),
             mix_cents=store.as_int(studio["mix_cents"]),

@@ -28,8 +28,7 @@ def add_golf_commands(commands: Subparsers) -> None:
     required_int(add_bay, "--capacity", "--screen-width-cm", "--hourly-cents", "--deposit-cents")
     optional_int(add_bay, "--launch-monitors", default=1)
     optional_int(add_bay, "--spectator-seats", default=0)
-    flag(add_bay, "--auto-tee")
-    flag(add_bay, "--putting-green")
+    flag(add_bay, "--auto-tee", "--putting-green")
     optional_int(
         add_bay,
         "--left-handed-sets",
@@ -66,6 +65,5 @@ def add_golf_commands(commands: Subparsers) -> None:
         default=0,
     )
     optional_int(book_bay, "--ball-packs-used", default=1)
-    flag(book_bay, "--auto-tee-used")
-    flag(book_bay, "--putting-green-used")
+    flag(book_bay, "--auto-tee-used", "--putting-green-used")
     booking_leaves(golf, "golf simulator", deposit_label="golf simulator")

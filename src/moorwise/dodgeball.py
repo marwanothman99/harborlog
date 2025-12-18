@@ -43,7 +43,6 @@ import sqlite3
 from datetime import timedelta
 
 from moorwise import store, validate, venue_bookings, venue_common
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -126,9 +125,9 @@ def create_court(
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventory(knee_pads, MAX_PLAYERS, "knee_pads")
-    _VENUE.require_inventory(bib_sets, MAX_PLAYERS, "bib_sets")
-    _VENUE.require_inventory(shoe_pairs, MAX_PLAYERS, "shoe_pairs")
+    _VENUE.require_inventories(
+        MAX_PLAYERS, knee_pads=knee_pads, bib_sets=bib_sets, shoe_pairs=shoe_pairs
+    )
     return _VENUE.create(
         conn,
         actor,
@@ -143,7 +142,7 @@ def create_court(
         surface=clean_surface,
         ceiling_cm=ceiling_cm,
         spectator_seats=spectator_seats,
-        floodlit=1 if floodlit else 0,
+        floodlit=floodlit,
         balls_available=balls_available,
         knee_pads=knee_pads,
         bib_sets=bib_sets,
@@ -177,28 +176,17 @@ def book_court(
     bibs_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    clean_ball = validate.require_choice(ball_type, "ball_type", BALL_TYPES)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
-    clean_coach = _VENUE.optional_name(coach, "coach")
-    clean_referee = _VENUE.optional_name(referee, "referee")
-    if clean_purpose in ("coaching", "tournament") and not clean_coach:
-        raise ValidationError(
-            f"dodgeball_{clean_purpose}_needs_coach",
-            f"a dodgeball {clean_purpose} session must name its coach",
-        )
-    if clean_purpose == "tournament" and not clean_referee:
-        raise ValidationError(
-            "dodgeball_tournament_needs_referee",
-            "a dodgeball tournament must name its referee",
-        )
+    clean_format, clean_purpose, clean_ball, clean_level = validate.require_choices(
+        format=(format, FORMATS),
+        purpose=(purpose, PURPOSES),
+        ball_type=(ball_type, BALL_TYPES),
+        level=(level, venue_common.LEVELS),
+    )
+    clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach, ("coaching", "tournament"))
+    _VENUE.require_official(clean_purpose, clean_referee, "referee", ("tournament",))
     _VENUE.require_advanced_instructor("dodgeball", clean_coach, needed=clean_level == "advanced")
-    if clean_purpose == "tournament" and clean_level == "beginner":
-        raise ValidationError(
-            "dodgeball_beginner_tournament",
-            "a dodgeball tournament is not beginner play",
-        )
+    _VENUE.require_tournament_level(clean_purpose, clean_level)
     if clean_purpose == "tournament" and clean_format != "sixes":
         raise ValidationError(
             "dodgeball_tournament_needs_sixes",
@@ -207,25 +195,10 @@ def book_court(
     _VENUE.require_range(best_of, 3, 7, "best_of")
     if best_of in (4, 6):
         raise ValidationError("invalid_dodgeball_best_of", "a dodgeball match is best of 3, 5 or 7")
-    validate.require_whole_number(
-        players, "invalid_dodgeball_players", "players must be a whole number"
-    )
-    expected = FORMAT_PLAYERS[clean_format]
-    if players != expected:
-        raise ValidationError(
-            "invalid_dodgeball_players",
-            f"dodgeball {clean_format} is exactly {expected} players, not {players}",
-        )
+    _VENUE.require_players(players, clean_format, exact=FORMAT_PLAYERS[clean_format])
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    if 0 < youngest_age < MINIMUM_AGE:
-        raise ValidationError(
-            "dodgeball_too_young", f"nobody under {MINIMUM_AGE} plays dodgeball here"
-        )
-    if 0 < youngest_age < SUPERVISED_AGE and not clean_coach:
-        raise ValidationError(
-            "dodgeball_junior_needs_coach",
-            f"juniors under {SUPERVISED_AGE} play under a named coach",
-        )
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
+    _VENUE.require_junior_coach(youngest_age, SUPERVISED_AGE, clean_coach)
     if clean_ball != "foam" and 0 < youngest_age < HARD_BALL_AGE:
         raise ValidationError(
             "dodgeball_junior_needs_foam",
@@ -252,13 +225,7 @@ def book_court(
         players, "players", knee_pads=knee_pads_used, bibs=bibs_used, shoes=shoes_used
     )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    if best_of == 7:
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < BEST_OF_SEVEN_MINIMUM:
-            raise ValidationError(
-                "dodgeball_best_of_seven_too_short",
-                "a best-of-seven dodgeball match needs at least 60 minutes on court",
-            )
+    _VENUE.require_best_of_window(starts_at, ends_at, best_of, 7, BEST_OF_SEVEN_MINIMUM)
     with store.write_transaction(conn):
         court = _VENUE.fetch_bookable(conn, court_id, customer_id)
         if clean_ball == "rubber" and court["kind"] == "outdoor":

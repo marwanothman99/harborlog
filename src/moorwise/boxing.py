@@ -86,16 +86,14 @@ def create_ring(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", RING_KINDS)
     validate.require_positive(capacity, "capacity")
-    low, high = SIZE_CM[clean_kind]
-    _VENUE.require_range(size_cm, low, high, "size_cm")
+    _VENUE.require_kind_range(clean_kind, "size_cm", size_cm, SIZE_CM)
     _VENUE.require_range(ropes, 3, 4, "ropes")
     if clean_kind == "competition" and ropes != 4:
         raise ValidationError(
             "boxing_competition_ring_needs_four_ropes",
             "a competition boxing ring carries four ropes",
         )
-    _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs")
-    _VENUE.require_inventory(headgear_sets, capacity, "headgear_sets")
+    _VENUE.require_inventories(capacity, glove_pairs=glove_pairs, headgear_sets=headgear_sets)
     return _VENUE.create(
         conn,
         actor,

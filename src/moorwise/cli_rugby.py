@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -52,12 +53,7 @@ def add_rugby_commands(commands: Subparsers) -> None:
         default=0,
     )
     choice(book_pitch, "--format", ["15s", "13s", "10s", "7s", "touch"], default="15s")
-    choice(
-        book_pitch,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_pitch)
     choice(book_pitch, "--division", ["men", "women", "mixed", "junior"], default="mixed")
     level_choice(book_pitch)
     optional(book_pitch, "--coach", "--referee", "--touch-judge")

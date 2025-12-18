@@ -92,9 +92,11 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_range(backdrops, 0, MAX_BACKDROPS, "backdrops")
-    _VENUE.require_range(strobes, 0, MAX_STROBES, "strobes")
-    _VENUE.require_range(changing_rooms, 0, MAX_CHANGING_ROOMS, "changing_rooms")
+    _VENUE.require_ranges(
+        backdrops=(backdrops, 0, MAX_BACKDROPS),
+        strobes=(strobes, 0, MAX_STROBES),
+        changing_rooms=(changing_rooms, 0, MAX_CHANGING_ROOMS),
+    )
     if changing_rooms > capacity:
         raise ValidationError(
             "photo_changing_rooms_exceed_capacity",
@@ -191,7 +193,7 @@ def book_studio(
             backdrops_used=backdrops_used,
             strobes_used=strobes_used,
             changing_rooms_used=changing_rooms_used,
-            photographer=1 if photographer else 0,
+            photographer=photographer,
             retouches=retouches,
             photographer_hourly_cents=store.as_int(studio["photographer_hourly_cents"]),
             retouch_cents=store.as_int(studio["retouch_cents"]),

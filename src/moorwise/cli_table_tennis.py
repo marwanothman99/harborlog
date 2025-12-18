@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -36,12 +37,7 @@ def add_table_tennis_commands(commands: Subparsers) -> None:
     )
     optional_int(book_hall, "--tables-used", default=1)
     choice(book_hall, "--format", ["singles", "doubles"], default="singles")
-    choice(
-        book_hall,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_hall)
     choice(book_hall, "--scoring", ["games-11", "games-21"], default="games-11")
     optional_int(book_hall, "--best-of", default=5)
     level_choice(book_hall)

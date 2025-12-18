@@ -10,6 +10,7 @@ from moorwise.cli_common import (
     level_choice,
     optional,
     optional_int,
+    purpose_choice,
     required_int,
     venue_group,
 )
@@ -49,12 +50,7 @@ def add_handball_commands(commands: Subparsers) -> None:
         ["7v7", "6v6", "beach-4v4", "goalkeeper-practice"],
         default="7v7",
     )
-    choice(
-        book_court,
-        "--purpose",
-        ["match", "practice", "coaching", "tournament"],
-        default="match",
-    )
+    purpose_choice(book_court)
     level_choice(book_court)
     optional(book_court, "--coach", "--referee", "--timekeeper")
     optional_int(book_court, "--youngest-age", "--wind-knots", default=0)

@@ -75,9 +75,11 @@ def create_wall(
     clean_kind = validate.require_choice(kind, "kind", WALL_KINDS)
     validate.require_positive(capacity, "capacity")
     low, high = BOULDER_HEIGHT_CM if clean_kind == "boulder" else ROPED_HEIGHT_CM
-    _VENUE.require_range(height_cm, low, high, "height_cm")
-    _VENUE.require_range(routes, 1, MAX_ROUTES, "routes")
-    _VENUE.require_range(auto_belays, 0, routes, "auto_belays")
+    _VENUE.require_ranges(
+        height_cm=(height_cm, low, high),
+        routes=(routes, 1, MAX_ROUTES),
+        auto_belays=(auto_belays, 0, routes),
+    )
     if clean_kind == "boulder" and auto_belays:
         raise ValidationError(
             "climbing_boulder_wall_has_auto_belays",
@@ -88,8 +90,7 @@ def create_wall(
             "climbing_roped_wall_needs_auto_belays",
             f"a {clean_kind} climbing wall carries at least one auto belay",
         )
-    _VENUE.require_inventory(harness_sets, capacity, "harness_sets")
-    _VENUE.require_inventory(shoe_pairs, capacity, "shoe_pairs")
+    _VENUE.require_inventories(capacity, harness_sets=harness_sets, shoe_pairs=shoe_pairs)
     return _VENUE.create(
         conn,
         actor,
