@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-23
+
+### Added
+
+- Cricket, baseball, netball and gaelic football.
+
 ## [0.61.0] - 2026-12-23
 
 ### Changed
