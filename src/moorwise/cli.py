@@ -20,21 +20,25 @@ from moorwise import __version__, actors, completions, manpage
 from moorwise.cli_admin import add_admin_commands
 from moorwise.cli_archery import add_archery_commands
 from moorwise.cli_badminton import add_badminton_commands
+from moorwise.cli_baseball import add_baseball_commands
 from moorwise.cli_basketball import add_basketball_commands
 from moorwise.cli_boxing import add_boxing_commands
 from moorwise.cli_climbing import add_climbing_commands
 from moorwise.cli_core import add_core_commands
+from moorwise.cli_cricket import add_cricket_commands
 from moorwise.cli_dodgeball import add_dodgeball_commands
 from moorwise.cli_facilities import add_facilities_commands
 from moorwise.cli_fencing import add_fencing_commands
 from moorwise.cli_field_hockey import add_field_hockey_commands
 from moorwise.cli_futsal import add_futsal_commands
+from moorwise.cli_gaelic_football import add_gaelic_football_commands
 from moorwise.cli_golf import add_golf_commands
 from moorwise.cli_handball import add_handball_commands
 from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_lacrosse import add_lacrosse_commands
 from moorwise.cli_leisure import add_leisure_commands
 from moorwise.cli_martial_arts import add_martial_arts_commands
+from moorwise.cli_netball import add_netball_commands
 from moorwise.cli_operations import add_operations_commands
 from moorwise.cli_photo import add_photo_commands
 from moorwise.cli_pickleball import add_pickleball_commands
@@ -149,6 +153,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_rugby_commands(commands)
     add_softball_commands(commands)
     add_field_hockey_commands(commands)
+    add_cricket_commands(commands)
+    add_baseball_commands(commands)
+    add_gaelic_football_commands(commands)
+    add_netball_commands(commands)
     add_admin_commands(commands)
     return parser
 

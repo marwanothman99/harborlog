@@ -282,4 +282,12 @@ TABLES = (
     "softball_bookings",
     "rugby_pitches",
     "rugby_bookings",
+    "baseball_diamonds",
+    "baseball_bookings",
+    "gaelic_football_pitches",
+    "gaelic_football_bookings",
+    "cricket_grounds",
+    "cricket_bookings",
+    "netball_courts",
+    "netball_bookings",
 )

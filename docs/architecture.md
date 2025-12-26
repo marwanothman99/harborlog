@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_16`, concatenated in order
+`schema_migrations_1` … `schema_migrations_17`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -324,6 +324,18 @@ docstring stating its invariants; that docstring is the contract.
 - `field_hockey.py` — Field hockey pitches: kind/size/surface/ceiling/floodlight/watering gates, format, purpose, division and level, umpire and second-umpire, scoreboard and video-umpire, quarter and junior rules, ball/stick/shin-guard/bib/goalkeeper-kit hire lines, exclusive bookings with held deposits.
 - `cli_field_hockey.py` — Field hockey pitch parser leaves (split out at the jobs/leisure line cap).
 - `handlers_field_hockey.py` — Field hockey pitch routes (split out at the handlers_leisure line cap).
+- `baseball.py` — Baseball diamonds: kind/capacity/base/mound/fence gates, format, purpose, division and level, umpire and base umpire, backstop/dugout/bullpen/scoreboard, innings, bat-material, designated-hitter, mercy-rule and pitch-limit rules, bat/glove/helmet/catcher-kit/ball/pitching-machine hire lines, exclusive bookings with held deposits.
+- `cli_baseball.py` — Baseball diamond parser leaves (split out at the jobs/leisure line cap).
+- `handlers_baseball.py` — Baseball diamond routes (split out at the handlers_leisure line cap).
+- `gaelic_football.py` — Gaelic football pitches: kind/surface/dimension/goal gates, format, purpose, division and level, referee and linesman, advanced-mark and sin-bin, scoreboard and goal-net rules, ball-size and junior rules, ball/bib/glove/mouthguard/boot hire lines, exclusive bookings with held deposits.
+- `cli_gaelic_football.py` — Gaelic football pitch parser leaves (split out at the jobs/leisure line cap).
+- `handlers_gaelic_football.py` — Gaelic football pitch routes (split out at the handlers_leisure line cap).
+- `cricket.py` — Cricket grounds: kind/capacity/boundary/pitch-length gates, format, purpose, division and level, umpires and scorer, sightscreen/scoreboard/nets rules, overs and innings, ball-type and junior rules, bat/pad/glove/helmet/stump/ball hire lines, exclusive bookings with held deposits.
+- `cli_cricket.py` — Cricket ground parser leaves (split out at the jobs/leisure line cap).
+- `handlers_cricket.py` — Cricket ground routes (split out at the handlers_leisure line cap).
+- `netball.py` — Netball courts: kind/size/surface/ceiling/floodlight gates, ring-height, format, purpose, division and level, umpire and second-umpire, scoreboard and post-padding, quarter and ball-size rules, ball/bib/shoe hire lines, exclusive bookings with held deposits.
+- `cli_netball.py` — Netball court parser leaves (split out at the jobs/leisure line cap).
+- `handlers_netball.py` — Netball court routes (split out at the handlers_leisure line cap).
 - `golf.py` — Indoor golf simulator bays: kind/screen/monitor gates, format, purpose, holes, tee and slope rules, handedness club-set gates, club/shoe/ball-pack hire lines, exclusive bookings with held deposits.
 - `cli_golf.py` — Golf simulator bay parser leaves (split out at the jobs/leisure line cap).
 - `handlers_golf.py` — Golf simulator bay routes (split out at the handlers_leisure line cap).
@@ -348,7 +360,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball, softball, lacrosse, rugby, field hockey).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball, softball, lacrosse, rugby, field hockey, gaelic football, cricket, baseball, netball).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec through `bind_venue`; priced quantity extras declared once through `quantity_lines` are snapshotted onto the booking row at insert and invoiced from there. Creation takes the hire prices as one validated `prices` mapping, and reports declare their head figures (`count`, groupings, flagged counts and sums) instead of assembling the aggregate dict per family.
 - `venue_spec.py` — Venue declarations: the naming-convention spec factory, priced quantity lines, and the bound method shapes families re-export.
 - `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges, boolean flags, indoor ceilings, floodlights, declared wind and unlit daylight closes with family-derived codes), re-exported by `venue_common.py`; the bound `SportGuards` mixin carries the match-sport gates (coaching and advanced coaches, match officials, beginner tournaments, format player counts, youngest and junior supervision, venue fittings and competitive windows) plus the plural flag, inventory, range and name checks, inherited by `VenueBookings`.
@@ -384,7 +396,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_13.py` — Append-only migrations 135-137.
 - `schema_migrations_14.py` — Append-only migrations 138-141.
 - `schema_migrations_15.py` — Append-only migrations 142-144.
-- `schema_migrations_16.py` — Append-only migrations 145 onwards.
+- `schema_migrations_16.py` — Append-only migrations 145-147.
+- `schema_migrations_17.py` — Append-only migrations 148 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.
