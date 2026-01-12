@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.62.2] - 2026-12-23
+
+### Fixed
+
+- Baseball sweep booking names its umpire.
+
 ## [0.62.1] - 2026-12-23
 
 ### Fixed
