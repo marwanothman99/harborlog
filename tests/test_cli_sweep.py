@@ -7608,6 +7608,8 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
                 "--coach",
                 "Sam Coach",
                 "--youngest-age",
+                "--umpire",
+                "Uma Umpire",
                 "10",
                 "--pitch-limit",
                 "75",
