@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.62.3] - 2026-12-23
+
+### Fixed
+
+- Baseball sweep umpire argument order.
+
 ## [0.62.2] - 2026-12-23
 
 ### Fixed
