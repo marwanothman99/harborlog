@@ -175,22 +175,15 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"ball_cents": ball_cents, "bib_cents": bib_cents, "shoe_cents": shoe_cents},
-        kind=clean_kind,
-        court_size=clean_size,
-        surface=clean_surface,
-        length_cm=length_cm,
-        width_cm=width_cm,
-        ceiling_cm=ceiling_cm,
-        goal_posts=goal_posts,
-        ring_height_cm=ring_height_cm,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        post_padding=post_padding,
-        balls_available=balls_available,
-        bib_sets=bib_sets,
-        shoe_pairs=shoe_pairs,
+        prices=_VENUE.fields(locals(), "ball_cents bib_cents shoe_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind court_size:clean_size "
+            "surface:clean_surface length_cm width_cm ceiling_cm "
+            "goal_posts ring_height_cm spectator_seats floodlit "
+            "scoreboard post_padding balls_available bib_sets "
+            "shoe_pairs",
+        ),
     )
 
 
@@ -246,9 +239,7 @@ def book_court(
     _VENUE.require_distinct_officials(clean_second, clean_umpire, "second_umpire", "umpire")
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
-    _VENUE.require_junior_coach(youngest_age, JUNIOR_AGE, clean_coach)
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "size-4":
         raise ValidationError(
@@ -373,23 +364,16 @@ def book_court(
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            division=clean_division,
-            level=clean_level,
-            coach=clean_coach,
-            umpire=clean_umpire,
-            second_umpire=clean_second,
-            youngest_age=youngest_age,
-            ball_size=clean_ball,
-            quarters=quarters,
-            quarter_minutes=quarter_minutes,
-            extra_time_minutes=extra_time_minutes,
-            goals_used=goals_used,
-            wind_knots=wind_knots,
-            balls_used=balls_used,
-            bibs_used=bibs_used,
-            shoes_used=shoes_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "division:clean_division level:clean_level "
+                "coach:clean_coach umpire:clean_umpire "
+                "second_umpire:clean_second youngest_age "
+                "ball_size:clean_ball quarters quarter_minutes "
+                "extra_time_minutes goals_used wind_knots balls_used "
+                "bibs_used shoes_used",
+            ),
         )
 
 
@@ -401,13 +385,9 @@ def netball_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="courts",
         venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
-        flagged={
-            "floodlit_courts": "floodlit",
-            "scoreboard_courts": "scoreboard",
-            "post_padding_courts": "post_padding",
-        },
-        venue_sums=("goal_posts", "spectator_seats", "balls_available", "bib_sets", "shoe_pairs"),
-        booking_sums=(("players", "guests"), "balls_used", "bibs_used", "shoes_used"),
+        flagged="floodlit scoreboard post_padding",
+        venue_sums="goal_posts spectator_seats balls_available bib_sets shoe_pairs",
+        booking_sums="players:guests balls_used bibs_used shoes_used",
         booking_by={
             "format": FORMATS,
             "purpose": PURPOSES,

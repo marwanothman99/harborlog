@@ -113,21 +113,12 @@ def create_hall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "bat_cents": bat_cents,
-            "ball_cents": ball_cents,
-            "shoe_cents": shoe_cents,
-            "robot_cents": robot_cents,
-        },
-        kind=clean_kind,
-        floor=clean_floor,
-        tables=tables,
-        spectator_seats=spectator_seats,
-        air_conditioned=air_conditioned,
-        bat_sets=bat_sets,
-        shoe_pairs=shoe_pairs,
-        balls_available=balls_available,
-        robots=robots,
+        prices=_VENUE.fields(locals(), "bat_cents ball_cents shoe_cents robot_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind floor:clean_floor tables spectator_seats "
+            "air_conditioned bat_sets shoe_pairs balls_available robots",
+        ),
     )
 
 
@@ -204,8 +195,7 @@ def book_hall(
             f"table tennis {clean_format} on {tables_used} table(s) is exactly "
             f"{expected} players, not {players}",
         )
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, 6, code="youngest_too_young")
+    _VENUE.require_age(youngest_age, 6, code="youngest_too_young")
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
     if balls_used < tables_used:
@@ -242,21 +232,14 @@ def book_hall(
             actor,
             hall,
             venue_common.BookingShell(hall_id, customer_id, starts_at, ends_at, players),
-            tables_used=tables_used,
-            format=clean_format,
-            purpose=clean_purpose,
-            scoring=clean_scoring,
-            best_of=best_of,
-            level=clean_level,
-            coach=clean_coach,
-            umpire=clean_umpire,
-            youngest_age=youngest_age,
-            ball_type=clean_ball,
-            wind_knots=wind_knots,
-            bats_used=bats_used,
-            balls_used=balls_used,
-            shoes_used=shoes_used,
-            robots_used=robots_used,
+            **_VENUE.fields(
+                locals(),
+                "tables_used format:clean_format purpose:clean_purpose "
+                "scoring:clean_scoring best_of level:clean_level "
+                "coach:clean_coach umpire:clean_umpire youngest_age "
+                "ball_type:clean_ball wind_knots bats_used balls_used "
+                "shoes_used robots_used",
+            ),
         )
 
 
@@ -268,23 +251,9 @@ def table_tennis_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="halls",
         venue_by={"kind": HALL_KINDS, "floor": FLOORS},
-        flagged={"air_conditioned_halls": "air_conditioned"},
-        venue_sums=(
-            "tables",
-            "spectator_seats",
-            "bat_sets",
-            "shoe_pairs",
-            "balls_available",
-            "robots",
-        ),
-        booking_sums=(
-            ("players", "guests"),
-            "tables_used",
-            "bats_used",
-            "balls_used",
-            "shoes_used",
-            "robots_used",
-        ),
+        flagged="air_conditioned",
+        venue_sums="tables spectator_seats bat_sets shoe_pairs balls_available robots",
+        booking_sums="players:guests tables_used bats_used balls_used shoes_used robots_used",
         booking_by={
             "format": FORMATS,
             "purpose": PURPOSES,

@@ -192,32 +192,17 @@ def create_ground(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "bat_cents": bat_cents,
-            "pad_cents": pad_cents,
-            "glove_cents": glove_cents,
-            "helmet_cents": helmet_cents,
-            "stump_cents": stump_cents,
-            "ball_cents": ball_cents,
-        },
-        kind=clean_kind,
-        surface=clean_surface,
-        boundary_m=boundary_m,
-        pitch_length_cm=pitch_length_cm,
-        ceiling_cm=ceiling_cm,
-        spectator_seats=spectator_seats,
-        changing_rooms=changing_rooms,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        pitch_covers=pitch_covers,
-        sightscreens=sightscreens,
-        nets=nets,
-        bat_sets=bat_sets,
-        pad_sets=pad_sets,
-        glove_pairs=glove_pairs,
-        helmet_sets=helmet_sets,
-        stump_sets=stump_sets,
-        balls_available=balls_available,
+        prices=_VENUE.fields(
+            locals(), "bat_cents pad_cents glove_cents helmet_cents stump_cents " "ball_cents"
+        ),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind surface:clean_surface boundary_m "
+            "pitch_length_cm ceiling_cm spectator_seats changing_rooms "
+            "floodlit scoreboard pitch_covers sightscreens nets "
+            "bat_sets pad_sets glove_pairs helmet_sets stump_sets "
+            "balls_available",
+        ),
     )
 
 
@@ -303,9 +288,7 @@ def book_ground(
             "nets practice is one innings of practice",
         )
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
-    _VENUE.require_junior_coach(youngest_age, JUNIOR_AGE, clean_coach)
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
     if 0 < youngest_age < SYNTHETIC_AGE and clean_ball != "tennis":
         raise ValidationError(
@@ -430,26 +413,16 @@ def book_ground(
             actor,
             ground,
             venue_common.BookingShell(ground_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            division=clean_division,
-            level=clean_level,
-            coach=clean_coach,
-            umpire=clean_umpire,
-            second_umpire=clean_second,
-            scorer=clean_scorer,
-            overs=overs,
-            innings=innings,
-            youngest_age=youngest_age,
-            ball_type=clean_ball,
-            wind_knots=wind_knots,
-            nets_used=nets_used,
-            bats_used=bats_used,
-            pads_used=pads_used,
-            gloves_used=gloves_used,
-            helmets_used=helmets_used,
-            stumps_used=stumps_used,
-            balls_used=balls_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "division:clean_division level:clean_level "
+                "coach:clean_coach umpire:clean_umpire "
+                "second_umpire:clean_second scorer:clean_scorer overs "
+                "innings youngest_age ball_type:clean_ball wind_knots "
+                "nets_used bats_used pads_used gloves_used helmets_used "
+                "stumps_used balls_used",
+            ),
         )
 
 
@@ -461,32 +434,14 @@ def cricket_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="grounds",
         venue_by={"kind": GROUND_KINDS, "surface": SURFACES},
-        flagged={
-            "floodlit_grounds": "floodlit",
-            "scoreboard_grounds": "scoreboard",
-            "covered_grounds": "pitch_covers",
-        },
+        flagged="floodlit scoreboard covered_grounds:pitch_covers",
         venue_sums=(
-            "spectator_seats",
-            "changing_rooms",
-            "sightscreens",
-            "nets",
-            "bat_sets",
-            "pad_sets",
-            "glove_pairs",
-            "helmet_sets",
-            "stump_sets",
-            "balls_available",
+            "spectator_seats changing_rooms sightscreens nets bat_sets "
+            "pad_sets glove_pairs helmet_sets stump_sets balls_available"
         ),
         booking_sums=(
-            ("players", "guests"),
-            "nets_used",
-            "bats_used",
-            "pads_used",
-            "gloves_used",
-            "helmets_used",
-            "stumps_used",
-            "balls_used",
+            "players:guests nets_used bats_used pads_used gloves_used "
+            "helmets_used stumps_used balls_used"
         ),
         booking_by={
             "format": FORMATS,

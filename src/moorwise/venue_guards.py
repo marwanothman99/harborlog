@@ -376,6 +376,29 @@ class SportGuards:
             declared = "under eighteen" if minimum <= 1 else f"aged {minimum}..17"
             self._refuse(code, f"the junior division declares a youngest player {declared}")
 
+    def require_age(
+        self,
+        youngest_age: int,
+        minimum: int,
+        *,
+        code: str = "too_young",
+        supervised_age: int = 0,
+        coach: str = "",
+    ) -> None:
+        """The declared youngest player, checked in the usual order.
+
+        The age itself is a whole number in ``0..120`` (zero
+        declares nobody), nobody under the family minimum plays,
+        and where the family supervises juniors, a youngest under
+        ``supervised_age`` plays under the named coach. Families
+        whose junior-coach gate is purpose-bound, or whose
+        division gate runs first, keep those calls explicit.
+        """
+        require_range(self.spec, youngest_age, 0, 120, "youngest_age")
+        self.require_youngest(youngest_age, minimum, code=code)
+        if supervised_age:
+            self.require_junior_coach(youngest_age, supervised_age, coach)
+
     def require_fitting(
         self,
         venue: dict[str, object],

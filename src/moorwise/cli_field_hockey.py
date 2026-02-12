@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    level_choice,
-    optional,
-    optional_int,
-    purpose_choice,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_field_hockey_commands(commands: Subparsers) -> None:
-    hockey, add_pitch, book_pitch = venue_group(
+    hockey, add_pitch, book_pitch = venue_leaves(
         commands,
         "field-hockey",
         "field hockey pitches",
@@ -27,20 +16,18 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
         plural="pitches",
         plural_label="field hockey pitches",
     )
-    choice(add_pitch, "--kind", ["outdoor", "indoor"], default="outdoor")
-    choice(add_pitch, "--pitch-size", ["full", "half", "training"], default="full")
-    choice(
-        add_pitch,
+    add_pitch.choice("--kind", ["outdoor", "indoor"], default="outdoor")
+    add_pitch.choice("--pitch-size", ["full", "half", "training"], default="full")
+    add_pitch.choice(
         "--surface",
         ["water-based", "sand-dressed", "hybrid", "synthetic"],
         default="water-based",
     )
-    required_int(add_pitch, "--capacity", "--length-cm", "--width-cm")
-    optional_int(add_pitch, "--ceiling-cm", "--spectator-seats", "--dugouts", default=0)
-    optional_int(add_pitch, "--goals", default=2)
-    flag(add_pitch, "--floodlit", "--scoreboard", "--video-umpire", "--watering-system")
-    optional_int(
-        add_pitch,
+    add_pitch.required_int("--capacity", "--length-cm", "--width-cm")
+    add_pitch.optional_int("--ceiling-cm", "--spectator-seats", "--dugouts", default=0)
+    add_pitch.optional_int("--goals", default=2)
+    add_pitch.flag("--floodlit", "--scoreboard", "--video-umpire", "--watering-system")
+    add_pitch.optional_int(
         "--balls-available",
         "--stick-sets",
         "--shin-guard-sets",
@@ -48,9 +35,8 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
         "--keeper-kits",
         default=0,
     )
-    required_int(add_pitch, "--hourly-cents", "--deposit-cents")
-    optional_int(
-        add_pitch,
+    add_pitch.required_int("--hourly-cents", "--deposit-cents")
+    add_pitch.optional_int(
         "--ball-cents",
         "--stick-cents",
         "--shin-guard-cents",
@@ -58,30 +44,27 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
         "--keeper-kit-cents",
         default=0,
     )
-    choice(
-        book_pitch,
+    book_pitch.choice(
         "--format",
         ["11v11", "7v7", "5v5", "goalkeeper-practice"],
         default="11v11",
     )
-    purpose_choice(book_pitch)
-    choice(
-        book_pitch,
+    book_pitch.purpose_choice()
+    book_pitch.choice(
         "--division",
         ["men", "women", "mixed", "junior", "masters"],
         default="mixed",
     )
-    level_choice(book_pitch)
-    optional(book_pitch, "--coach", "--umpire", "--second-umpire")
-    optional_int(book_pitch, "--youngest-age", "--wind-knots", default=0)
-    optional_int(book_pitch, "--quarters", default=4)
-    optional_int(book_pitch, "--quarter-minutes", default=15)
-    optional_int(book_pitch, "--goals-used", default=2)
-    optional_int(book_pitch, "--extra-time-minutes", default=0)
-    flag(book_pitch, "--pitch-watered")
-    optional_int(book_pitch, "--balls-used", default=1)
-    optional_int(
-        book_pitch,
+    book_pitch.level_choice()
+    book_pitch.optional("--coach", "--umpire", "--second-umpire")
+    book_pitch.optional_int("--youngest-age", "--wind-knots", default=0)
+    book_pitch.optional_int("--quarters", default=4)
+    book_pitch.optional_int("--quarter-minutes", default=15)
+    book_pitch.optional_int("--goals-used", default=2)
+    book_pitch.optional_int("--extra-time-minutes", default=0)
+    book_pitch.flag("--pitch-watered")
+    book_pitch.optional_int("--balls-used", default=1)
+    book_pitch.optional_int(
         "--sticks-used",
         "--shin-guards-used",
         "--bibs-used",

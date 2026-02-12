@@ -64,10 +64,8 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"collection_items": collection_items, "printing_cents": printing_cents},
-        kind=clean_kind,
-        desks=desks,
-        outlets=outlets,
+        prices=_VENUE.fields(locals(), "collection_items printing_cents"),
+        **_VENUE.fields(locals(), "kind:clean_kind desks outlets"),
     )
 
 
@@ -117,11 +115,10 @@ def book_room(
             actor,
             room,
             venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, readers),
-            purpose=clean_purpose,
-            desks_used=desks_used,
-            outlets_used=outlets_used,
-            reserved_items=reserved_items,
-            printing_pages=printing_pages,
+            **_VENUE.fields(
+                locals(),
+                "purpose:clean_purpose desks_used outlets_used " "reserved_items printing_pages",
+            ),
         )
 
 
@@ -133,13 +130,7 @@ def library_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="rooms",
         venue_by={"kind": ROOM_KINDS},
-        venue_sums=("desks", "outlets", "collection_items"),
-        booking_sums=(
-            ("readers", "guests"),
-            "desks_used",
-            "outlets_used",
-            "reserved_items",
-            "printing_pages",
-        ),
+        venue_sums="desks outlets collection_items",
+        booking_sums="readers:guests desks_used outlets_used reserved_items printing_pages",
         booking_by={"purpose": PURPOSES},
     )

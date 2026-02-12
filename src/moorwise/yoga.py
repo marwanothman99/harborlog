@@ -70,12 +70,8 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"mat_cents": mat_cents},
-        kind=clean_kind,
-        mats=mats,
-        props=props,
-        heated=int(heated),
-        temperature_c=temperature_c,
+        prices=_VENUE.fields(locals(), "mat_cents"),
+        **_VENUE.fields(locals(), "kind:clean_kind mats props heated temperature_c"),
     )
 
 
@@ -119,11 +115,11 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, participants),
-            style=clean_style,
-            level=clean_level,
-            instructor=clean_instructor,
-            mats_used=mats_used,
-            props_used=props_used,
+            **_VENUE.fields(
+                locals(),
+                "style:clean_style level:clean_level "
+                "instructor:clean_instructor mats_used props_used",
+            ),
         )
 
 
@@ -135,7 +131,7 @@ def yoga_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="studios",
         venue_by={"kind": STUDIO_KINDS},
-        venue_sums=(("heated_studios", "heated"), "mats", "props"),
-        booking_sums=(("participants", "guests"), "mats_used", "props_used"),
+        venue_sums="heated_studios:heated mats props",
+        booking_sums="participants:guests mats_used props_used",
         booking_by={"style": STYLES, "level": venue_common.LEVELS},
     )

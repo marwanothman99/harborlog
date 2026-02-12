@@ -145,31 +145,17 @@ def create_pitch(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "ball_cents": ball_cents,
-            "stick_cents": stick_cents,
-            "shin_guard_cents": shin_guard_cents,
-            "bib_cents": bib_cents,
-            "keeper_kit_cents": keeper_kit_cents,
-        },
-        kind=clean_kind,
-        pitch_size=clean_size,
-        surface=clean_surface,
-        length_cm=length_cm,
-        width_cm=width_cm,
-        ceiling_cm=ceiling_cm,
-        goals=goals,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        video_umpire=video_umpire,
-        watering_system=watering_system,
-        dugouts=dugouts,
-        balls_available=balls_available,
-        stick_sets=stick_sets,
-        shin_guard_sets=shin_guard_sets,
-        bib_sets=bib_sets,
-        keeper_kits=keeper_kits,
+        prices=_VENUE.fields(
+            locals(), "ball_cents stick_cents shin_guard_cents bib_cents " "keeper_kit_cents"
+        ),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind pitch_size:clean_size "
+            "surface:clean_surface length_cm width_cm ceiling_cm goals "
+            "spectator_seats floodlit scoreboard video_umpire "
+            "watering_system dugouts balls_available stick_sets "
+            "shin_guard_sets bib_sets keeper_kits",
+        ),
     )
 
 
@@ -236,8 +222,7 @@ def book_pitch(
     _VENUE.require_players(
         players, clean_format, minimum=MINIMUM_PLAYERS[clean_format], maximum=MAX_PLAYERS
     )
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, MINIMUM_AGE, code="player_too_young")
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, code="player_too_young")
     _VENUE.require_junior_division(
         clean_division, youngest_age, MINIMUM_AGE, code="junior_needs_youngest_age"
     )
@@ -370,25 +355,16 @@ def book_pitch(
             actor,
             pitch,
             venue_common.BookingShell(pitch_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            division=clean_division,
-            level=clean_level,
-            coach=clean_coach,
-            umpire=clean_umpire,
-            second_umpire=clean_second,
-            youngest_age=youngest_age,
-            quarters=quarters,
-            quarter_minutes=quarter_minutes,
-            goals_used=goals_used,
-            extra_time_minutes=extra_time_minutes,
-            pitch_watered=pitch_watered,
-            wind_knots=wind_knots,
-            balls_used=balls_used,
-            sticks_used=sticks_used,
-            shin_guards_used=shin_guards_used,
-            bibs_used=bibs_used,
-            keeper_kits_used=keeper_kits_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "division:clean_division level:clean_level "
+                "coach:clean_coach umpire:clean_umpire "
+                "second_umpire:clean_second youngest_age quarters "
+                "quarter_minutes goals_used extra_time_minutes "
+                "pitch_watered wind_knots balls_used sticks_used "
+                "shin_guards_used bibs_used keeper_kits_used",
+            ),
         )
 
 
@@ -400,29 +376,13 @@ def field_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="pitches",
         venue_by={"kind": PITCH_KINDS, "pitch_size": PITCH_SIZES, "surface": SURFACES},
-        flagged={
-            "floodlit_pitches": "floodlit",
-            "scoreboard_pitches": "scoreboard",
-            "video_umpire_pitches": "video_umpire",
-            "watering_system_pitches": "watering_system",
-        },
+        flagged="floodlit scoreboard video_umpire watering_system",
         venue_sums=(
-            "goals",
-            "spectator_seats",
-            "dugouts",
-            "balls_available",
-            "stick_sets",
-            "shin_guard_sets",
-            "bib_sets",
-            "keeper_kits",
+            "goals spectator_seats dugouts balls_available stick_sets "
+            "shin_guard_sets bib_sets keeper_kits"
         ),
         booking_sums=(
-            ("players", "guests"),
-            "balls_used",
-            "sticks_used",
-            "shin_guards_used",
-            "bibs_used",
-            "keeper_kits_used",
+            "players:guests balls_used sticks_used shin_guards_used " "bibs_used keeper_kits_used"
         ),
         booking_by={
             "format": FORMATS,

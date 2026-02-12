@@ -2,39 +2,29 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    optional,
-    optional_int,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_wellness_commands(commands: Subparsers) -> None:
-    massage, add_room, book_room = venue_group(
+    massage, add_room, book_room = venue_leaves(
         commands,
         "massage",
         "massage rooms",
         unit="room",
         label="massage room",
     )
-    choice(add_room, "--kind", ["single", "couples", "suite"], default="single")
-    required_int(add_room, "--capacity", "--tables", "--hourly-cents", "--deposit-cents")
-    optional_int(add_room, "--showers", "--aromatherapy-cents", default=0)
-    flag(add_room, "--heated-tables", "--aromatherapy")
-    optional_int(add_room, "--temperature-c", default=24)
-    choice(
-        book_room,
+    add_room.choice("--kind", ["single", "couples", "suite"], default="single")
+    add_room.required_int("--capacity", "--tables", "--hourly-cents", "--deposit-cents")
+    add_room.optional_int("--showers", "--aromatherapy-cents", default=0)
+    add_room.flag("--heated-tables", "--aromatherapy")
+    add_room.optional_int("--temperature-c", default=24)
+    book_room.choice(
         "--treatment",
         ["swedish", "deep-tissue", "sports", "hot-stone", "prenatal", "reflexology"],
         default="swedish",
     )
-    choice(book_room, "--pressure", ["light", "medium", "firm"], default="medium")
-    optional(book_room, "--therapist")
-    optional_int(book_room, "--tables-used", default=1)
-    optional_int(book_room, "--showers-used", "--aromatherapy-packs", default=0)
+    book_room.choice("--pressure", ["light", "medium", "firm"], default="medium")
+    book_room.optional("--therapist")
+    book_room.optional_int("--tables-used", default=1)
+    book_room.optional_int("--showers-used", "--aromatherapy-packs", default=0)
     booking_leaves(massage, "massage")

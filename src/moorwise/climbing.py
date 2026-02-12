@@ -95,13 +95,10 @@ def create_wall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"harness_cents": harness_cents, "shoe_cents": shoe_cents},
-        kind=clean_kind,
-        height_cm=height_cm,
-        routes=routes,
-        auto_belays=auto_belays,
-        harness_sets=harness_sets,
-        shoe_pairs=shoe_pairs,
+        prices=_VENUE.fields(locals(), "harness_cents shoe_cents"),
+        **_VENUE.fields(
+            locals(), "kind:clean_kind height_cm routes auto_belays harness_sets " "shoe_pairs"
+        ),
     )
 
 
@@ -179,14 +176,12 @@ def book_wall(
             actor,
             wall,
             venue_common.BookingShell(wall_id, customer_id, starts_at, ends_at, climbers),
-            discipline=clean_discipline,
-            level=clean_level,
-            instructor=clean_instructor,
-            youngest_age=youngest_age,
-            routes_used=routes_used,
-            auto_belays_used=auto_belays_used,
-            harnesses_used=harnesses_used,
-            shoes_used=shoes_used,
+            **_VENUE.fields(
+                locals(),
+                "discipline:clean_discipline level:clean_level "
+                "instructor:clean_instructor youngest_age routes_used "
+                "auto_belays_used harnesses_used shoes_used",
+            ),
         )
 
 
@@ -198,13 +193,7 @@ def climbing_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="walls",
         venue_by={"kind": WALL_KINDS},
-        venue_sums=("routes", "auto_belays", "harness_sets", "shoe_pairs"),
-        booking_sums=(
-            ("climbers", "guests"),
-            "routes_used",
-            "auto_belays_used",
-            "harnesses_used",
-            "shoes_used",
-        ),
+        venue_sums="routes auto_belays harness_sets shoe_pairs",
+        booking_sums="climbers:guests routes_used auto_belays_used harnesses_used shoes_used",
         booking_by={"discipline": DISCIPLINES, "level": venue_common.LEVELS},
     )

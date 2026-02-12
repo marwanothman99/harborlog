@@ -111,20 +111,13 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices={
-            "racket_cents": racket_cents,
-            "ball_cents": ball_cents,
-            "eyewear_cents": eyewear_cents,
-        },
-        kind=clean_kind,
-        width_cm=width_cm,
-        back_wall=clean_back_wall,
-        floor=clean_floor,
-        spectator_seats=spectator_seats,
-        air_conditioned=air_conditioned,
-        racket_sets=racket_sets,
-        eyewear_sets=eyewear_sets,
-        balls_available=balls_available,
+        prices=_VENUE.fields(locals(), "racket_cents ball_cents eyewear_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind width_cm back_wall:clean_back_wall "
+            "floor:clean_floor spectator_seats air_conditioned "
+            "racket_sets eyewear_sets balls_available",
+        ),
     )
 
 
@@ -190,15 +183,12 @@ def book_court(
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            scoring=clean_scoring,
-            best_of=best_of,
-            coach=clean_coach,
-            youngest_age=youngest_age,
-            rackets_used=rackets_used,
-            balls_used=balls_used,
-            eyewear_used=eyewear_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "scoring:clean_scoring best_of coach:clean_coach "
+                "youngest_age rackets_used balls_used eyewear_used",
+            ),
         )
 
 
@@ -210,8 +200,8 @@ def squash_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="courts",
         venue_by={"kind": COURT_KINDS, "back_wall": BACK_WALLS},
-        flagged={"air_conditioned_courts": "air_conditioned"},
-        venue_sums=("spectator_seats", "racket_sets", "eyewear_sets", "balls_available"),
-        booking_sums=(("players", "guests"), "rackets_used", "balls_used", "eyewear_used"),
+        flagged="air_conditioned",
+        venue_sums="spectator_seats racket_sets eyewear_sets balls_available",
+        booking_sums="players:guests rackets_used balls_used eyewear_used",
         booking_by={"format": FORMATS, "purpose": PURPOSES, "scoring": SCORING},
     )

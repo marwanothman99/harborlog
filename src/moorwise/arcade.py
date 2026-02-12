@@ -59,10 +59,8 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"token_pack_cents": token_pack_cents},
-        kind=clean_kind,
-        machines=machines,
-        minimum_age=minimum_age,
+        prices=_VENUE.fields(locals(), "token_pack_cents"),
+        **_VENUE.fields(locals(), "kind:clean_kind machines minimum_age"),
     )
 
 
@@ -99,8 +97,7 @@ def book_room(
             actor,
             room,
             venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
-            youngest_age=youngest_age,
-            token_packs=token_packs,
+            **_VENUE.fields(locals(), "youngest_age token_packs"),
         )
 
 
@@ -112,6 +109,6 @@ def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="rooms",
         venue_by={"kind": ROOM_KINDS},
-        venue_sums=("machines",),
-        booking_sums=(("players", "guests"), ("token_packs_sold", "token_packs")),
+        venue_sums="machines",
+        booking_sums="players:guests token_packs_sold:token_packs",
     )

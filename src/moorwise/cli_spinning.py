@@ -2,20 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    level_choice,
-    optional,
-    optional_int,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_spinning_commands(commands: Subparsers) -> None:
-    spinning, add_studio, book_studio = venue_group(
+    spinning, add_studio, book_studio = venue_leaves(
         commands,
         "spinning",
         "spinning studios",
@@ -24,17 +15,16 @@ def add_spinning_commands(commands: Subparsers) -> None:
         guests="riders",
         book_required_ints=("--bikes-used",),
     )
-    choice(add_studio, "--kind", ["rhythm", "endurance", "mixed"], default="mixed")
-    required_int(add_studio, "--capacity", "--bikes", "--hourly-cents", "--deposit-cents")
-    optional_int(add_studio, "--screens", "--fans", "--heart-monitors", "--shoe-pairs", default=0)
-    optional_int(add_studio, "--monitor-cents", "--shoe-cents", default=0)
-    choice(
-        book_studio,
+    add_studio.choice("--kind", ["rhythm", "endurance", "mixed"], default="mixed")
+    add_studio.required_int("--capacity", "--bikes", "--hourly-cents", "--deposit-cents")
+    add_studio.optional_int("--screens", "--fans", "--heart-monitors", "--shoe-pairs", default=0)
+    add_studio.optional_int("--monitor-cents", "--shoe-cents", default=0)
+    book_studio.choice(
         "--style",
         ["rhythm", "endurance", "hiit", "recovery"],
         default="recovery",
     )
-    level_choice(book_studio)
-    optional(book_studio, "--instructor")
-    optional_int(book_studio, "--monitors-used", "--shoes-used", default=0)
+    book_studio.level_choice()
+    book_studio.optional("--instructor")
+    book_studio.optional_int("--monitors-used", "--shoes-used", default=0)
     booking_leaves(spinning, "spinning")

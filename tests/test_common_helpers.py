@@ -268,3 +268,66 @@ def test_venue_group_builds_the_shared_shell_and_level_choice() -> None:
         parser.parse_args(["arcade", "book", "--room", "1", "--level", "expert"])
     help_text = parser.format_help()
     assert "arcade and game rooms" in help_text
+
+
+def test_venue_leaves_bind_the_option_helpers() -> None:
+    parser, subs = _parser()
+    group, add, book = cli_common.venue_leaves(
+        subs,
+        "baseball",
+        "baseball diamonds",
+        unit="diamond",
+        label="baseball diamond",
+        guests="players",
+        plural="diamonds",
+        plural_label="baseball diamonds",
+        book_required_ints=("--innings",),
+    )
+    add.choice("--kind", ["regulation", "youth"], default="regulation")
+    add.required_int("--capacity")
+    add.optional("--surface")
+    add.optional_int("--dugouts", default=2)
+    add.flag("--floodlit", "--scoreboard")
+    book.purpose_choice()
+    book.level_choice()
+    book.optional("--coach", "--umpire")
+    book.optional_int("--wind-knots")
+    cli_common.booking_leaves(group, "baseball")
+    args = parser.parse_args(
+        ["baseball", "add-diamond", "--code", "D1", "--name", "One", "--capacity", "30"]
+    )
+    assert (args.kind, args.capacity, args.surface, args.dugouts) == (
+        "regulation",
+        30,
+        "",
+        2,
+    )
+    assert (args.floodlit, args.scoreboard) == (False, False)
+    args = parser.parse_args(
+        [
+            "baseball",
+            "book",
+            "--diamond",
+            "1",
+            "--customer",
+            "2",
+            "--players",
+            "18",
+            "--innings",
+            "9",
+            "--starts",
+            "2027-01-01T10:00",
+            "--ends",
+            "2027-01-01T13:00",
+        ]
+    )
+    assert (args.purpose, args.level, args.coach, args.wind_knots) == (
+        "match",
+        "all-levels",
+        "",
+        0,
+    )
+    args = parser.parse_args(["baseball", "diamonds"])
+    assert args.limit == 500
+    with pytest.raises(SystemExit):
+        parser.parse_args(["baseball", "add-diamond", "--kind", "sandlot"])

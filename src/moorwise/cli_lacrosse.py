@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    level_choice,
-    optional,
-    optional_int,
-    purpose_choice,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_lacrosse_commands(commands: Subparsers) -> None:
-    lacrosse, add_field, book_field = venue_group(
+    lacrosse, add_field, book_field = venue_leaves(
         commands,
         "lacrosse",
         "lacrosse fields",
@@ -25,21 +14,19 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
         label="lacrosse field",
         guests="players",
     )
-    choice(add_field, "--kind", ["outdoor", "indoor", "box"], default="outdoor")
-    choice(
-        add_field,
+    add_field.choice("--kind", ["outdoor", "indoor", "box"], default="outdoor")
+    add_field.choice(
         "--surface",
         ["grass", "turf", "sport-court", "concrete"],
         default="turf",
     )
-    optional_int(add_field, "--capacity", default=24)
-    optional_int(add_field, "--length-cm", default=10000)
-    optional_int(add_field, "--width-cm", default=5500)
-    optional_int(add_field, "--ceiling-cm", "--spectator-seats", default=0)
-    optional_int(add_field, "--goals", default=2)
-    flag(add_field, "--floodlit", "--scoreboard", "--shot-clock", "--boards")
-    optional_int(
-        add_field,
+    add_field.optional_int("--capacity", default=24)
+    add_field.optional_int("--length-cm", default=10000)
+    add_field.optional_int("--width-cm", default=5500)
+    add_field.optional_int("--ceiling-cm", "--spectator-seats", default=0)
+    add_field.optional_int("--goals", default=2)
+    add_field.flag("--floodlit", "--scoreboard", "--shot-clock", "--boards")
+    add_field.optional_int(
         "--balls-available",
         "--stick-sets",
         "--helmet-sets",
@@ -47,9 +34,8 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
         "--goalie-sets",
         default=0,
     )
-    required_int(add_field, "--hourly-cents", "--deposit-cents")
-    optional_int(
-        add_field,
+    add_field.required_int("--hourly-cents", "--deposit-cents")
+    add_field.optional_int(
         "--ball-cents",
         "--stick-cents",
         "--helmet-cents",
@@ -57,18 +43,17 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
         "--goalie-cents",
         default=0,
     )
-    choice(book_field, "--format", ["tens", "sevens", "sixes", "box"], default="tens")
-    purpose_choice(book_field)
-    choice(book_field, "--division", ["men", "women", "mixed", "junior"], default="men")
-    choice(book_field, "--contact", ["full", "limited", "no-contact"], default="full")
-    level_choice(book_field)
-    optional(book_field, "--coach", "--referee")
-    optional_int(book_field, "--youngest-age", "--wind-knots", default=0)
-    optional_int(book_field, "--periods", default=4)
-    optional_int(book_field, "--period-minutes", default=12)
-    optional_int(book_field, "--goals-used", "--balls-used", default=2)
-    optional_int(
-        book_field,
+    book_field.choice("--format", ["tens", "sevens", "sixes", "box"], default="tens")
+    book_field.purpose_choice()
+    book_field.choice("--division", ["men", "women", "mixed", "junior"], default="men")
+    book_field.choice("--contact", ["full", "limited", "no-contact"], default="full")
+    book_field.level_choice()
+    book_field.optional("--coach", "--referee")
+    book_field.optional_int("--youngest-age", "--wind-knots", default=0)
+    book_field.optional_int("--periods", default=4)
+    book_field.optional_int("--period-minutes", default=12)
+    book_field.optional_int("--goals-used", "--balls-used", default=2)
+    book_field.optional_int(
         "--sticks-used",
         "--helmets-used",
         "--gloves-used",

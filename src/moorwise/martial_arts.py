@@ -129,13 +129,12 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"glove_cents": glove_cents, "shin_guard_cents": shin_guard_cents},
-        kind=clean_kind,
-        mat_area_sqm=mat_area_sqm,
-        heavy_bags=heavy_bags,
-        glove_pairs=glove_pairs,
-        shin_guard_sets=shin_guard_sets,
-        allows_sparring=int(allows_sparring),
+        prices=_VENUE.fields(locals(), "glove_cents shin_guard_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind mat_area_sqm heavy_bags glove_pairs "
+            "shin_guard_sets allows_sparring",
+        ),
     )
 
 
@@ -232,14 +231,12 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, students),
-            discipline=clean_discipline,
-            level=clean_level,
-            instructor=clean_instructor,
-            youngest_age=youngest_age,
-            sparring=int(sparring),
-            bags_used=bags_used,
-            gloves_used=gloves_used,
-            shin_guards_used=shin_guards_used,
+            **_VENUE.fields(
+                locals(),
+                "discipline:clean_discipline level:clean_level "
+                "instructor:clean_instructor youngest_age sparring "
+                "bags_used gloves_used shin_guards_used",
+            ),
         )
 
 
@@ -251,14 +248,10 @@ def martial_arts_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="studios",
         venue_by={"kind": STUDIO_KINDS},
-        flagged={"sparring_studios": "allows_sparring"},
-        venue_sums=("mat_area_sqm", "heavy_bags", "glove_pairs", "shin_guard_sets"),
+        flagged="sparring_studios:allows_sparring",
+        venue_sums="mat_area_sqm heavy_bags glove_pairs shin_guard_sets",
         booking_sums=(
-            ("students", "guests"),
-            ("sparring_sessions", "sparring"),
-            "bags_used",
-            "gloves_used",
-            "shin_guards_used",
+            "students:guests sparring_sessions:sparring bags_used " "gloves_used shin_guards_used"
         ),
         booking_by={"discipline": DISCIPLINES, "level": venue_common.LEVELS},
     )

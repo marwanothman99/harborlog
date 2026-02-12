@@ -116,14 +116,8 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "photographer_hourly_cents": photographer_hourly_cents,
-            "retouch_cents": retouch_cents,
-        },
-        kind=clean_kind,
-        backdrops=backdrops,
-        strobes=strobes,
-        changing_rooms=changing_rooms,
+        prices=_VENUE.fields(locals(), "photographer_hourly_cents retouch_cents"),
+        **_VENUE.fields(locals(), "kind:clean_kind backdrops strobes changing_rooms"),
     )
 
 
@@ -189,12 +183,11 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, subjects),
-            purpose=clean_purpose,
-            backdrops_used=backdrops_used,
-            strobes_used=strobes_used,
-            changing_rooms_used=changing_rooms_used,
-            photographer=photographer,
-            retouches=retouches,
+            **_VENUE.fields(
+                locals(),
+                "purpose:clean_purpose backdrops_used strobes_used "
+                "changing_rooms_used photographer retouches",
+            ),
             photographer_hourly_cents=store.as_int(studio["photographer_hourly_cents"]),
             retouch_cents=store.as_int(studio["retouch_cents"]),
         )
@@ -208,13 +201,10 @@ def photo_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="studios",
         venue_by={"kind": STUDIO_KINDS},
-        venue_sums=("backdrops", "strobes"),
+        venue_sums="backdrops strobes",
         booking_sums=(
-            ("subjects", "guests"),
-            "backdrops_used",
-            "strobes_used",
-            ("retouched_images", "retouches"),
-            ("photographer_sessions", "photographer"),
+            "subjects:guests backdrops_used strobes_used "
+            "retouched_images:retouches photographer_sessions:photographer"
         ),
         booking_by={"purpose": PURPOSES},
     )

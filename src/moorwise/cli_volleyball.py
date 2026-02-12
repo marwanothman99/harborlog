@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    level_choice,
-    optional,
-    optional_int,
-    purpose_choice,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_volleyball_commands(commands: Subparsers) -> None:
-    volleyball, add_court, book_court = venue_group(
+    volleyball, add_court, book_court = venue_leaves(
         commands,
         "volleyball",
         "volleyball courts",
@@ -25,27 +14,26 @@ def add_volleyball_commands(commands: Subparsers) -> None:
         label="volleyball court",
         guests="players",
     )
-    choice(add_court, "--kind", ["indoor", "beach", "outdoor"], default="indoor")
-    choice(
-        add_court,
+    add_court.choice("--kind", ["indoor", "beach", "outdoor"], default="indoor")
+    add_court.choice(
         "--surface",
         ["sprung-wood", "synthetic", "sand", "acrylic"],
         default="synthetic",
     )
-    optional_int(add_court, "--net-height-cm", default=243)
-    optional_int(add_court, "--ceiling-cm", "--spectator-seats", default=0)
-    flag(add_court, "--floodlit")
-    optional_int(add_court, "--balls-available", "--knee-pads", "--shoe-pairs", default=0)
-    required_int(add_court, "--hourly-cents", "--deposit-cents")
-    optional_int(add_court, "--ball-cents", "--knee-pad-cents", "--shoe-cents", default=0)
-    choice(book_court, "--format", ["pairs", "triples", "fours", "sixes"], default="sixes")
-    purpose_choice(book_court)
-    choice(book_court, "--scoring", ["rally-25", "rally-21", "rally-15"], default="rally-25")
-    optional_int(book_court, "--best-of", default=3)
-    choice(book_court, "--division", ["men", "women", "mixed", "junior"], default="men")
-    level_choice(book_court)
-    optional(book_court, "--coach")
-    optional_int(book_court, "--youngest-age", "--wind-knots", default=0)
-    optional_int(book_court, "--balls-used", default=1)
-    optional_int(book_court, "--knee-pads-used", "--shoes-used", default=0)
+    add_court.optional_int("--net-height-cm", default=243)
+    add_court.optional_int("--ceiling-cm", "--spectator-seats", default=0)
+    add_court.flag("--floodlit")
+    add_court.optional_int("--balls-available", "--knee-pads", "--shoe-pairs", default=0)
+    add_court.required_int("--hourly-cents", "--deposit-cents")
+    add_court.optional_int("--ball-cents", "--knee-pad-cents", "--shoe-cents", default=0)
+    book_court.choice("--format", ["pairs", "triples", "fours", "sixes"], default="sixes")
+    book_court.purpose_choice()
+    book_court.choice("--scoring", ["rally-25", "rally-21", "rally-15"], default="rally-25")
+    book_court.optional_int("--best-of", default=3)
+    book_court.choice("--division", ["men", "women", "mixed", "junior"], default="men")
+    book_court.level_choice()
+    book_court.optional("--coach")
+    book_court.optional_int("--youngest-age", "--wind-knots", default=0)
+    book_court.optional_int("--balls-used", default=1)
+    book_court.optional_int("--knee-pads-used", "--shoes-used", default=0)
     booking_leaves(volleyball, "volleyball")

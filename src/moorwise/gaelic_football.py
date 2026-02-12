@@ -134,29 +134,16 @@ def create_pitch(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "ball_cents": ball_cents,
-            "bib_cents": bib_cents,
-            "glove_cents": glove_cents,
-            "mouthguard_cents": mouthguard_cents,
-            "boot_cents": boot_cents,
-        },
-        kind=clean_kind,
-        surface=clean_surface,
-        length_cm=length_cm,
-        width_cm=width_cm,
-        goals=goals,
-        changing_rooms=changing_rooms,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        goal_nets=goal_nets,
-        dugouts=dugouts,
-        balls_available=balls_available,
-        bib_sets=bib_sets,
-        glove_sets=glove_sets,
-        mouthguards=mouthguards,
-        boot_pairs=boot_pairs,
+        prices=_VENUE.fields(
+            locals(), "ball_cents bib_cents glove_cents mouthguard_cents " "boot_cents"
+        ),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind surface:clean_surface length_cm width_cm "
+            "goals changing_rooms spectator_seats floodlit scoreboard "
+            "goal_nets dugouts balls_available bib_sets glove_sets "
+            "mouthguards boot_pairs",
+        ),
     )
 
 
@@ -370,28 +357,17 @@ def book_pitch(
             actor,
             pitch,
             venue_common.BookingShell(pitch_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            division=clean_division,
-            level=clean_level,
-            coach=clean_coach,
-            referee=clean_referee,
-            linesman=clean_linesman,
-            timekeeper=clean_timekeeper,
-            youngest_age=youngest_age,
-            ball_size=clean_ball,
-            halves=halves,
-            half_minutes=half_minutes,
-            extra_time_minutes=extra_time_minutes,
-            advanced_mark=advanced_mark,
-            sin_bin=sin_bin,
-            goals_used=goals_used,
-            wind_knots=wind_knots,
-            balls_used=balls_used,
-            bibs_used=bibs_used,
-            gloves_used=gloves_used,
-            mouthguards_used=mouthguards_used,
-            boots_used=boots_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "division:clean_division level:clean_level "
+                "coach:clean_coach referee:clean_referee "
+                "linesman:clean_linesman timekeeper:clean_timekeeper "
+                "youngest_age ball_size:clean_ball halves half_minutes "
+                "extra_time_minutes advanced_mark sin_bin goals_used "
+                "wind_knots balls_used bibs_used gloves_used "
+                "mouthguards_used boots_used",
+            ),
         )
 
 
@@ -403,30 +379,12 @@ def gaelic_football_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="pitches",
         venue_by={"kind": PITCH_KINDS, "surface": SURFACES},
-        flagged={
-            "floodlit_pitches": "floodlit",
-            "scoreboard_pitches": "scoreboard",
-            "goal_net_pitches": "goal_nets",
-        },
+        flagged="floodlit scoreboard goal_net_pitches:goal_nets",
         venue_sums=(
-            "goals",
-            "changing_rooms",
-            "spectator_seats",
-            "dugouts",
-            "balls_available",
-            "bib_sets",
-            "glove_sets",
-            "mouthguards",
-            "boot_pairs",
+            "goals changing_rooms spectator_seats dugouts balls_available "
+            "bib_sets glove_sets mouthguards boot_pairs"
         ),
-        booking_sums=(
-            ("players", "guests"),
-            "balls_used",
-            "bibs_used",
-            "gloves_used",
-            "mouthguards_used",
-            "boots_used",
-        ),
+        booking_sums="players:guests balls_used bibs_used gloves_used mouthguards_used boots_used",
         booking_by={
             "format": FORMATS,
             "purpose": PURPOSES,

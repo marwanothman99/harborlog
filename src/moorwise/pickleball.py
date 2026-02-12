@@ -128,16 +128,13 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices={"paddle_cents": paddle_cents, "ball_cents": ball_cents, "shoe_cents": shoe_cents},
-        kind=clean_kind,
-        surface=clean_surface,
-        ceiling_cm=ceiling_cm,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        net_type=clean_net,
-        paddle_sets=paddle_sets,
-        shoe_pairs=shoe_pairs,
-        balls_available=balls_available,
+        prices=_VENUE.fields(locals(), "paddle_cents ball_cents shoe_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind surface:clean_surface ceiling_cm "
+            "spectator_seats floodlit net_type:clean_net paddle_sets "
+            "shoe_pairs balls_available",
+        ),
     )
 
 
@@ -200,9 +197,7 @@ def book_court(
     _VENUE.require_players(
         players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
-    _VENUE.require_junior_coach(youngest_age, SUPERVISED_AGE, clean_coach)
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=SUPERVISED_AGE, coach=clean_coach)
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
     _VENUE.require_used(players, "players", paddles=paddles_used, shoes=shoes_used)
@@ -229,19 +224,14 @@ def book_court(
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            scoring=clean_scoring,
-            best_of=best_of,
-            level=clean_level,
-            coach=clean_coach,
-            referee=clean_referee,
-            youngest_age=youngest_age,
-            ball_type=clean_ball,
-            wind_knots=wind_knots,
-            paddles_used=paddles_used,
-            balls_used=balls_used,
-            shoes_used=shoes_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "scoring:clean_scoring best_of level:clean_level "
+                "coach:clean_coach referee:clean_referee youngest_age "
+                "ball_type:clean_ball wind_knots paddles_used balls_used "
+                "shoes_used",
+            ),
         )
 
 
@@ -253,9 +243,9 @@ def pickleball_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="courts",
         venue_by={"kind": COURT_KINDS, "surface": SURFACES, "net_type": NET_TYPES},
-        flagged={"floodlit_courts": "floodlit"},
-        venue_sums=("spectator_seats", "paddle_sets", "shoe_pairs", "balls_available"),
-        booking_sums=(("players", "guests"), "paddles_used", "balls_used", "shoes_used"),
+        flagged="floodlit",
+        venue_sums="spectator_seats paddle_sets shoe_pairs balls_available",
+        booking_sums="players:guests paddles_used balls_used shoes_used",
         booking_by={
             "format": FORMATS,
             "purpose": PURPOSES,

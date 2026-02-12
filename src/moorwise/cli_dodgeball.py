@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    level_choice,
-    optional,
-    optional_int,
-    purpose_choice,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_dodgeball_commands(commands: Subparsers) -> None:
-    dodgeball, add_court, book_court = venue_group(
+    dodgeball, add_court, book_court = venue_leaves(
         commands,
         "dodgeball",
         "dodgeball courts",
@@ -25,29 +14,28 @@ def add_dodgeball_commands(commands: Subparsers) -> None:
         label="dodgeball court",
         guests="players",
     )
-    choice(add_court, "--kind", ["indoor", "outdoor"], default="indoor")
-    choice(
-        add_court,
+    add_court.choice("--kind", ["indoor", "outdoor"], default="indoor")
+    add_court.choice(
         "--surface",
         ["sprung-wood", "synthetic", "acrylic", "asphalt"],
         default="synthetic",
     )
-    optional_int(add_court, "--ceiling-cm", "--spectator-seats", default=0)
-    flag(add_court, "--floodlit")
-    optional_int(
-        add_court, "--balls-available", "--knee-pads", "--bib-sets", "--shoe-pairs", default=0
+    add_court.optional_int("--ceiling-cm", "--spectator-seats", default=0)
+    add_court.flag("--floodlit")
+    add_court.optional_int(
+        "--balls-available", "--knee-pads", "--bib-sets", "--shoe-pairs", default=0
     )
-    required_int(add_court, "--hourly-cents", "--deposit-cents")
-    optional_int(
-        add_court, "--ball-cents", "--knee-pad-cents", "--bib-cents", "--shoe-cents", default=0
+    add_court.required_int("--hourly-cents", "--deposit-cents")
+    add_court.optional_int(
+        "--ball-cents", "--knee-pad-cents", "--bib-cents", "--shoe-cents", default=0
     )
-    choice(book_court, "--format", ["trios", "quartets", "sixes", "eights"], default="sixes")
-    purpose_choice(book_court)
-    choice(book_court, "--ball-type", ["foam", "cloth", "rubber"], default="foam")
-    optional_int(book_court, "--best-of", default=5)
-    level_choice(book_court)
-    optional(book_court, "--coach", "--referee")
-    optional_int(book_court, "--youngest-age", "--wind-knots", default=0)
-    optional_int(book_court, "--balls-used", default=5)
-    optional_int(book_court, "--knee-pads-used", "--bibs-used", "--shoes-used", default=0)
+    book_court.choice("--format", ["trios", "quartets", "sixes", "eights"], default="sixes")
+    book_court.purpose_choice()
+    book_court.choice("--ball-type", ["foam", "cloth", "rubber"], default="foam")
+    book_court.optional_int("--best-of", default=5)
+    book_court.level_choice()
+    book_court.optional("--coach", "--referee")
+    book_court.optional_int("--youngest-age", "--wind-knots", default=0)
+    book_court.optional_int("--balls-used", default=5)
+    book_court.optional_int("--knee-pads-used", "--bibs-used", "--shoes-used", default=0)
     booking_leaves(dodgeball, "dodgeball")

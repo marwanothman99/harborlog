@@ -15,6 +15,7 @@ after the hourly hire line. The unbound mechanics stay in
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 
 from moorwise import booking_common, store, validate, venue_common, venue_reports
@@ -131,6 +132,28 @@ class VenueBookings(SportGuards, venue_reports.VenueReports):
     def parse_booking_window(self, starts_at: str, ends_at: str) -> None:
         """Bound a booking window to this family's maximum length."""
         venue_common.parse_booking_window(self.spec, starts_at, ends_at)
+
+    def fields(self, values: Mapping[str, object], names: str) -> dict[str, object]:
+        """Pick a family's columns out of its caller's locals, in order.
+
+        A create/book leaf forwards most of its parameters to
+        :meth:`create`/:meth:`insert_booking` under their own
+        names, the cleaned choices under the column name; that
+        forwarding is declared once as a space-separated string
+        (``kind:clean_kind surface:clean_surface dugouts`` -- a
+        ``column:local`` token where the spellings differ, as in
+        the handler routes' ``same=``) instead of a page of
+        ``field=field`` lines. A name the caller does not hold is
+        a programming error, refused loudly rather than stored
+        as a default.
+        """
+        picked: dict[str, object] = {}
+        for token in names.split():
+            column, _, local = token.partition(":")
+            if (local or column) not in values:
+                raise TypeError(f"fields() got no local value for {token!r}")
+            picked[column] = values[local or column]
+        return picked
 
     def create(
         self,

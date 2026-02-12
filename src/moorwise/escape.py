@@ -90,14 +90,12 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"hint_cents": hint_cents, "photo_cents": photo_cents, "actor_cents": actor_cents},
-        kind=clean_kind,
-        difficulty=difficulty,
-        puzzles=puzzles,
-        duration_minutes=duration_minutes,
-        min_players=min_players,
-        minimum_age=minimum_age,
-        live_actor=live_actor,
+        prices=_VENUE.fields(locals(), "hint_cents photo_cents actor_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind difficulty puzzles duration_minutes "
+            "min_players minimum_age live_actor",
+        ),
     )
 
 
@@ -183,11 +181,11 @@ def book_room(
             actor,
             room,
             venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
-            youngest_age=youngest_age,
-            experience=clean_experience,
-            hints_bought=hints_bought,
-            photo_packs=photo_packs,
-            actor_requested=actor_requested,
+            **_VENUE.fields(
+                locals(),
+                "youngest_age experience:clean_experience hints_bought "
+                "photo_packs actor_requested",
+            ),
         )
 
 

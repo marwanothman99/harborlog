@@ -63,9 +63,8 @@ def create_lane(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        length_m=length_m,
-        depth_cm=depth_cm,
-        temperature_c=temperature_c,
+        prices=None,
+        **_VENUE.fields(locals(), "length_m depth_cm temperature_c"),
     )
 
 

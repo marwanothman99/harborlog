@@ -133,28 +133,16 @@ def create_pitch(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "ball_cents": ball_cents,
-            "bib_cents": bib_cents,
-            "headguard_cents": headguard_cents,
-            "mouthguard_cents": mouthguard_cents,
-            "boot_cents": boot_cents,
-        },
-        kind=clean_kind,
-        surface=clean_surface,
-        length_cm=length_cm,
-        width_cm=width_cm,
-        posts=posts,
-        changing_rooms=changing_rooms,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        padded_posts=padded_posts,
-        balls_available=balls_available,
-        bib_sets=bib_sets,
-        headguards=headguards,
-        mouthguards=mouthguards,
-        boot_pairs=boot_pairs,
+        prices=_VENUE.fields(
+            locals(), "ball_cents bib_cents headguard_cents mouthguard_cents " "boot_cents"
+        ),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind surface:clean_surface length_cm width_cm "
+            "posts changing_rooms spectator_seats floodlit scoreboard "
+            "padded_posts balls_available bib_sets headguards "
+            "mouthguards boot_pairs",
+        ),
     )
 
 
@@ -358,26 +346,17 @@ def book_pitch(
             actor,
             pitch,
             venue_common.BookingShell(pitch_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            division=clean_division,
-            level=clean_level,
-            coach=clean_coach,
-            referee=clean_referee,
-            touch_judge=clean_touch_judge,
-            youngest_age=youngest_age,
-            ball_size=clean_ball,
-            halves=halves,
-            half_minutes=half_minutes,
-            scrums=clean_scrums,
-            lineouts_used=lineouts_used,
-            posts_used=posts_used,
-            wind_knots=wind_knots,
-            balls_used=balls_used,
-            bibs_used=bibs_used,
-            headguards_used=headguards_used,
-            mouthguards_used=mouthguards_used,
-            boots_used=boots_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "division:clean_division level:clean_level "
+                "coach:clean_coach referee:clean_referee "
+                "touch_judge:clean_touch_judge youngest_age "
+                "ball_size:clean_ball halves half_minutes "
+                "scrums:clean_scrums lineouts_used posts_used wind_knots "
+                "balls_used bibs_used headguards_used mouthguards_used "
+                "boots_used",
+            ),
         )
 
 
@@ -389,28 +368,13 @@ def rugby_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="pitches",
         venue_by={"kind": PITCH_KINDS, "surface": SURFACES},
-        flagged={
-            "floodlit_pitches": "floodlit",
-            "scoreboard_pitches": "scoreboard",
-            "padded_post_pitches": "padded_posts",
-        },
+        flagged="floodlit scoreboard padded_post_pitches:padded_posts",
         venue_sums=(
-            "posts",
-            "changing_rooms",
-            "spectator_seats",
-            "balls_available",
-            "bib_sets",
-            "headguards",
-            "mouthguards",
-            "boot_pairs",
+            "posts changing_rooms spectator_seats balls_available bib_sets "
+            "headguards mouthguards boot_pairs"
         ),
         booking_sums=(
-            ("players", "guests"),
-            "balls_used",
-            "bibs_used",
-            "headguards_used",
-            "mouthguards_used",
-            "boots_used",
+            "players:guests balls_used bibs_used headguards_used " "mouthguards_used boots_used"
         ),
         booking_by={
             "format": FORMATS,

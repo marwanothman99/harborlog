@@ -689,3 +689,61 @@ def test_plural_bound_guards_and_choices() -> None:
     with pytest.raises(MoorwiseError) as exc:
         validate.require_choices(format=("bogus", ("fastpitch",)))
     assert exc.value.code == "invalid_choice"
+
+
+def test_fields_forwarding_and_age_guard() -> None:
+    venue = venue_bookings.bind_venue("softball", "diamond", 4)
+    clean_kind = "fastpitch"
+    dugouts = 2
+    picked = venue.fields(locals(), "kind:clean_kind dugouts")
+    assert picked == {"kind": "fastpitch", "dugouts": 2}
+    assert list(picked) == ["kind", "dugouts"]
+    with pytest.raises(TypeError, match="no local value"):
+        venue.fields(locals(), "backstop")
+    with pytest.raises(TypeError, match="no local value"):
+        venue.fields(locals(), "kind:clean_surface")
+    venue.require_age(0, 8)
+    venue.require_age(120, 8, supervised_age=14, coach="")
+    venue.require_age(10, 8, supervised_age=14, coach="Ada")
+    for age, code in [
+        (121, "invalid_softball_youngest_age"),
+        (-1, "invalid_softball_youngest_age"),
+        (7, "softball_too_young"),
+    ]:
+        with pytest.raises(MoorwiseError) as exc:
+            venue.require_age(age, 8, supervised_age=14, coach="")
+        assert exc.value.code == code
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_age(7, 8, code="player_too_young")
+    assert exc.value.code == "softball_player_too_young"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_age(10, 8, supervised_age=14, coach="")
+    assert exc.value.code == "softball_junior_needs_coach"
+
+
+def test_report_declared_head_string_specs(seeded: sqlite3.Connection) -> None:
+    venue = venue_bookings.bind_venue("pickleball", "court", 3)
+    report = venue.report(
+        seeded,
+        count="courts",
+        venue_by={"kind": ("indoor", "outdoor")},
+        flagged="floodlit lit_courts:floodlit",
+        venue_sums="spectator_seats seats:spectator_seats",
+        booking_sums="players:guests paddles_used",
+        booking_by={"level": venue_common.LEVELS},
+    )
+    assert report["floodlit_courts"] == 0
+    assert report["lit_courts"] == 0
+    assert report["spectator_seats"] == 0
+    assert report["seats"] == 0
+    assert report["players"] == 0
+    assert list(report)[:8] == [
+        "courts",
+        "courts_by_kind",
+        "floodlit_courts",
+        "lit_courts",
+        "spectator_seats",
+        "seats",
+        "players",
+        "paddles_used",
+    ]

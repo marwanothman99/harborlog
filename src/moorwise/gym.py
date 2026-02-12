@@ -65,7 +65,8 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents),
-        members_only=int(members_only),
+        prices=None,
+        **_VENUE.fields(locals(), "members_only"),
     )
 
 

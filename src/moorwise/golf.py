@@ -133,21 +133,13 @@ def create_bay(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "club_cents": club_cents,
-            "shoe_cents": shoe_cents,
-            "ball_pack_cents": ball_pack_cents,
-        },
-        kind=clean_kind,
-        screen_width_cm=screen_width_cm,
-        launch_monitors=launch_monitors,
-        spectator_seats=spectator_seats,
-        auto_tee=auto_tee,
-        putting_green=putting_green,
-        left_handed_sets=left_handed_sets,
-        right_handed_sets=right_handed_sets,
-        shoe_pairs=shoe_pairs,
-        ball_packs_available=ball_packs_available,
+        prices=_VENUE.fields(locals(), "club_cents shoe_cents ball_pack_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind screen_width_cm launch_monitors "
+            "spectator_seats auto_tee putting_green left_handed_sets "
+            "right_handed_sets shoe_pairs ball_packs_available",
+        ),
     )
 
 
@@ -236,9 +228,7 @@ def book_bay(
             "golf_beginner_slope_too_steep",
             f"a slope rating of {slope_rating} is over the beginner limit of {BEGINNER_MAX_SLOPE}",
         )
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, 6)
-    _VENUE.require_junior_coach(youngest_age, 12, clean_coach)
+    _VENUE.require_age(youngest_age, 6, supervised_age=12, coach=clean_coach)
     _VENUE.require_used(golfers, "golfers", left_handed=left_handed_golfers)
     _VENUE.require_used(
         left_handed_golfers, "left-handed golfers", left_club_sets=left_club_sets_used
@@ -281,21 +271,14 @@ def book_bay(
             actor,
             bay,
             venue_common.BookingShell(bay_id, customer_id, starts_at, ends_at, golfers),
-            format=clean_format,
-            purpose=clean_purpose,
-            level=clean_level,
-            coach=clean_coach,
-            holes=holes,
-            tee=clean_tee,
-            slope_rating=slope_rating,
-            youngest_age=youngest_age,
-            left_handed_golfers=left_handed_golfers,
-            left_club_sets_used=left_club_sets_used,
-            right_club_sets_used=right_club_sets_used,
-            shoes_used=shoes_used,
-            ball_packs_used=ball_packs_used,
-            auto_tee_used=auto_tee_used,
-            putting_green_used=putting_green_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "level:clean_level coach:clean_coach holes tee:clean_tee "
+                "slope_rating youngest_age left_handed_golfers "
+                "left_club_sets_used right_club_sets_used shoes_used "
+                "ball_packs_used auto_tee_used putting_green_used",
+            ),
             club_cents=store.as_int(bay["club_cents"]),
         )
 
@@ -308,23 +291,14 @@ def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="bays",
         venue_by={"kind": BAY_KINDS},
-        flagged={"auto_tee_bays": "auto_tee", "putting_green_bays": "putting_green"},
+        flagged="auto_tee putting_green",
         venue_sums=(
-            "launch_monitors",
-            "spectator_seats",
-            "left_handed_sets",
-            "right_handed_sets",
-            "shoe_pairs",
-            "ball_packs_available",
+            "launch_monitors spectator_seats left_handed_sets "
+            "right_handed_sets shoe_pairs ball_packs_available"
         ),
         booking_sums=(
-            ("golfers", "guests"),
-            "holes",
-            "left_handed_golfers",
-            "left_club_sets_used",
-            "right_club_sets_used",
-            "shoes_used",
-            "ball_packs_used",
+            "golfers:guests holes left_handed_golfers left_club_sets_used "
+            "right_club_sets_used shoes_used ball_packs_used"
         ),
         booking_by={
             "format": FORMATS,

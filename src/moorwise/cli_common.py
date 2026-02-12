@@ -214,3 +214,78 @@ def venue_group(
     required_int(book, f"--{unit}", "--customer", f"--{guests}", *book_required_ints)
     required(book, "--starts", "--ends")
     return VenueGroup(group, add, book)
+
+
+class Leaf:
+    """One parser leaf with its option helpers bound to it.
+
+    A venue family's own parser module declares only its add and
+    book options; binding the shared helpers to the leaf keeps
+    that declaration a short table (``add.choice(...)``,
+    ``book.optional_int(...)``) instead of importing every helper
+    by name in every family module. The wrapped parser stays
+    available for anything the helpers do not cover.
+    """
+
+    def __init__(self, parser: argparse.ArgumentParser) -> None:
+        self.parser = parser
+
+    def choice(self, name: str, choices: Sequence[str], *, default: str | None = None) -> None:
+        choice(self.parser, name, choices, default=default)
+
+    def required_int(self, *names: str) -> None:
+        required_int(self.parser, *names)
+
+    def optional(self, *names: str) -> None:
+        optional(self.parser, *names)
+
+    def optional_int(self, *names: str, default: int = 0) -> None:
+        optional_int(self.parser, *names, default=default)
+
+    def flag(self, *names: str) -> None:
+        flag(self.parser, *names)
+
+    def level_choice(self) -> None:
+        level_choice(self.parser)
+
+    def purpose_choice(self) -> None:
+        purpose_choice(self.parser)
+
+
+class VenueLeaves(NamedTuple):
+    """A venue shell whose add/book leaves carry bound helpers."""
+
+    actions: Subparsers
+    add: Leaf
+    book: Leaf
+
+
+def venue_leaves(
+    commands: Subparsers,
+    command: str,
+    help_text: str,
+    *,
+    unit: str,
+    label: str,
+    guests: str = "guests",
+    plural: str = "",
+    plural_label: str = "",
+    book_required_ints: Sequence[str] = (),
+) -> VenueLeaves:
+    """The venue shell of :func:`venue_group`, with bound leaves.
+
+    Families whose parser module is only the add/book options use
+    this form; the shared booking tail still takes ``actions``.
+    """
+    group = venue_group(
+        commands,
+        command,
+        help_text,
+        unit=unit,
+        label=label,
+        guests=guests,
+        plural=plural,
+        plural_label=plural_label,
+        book_required_ints=book_required_ints,
+    )
+    return VenueLeaves(group.actions, Leaf(group.add), Leaf(group.book))
