@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-23
+
+### Changed
+
+- Bound leaves and declared field forwarding; duplication 36.24%, ceiling 36.3.
+
 ## [0.62.3] - 2026-12-23
 
 ### Fixed
