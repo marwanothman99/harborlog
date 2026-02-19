@@ -86,10 +86,8 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices={"racket_cents": racket_cents, "ball_cents": ball_cents},
-        kind=clean_kind,
-        surface=clean_surface,
-        floodlit=floodlit,
+        prices=_VENUE.fields(locals(), "racket_cents ball_cents"),
+        **_VENUE.fields(locals(), "kind:clean_kind surface:clean_surface floodlit"),
     )
 
 
@@ -146,8 +144,7 @@ def book_court(
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            rackets=rackets,
-            ball_tubes=ball_tubes,
+            **_VENUE.fields(locals(), "rackets ball_tubes"),
         )
 
 
@@ -159,10 +156,6 @@ def court_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="courts",
         venue_by={"kind": COURT_KINDS, "surface": SURFACES},
-        flagged={"floodlit_courts": "floodlit"},
-        booking_sums=(
-            ("players", "guests"),
-            ("rackets_hired", "rackets"),
-            ("ball_tubes_hired", "ball_tubes"),
-        ),
+        flagged="floodlit",
+        booking_sums="players:guests rackets_hired:rackets ball_tubes_hired:ball_tubes",
     )

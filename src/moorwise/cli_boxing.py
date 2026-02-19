@@ -2,20 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    level_choice,
-    optional,
-    optional_int,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_boxing_commands(commands: Subparsers) -> None:
-    boxing, add_ring, book_ring = venue_group(
+    boxing, add_ring, book_ring = venue_leaves(
         commands,
         "boxing",
         "boxing rings",
@@ -23,20 +14,19 @@ def add_boxing_commands(commands: Subparsers) -> None:
         label="boxing ring",
         guests="boxers",
     )
-    choice(add_ring, "--kind", ["competition", "training", "fitness"], default="training")
-    required_int(add_ring, "--capacity", "--size-cm", "--hourly-cents", "--deposit-cents")
-    optional_int(add_ring, "--ropes", default=4)
-    optional_int(add_ring, "--glove-pairs", "--headgear-sets", default=0)
-    optional_int(add_ring, "--glove-cents", "--headgear-cents", default=0)
-    choice(
-        book_ring,
+    add_ring.choice("--kind", ["competition", "training", "fitness"], default="training")
+    add_ring.required_int("--capacity", "--size-cm", "--hourly-cents", "--deposit-cents")
+    add_ring.optional_int("--ropes", default=4)
+    add_ring.optional_int("--glove-pairs", "--headgear-sets", default=0)
+    add_ring.optional_int("--glove-cents", "--headgear-cents", default=0)
+    book_ring.choice(
         "--format",
         ["sparring", "bout", "technical", "fitness"],
         default="technical",
     )
-    level_choice(book_ring)
-    optional(book_ring, "--coach")
-    optional_int(book_ring, "--youngest-age", default=0)
-    optional_int(book_ring, "--rounds", default=1)
-    optional_int(book_ring, "--gloves-used", "--headgear-used", default=0)
+    book_ring.level_choice()
+    book_ring.optional("--coach")
+    book_ring.optional_int("--youngest-age", default=0)
+    book_ring.optional_int("--rounds", default=1)
+    book_ring.optional_int("--gloves-used", "--headgear-used", default=0)
     booking_leaves(boxing, "boxing")

@@ -162,32 +162,17 @@ def create_diamond(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "bat_cents": bat_cents,
-            "glove_cents": glove_cents,
-            "helmet_cents": helmet_cents,
-            "catcher_cents": catcher_cents,
-            "ball_cents": ball_cents,
-            "machine_cents": machine_cents,
-        },
-        kind=clean_kind,
-        surface=clean_surface,
-        base_distance_m=base_distance_m,
-        mound_distance_m=mound_distance_m,
-        fence_distance_m=fence_distance_m,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        backstop=backstop,
-        dugouts=dugouts,
-        bullpens=bullpens,
-        batting_cages=batting_cages,
-        bat_sets=bat_sets,
-        glove_pairs=glove_pairs,
-        helmet_sets=helmet_sets,
-        catcher_kits=catcher_kits,
-        pitching_machines=pitching_machines,
-        balls_available=balls_available,
+        prices=_VENUE.fields(
+            locals(), "bat_cents glove_cents helmet_cents catcher_cents " "ball_cents machine_cents"
+        ),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind surface:clean_surface base_distance_m "
+            "mound_distance_m fence_distance_m spectator_seats floodlit "
+            "scoreboard backstop dugouts bullpens batting_cages "
+            "bat_sets glove_pairs helmet_sets catcher_kits "
+            "pitching_machines balls_available",
+        ),
     )
 
 
@@ -253,9 +238,7 @@ def book_diamond(
             f"a baseball game runs 6, 7 or 9 innings, not {innings}",
         )
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
-    _VENUE.require_junior_coach(youngest_age, JUNIOR_AGE, clean_coach)
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
     _VENUE.require_range(pitch_limit, 0, MAX_PITCH_LIMIT, "pitch_limit")
     for age_cap, limit_cap in PITCH_LIMITS:
@@ -408,26 +391,16 @@ def book_diamond(
             actor,
             diamond,
             venue_common.BookingShell(diamond_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            division=clean_division,
-            level=clean_level,
-            coach=clean_coach,
-            umpire=clean_umpire,
-            base_umpire=clean_base_umpire,
-            innings=innings,
-            youngest_age=youngest_age,
-            pitch_limit=pitch_limit,
-            bat_material=clean_bat,
-            designated_hitter=designated_hitter,
-            mercy_rule_runs=mercy_rule_runs,
-            wind_knots=wind_knots,
-            bats_used=bats_used,
-            gloves_used=gloves_used,
-            helmets_used=helmets_used,
-            catcher_kits_used=catcher_kits_used,
-            balls_used=balls_used,
-            machines_used=machines_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "division:clean_division level:clean_level "
+                "coach:clean_coach umpire:clean_umpire "
+                "base_umpire:clean_base_umpire innings youngest_age "
+                "pitch_limit bat_material:clean_bat designated_hitter "
+                "mercy_rule_runs wind_knots bats_used gloves_used "
+                "helmets_used catcher_kits_used balls_used machines_used",
+            ),
         )
 
 
@@ -439,31 +412,15 @@ def baseball_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="diamonds",
         venue_by={"kind": DIAMOND_KINDS, "surface": SURFACES},
-        flagged={
-            "floodlit_diamonds": "floodlit",
-            "scoreboard_diamonds": "scoreboard",
-            "backstop_diamonds": "backstop",
-        },
+        flagged="floodlit scoreboard backstop",
         venue_sums=(
-            "spectator_seats",
-            "dugouts",
-            "bullpens",
-            "batting_cages",
-            "bat_sets",
-            "glove_pairs",
-            "helmet_sets",
-            "catcher_kits",
-            "pitching_machines",
-            "balls_available",
+            "spectator_seats dugouts bullpens batting_cages bat_sets "
+            "glove_pairs helmet_sets catcher_kits pitching_machines "
+            "balls_available"
         ),
         booking_sums=(
-            ("players", "guests"),
-            "bats_used",
-            "gloves_used",
-            "helmets_used",
-            "catcher_kits_used",
-            "balls_used",
-            "machines_used",
+            "players:guests bats_used gloves_used helmets_used "
+            "catcher_kits_used balls_used machines_used"
         ),
         booking_by={
             "format": FORMATS,

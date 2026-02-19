@@ -107,19 +107,12 @@ def create_hall(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "mask_cents": mask_cents,
-            "jacket_cents": jacket_cents,
-            "weapon_cents": weapon_cents,
-        },
-        kind=clean_kind,
-        pistes=pistes,
-        floor=clean_floor,
-        electric=electric,
-        scoring_boxes=scoring_boxes,
-        mask_sets=mask_sets,
-        jacket_sets=jacket_sets,
-        weapon_sets=weapon_sets,
+        prices=_VENUE.fields(locals(), "mask_cents jacket_cents weapon_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind pistes floor:clean_floor electric "
+            "scoring_boxes mask_sets jacket_sets weapon_sets",
+        ),
     )
 
 
@@ -224,16 +217,12 @@ def book_hall(
             actor,
             hall,
             venue_common.BookingShell(hall_id, customer_id, starts_at, ends_at, fencers),
-            weapon=clean_weapon,
-            format=clean_format,
-            level=clean_level,
-            coach=clean_coach,
-            youngest_age=youngest_age,
-            pistes_used=pistes_used,
-            scoring_boxes_used=scoring_boxes_used,
-            masks_used=masks_used,
-            jackets_used=jackets_used,
-            weapons_used=weapons_used,
+            **_VENUE.fields(
+                locals(),
+                "weapon:clean_weapon format:clean_format level:clean_level "
+                "coach:clean_coach youngest_age pistes_used "
+                "scoring_boxes_used masks_used jackets_used weapons_used",
+            ),
         )
 
 
@@ -245,15 +234,10 @@ def fencing_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="halls",
         venue_by={"kind": HALL_KINDS, "floor": FLOORS},
-        flagged={"electric_halls": "electric"},
-        venue_sums=("pistes", "scoring_boxes", "mask_sets", "jacket_sets", "weapon_sets"),
+        flagged="electric",
+        venue_sums="pistes scoring_boxes mask_sets jacket_sets weapon_sets",
         booking_sums=(
-            ("fencers", "guests"),
-            "pistes_used",
-            "scoring_boxes_used",
-            "masks_used",
-            "jackets_used",
-            "weapons_used",
+            "fencers:guests pistes_used scoring_boxes_used masks_used " "jackets_used weapons_used"
         ),
         booking_by={"weapon": WEAPONS, "format": FORMATS, "level": venue_common.LEVELS},
     )

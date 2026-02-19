@@ -103,11 +103,10 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"engineer_hourly_cents": engineer_hourly_cents, "mix_cents": mix_cents},
-        kind=clean_kind,
-        input_channels=input_channels,
-        headphone_mixes=headphone_mixes,
-        isolation_booths=isolation_booths,
+        prices=_VENUE.fields(locals(), "engineer_hourly_cents mix_cents"),
+        **_VENUE.fields(
+            locals(), "kind:clean_kind input_channels headphone_mixes " "isolation_booths"
+        ),
     )
 
 
@@ -184,12 +183,10 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, musicians),
-            purpose=clean_purpose,
-            channels_used=channels_used,
-            mixes_used=mixes_used,
-            booths_used=booths_used,
-            engineer=engineer,
-            tracks=tracks,
+            **_VENUE.fields(
+                locals(),
+                "purpose:clean_purpose channels_used mixes_used booths_used " "engineer tracks",
+            ),
             engineer_hourly_cents=store.as_int(studio["engineer_hourly_cents"]),
             mix_cents=store.as_int(studio["mix_cents"]),
         )
@@ -203,12 +200,9 @@ def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="studios",
         venue_by={"kind": STUDIO_KINDS},
-        venue_sums=("input_channels", "isolation_booths"),
+        venue_sums="input_channels isolation_booths",
         booking_sums=(
-            ("musicians", "guests"),
-            "channels_used",
-            ("tracks_finished", "tracks"),
-            ("engineer_sessions", "engineer"),
+            "musicians:guests channels_used tracks_finished:tracks " "engineer_sessions:engineer"
         ),
         booking_by={"purpose": PURPOSES},
     )

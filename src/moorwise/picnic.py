@@ -33,7 +33,7 @@ def create_area(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"grills": grills},
+        prices=_VENUE.fields(locals(), "grills"),
     )
 
 

@@ -2,21 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    level_choice,
-    optional,
-    optional_int,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_golf_commands(commands: Subparsers) -> None:
-    golf, add_bay, book_bay = venue_group(
+    golf, add_bay, book_bay = venue_leaves(
         commands,
         "golf-sim",
         "indoor golf simulator bays",
@@ -24,39 +14,35 @@ def add_golf_commands(commands: Subparsers) -> None:
         label="golf simulator bay",
         guests="golfers",
     )
-    choice(add_bay, "--kind", ["standard", "premium", "tour"], default="standard")
-    required_int(add_bay, "--capacity", "--screen-width-cm", "--hourly-cents", "--deposit-cents")
-    optional_int(add_bay, "--launch-monitors", default=1)
-    optional_int(add_bay, "--spectator-seats", default=0)
-    flag(add_bay, "--auto-tee", "--putting-green")
-    optional_int(
-        add_bay,
+    add_bay.choice("--kind", ["standard", "premium", "tour"], default="standard")
+    add_bay.required_int("--capacity", "--screen-width-cm", "--hourly-cents", "--deposit-cents")
+    add_bay.optional_int("--launch-monitors", default=1)
+    add_bay.optional_int("--spectator-seats", default=0)
+    add_bay.flag("--auto-tee", "--putting-green")
+    add_bay.optional_int(
         "--left-handed-sets",
         "--right-handed-sets",
         "--shoe-pairs",
         "--ball-packs-available",
         default=0,
     )
-    optional_int(add_bay, "--club-cents", "--shoe-cents", "--ball-pack-cents", default=0)
-    choice(
-        book_bay,
+    add_bay.optional_int("--club-cents", "--shoe-cents", "--ball-pack-cents", default=0)
+    book_bay.choice(
         "--format",
         ["stroke-play", "match-play", "scramble", "best-ball"],
         default="stroke-play",
     )
-    choice(
-        book_bay,
+    book_bay.choice(
         "--purpose",
         ["round", "practice", "coaching", "competition"],
         default="round",
     )
-    level_choice(book_bay)
-    optional(book_bay, "--coach")
-    optional_int(book_bay, "--holes", default=18)
-    choice(book_bay, "--tee", ["championship", "regular", "forward"], default="regular")
-    optional_int(book_bay, "--slope-rating", default=113)
-    optional_int(
-        book_bay,
+    book_bay.level_choice()
+    book_bay.optional("--coach")
+    book_bay.optional_int("--holes", default=18)
+    book_bay.choice("--tee", ["championship", "regular", "forward"], default="regular")
+    book_bay.optional_int("--slope-rating", default=113)
+    book_bay.optional_int(
         "--youngest-age",
         "--left-handed-golfers",
         "--left-club-sets-used",
@@ -64,6 +50,6 @@ def add_golf_commands(commands: Subparsers) -> None:
         "--shoes-used",
         default=0,
     )
-    optional_int(book_bay, "--ball-packs-used", default=1)
-    flag(book_bay, "--auto-tee-used", "--putting-green-used")
+    book_bay.optional_int("--ball-packs-used", default=1)
+    book_bay.flag("--auto-tee-used", "--putting-green-used")
     booking_leaves(golf, "golf simulator", deposit_label="golf simulator")

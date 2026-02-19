@@ -181,29 +181,16 @@ def create_field(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "ball_cents": ball_cents,
-            "stick_cents": stick_cents,
-            "helmet_cents": helmet_cents,
-            "glove_cents": glove_cents,
-            "goalie_cents": goalie_cents,
-        },
-        kind=clean_kind,
-        surface=clean_surface,
-        length_cm=length_cm,
-        width_cm=width_cm,
-        ceiling_cm=ceiling_cm,
-        goals=goals,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        shot_clock=shot_clock,
-        boards=boards,
-        balls_available=balls_available,
-        stick_sets=stick_sets,
-        helmet_sets=helmet_sets,
-        glove_pairs=glove_pairs,
-        goalie_sets=goalie_sets,
+        prices=_VENUE.fields(
+            locals(), "ball_cents stick_cents helmet_cents glove_cents " "goalie_cents"
+        ),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind surface:clean_surface length_cm width_cm "
+            "ceiling_cm goals spectator_seats floodlit scoreboard "
+            "shot_clock boards balls_available stick_sets helmet_sets "
+            "glove_pairs goalie_sets",
+        ),
     )
 
 
@@ -263,9 +250,7 @@ def book_field(
             f"full-contact lacrosse is the men's game, not the {clean_division} division",
         )
     _VENUE.require_players(players, clean_format, exact=FORMAT_PLAYERS[clean_format])
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, MINIMUM_AGE)
-    _VENUE.require_junior_coach(youngest_age, SUPERVISED_AGE, clean_coach)
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=SUPERVISED_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, 1)
     if clean_contact == "full" and 0 < youngest_age < FULL_CONTACT_AGE:
         raise ValidationError(
@@ -370,23 +355,15 @@ def book_field(
             actor,
             field,
             venue_common.BookingShell(field_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            division=clean_division,
-            contact=clean_contact,
-            level=clean_level,
-            coach=clean_coach,
-            referee=clean_referee,
-            youngest_age=youngest_age,
-            periods=periods,
-            period_minutes=period_minutes,
-            goals_used=goals_used,
-            wind_knots=wind_knots,
-            balls_used=balls_used,
-            sticks_used=sticks_used,
-            helmets_used=helmets_used,
-            gloves_used=gloves_used,
-            goalie_sets_used=goalie_sets_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "division:clean_division contact:clean_contact "
+                "level:clean_level coach:clean_coach referee:clean_referee "
+                "youngest_age periods period_minutes goals_used wind_knots "
+                "balls_used sticks_used helmets_used gloves_used "
+                "goalie_sets_used",
+            ),
         )
 
 
@@ -398,28 +375,13 @@ def lacrosse_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="fields",
         venue_by={"kind": FIELD_KINDS, "surface": SURFACES},
-        flagged={
-            "floodlit_fields": "floodlit",
-            "scoreboard_fields": "scoreboard",
-            "shot_clock_fields": "shot_clock",
-            "boarded_fields": "boards",
-        },
+        flagged="floodlit scoreboard shot_clock boarded_fields:boards",
         venue_sums=(
-            "goals",
-            "spectator_seats",
-            "balls_available",
-            "stick_sets",
-            "helmet_sets",
-            "glove_pairs",
-            "goalie_sets",
+            "goals spectator_seats balls_available stick_sets helmet_sets "
+            "glove_pairs goalie_sets"
         ),
         booking_sums=(
-            ("players", "guests"),
-            "balls_used",
-            "sticks_used",
-            "helmets_used",
-            "gloves_used",
-            "goalie_sets_used",
+            "players:guests balls_used sticks_used helmets_used gloves_used " "goalie_sets_used"
         ),
         booking_by={
             "format": FORMATS,

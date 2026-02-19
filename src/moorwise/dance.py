@@ -87,11 +87,8 @@ def create_studio(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"shoe_cents": shoe_cents},
-        kind=clean_kind,
-        floor=clean_floor,
-        barre_places=barre_places,
-        mirrors=mirrors,
+        prices=_VENUE.fields(locals(), "shoe_cents"),
+        **_VENUE.fields(locals(), "kind:clean_kind floor:clean_floor barre_places mirrors"),
     )
 
 
@@ -155,11 +152,11 @@ def book_studio(
             actor,
             studio,
             venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, dancers),
-            style=clean_style,
-            level=clean_level,
-            instructor=clean_instructor,
-            barre_used=barre_used,
-            shoes_used=shoes_used,
+            **_VENUE.fields(
+                locals(),
+                "style:clean_style level:clean_level "
+                "instructor:clean_instructor barre_used shoes_used",
+            ),
         )
 
 
@@ -171,7 +168,7 @@ def dance_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="studios",
         venue_by={"kind": STUDIO_KINDS, "floor": FLOORS},
-        venue_sums=("barre_places", "mirrors"),
-        booking_sums=(("dancers", "guests"), "barre_used", "shoes_used"),
+        venue_sums="barre_places mirrors",
+        booking_sums="dancers:guests barre_used shoes_used",
         booking_by={"style": STYLES, "level": venue_common.LEVELS},
     )

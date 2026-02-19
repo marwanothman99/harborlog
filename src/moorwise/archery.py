@@ -97,18 +97,11 @@ def create_range(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={
-            "bow_cents": bow_cents,
-            "arm_guard_cents": arm_guard_cents,
-            "face_cents": face_cents,
-        },
-        kind=clean_kind,
-        lanes=lanes,
-        max_distance_m=max_distance_m,
-        target_faces=target_faces,
-        bow_sets=bow_sets,
-        arm_guard_sets=arm_guard_sets,
-        floodlit=floodlit,
+        prices=_VENUE.fields(locals(), "bow_cents arm_guard_cents face_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind lanes max_distance_m target_faces bow_sets " "arm_guard_sets floodlit",
+        ),
     )
 
 
@@ -207,16 +200,13 @@ def book_range(
             actor,
             range_row,
             venue_common.BookingShell(range_id, customer_id, starts_at, ends_at, archers),
-            discipline=clean_discipline,
-            purpose=clean_purpose,
-            level=clean_level,
-            instructor=clean_instructor,
-            distance_m=distance_m,
-            lanes_used=lanes_used,
-            bows_used=bows_used,
-            arm_guards_used=arm_guards_used,
-            faces_used=faces_used,
-            youngest_age=youngest_age,
+            **_VENUE.fields(
+                locals(),
+                "discipline:clean_discipline purpose:clean_purpose "
+                "level:clean_level instructor:clean_instructor distance_m "
+                "lanes_used bows_used arm_guards_used faces_used "
+                "youngest_age",
+            ),
         )
 
 
@@ -228,14 +218,8 @@ def archery_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="ranges",
         venue_by={"kind": RANGE_KINDS},
-        flagged={"floodlit_ranges": "floodlit"},
-        venue_sums=("lanes", "target_faces", "bow_sets", "arm_guard_sets"),
-        booking_sums=(
-            ("archers", "guests"),
-            "lanes_used",
-            "bows_used",
-            "arm_guards_used",
-            "faces_used",
-        ),
+        flagged="floodlit",
+        venue_sums="lanes target_faces bow_sets arm_guard_sets",
+        booking_sums="archers:guests lanes_used bows_used arm_guards_used faces_used",
         booking_by={"discipline": DISCIPLINES, "purpose": PURPOSES, "level": venue_common.LEVELS},
     )

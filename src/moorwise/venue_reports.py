@@ -106,10 +106,42 @@ def _booking_sums(
 
 
 def _sum_items(
-    sums: tuple[str | tuple[str, str], ...],
+    sums: str | tuple[str | tuple[str, str], ...],
 ) -> tuple[tuple[str, str], ...]:
-    """Normalise report sums: a bare column totals under itself."""
+    """Normalise report sums: a bare column totals under itself.
+
+    The declared form is one space-separated string of columns,
+    with ``key:column`` where the report key renames the column
+    (``players:guests``); the tuple form stays for callers that
+    build their sums programmatically.
+    """
+    if isinstance(sums, str):
+        return tuple((token.split(":", 1)[0], token.split(":", 1)[-1]) for token in sums.split())
     return tuple((item, item) if isinstance(item, str) else item for item in sums)
+
+
+def _flagged_items(flagged: dict[str, str] | str | None, count: str) -> tuple[tuple[str, str], ...]:
+    """Normalise flagged venue counts to ``(report key, column)``.
+
+    The declared form is one space-separated string of boolean
+    columns, reported as ``<column>_<count>`` (``floodlit`` over
+    ``diamonds`` is ``floodlit_diamonds``), with ``key:column``
+    where the key is not that derivation; the dict form stays
+    for callers that build their flags programmatically.
+    """
+    if flagged is None:
+        return ()
+    if isinstance(flagged, str):
+        items = []
+        for token in flagged.split():
+            if ":" in token:
+                key, column = token.split(":", 1)
+            else:
+                column = token
+                key = f"{column}_{count}" if count else column
+            items.append((key, column))
+        return tuple(items)
+    return tuple(flagged.items())
 
 
 class VenueReports:
@@ -128,9 +160,9 @@ class VenueReports:
         *,
         count: str = "",
         venue_by: dict[str, tuple[str, ...]] | None = None,
-        flagged: dict[str, str] | None = None,
-        venue_sums: tuple[str | tuple[str, str], ...] = (),
-        booking_sums: tuple[str | tuple[str, str], ...] = (),
+        flagged: dict[str, str] | str | None = None,
+        venue_sums: str | tuple[str | tuple[str, str], ...] = (),
+        booking_sums: str | tuple[str | tuple[str, str], ...] = (),
         booking_by: dict[str, tuple[str, ...]] | None = None,
         deposits: bool = True,
     ) -> dict[str, object]:
@@ -138,10 +170,13 @@ class VenueReports:
 
         The head is declared, in report order: the venue ``count``
         key, ``venue_by`` groupings (reported as
-        ``<count>_by_<column>``), ``flagged`` venue counts under
-        their own keys, venue and booking ``*_sums`` (a bare column
-        name totals under itself; a ``(key, column)`` pair renames
-        it), and ``booking_by`` groupings (``bookings_by_<column>``).
+        ``<count>_by_<column>``), ``flagged`` venue counts (a
+        space-separated string of boolean columns, reported as
+        ``<column>_<count>`` unless a ``key:column`` token renames
+        it), venue and booking ``*_sums`` (likewise one string of
+        columns, a bare column totalling under itself and
+        ``key:column`` renaming it), and ``booking_by`` groupings
+        (``bookings_by_<column>``).
         Families with figures outside that shape pass a ready
         ``head`` dict instead. The tail is status counts, deposit
         totals (unless the family takes no deposit) and invoiced
@@ -152,7 +187,7 @@ class VenueReports:
             figures[count] = venue_count(conn, self.spec)
         for column, choices in (venue_by or {}).items():
             figures[f"{count}_by_{column}"] = venues_by(conn, self.spec, column, choices)
-        for key, column in (flagged or {}).items():
+        for key, column in _flagged_items(flagged, count):
             figures[key] = venues_flagged(conn, self.spec, column)
         if venue_sums:
             figures.update(_venue_sums(conn, self.spec, _sum_items(venue_sums)))

@@ -2,20 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    level_choice,
-    optional,
-    optional_int,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_rowing_commands(commands: Subparsers) -> None:
-    rowing, add_studio, book_studio = venue_group(
+    rowing, add_studio, book_studio = venue_leaves(
         commands,
         "rowing",
         "rowing erg studios",
@@ -24,10 +15,9 @@ def add_rowing_commands(commands: Subparsers) -> None:
         guests="rowers",
         book_required_ints=("--ergs-used",),
     )
-    choice(add_studio, "--kind", ["air", "water", "mixed"], default="mixed")
-    required_int(add_studio, "--capacity", "--hourly-cents", "--deposit-cents")
-    optional_int(
-        add_studio,
+    add_studio.choice("--kind", ["air", "water", "mixed"], default="mixed")
+    add_studio.required_int("--capacity", "--hourly-cents", "--deposit-cents")
+    add_studio.optional_int(
         "--air-ergs",
         "--water-ergs",
         "--sliders",
@@ -36,17 +26,15 @@ def add_rowing_commands(commands: Subparsers) -> None:
         "--seat-pads",
         default=0,
     )
-    optional_int(add_studio, "--monitor-cents", "--seat-pad-cents", default=0)
-    choice(
-        book_studio,
+    add_studio.optional_int("--monitor-cents", "--seat-pad-cents", default=0)
+    book_studio.choice(
         "--format",
         ["steady", "intervals", "test", "race", "technique"],
         default="steady",
     )
-    level_choice(book_studio)
-    optional(book_studio, "--coach")
-    optional_int(
-        book_studio,
+    book_studio.level_choice()
+    book_studio.optional("--coach")
+    book_studio.optional_int(
         "--youngest-age",
         "--target-rate-spm",
         "--target-split-seconds",

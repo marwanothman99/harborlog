@@ -158,20 +158,14 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"ball_cents": ball_cents, "bib_cents": bib_cents, "shoe_cents": shoe_cents},
-        kind=clean_kind,
-        court_size=clean_size,
-        surface=clean_surface,
-        length_cm=length_cm,
-        ceiling_cm=ceiling_cm,
-        hoops=hoops,
-        spectator_seats=spectator_seats,
-        floodlit=floodlit,
-        scoreboard=scoreboard,
-        shot_clock=shot_clock,
-        balls_available=balls_available,
-        bib_sets=bib_sets,
-        shoe_pairs=shoe_pairs,
+        prices=_VENUE.fields(locals(), "ball_cents bib_cents shoe_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind court_size:clean_size "
+            "surface:clean_surface length_cm ceiling_cm hoops "
+            "spectator_seats floodlit scoreboard shot_clock "
+            "balls_available bib_sets shoe_pairs",
+        ),
     )
 
 
@@ -220,8 +214,7 @@ def book_court(
     _VENUE.require_players(
         players, clean_format, minimum=MINIMUM_PLAYERS[clean_format], maximum=MAX_PLAYERS
     )
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_youngest(youngest_age, MINIMUM_AGE, code="player_too_young")
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, code="player_too_young")
     if youngest_age and youngest_age < JUNIOR_AGE:
         if clean_ball != "youth":
             raise ValidationError(
@@ -298,20 +291,13 @@ def book_court(
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            level=clean_level,
-            coach=clean_coach,
-            referee=clean_referee,
-            youngest_age=youngest_age,
-            ball_size=clean_ball,
-            periods=periods,
-            period_minutes=period_minutes,
-            hoops_used=hoops_used,
-            wind_knots=wind_knots,
-            balls_used=balls_used,
-            bibs_used=bibs_used,
-            shoes_used=shoes_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "level:clean_level coach:clean_coach referee:clean_referee "
+                "youngest_age ball_size:clean_ball periods period_minutes "
+                "hoops_used wind_knots balls_used bibs_used shoes_used",
+            ),
         )
 
 
@@ -323,13 +309,9 @@ def basketball_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="courts",
         venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
-        flagged={
-            "floodlit_courts": "floodlit",
-            "scoreboard_courts": "scoreboard",
-            "shot_clock_courts": "shot_clock",
-        },
-        venue_sums=("hoops", "spectator_seats", "balls_available", "bib_sets", "shoe_pairs"),
-        booking_sums=(("players", "guests"), "balls_used", "bibs_used", "shoes_used"),
+        flagged="floodlit scoreboard shot_clock",
+        venue_sums="hoops spectator_seats balls_available bib_sets shoe_pairs",
+        booking_sums="players:guests balls_used bibs_used shoes_used",
         booking_by={
             "format": FORMATS,
             "purpose": PURPOSES,

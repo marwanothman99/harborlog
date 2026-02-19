@@ -7,19 +7,11 @@ venue families in ``handlers_leisure``.
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    optional_int,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_photo_commands(commands: Subparsers) -> None:
-    photo, add_studio, book = venue_group(
+    photo, add_studio, book = venue_leaves(
         commands,
         "photo-studio",
         "photo studios",
@@ -27,28 +19,25 @@ def add_photo_commands(commands: Subparsers) -> None:
         label="photo studio",
         guests="subjects",
     )
-    choice(
-        add_studio,
+    add_studio.choice(
         "--kind",
         ["daylight", "studio", "darkroom", "product"],
         default="studio",
     )
-    required_int(add_studio, "--capacity", "--hourly-cents", "--deposit-cents")
-    optional_int(add_studio, "--backdrops", "--strobes", "--changing-rooms", default=0)
-    optional_int(add_studio, "--photographer-hourly-cents", "--retouch-cents", default=0)
-    choice(
-        book,
+    add_studio.required_int("--capacity", "--hourly-cents", "--deposit-cents")
+    add_studio.optional_int("--backdrops", "--strobes", "--changing-rooms", default=0)
+    add_studio.optional_int("--photographer-hourly-cents", "--retouch-cents", default=0)
+    book.choice(
         "--purpose",
         ["portrait", "product", "fashion", "family", "headshot"],
         default="portrait",
     )
-    optional_int(
-        book,
+    book.optional_int(
         "--backdrops-used",
         "--strobes-used",
         "--changing-rooms-used",
         "--retouches",
         default=0,
     )
-    flag(book, "--photographer")
+    book.flag("--photographer")
     booking_leaves(photo, "photo studio")

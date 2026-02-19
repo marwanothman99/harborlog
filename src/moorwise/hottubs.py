@@ -93,13 +93,11 @@ def create_tub(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"towel_cents": towel_cents},
-        kind=clean_kind,
-        jet_seats=jet_seats,
-        jets=jets,
-        volume_litres=volume_litres,
-        max_temperature_c=max_temperature_c,
-        cover=clean_cover,
+        prices=_VENUE.fields(locals(), "towel_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind jet_seats jets volume_litres " "max_temperature_c cover:clean_cover",
+        ),
     )
 
 
@@ -147,10 +145,7 @@ def book_tub(
             actor,
             tub,
             venue_common.BookingShell(tub_id, customer_id, starts_at, ends_at, guests),
-            youngest_age=youngest_age,
-            jets_used=jets_used,
-            towels=towels,
-            temperature_c=temperature_c,
+            **_VENUE.fields(locals(), "youngest_age jets_used towels temperature_c"),
         )
 
 
@@ -162,6 +157,6 @@ def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="tubs",
         venue_by={"kind": TUB_KINDS, "cover": COVER_KINDS},
-        venue_sums=("jet_seats", "jets", "volume_litres"),
-        booking_sums=("guests", "jets_used", "towels"),
+        venue_sums="jet_seats jets volume_litres",
+        booking_sums="guests jets_used towels",
     )

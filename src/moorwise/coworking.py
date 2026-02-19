@@ -72,12 +72,8 @@ def create_zone(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices={"monitor_cents": monitor_cents, "locker_cents": locker_cents},
-        kind=clean_kind,
-        desks=desks,
-        monitors=monitors,
-        phone_booths=phone_booths,
-        lockers=lockers,
+        prices=_VENUE.fields(locals(), "monitor_cents locker_cents"),
+        **_VENUE.fields(locals(), "kind:clean_kind desks monitors phone_booths lockers"),
     )
 
 
@@ -137,11 +133,10 @@ def book_zone(
             actor,
             zone,
             venue_common.BookingShell(zone_id, customer_id, starts_at, ends_at, workers),
-            purpose=clean_purpose,
-            desks_used=desks_used,
-            monitors_used=monitors_used,
-            booths_used=booths_used,
-            lockers_used=lockers_used,
+            **_VENUE.fields(
+                locals(),
+                "purpose:clean_purpose desks_used monitors_used booths_used " "lockers_used",
+            ),
         )
 
 
@@ -153,13 +148,7 @@ def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="zones",
         venue_by={"kind": ZONE_KINDS},
-        venue_sums=("desks", "monitors", "phone_booths", "lockers"),
-        booking_sums=(
-            ("workers", "guests"),
-            "desks_used",
-            "monitors_used",
-            "booths_used",
-            "lockers_used",
-        ),
+        venue_sums="desks monitors phone_booths lockers",
+        booking_sums="workers:guests desks_used monitors_used booths_used lockers_used",
         booking_by={"purpose": PURPOSES},
     )

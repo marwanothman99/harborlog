@@ -2,22 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import (
-    Subparsers,
-    booking_leaves,
-    choice,
-    flag,
-    level_choice,
-    optional,
-    optional_int,
-    purpose_choice,
-    required_int,
-    venue_group,
-)
+from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_gaelic_football_commands(commands: Subparsers) -> None:
-    gaelic, add_pitch, book_pitch = venue_group(
+    gaelic, add_pitch, book_pitch = venue_leaves(
         commands,
         "gaelic-football",
         "gaelic football pitches",
@@ -27,14 +16,13 @@ def add_gaelic_football_commands(commands: Subparsers) -> None:
         plural_label="gaelic football pitches",
         guests="players",
     )
-    choice(add_pitch, "--kind", ["full", "reduced", "training"], default="full")
-    choice(add_pitch, "--surface", ["grass", "hybrid", "artificial"], default="grass")
-    required_int(add_pitch, "--capacity", "--length-cm", "--width-cm")
-    optional_int(add_pitch, "--goals", default=2)
-    optional_int(add_pitch, "--changing-rooms", "--spectator-seats", "--dugouts", default=0)
-    flag(add_pitch, "--floodlit", "--scoreboard", "--goal-nets")
-    optional_int(
-        add_pitch,
+    add_pitch.choice("--kind", ["full", "reduced", "training"], default="full")
+    add_pitch.choice("--surface", ["grass", "hybrid", "artificial"], default="grass")
+    add_pitch.required_int("--capacity", "--length-cm", "--width-cm")
+    add_pitch.optional_int("--goals", default=2)
+    add_pitch.optional_int("--changing-rooms", "--spectator-seats", "--dugouts", default=0)
+    add_pitch.flag("--floodlit", "--scoreboard", "--goal-nets")
+    add_pitch.optional_int(
         "--balls-available",
         "--bib-sets",
         "--glove-sets",
@@ -42,9 +30,8 @@ def add_gaelic_football_commands(commands: Subparsers) -> None:
         "--boot-pairs",
         default=0,
     )
-    required_int(add_pitch, "--hourly-cents", "--deposit-cents")
-    optional_int(
-        add_pitch,
+    add_pitch.required_int("--hourly-cents", "--deposit-cents")
+    add_pitch.optional_int(
         "--ball-cents",
         "--bib-cents",
         "--glove-cents",
@@ -52,25 +39,23 @@ def add_gaelic_football_commands(commands: Subparsers) -> None:
         "--boot-cents",
         default=0,
     )
-    choice(
-        book_pitch,
+    book_pitch.choice(
         "--format",
         ["15-a-side", "13-a-side", "11-a-side", "7-a-side"],
         default="15-a-side",
     )
-    purpose_choice(book_pitch)
-    choice(book_pitch, "--division", ["men", "women", "mixed", "junior"], default="mixed")
-    level_choice(book_pitch)
-    optional(book_pitch, "--coach", "--referee", "--linesman", "--timekeeper")
-    optional_int(book_pitch, "--youngest-age", "--wind-knots", "--extra-time-minutes", default=0)
-    choice(book_pitch, "--ball-size", ["size-3", "size-4", "size-5"], default="size-5")
-    optional_int(book_pitch, "--halves", default=2)
-    optional_int(book_pitch, "--half-minutes", default=30)
-    flag(book_pitch, "--advanced-mark", "--sin-bin")
-    optional_int(book_pitch, "--goals-used", default=2)
-    optional_int(book_pitch, "--balls-used", default=1)
-    optional_int(
-        book_pitch,
+    book_pitch.purpose_choice()
+    book_pitch.choice("--division", ["men", "women", "mixed", "junior"], default="mixed")
+    book_pitch.level_choice()
+    book_pitch.optional("--coach", "--referee", "--linesman", "--timekeeper")
+    book_pitch.optional_int("--youngest-age", "--wind-knots", "--extra-time-minutes", default=0)
+    book_pitch.choice("--ball-size", ["size-3", "size-4", "size-5"], default="size-5")
+    book_pitch.optional_int("--halves", default=2)
+    book_pitch.optional_int("--half-minutes", default=30)
+    book_pitch.flag("--advanced-mark", "--sin-bin")
+    book_pitch.optional_int("--goals-used", default=2)
+    book_pitch.optional_int("--balls-used", default=1)
+    book_pitch.optional_int(
         "--bibs-used",
         "--gloves-used",
         "--mouthguards-used",

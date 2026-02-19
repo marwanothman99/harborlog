@@ -60,8 +60,8 @@ def create_room(
         conn,
         actor,
         venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        kind=clean_kind,
-        temperature_c=temperature_c,
+        prices=None,
+        **_VENUE.fields(locals(), "kind:clean_kind temperature_c"),
     )
 
 

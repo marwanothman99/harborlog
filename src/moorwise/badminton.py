@@ -110,19 +110,13 @@ def create_court(
         conn,
         actor,
         venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices={
-            "racket_cents": racket_cents,
-            "shuttle_cents": shuttle_cents,
-            "shoe_cents": shoe_cents,
-        },
-        kind=clean_kind,
-        surface=clean_surface,
-        ceiling_cm=ceiling_cm,
-        spectator_seats=spectator_seats,
-        air_conditioned=air_conditioned,
-        racket_sets=racket_sets,
-        shoe_pairs=shoe_pairs,
-        shuttles_available=shuttles_available,
+        prices=_VENUE.fields(locals(), "racket_cents shuttle_cents shoe_cents"),
+        **_VENUE.fields(
+            locals(),
+            "kind:clean_kind surface:clean_surface ceiling_cm "
+            "spectator_seats air_conditioned racket_sets shoe_pairs "
+            "shuttles_available",
+        ),
     )
 
 
@@ -198,16 +192,13 @@ def book_court(
             actor,
             court,
             venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            format=clean_format,
-            purpose=clean_purpose,
-            scoring=clean_scoring,
-            best_of=best_of,
-            coach=clean_coach,
-            shuttle_type=clean_shuttle,
-            wind_knots=wind_knots,
-            rackets_used=rackets_used,
-            shuttles_used=shuttles_used,
-            shoes_used=shoes_used,
+            **_VENUE.fields(
+                locals(),
+                "format:clean_format purpose:clean_purpose "
+                "scoring:clean_scoring best_of coach:clean_coach "
+                "shuttle_type:clean_shuttle wind_knots rackets_used "
+                "shuttles_used shoes_used",
+            ),
         )
 
 
@@ -219,9 +210,9 @@ def badminton_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         count="courts",
         venue_by={"kind": COURT_KINDS, "surface": SURFACES},
-        flagged={"air_conditioned_courts": "air_conditioned"},
-        venue_sums=("spectator_seats", "racket_sets", "shoe_pairs", "shuttles_available"),
-        booking_sums=(("players", "guests"), "rackets_used", "shuttles_used", "shoes_used"),
+        flagged="air_conditioned",
+        venue_sums="spectator_seats racket_sets shoe_pairs shuttles_available",
+        booking_sums="players:guests rackets_used shuttles_used shoes_used",
         booking_by={
             "format": FORMATS,
             "purpose": PURPOSES,
