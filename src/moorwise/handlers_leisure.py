@@ -8,6 +8,7 @@ import sqlite3
 from moorwise import (
     arcade,
     archery,
+    australian_football,
     badminton,
     baseball,
     basketball,
@@ -33,6 +34,7 @@ from moorwise import (
     gym,
     handball,
     handlers_archery,
+    handlers_australian_football,
     handlers_badminton,
     handlers_baseball,
     handlers_basketball,
@@ -44,17 +46,22 @@ from moorwise import (
     handlers_gaelic_football,
     handlers_golf,
     handlers_handball,
+    handlers_hurling,
+    handlers_korfball,
     handlers_lacrosse,
     handlers_leisure_venues,
     handlers_netball,
     handlers_pickleball,
     handlers_rugby,
+    handlers_shinty,
     handlers_softball,
     handlers_table_tennis,
     handlers_volleyball,
     hottubs,
+    hurling,
     jetski,
     karaoke,
+    korfball,
     lacrosse,
     library,
     martial_arts,
@@ -72,6 +79,7 @@ from moorwise import (
     rowing,
     rugby,
     sauna,
+    shinty,
     softball,
     spinning,
     squash,
@@ -230,6 +238,10 @@ _ROUTES = {
     **handlers_baseball.ROUTES,
     **handlers_gaelic_football.ROUTES,
     **handlers_netball.ROUTES,
+    **handlers_australian_football.ROUTES,
+    **handlers_hurling.ROUTES,
+    **handlers_korfball.ROUTES,
+    **handlers_shinty.ROUTES,
 }
 
 
@@ -281,6 +293,10 @@ _TRANSITIONS = {
     "baseball": baseball,
     "gaelic-football": gaelic_football,
     "netball": netball,
+    "australian-football": australian_football,
+    "hurling": hurling,
+    "korfball": korfball,
+    "shinty": shinty,
 }
 _DEPOSITS = {k: v for k, v in _TRANSITIONS.items() if k != "gym"}
 

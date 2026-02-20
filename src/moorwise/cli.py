@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from moorwise import __version__, actors, completions, manpage
 from moorwise.cli_admin import add_admin_commands
 from moorwise.cli_archery import add_archery_commands
+from moorwise.cli_australian_football import add_australian_football_commands
 from moorwise.cli_badminton import add_badminton_commands
 from moorwise.cli_baseball import add_baseball_commands
 from moorwise.cli_basketball import add_basketball_commands
@@ -34,7 +35,9 @@ from moorwise.cli_futsal import add_futsal_commands
 from moorwise.cli_gaelic_football import add_gaelic_football_commands
 from moorwise.cli_golf import add_golf_commands
 from moorwise.cli_handball import add_handball_commands
+from moorwise.cli_hurling import add_hurling_commands
 from moorwise.cli_jobs import add_jobs_commands
+from moorwise.cli_korfball import add_korfball_commands
 from moorwise.cli_lacrosse import add_lacrosse_commands
 from moorwise.cli_leisure import add_leisure_commands
 from moorwise.cli_martial_arts import add_martial_arts_commands
@@ -52,6 +55,7 @@ from moorwise.cli_runtime import (
     _resolve_config,
 )
 from moorwise.cli_services import add_services_commands
+from moorwise.cli_shinty import add_shinty_commands
 from moorwise.cli_softball import add_softball_commands
 from moorwise.cli_spinning import add_spinning_commands
 from moorwise.cli_squash import add_squash_commands
@@ -157,6 +161,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_baseball_commands(commands)
     add_gaelic_football_commands(commands)
     add_netball_commands(commands)
+    add_australian_football_commands(commands)
+    add_hurling_commands(commands)
+    add_korfball_commands(commands)
+    add_shinty_commands(commands)
     add_admin_commands(commands)
     return parser
 

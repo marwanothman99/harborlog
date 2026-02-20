@@ -177,6 +177,8 @@ def is_read_only(command: str, action: str) -> bool:
             "show-field",
             "grounds",
             "show-ground",
+            "ovals",
+            "show-oval",
         }
         or (command in {"fuel", "yard", "waste"} and action in {"status", "report"})
         or (
@@ -249,6 +251,10 @@ def is_read_only(command: str, action: str) -> bool:
                 "baseball",
                 "gaelic-football",
                 "netball",
+                "australian-football",
+                "hurling",
+                "korfball",
+                "shinty",
             }
             and action in {"report", "list"}
         )

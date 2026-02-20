@@ -55,6 +55,10 @@ VENUE_TABLES = {
     "gaelic_football_pitches",
     "cricket_grounds",
     "netball_courts",
+    "hurling_pitches",
+    "australian_football_ovals",
+    "korfball_courts",
+    "shinty_pitches",
 }
 
 # Venue columns a filtered list may match on.
@@ -268,6 +272,22 @@ BOOKING_COLUMNS = {
     "stumps_used",
     "pad_cents",
     "stump_cents",
+    "field_umpire",
+    "boundary_umpire",
+    "goal_umpire",
+    "restart",
+    "send_off",
+    "mercy_rule_points",
+    "post_sets_used",
+    "sliotar_type",
+    "penalty_competition",
+    "hurleys_used",
+    "hurley_cents",
+    "korfs_used",
+    "shot_clock_seconds",
+    "goal_judge",
+    "camans_used",
+    "caman_cents",
 }
 
 # Extra venue columns a create may set, beyond the shared shell.
@@ -472,6 +492,15 @@ EXTRA_COLUMNS = {
     "goal_posts",
     "ring_height_cm",
     "post_padding",
+    "post_sets",
+    "siren",
+    "interchange_benches",
+    "hurley_sets",
+    "hurley_cents",
+    "korfs",
+    "korf_height_cm",
+    "caman_sets",
+    "caman_cents",
 }
 
 # Columns a venue report may sum, count by, or flag-count. The

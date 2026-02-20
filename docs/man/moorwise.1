@@ -18913,6 +18913,1212 @@ Required.
 \fBmoorwise netball report\fR
 netball report.
 .TP
+\fBmoorwise australian-football add-oval\fR
+add an australian football oval.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: full, reduced, training.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: grass, hybrid, artificial.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--post-sets\fR \fIPOST_SETS\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--interchange-benches\fR \fIINTERCHANGE_BENCHES\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--padded-posts\fR
+.RE
+.RS
+.TP
+\fB--siren\fR
+.RE
+.RS
+.TP
+\fB--balls-available\fR \fIBALLS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--bib-sets\fR \fIBIB_SETS\fR
+.RE
+.RS
+.TP
+\fB--mouthguards\fR \fIMOUTHGUARDS\fR
+.RE
+.RS
+.TP
+\fB--boot-pairs\fR \fIBOOT_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--headgear-sets\fR \fIHEADGEAR_SETS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ball-cents\fR \fIBALL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--bib-cents\fR \fIBIB_CENTS\fR
+.RE
+.RS
+.TP
+\fB--mouthguard-cents\fR \fIMOUTHGUARD_CENTS\fR
+.RE
+.RS
+.TP
+\fB--boot-cents\fR \fIBOOT_CENTS\fR
+.RE
+.RS
+.TP
+\fB--headgear-cents\fR \fIHEADGEAR_CENTS\fR
+.RE
+.TP
+\fBmoorwise australian-football ovals\fR
+list australian football ovals.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise australian-football show-oval\fR
+show one australian football oval.
+Argument \fIid\fR.
+.TP
+\fBmoorwise australian-football oval-status\fR
+set australian football oval status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise australian-football book\fR
+book an australian football oval.
+.RS
+.TP
+\fB--oval\fR \fIOVAL\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: 18-a-side, 16-a-side, 12-a-side, 9-a-side.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching, tournament.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: men, women, mixed, junior.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--field-umpire\fR \fIFIELD_UMPIRE\fR
+.RE
+.RS
+.TP
+\fB--boundary-umpire\fR \fIBOUNDARY_UMPIRE\fR
+.RE
+.RS
+.TP
+\fB--goal-umpire\fR \fIGOAL_UMPIRE\fR
+.RE
+.RS
+.TP
+\fB--timekeeper\fR \fITIMEKEEPER\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--extra-time-minutes\fR \fIEXTRA_TIME_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--contact\fR \fICONTACT\fR
+One of: full-contact, modified, non-contact.
+.RE
+.RS
+.TP
+\fB--restart\fR \fIRESTART\fR
+One of: centre-bounce, throw-up, ball-up.
+.RE
+.RS
+.TP
+\fB--ball-size\fR \fIBALL_SIZE\fR
+One of: size-2, size-3, size-4, size-5.
+.RE
+.RS
+.TP
+\fB--quarters\fR \fIQUARTERS\fR
+.RE
+.RS
+.TP
+\fB--quarter-minutes\fR \fIQUARTER_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--send-off\fR
+.RE
+.RS
+.TP
+\fB--mercy-rule-points\fR \fIMERCY_RULE_POINTS\fR
+.RE
+.RS
+.TP
+\fB--post-sets-used\fR \fIPOST_SETS_USED\fR
+.RE
+.RS
+.TP
+\fB--balls-used\fR \fIBALLS_USED\fR
+.RE
+.RS
+.TP
+\fB--bibs-used\fR \fIBIBS_USED\fR
+.RE
+.RS
+.TP
+\fB--mouthguards-used\fR \fIMOUTHGUARDS_USED\fR
+.RE
+.RS
+.TP
+\fB--boots-used\fR \fIBOOTS_USED\fR
+.RE
+.RS
+.TP
+\fB--headgear-used\fR \fIHEADGEAR_USED\fR
+.RE
+.TP
+\fBmoorwise australian-football list\fR
+list australian football bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise australian-football show\fR
+show one australian football booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise australian-football cancel\fR
+cancel a australian football booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise australian-football complete\fR
+complete a australian football booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise australian-football return-deposit\fR
+return a australian football deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise australian-football forfeit-deposit\fR
+forfeit a australian football deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise australian-football invoice\fR
+invoice a australian football booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise australian-football report\fR
+australian football report.
+.TP
+\fBmoorwise hurling add-pitch\fR
+add a hurling pitch.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: full, reduced, training.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: grass, hybrid, artificial.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--goals\fR \fIGOALS\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--dugouts\fR \fIDUGOUTS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--goal-nets\fR
+.RE
+.RS
+.TP
+\fB--balls-available\fR \fIBALLS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--hurley-sets\fR \fIHURLEY_SETS\fR
+.RE
+.RS
+.TP
+\fB--helmet-sets\fR \fIHELMET_SETS\fR
+.RE
+.RS
+.TP
+\fB--bib-sets\fR \fIBIB_SETS\fR
+.RE
+.RS
+.TP
+\fB--boot-pairs\fR \fIBOOT_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ball-cents\fR \fIBALL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--hurley-cents\fR \fIHURLEY_CENTS\fR
+.RE
+.RS
+.TP
+\fB--helmet-cents\fR \fIHELMET_CENTS\fR
+.RE
+.RS
+.TP
+\fB--bib-cents\fR \fIBIB_CENTS\fR
+.RE
+.RS
+.TP
+\fB--boot-cents\fR \fIBOOT_CENTS\fR
+.RE
+.TP
+\fBmoorwise hurling pitches\fR
+list hurling pitches.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise hurling show-pitch\fR
+show one hurling pitch.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hurling pitch-status\fR
+set hurling pitch status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise hurling book\fR
+book a hurling pitch.
+.RS
+.TP
+\fB--pitch\fR \fIPITCH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: 15-a-side, 13-a-side, 11-a-side, 7-a-side.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching, tournament.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: men, camogie, mixed, junior.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--linesman\fR \fILINESMAN\fR
+.RE
+.RS
+.TP
+\fB--umpire\fR \fIUMPIRE\fR
+.RE
+.RS
+.TP
+\fB--timekeeper\fR \fITIMEKEEPER\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--extra-time-minutes\fR \fIEXTRA_TIME_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--sliotar-type\fR \fISLIOTAR_TYPE\fR
+One of: first-touch, quick-touch, smart-touch, size-4, size-5.
+.RE
+.RS
+.TP
+\fB--halves\fR \fIHALVES\fR
+.RE
+.RS
+.TP
+\fB--half-minutes\fR \fIHALF_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--sin-bin\fR
+.RE
+.RS
+.TP
+\fB--penalty-competition\fR
+.RE
+.RS
+.TP
+\fB--goals-used\fR \fIGOALS_USED\fR
+.RE
+.RS
+.TP
+\fB--balls-used\fR \fIBALLS_USED\fR
+.RE
+.RS
+.TP
+\fB--hurleys-used\fR \fIHURLEYS_USED\fR
+.RE
+.RS
+.TP
+\fB--helmets-used\fR \fIHELMETS_USED\fR
+.RE
+.RS
+.TP
+\fB--bibs-used\fR \fIBIBS_USED\fR
+.RE
+.RS
+.TP
+\fB--boots-used\fR \fIBOOTS_USED\fR
+.RE
+.TP
+\fBmoorwise hurling list\fR
+list hurling bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise hurling show\fR
+show one hurling booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hurling cancel\fR
+cancel a hurling booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hurling complete\fR
+complete a hurling booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hurling return-deposit\fR
+return a hurling deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hurling forfeit-deposit\fR
+forfeit a hurling deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise hurling invoice\fR
+invoice a hurling booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise hurling report\fR
+hurling report.
+.TP
+\fBmoorwise korfball add-court\fR
+add a korfball court.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor, beach.
+.RE
+.RS
+.TP
+\fB--court-size\fR \fICOURT_SIZE\fR
+One of: full, half.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: maple, synthetic, artificial-grass, acrylic, sand.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--korfs\fR \fIKORFS\fR
+.RE
+.RS
+.TP
+\fB--korf-height-cm\fR \fIKORF_HEIGHT_CM\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--shot-clock\fR
+.RE
+.RS
+.TP
+\fB--post-padding\fR
+.RE
+.RS
+.TP
+\fB--balls-available\fR \fIBALLS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--bib-sets\fR \fIBIB_SETS\fR
+.RE
+.RS
+.TP
+\fB--shoe-pairs\fR \fISHOE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ball-cents\fR \fIBALL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--bib-cents\fR \fIBIB_CENTS\fR
+.RE
+.RS
+.TP
+\fB--shoe-cents\fR \fISHOE_CENTS\fR
+.RE
+.TP
+\fBmoorwise korfball courts\fR
+list korfball courts.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise korfball show-court\fR
+show one korfball court.
+Argument \fIid\fR.
+.TP
+\fBmoorwise korfball court-status\fR
+set korfball court status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise korfball book\fR
+book a korfball court.
+.RS
+.TP
+\fB--court\fR \fICOURT\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: eight-a-side, four-a-side, mono-korfball, shooting-practice.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching, tournament.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: mixed, junior, masters.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--second-referee\fR \fISECOND_REFEREE\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--extra-time-minutes\fR \fIEXTRA_TIME_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--ball-size\fR \fIBALL_SIZE\fR
+One of: size-4, size-5.
+.RE
+.RS
+.TP
+\fB--halves\fR \fIHALVES\fR
+.RE
+.RS
+.TP
+\fB--half-minutes\fR \fIHALF_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--korfs-used\fR \fIKORFS_USED\fR
+.RE
+.RS
+.TP
+\fB--shot-clock-seconds\fR \fISHOT_CLOCK_SECONDS\fR
+.RE
+.RS
+.TP
+\fB--balls-used\fR \fIBALLS_USED\fR
+.RE
+.RS
+.TP
+\fB--bibs-used\fR \fIBIBS_USED\fR
+.RE
+.RS
+.TP
+\fB--shoes-used\fR \fISHOES_USED\fR
+.RE
+.TP
+\fBmoorwise korfball list\fR
+list korfball bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise korfball show\fR
+show one korfball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise korfball cancel\fR
+cancel a korfball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise korfball complete\fR
+complete a korfball booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise korfball return-deposit\fR
+return a korfball deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise korfball forfeit-deposit\fR
+forfeit a korfball deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise korfball invoice\fR
+invoice a korfball booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise korfball report\fR
+korfball report.
+.TP
+\fBmoorwise shinty add-pitch\fR
+add a shinty pitch.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: full, training, indoor.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: grass, hybrid, artificial, synthetic, sport-court.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--goals\fR \fIGOALS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--goal-nets\fR
+.RE
+.RS
+.TP
+\fB--boards\fR
+.RE
+.RS
+.TP
+\fB--balls-available\fR \fIBALLS_AVAILABLE\fR
+.RE
+.RS
+.TP
+\fB--caman-sets\fR \fICAMAN_SETS\fR
+.RE
+.RS
+.TP
+\fB--helmet-sets\fR \fIHELMET_SETS\fR
+.RE
+.RS
+.TP
+\fB--bib-sets\fR \fIBIB_SETS\fR
+.RE
+.RS
+.TP
+\fB--boot-pairs\fR \fIBOOT_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--keeper-kits\fR \fIKEEPER_KITS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ball-cents\fR \fIBALL_CENTS\fR
+.RE
+.RS
+.TP
+\fB--caman-cents\fR \fICAMAN_CENTS\fR
+.RE
+.RS
+.TP
+\fB--helmet-cents\fR \fIHELMET_CENTS\fR
+.RE
+.RS
+.TP
+\fB--bib-cents\fR \fIBIB_CENTS\fR
+.RE
+.RS
+.TP
+\fB--boot-cents\fR \fIBOOT_CENTS\fR
+.RE
+.RS
+.TP
+\fB--keeper-kit-cents\fR \fIKEEPER_KIT_CENTS\fR
+.RE
+.TP
+\fBmoorwise shinty pitches\fR
+list shinty pitches.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise shinty show-pitch\fR
+show one shinty pitch.
+Argument \fIid\fR.
+.TP
+\fBmoorwise shinty pitch-status\fR
+set shinty pitch status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise shinty book\fR
+book a shinty pitch.
+.RS
+.TP
+\fB--pitch\fR \fIPITCH\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--players\fR \fIPLAYERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: twelve-a-side, six-a-side, skills-practice.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: match, practice, coaching, tournament.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: men, women, mixed, junior.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--goal-judge\fR \fIGOAL_JUDGE\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--extra-time-minutes\fR \fIEXTRA_TIME_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--halves\fR \fIHALVES\fR
+.RE
+.RS
+.TP
+\fB--half-minutes\fR \fIHALF_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--goals-used\fR \fIGOALS_USED\fR
+.RE
+.RS
+.TP
+\fB--balls-used\fR \fIBALLS_USED\fR
+.RE
+.RS
+.TP
+\fB--camans-used\fR \fICAMANS_USED\fR
+.RE
+.RS
+.TP
+\fB--helmets-used\fR \fIHELMETS_USED\fR
+.RE
+.RS
+.TP
+\fB--bibs-used\fR \fIBIBS_USED\fR
+.RE
+.RS
+.TP
+\fB--boots-used\fR \fIBOOTS_USED\fR
+.RE
+.RS
+.TP
+\fB--keeper-kits-used\fR \fIKEEPER_KITS_USED\fR
+.RE
+.TP
+\fBmoorwise shinty list\fR
+list shinty bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise shinty show\fR
+show one shinty booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise shinty cancel\fR
+cancel a shinty booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise shinty complete\fR
+complete a shinty booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise shinty return-deposit\fR
+return a shinty deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise shinty forfeit-deposit\fR
+forfeit a shinty deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise shinty invoice\fR
+invoice a shinty booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise shinty report\fR
+shinty report.
+.TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.
 .RS

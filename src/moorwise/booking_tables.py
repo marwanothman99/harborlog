@@ -41,7 +41,8 @@ COUNT_TABLES = frozenset(
     "volleyball_bookings dodgeball_bookings pickleball_bookings handball_bookings "
     "futsal_bookings lacrosse_bookings softball_bookings rugby_bookings "
     "field_hockey_bookings baseball_bookings gaelic_football_bookings cricket_bookings "
-    "netball_bookings".split()
+    "netball_bookings australian_football_bookings hurling_bookings korfball_bookings "
+    "shinty_bookings".split()
 )
 
 PRICE_COLUMNS = {
@@ -100,6 +101,10 @@ WINDOW_TABLES = {
     ("gaelic_football_bookings", "pitch_id"),
     ("cricket_bookings", "ground_id"),
     ("netball_bookings", "court_id"),
+    ("australian_football_bookings", "oval_id"),
+    ("hurling_bookings", "pitch_id"),
+    ("korfball_bookings", "court_id"),
+    ("shinty_bookings", "pitch_id"),
 }
 
 REVENUE_TABLES = frozenset(
@@ -113,5 +118,6 @@ REVENUE_TABLES = frozenset(
     "volleyball_bookings dodgeball_bookings pickleball_bookings handball_bookings "
     "futsal_bookings lacrosse_bookings softball_bookings rugby_bookings "
     "field_hockey_bookings baseball_bookings gaelic_football_bookings cricket_bookings "
-    "netball_bookings".split()
+    "netball_bookings australian_football_bookings hurling_bookings korfball_bookings "
+    "shinty_bookings".split()
 )
