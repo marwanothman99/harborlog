@@ -304,4 +304,190 @@ CREATE INDEX netball_bookings_customer
     ON netball_bookings (customer_id, status);
         """,
     ),
+    (
+        150,
+        """
+CREATE TABLE australian_football_ovals (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    kind TEXT NOT NULL CHECK (kind IN ('full', 'reduced', 'training')),
+    surface TEXT NOT NULL DEFAULT 'grass'
+        CHECK (surface IN ('grass', 'hybrid', 'artificial')),
+    length_cm INTEGER NOT NULL CHECK (length_cm BETWEEN 8000 AND 18500),
+    width_cm INTEGER NOT NULL CHECK (width_cm BETWEEN 6000 AND 15500),
+    post_sets INTEGER NOT NULL DEFAULT 2 CHECK (post_sets IN (1, 2)),
+    changing_rooms INTEGER NOT NULL DEFAULT 0
+        CHECK (changing_rooms BETWEEN 0 AND 8),
+    spectator_seats INTEGER NOT NULL DEFAULT 0
+        CHECK (spectator_seats BETWEEN 0 AND 5000),
+    floodlit INTEGER NOT NULL DEFAULT 0 CHECK (floodlit IN (0, 1)),
+    scoreboard INTEGER NOT NULL DEFAULT 0 CHECK (scoreboard IN (0, 1)),
+    padded_posts INTEGER NOT NULL DEFAULT 0
+        CHECK (padded_posts IN (0, 1)),
+    siren INTEGER NOT NULL DEFAULT 0 CHECK (siren IN (0, 1)),
+    interchange_benches INTEGER NOT NULL DEFAULT 0
+        CHECK (interchange_benches BETWEEN 0 AND 2),
+    balls_available INTEGER NOT NULL DEFAULT 0
+        CHECK (balls_available BETWEEN 0 AND 24),
+    bib_sets INTEGER NOT NULL DEFAULT 0
+        CHECK (bib_sets >= 0 AND bib_sets <= capacity),
+    mouthguards INTEGER NOT NULL DEFAULT 0
+        CHECK (mouthguards >= 0 AND mouthguards <= capacity),
+    boot_pairs INTEGER NOT NULL DEFAULT 0
+        CHECK (boot_pairs >= 0 AND boot_pairs <= capacity),
+    headgear_sets INTEGER NOT NULL DEFAULT 0
+        CHECK (headgear_sets >= 0 AND headgear_sets <= capacity),
+    ball_cents INTEGER NOT NULL DEFAULT 0 CHECK (ball_cents >= 0),
+    bib_cents INTEGER NOT NULL DEFAULT 0 CHECK (bib_cents >= 0),
+    mouthguard_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (mouthguard_cents >= 0),
+    boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
+    headgear_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (headgear_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL,
+    CHECK ((kind = 'full' AND capacity BETWEEN 36 AND 48
+            AND length_cm BETWEEN 13500 AND 18500
+            AND width_cm BETWEEN 11000 AND 15500 AND post_sets = 2)
+        OR (kind = 'reduced' AND capacity BETWEEN 28 AND 40
+            AND length_cm BETWEEN 11000 AND 13400
+            AND width_cm BETWEEN 8500 AND 10900 AND post_sets = 2)
+        OR (kind = 'training' AND capacity BETWEEN 18 AND 30
+            AND length_cm BETWEEN 8000 AND 10900
+            AND width_cm BETWEEN 6000 AND 8400))
+);
+CREATE INDEX australian_football_ovals_kind_status
+    ON australian_football_ovals (kind, status, code);
+CREATE TABLE australian_football_bookings (
+    id INTEGER PRIMARY KEY,
+    oval_id INTEGER NOT NULL REFERENCES australian_football_ovals(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 48),
+    format TEXT NOT NULL DEFAULT '18-a-side'
+        CHECK (format IN ('18-a-side', '16-a-side',
+            '12-a-side', '9-a-side')),
+    purpose TEXT NOT NULL DEFAULT 'match'
+        CHECK (purpose IN ('match', 'practice', 'coaching', 'tournament')),
+    division TEXT NOT NULL DEFAULT 'mixed'
+        CHECK (division IN ('men', 'women', 'mixed', 'junior')),
+    level TEXT NOT NULL DEFAULT 'all-levels'
+        CHECK (level IN ('beginner', 'intermediate',
+            'advanced', 'all-levels')),
+    coach TEXT NOT NULL DEFAULT '',
+    field_umpire TEXT NOT NULL DEFAULT '',
+    boundary_umpire TEXT NOT NULL DEFAULT '',
+    goal_umpire TEXT NOT NULL DEFAULT '',
+    timekeeper TEXT NOT NULL DEFAULT '',
+    youngest_age INTEGER NOT NULL DEFAULT 0
+        CHECK (youngest_age BETWEEN 0 AND 120),
+    contact TEXT NOT NULL DEFAULT 'modified'
+        CHECK (contact IN ('full-contact', 'modified', 'non-contact')),
+    restart TEXT NOT NULL DEFAULT 'centre-bounce'
+        CHECK (restart IN ('centre-bounce', 'throw-up', 'ball-up')),
+    ball_size TEXT NOT NULL DEFAULT 'size-5'
+        CHECK (ball_size IN ('size-2', 'size-3', 'size-4', 'size-5')),
+    quarters INTEGER NOT NULL DEFAULT 4 CHECK (quarters BETWEEN 1 AND 4),
+    quarter_minutes INTEGER NOT NULL DEFAULT 20
+        CHECK (quarter_minutes BETWEEN 10 AND 20),
+    extra_time_minutes INTEGER NOT NULL DEFAULT 0
+        CHECK (extra_time_minutes IN (0, 5, 10)),
+    send_off INTEGER NOT NULL DEFAULT 0 CHECK (send_off IN (0, 1)),
+    mercy_rule_points INTEGER NOT NULL DEFAULT 0
+        CHECK (mercy_rule_points IN (0, 60, 90, 120)),
+    post_sets_used INTEGER NOT NULL DEFAULT 2
+        CHECK (post_sets_used BETWEEN 0 AND 2),
+    wind_knots INTEGER NOT NULL DEFAULT 0
+        CHECK (wind_knots BETWEEN 0 AND 30),
+    balls_used INTEGER NOT NULL DEFAULT 1
+        CHECK (balls_used BETWEEN 1 AND 12),
+    bibs_used INTEGER NOT NULL DEFAULT 0
+        CHECK (bibs_used >= 0 AND bibs_used <= guests),
+    mouthguards_used INTEGER NOT NULL DEFAULT 0
+        CHECK (mouthguards_used >= 0 AND mouthguards_used <= guests),
+    boots_used INTEGER NOT NULL DEFAULT 0
+        CHECK (boots_used >= 0 AND boots_used <= guests),
+    headgear_used INTEGER NOT NULL DEFAULT 0
+        CHECK (headgear_used >= 0 AND headgear_used <= guests),
+    ball_cents INTEGER NOT NULL DEFAULT 0 CHECK (ball_cents >= 0),
+    bib_cents INTEGER NOT NULL DEFAULT 0 CHECK (bib_cents >= 0),
+    mouthguard_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (mouthguard_cents >= 0),
+    boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
+    headgear_cents INTEGER NOT NULL DEFAULT 0
+        CHECK (headgear_cents >= 0),
+    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+    CHECK ((format = '18-a-side' AND guests >= 36
+            AND quarter_minutes IN (18, 20))
+        OR (format = '16-a-side' AND guests >= 32
+            AND quarter_minutes IN (15, 18))
+        OR (format = '12-a-side' AND guests >= 24
+            AND quarter_minutes IN (12, 15))
+        OR (format = '9-a-side' AND guests >= 18
+            AND quarter_minutes IN (10, 12)
+            AND contact != 'full-contact')),
+    CHECK (purpose != 'coaching' OR coach != ''),
+    CHECK (level != 'advanced' OR coach != ''),
+    CHECK (purpose NOT IN ('match', 'tournament')
+        OR field_umpire != ''),
+    CHECK (purpose != 'tournament'
+        OR (format IN ('18-a-side', '16-a-side')
+            AND boundary_umpire != '' AND goal_umpire != ''
+            AND level != 'beginner')),
+    CHECK (boundary_umpire = '' OR boundary_umpire != field_umpire),
+    CHECK (goal_umpire = ''
+        OR (goal_umpire != field_umpire
+            AND goal_umpire != boundary_umpire)),
+    CHECK (contact != 'full-contact' OR level != 'beginner'),
+    CHECK (restart != 'centre-bounce'
+        OR purpose IN ('match', 'tournament')),
+    CHECK (send_off = 0
+        OR (purpose IN ('match', 'tournament') AND timekeeper != '')),
+    CHECK (purpose NOT IN ('match', 'tournament')
+        OR (quarters = 4 AND post_sets_used = 2
+            AND mouthguards_used = guests)),
+    CHECK (extra_time_minutes = 0 OR purpose = 'tournament'),
+    CHECK (mercy_rule_points = 0
+        OR (division = 'junior'
+            AND purpose IN ('match', 'tournament'))),
+    CHECK (youngest_age = 0 OR youngest_age >= 6),
+    CHECK (division != 'junior'
+        OR (youngest_age >= 6 AND youngest_age < 18)),
+    CHECK (contact != 'full-contact'
+        OR youngest_age = 0 OR youngest_age >= 14),
+    CHECK (youngest_age = 0 OR youngest_age >= 9
+        OR ball_size = 'size-2'),
+    CHECK (youngest_age < 9 OR youngest_age >= 12
+        OR ball_size = 'size-3'),
+    CHECK (youngest_age < 12 OR youngest_age >= 16
+        OR ball_size = 'size-4'),
+    CHECK (division != 'women' OR ball_size = 'size-4'),
+    CHECK (division = 'women' OR youngest_age < 16
+        OR ball_size = 'size-5'),
+    CHECK (youngest_age = 0 OR youngest_age >= 12
+        OR purpose NOT IN ('match', 'tournament') OR coach != ''),
+    CHECK (youngest_age = 0 OR youngest_age >= 14
+        OR quarter_minutes <= 15),
+    CHECK (youngest_age = 0 OR youngest_age >= 12
+        OR quarter_minutes <= 12)
+);
+CREATE INDEX australian_football_bookings_oval_window
+    ON australian_football_bookings (oval_id, status, starts_at, ends_at);
+CREATE INDEX australian_football_bookings_customer
+    ON australian_football_bookings (customer_id, status);
+        """,
+    ),
 )

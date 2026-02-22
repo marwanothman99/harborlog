@@ -290,4 +290,12 @@ TABLES = (
     "cricket_bookings",
     "netball_courts",
     "netball_bookings",
+    "australian_football_ovals",
+    "australian_football_bookings",
+    "hurling_pitches",
+    "hurling_bookings",
+    "korfball_courts",
+    "korfball_bookings",
+    "shinty_pitches",
+    "shinty_bookings",
 )

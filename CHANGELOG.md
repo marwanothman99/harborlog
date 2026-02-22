@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-23
+
+### Added
+
+- Australian football, hurling, shinty and korfball.
+
 ## [0.63.0] - 2026-12-23
 
 ### Changed
