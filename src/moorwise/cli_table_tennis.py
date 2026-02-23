@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_table_tennis_commands(commands: Subparsers) -> None:
-    table_tennis, add_hall, book_hall = venue_leaves(
-        commands,
-        "table-tennis",
-        "table tennis halls",
-        unit="hall",
-        label="table tennis hall",
-        guests="players",
-    )
+    table_tennis, add_hall, book_hall = sport_leaves(commands, "table-tennis", "hall")
     add_hall.choice("--kind", ["indoor", "outdoor"], default="indoor")
     add_hall.choice("--floor", ["sprung-wood", "synthetic", "concrete"], default="synthetic")
     add_hall.optional_int("--tables", default=1)

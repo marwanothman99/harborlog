@@ -90,14 +90,16 @@ _VENUE = venue_bookings.bind_venue(
     "lacrosse",
     "field",
     4,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Stick hire", "sticks_used", "stick_cents"),
-        ("Helmet hire", "helmets_used", "helmet_cents"),
-        ("Glove hire", "gloves_used", "glove_cents"),
-        ("Goalie set hire", "goalie_sets_used", "goalie_cents"),
-    ),
+    hire="ball stick helmet glove",
+    priced_lines=(("Goalie set hire", "goalie_sets_used", "goalie_cents"),),
     kinds=FIELD_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "contact": CONTACTS,
+    },
 )
 
 
@@ -177,20 +179,12 @@ def create_field(
         capacity, stick_sets=stick_sets, helmet_sets=helmet_sets, glove_pairs=glove_pairs
     )
     _VENUE.require_range(goalie_sets, 0, 2, "goalie_sets")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(
-            locals(), "ball_cents stick_cents helmet_cents glove_cents " "goalie_cents"
-        ),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface length_cm width_cm "
-            "ceiling_cm goals spectator_seats floodlit scoreboard "
-            "shot_clock boards balls_available stick_sets helmet_sets "
-            "glove_pairs goalie_sets",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface length_cm width_cm "
+        "ceiling_cm goals spectator_seats floodlit scoreboard shot_clock "
+        "boards balls_available stick_sets helmet_sets glove_pairs "
+        "goalie_sets",
     )
 
 
@@ -350,20 +344,15 @@ def book_field(
             gloves=(gloves_used, "glove_pairs"),
             goalie_sets=(goalie_sets_used, "goalie_sets", "goalie sets"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             field,
-            venue_common.BookingShell(field_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division contact:clean_contact "
-                "level:clean_level coach:clean_coach referee:clean_referee "
-                "youngest_age periods period_minutes goals_used wind_knots "
-                "balls_used sticks_used helmets_used gloves_used "
-                "goalie_sets_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division contact:clean_contact level:clean_level "
+            "coach:clean_coach referee:clean_referee youngest_age periods "
+            "period_minutes goals_used wind_knots balls_used sticks_used "
+            "helmets_used gloves_used goalie_sets_used",
         )
 
 
@@ -374,7 +363,7 @@ def lacrosse_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="fields",
-        venue_by={"kind": FIELD_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit scoreboard shot_clock boarded_fields:boards",
         venue_sums=(
             "goals spectator_seats balls_available stick_sets helmet_sets "
@@ -383,11 +372,5 @@ def lacrosse_report(conn: sqlite3.Connection) -> dict[str, object]:
         booking_sums=(
             "players:guests balls_used sticks_used helmets_used gloves_used " "goalie_sets_used"
         ),
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "contact": CONTACTS,
-            "level": venue_common.LEVELS,
-        },
+        booking_by="format purpose division contact level",
     )

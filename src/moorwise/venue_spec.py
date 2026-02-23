@@ -160,3 +160,40 @@ class QuantityLines:
 def quantity_lines(*items: tuple[str, str, str]) -> QuantityLines:
     """Bind priced quantity extras for one venue family."""
     return QuantityLines(items)
+
+
+_UNCOUNTABLE_HIRE = {"eyewear", "headgear"}
+
+
+def hire_lines(hire: str) -> tuple[tuple[str, str, str], ...]:
+    """Derive priced hire lines from their item stems.
+
+    Most families hire equipment by the same naming convention:
+    a ``ball`` stem is the ``Ball hire`` invoice line over the
+    ``balls_used`` quantity at ``ball_cents``, a ``shin_guard``
+    stem the ``Shin guard hire`` line over ``shin_guards_used``
+    at ``shin_guard_cents``. Declaring the stems once
+    (``hire="ball bib shoe"``) keeps that convention in one
+    place instead of a tuple per item per family. A stem whose
+    label breaks the convention carries it after ``=`` with
+    underscores for spaces (``ball=Balls``,
+    ``keeper_kit=Goalkeeper_kit_hire``); items whose quantity
+    or price column breaks it stay explicit ``priced_lines``.
+    """
+    lines = []
+    for token in hire.split():
+        stem, _, label = token.partition("=")
+        if stem in _UNCOUNTABLE_HIRE:
+            quantity = f"{stem}_used"
+        elif stem.endswith("harness"):
+            quantity = f"{stem}es_used"
+        else:
+            quantity = f"{stem}s_used"
+        lines.append(
+            (
+                label.replace("_", " ") or f"{stem.replace('_', ' ').capitalize()} hire",
+                quantity,
+                f"{stem}_cents",
+            )
+        )
+    return tuple(lines)

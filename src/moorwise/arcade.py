@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("arcade", "games", "vr")
@@ -55,12 +55,9 @@ def create_room(
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     _VENUE.require_range(machines, 1, MAX_MACHINES, "machines")
     _VENUE.require_range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "token_pack_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind machines minimum_age"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind machines minimum_age",
     )
 
 
@@ -92,12 +89,11 @@ def book_room(
                 f"youngest player is {youngest_age}, arcade room {room['code']} "
                 f"is for ages {room['minimum_age']} and over",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             room,
-            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(locals(), "youngest_age token_packs"),
+            players,
+            "youngest_age token_packs",
         )
 
 
@@ -108,7 +104,7 @@ def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="rooms",
-        venue_by={"kind": ROOM_KINDS},
+        venue_by="kind",
         venue_sums="machines",
         booking_sums="players:guests token_packs_sold:token_packs",
     )

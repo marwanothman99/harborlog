@@ -67,14 +67,15 @@ _VENUE = venue_bookings.bind_venue(
     5,
     venue_table="hurling_pitches",
     label="hurling pitch",
-    priced_lines=(
-        ("Sliotar hire", "balls_used", "ball_cents"),
-        ("Hurley hire", "hurleys_used", "hurley_cents"),
-        ("Helmet hire", "helmets_used", "helmet_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Boot hire", "boots_used", "boot_cents"),
-    ),
+    hire="ball=Sliotar_hire hurley helmet bib boot",
     kinds=PITCH_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "sliotar_type": SLIOTAR_TYPES,
+    },
 )
 
 
@@ -133,18 +134,12 @@ def create_pitch(
         bib_sets=bib_sets,
         boot_pairs=boot_pairs,
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "ball_cents hurley_cents helmet_cents bib_cents boot_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface length_cm width_cm "
-            "goals changing_rooms spectator_seats floodlit scoreboard "
-            "goal_nets dugouts balls_available hurley_sets helmet_sets "
-            "bib_sets boot_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface length_cm width_cm goals "
+        "changing_rooms spectator_seats floodlit scoreboard goal_nets "
+        "dugouts balls_available hurley_sets helmet_sets bib_sets "
+        "boot_pairs",
     )
 
 
@@ -220,12 +215,12 @@ def book_pitch(
     _VENUE.require_flags(sin_bin=sin_bin, penalty_competition=penalty_competition)
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_coach(clean_level, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_referee, "referee")
-    _VENUE.require_official(clean_purpose, clean_linesman, "linesman", ("tournament",))
-    _VENUE.require_official(clean_purpose, clean_umpire, "umpire", ("tournament",))
-    _VENUE.require_distinct_officials(clean_linesman, clean_referee, "linesman", "referee")
-    _VENUE.require_distinct_officials(clean_umpire, clean_referee, "umpire", "referee")
-    _VENUE.require_distinct_officials(clean_umpire, clean_linesman, "umpire", "linesman")
+    _VENUE.require_officials(
+        clean_purpose,
+        referee=clean_referee,
+        linesman=(clean_linesman, ("tournament",)),
+        umpire=(clean_umpire, ("tournament",)),
+    )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_purpose == "tournament" and clean_format not in {"15-a-side", "13-a-side"}:
         raise ValidationError(
@@ -383,23 +378,18 @@ def book_pitch(
             bibs=(bibs_used, "bib_sets"),
             boots=(boots_used, "boot_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             pitch,
-            venue_common.BookingShell(pitch_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach referee:clean_referee "
-                "linesman:clean_linesman umpire:clean_umpire "
-                "timekeeper:clean_timekeeper youngest_age "
-                "sliotar_type:clean_sliotar halves half_minutes "
-                "extra_time_minutes sin_bin penalty_competition goals_used "
-                "wind_knots balls_used hurleys_used helmets_used "
-                "bibs_used boots_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "referee:clean_referee linesman:clean_linesman "
+            "umpire:clean_umpire timekeeper:clean_timekeeper youngest_age "
+            "sliotar_type:clean_sliotar halves half_minutes "
+            "extra_time_minutes sin_bin penalty_competition goals_used "
+            "wind_knots balls_used hurleys_used helmets_used bibs_used "
+            "boots_used",
         )
 
 
@@ -410,18 +400,12 @@ def hurling_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="pitches",
-        venue_by={"kind": PITCH_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit scoreboard goal_net_pitches:goal_nets",
         venue_sums=(
             "goals changing_rooms spectator_seats dugouts balls_available "
             "hurley_sets helmet_sets bib_sets boot_pairs"
         ),
         booking_sums="players:guests balls_used hurleys_used helmets_used bibs_used boots_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-            "sliotar_type": SLIOTAR_TYPES,
-        },
+        booking_by="format purpose division level sliotar_type",
     )

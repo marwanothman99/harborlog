@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_spinning_commands(commands: Subparsers) -> None:
-    spinning, add_studio, book_studio = venue_leaves(
+    spinning, add_studio, book_studio = sport_leaves(
         commands,
         "spinning",
-        "spinning studios",
-        unit="studio",
-        label="spinning studio",
+        "studio",
         guests="riders",
         book_required_ints=("--bikes-used",),
     )

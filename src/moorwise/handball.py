@@ -51,13 +51,16 @@ _VENUE = venue_bookings.bind_venue(
     "handball",
     "court",
     4,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-        ("Glove hire", "gloves_used", "glove_cents"),
-    ),
+    hire="ball bib shoe glove",
     kinds=COURT_KINDS,
+    choices={
+        "court_size": COURT_SIZES,
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "ball_size": BALL_SIZES,
+        "defense": DEFENSES,
+    },
 )
 
 
@@ -149,19 +152,12 @@ def create_court(
             "a beach handball court lends no shoes; the game is barefoot",
         )
     _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "ball_cents bib_cents shoe_cents glove_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind court_size:clean_size "
-            "surface:clean_surface length_cm ceiling_cm goals "
-            "spectator_seats floodlit scoreboard suspension_clock "
-            "resin_allowed balls_available bib_sets shoe_pairs "
-            "glove_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind court_size:clean_size surface:clean_surface "
+        "length_cm ceiling_cm goals spectator_seats floodlit scoreboard "
+        "suspension_clock resin_allowed balls_available bib_sets "
+        "shoe_pairs glove_pairs",
     )
 
 
@@ -213,8 +209,12 @@ def book_court(
             f"goalkeeper practice is not a {clean_purpose}; declare 7v7 or 6v6",
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_referee, "referee", ("tournament",))
-    _VENUE.require_official(clean_purpose, clean_timekeeper, "timekeeper", ("tournament",))
+    _VENUE.require_officials(
+        clean_purpose,
+        distinct=False,
+        referee=(clean_referee, ("tournament",)),
+        timekeeper=(clean_timekeeper, ("tournament",)),
+    )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     _VENUE.require_advanced_coach(clean_level, clean_coach)
     if clean_defense == "3-2-1" and not clean_coach:
@@ -338,20 +338,16 @@ def book_court(
             shoes=(shoes_used, "shoe_pairs"),
             gloves=(gloves_used, "glove_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "level:clean_level coach:clean_coach referee:clean_referee "
-                "timekeeper:clean_timekeeper youngest_age "
-                "ball_size:clean_ball periods period_minutes goals_used "
-                "defense:clean_defense resin_used wind_knots balls_used "
-                "bibs_used shoes_used gloves_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose level:clean_level "
+            "coach:clean_coach referee:clean_referee "
+            "timekeeper:clean_timekeeper youngest_age ball_size:clean_ball "
+            "periods period_minutes goals_used defense:clean_defense "
+            "resin_used wind_knots balls_used bibs_used shoes_used "
+            "gloves_used",
         )
 
 
@@ -362,15 +358,9 @@ def handball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
+        venue_by="kind court_size surface",
         flagged="floodlit scoreboard suspension_clock resin_allowed",
         venue_sums="goals spectator_seats balls_available bib_sets shoe_pairs glove_pairs",
         booking_sums="players:guests balls_used bibs_used shoes_used gloves_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "level": venue_common.LEVELS,
-            "ball_size": BALL_SIZES,
-            "defense": DEFENSES,
-        },
+        booking_by="format purpose level ball_size defense",
     )

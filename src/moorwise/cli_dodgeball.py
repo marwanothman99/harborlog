@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_dodgeball_commands(commands: Subparsers) -> None:
-    dodgeball, add_court, book_court = venue_leaves(
-        commands,
-        "dodgeball",
-        "dodgeball courts",
-        unit="court",
-        label="dodgeball court",
-        guests="players",
-    )
+    dodgeball, add_court, book_court = sport_leaves(commands, "dodgeball", "court")
     add_court.choice("--kind", ["indoor", "outdoor"], default="indoor")
     add_court.choice(
         "--surface",

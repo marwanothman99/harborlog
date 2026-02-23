@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import booking_common, store, validate, venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -70,7 +70,12 @@ def _shoot_lines(
 
 
 _VENUE = venue_bookings.bind_venue(
-    "photo", "studio", 10, invoice_extra_lines=_shoot_lines, kinds=STUDIO_KINDS
+    "photo",
+    "studio",
+    10,
+    invoice_extra_lines=_shoot_lines,
+    kinds=STUDIO_KINDS,
+    choices={"purpose": PURPOSES},
 )
 
 
@@ -112,12 +117,10 @@ def create_studio(
             "photo_darkroom_has_strobes",
             f"a darkroom carries no strobes, not {strobes}",
         )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "photographer_hourly_cents retouch_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind backdrops strobes changing_rooms"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind backdrops strobes changing_rooms",
+        prices="photographer_hourly_cents retouch_cents",
     )
 
 
@@ -178,16 +181,12 @@ def book_studio(
                 f"a product shoot runs in a product studio, not {studio['code']} "
                 f"({studio['kind']})",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, subjects),
-            **_VENUE.fields(
-                locals(),
-                "purpose:clean_purpose backdrops_used strobes_used "
-                "changing_rooms_used photographer retouches",
-            ),
+            subjects,
+            "purpose:clean_purpose backdrops_used strobes_used "
+            "changing_rooms_used photographer retouches",
             photographer_hourly_cents=store.as_int(studio["photographer_hourly_cents"]),
             retouch_cents=store.as_int(studio["retouch_cents"]),
         )
@@ -200,13 +199,13 @@ def photo_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS},
+        venue_by="kind",
         venue_sums="backdrops strobes",
         booking_sums=(
             "subjects:guests backdrops_used strobes_used "
             "retouched_images:retouches photographer_sessions:photographer"
         ),
-        booking_by={"purpose": PURPOSES},
+        booking_by="purpose",
     )
 
 

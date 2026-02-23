@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_lacrosse_commands(commands: Subparsers) -> None:
-    lacrosse, add_field, book_field = venue_leaves(
-        commands,
-        "lacrosse",
-        "lacrosse fields",
-        unit="field",
-        label="lacrosse field",
-        guests="players",
-    )
+    lacrosse, add_field, book_field = sport_leaves(commands, "lacrosse", "field")
     add_field.choice("--kind", ["outdoor", "indoor", "box"], default="outdoor")
     add_field.choice(
         "--surface",

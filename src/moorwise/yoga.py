@@ -38,8 +38,9 @@ _VENUE = venue_bookings.bind_venue(
     "yoga",
     "studio",
     3,
-    priced_lines=(("Mat hire", "mats_used", "mat_cents"),),
+    hire="mat",
     kinds=STUDIO_KINDS,
+    choices={"style": STYLES},
 )
 
 
@@ -66,13 +67,7 @@ def create_studio(
     _VENUE.require_flag(heated, "heated")
     low, high = HEATED_TEMPERATURE_C if heated else UNHEATED_TEMPERATURE_C
     _VENUE.require_range(temperature_c, low, high, "temperature_c")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "mat_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind mats props heated temperature_c"),
-    )
+    return _VENUE.create_from(locals(), "kind:clean_kind mats props heated temperature_c")
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -110,16 +105,12 @@ def book_studio(
         _VENUE.require_held(
             studio, mats=(mats_used, "mats"), props=(props_used, "props", "prop sets")
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, participants),
-            **_VENUE.fields(
-                locals(),
-                "style:clean_style level:clean_level "
-                "instructor:clean_instructor mats_used props_used",
-            ),
+            participants,
+            "style:clean_style level:clean_level instructor:clean_instructor "
+            "mats_used props_used",
         )
 
 
@@ -130,8 +121,8 @@ def yoga_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS},
+        venue_by="kind",
         venue_sums="heated_studios:heated mats props",
         booking_sums="participants:guests mats_used props_used",
-        booking_by={"style": STYLES, "level": venue_common.LEVELS},
+        booking_by="style level",
     )

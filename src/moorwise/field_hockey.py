@@ -51,16 +51,17 @@ _VENUE = venue_bookings.bind_venue(
     "field_hockey",
     "pitch",
     4,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Stick hire", "sticks_used", "stick_cents"),
-        ("Shin guard hire", "shin_guards_used", "shin_guard_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Goalkeeper kit hire", "keeper_kits_used", "keeper_kit_cents"),
-    ),
+    hire="ball stick shin_guard bib keeper_kit=Goalkeeper_kit_hire",
     kinds=PITCH_KINDS,
     venue_table="field_hockey_pitches",
     label="field hockey pitch",
+    choices={
+        "pitch_size": PITCH_SIZES,
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+    },
 )
 
 
@@ -141,21 +142,12 @@ def create_pitch(
         capacity, stick_sets=stick_sets, shin_guard_sets=shin_guard_sets, bib_sets=bib_sets
     )
     _VENUE.require_range(keeper_kits, 0, MAX_KEEPER_KITS, "keeper_kits")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(
-            locals(), "ball_cents stick_cents shin_guard_cents bib_cents " "keeper_kit_cents"
-        ),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind pitch_size:clean_size "
-            "surface:clean_surface length_cm width_cm ceiling_cm goals "
-            "spectator_seats floodlit scoreboard video_umpire "
-            "watering_system dugouts balls_available stick_sets "
-            "shin_guard_sets bib_sets keeper_kits",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind pitch_size:clean_size surface:clean_surface "
+        "length_cm width_cm ceiling_cm goals spectator_seats floodlit "
+        "scoreboard video_umpire watering_system dugouts balls_available "
+        "stick_sets shin_guard_sets bib_sets keeper_kits",
     )
 
 
@@ -212,10 +204,11 @@ def book_pitch(
             "a field hockey tournament is 11v11",
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_umpire, "umpire")
-    _VENUE.require_official(clean_purpose, clean_second, "second_umpire", ("tournament",))
-    _VENUE.require_distinct_officials(
-        clean_second, clean_umpire, "second_umpire", "umpire", code="umpires_must_differ"
+    _VENUE.require_officials(
+        clean_purpose,
+        distinct_code="umpires_must_differ",
+        umpire=clean_umpire,
+        second_umpire=(clean_second, ("tournament",)),
     )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     _VENUE.require_advanced_coach(clean_level, clean_coach)
@@ -350,21 +343,16 @@ def book_pitch(
             bibs=(bibs_used, "bib_sets"),
             keeper_kits=(keeper_kits_used, "keeper_kits"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             pitch,
-            venue_common.BookingShell(pitch_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach umpire:clean_umpire "
-                "second_umpire:clean_second youngest_age quarters "
-                "quarter_minutes goals_used extra_time_minutes "
-                "pitch_watered wind_knots balls_used sticks_used "
-                "shin_guards_used bibs_used keeper_kits_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "umpire:clean_umpire second_umpire:clean_second youngest_age "
+            "quarters quarter_minutes goals_used extra_time_minutes "
+            "pitch_watered wind_knots balls_used sticks_used shin_guards_used "
+            "bibs_used keeper_kits_used",
         )
 
 
@@ -375,7 +363,7 @@ def field_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="pitches",
-        venue_by={"kind": PITCH_KINDS, "pitch_size": PITCH_SIZES, "surface": SURFACES},
+        venue_by="kind pitch_size surface",
         flagged="floodlit scoreboard video_umpire watering_system",
         venue_sums=(
             "goals spectator_seats dugouts balls_available stick_sets "
@@ -384,10 +372,5 @@ def field_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
         booking_sums=(
             "players:guests balls_used sticks_used shin_guards_used " "bibs_used keeper_kits_used"
         ),
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-        },
+        booking_by="format purpose division level",
     )

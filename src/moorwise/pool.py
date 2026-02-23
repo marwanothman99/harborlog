@@ -28,7 +28,9 @@ DEPTH_RANGE_CM = (80, 500)
 TEMPERATURE_RANGE_C = (20, 34)
 
 
-_VENUE = venue_bookings.bind_venue("pool", "lane", 4)
+_VENUE = venue_bookings.bind_venue(
+    "pool", "lane", 4, choices={"status": venue_common.VENUE_STATUSES}
+)
 
 
 def _require_dimension(value: int, field: str, bounds: tuple[int, int], unit: str) -> None:
@@ -59,12 +61,9 @@ def create_lane(
     _require_dimension(length_m, "length_m", LENGTH_RANGE_M, "metres")
     _require_dimension(depth_cm, "depth_cm", DEPTH_RANGE_CM, "centimetres")
     _require_dimension(temperature_c, "temperature_c", TEMPERATURE_RANGE_C, "degrees")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=None,
-        **_VENUE.fields(locals(), "length_m depth_cm temperature_c"),
+    return _VENUE.create_from(
+        locals(),
+        "length_m depth_cm temperature_c",
     )
 
 
@@ -95,5 +94,5 @@ def pool_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="lanes",
-        venue_by={"status": venue_common.VENUE_STATUSES},
+        venue_by="status",
     )

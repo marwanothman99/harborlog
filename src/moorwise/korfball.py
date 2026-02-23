@@ -114,12 +114,16 @@ _VENUE = venue_bookings.bind_venue(
     "korfball",
     "court",
     4,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-    ),
+    hire="ball bib shoe",
     kinds=COURT_KINDS,
+    choices={
+        "court_size": COURT_SIZES,
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "ball_size": BALL_SIZES,
+    },
 )
 
 
@@ -217,19 +221,12 @@ def create_court(
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "ball_cents bib_cents shoe_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind court_size:clean_size "
-            "surface:clean_surface length_cm width_cm ceiling_cm "
-            "korfs korf_height_cm spectator_seats floodlit "
-            "scoreboard shot_clock post_padding balls_available "
-            "bib_sets shoe_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind court_size:clean_size surface:clean_surface "
+        "length_cm width_cm ceiling_cm korfs korf_height_cm "
+        "spectator_seats floodlit scoreboard shot_clock post_padding "
+        "balls_available bib_sets shoe_pairs",
     )
 
 
@@ -282,9 +279,9 @@ def book_court(
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_coach(clean_level, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_referee, "referee")
-    _VENUE.require_official(clean_purpose, clean_second, "second_referee", ("tournament",))
-    _VENUE.require_distinct_officials(clean_second, clean_referee, "second_referee", "referee")
+    _VENUE.require_officials(
+        clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
+    )
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
@@ -454,21 +451,16 @@ def book_court(
             bibs=(bibs_used, "bib_sets"),
             shoes=(shoes_used, "shoe_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach referee:clean_referee "
-                "second_referee:clean_second youngest_age "
-                "ball_size:clean_ball halves half_minutes "
-                "extra_time_minutes korfs_used shot_clock_seconds "
-                "wind_knots balls_used bibs_used shoes_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "referee:clean_referee second_referee:clean_second youngest_age "
+            "ball_size:clean_ball halves half_minutes extra_time_minutes "
+            "korfs_used shot_clock_seconds wind_knots balls_used bibs_used "
+            "shoes_used",
         )
 
 
@@ -479,15 +471,9 @@ def korfball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
+        venue_by="kind court_size surface",
         flagged="floodlit scoreboard shot_clock post_padding",
         venue_sums="korfs spectator_seats balls_available bib_sets shoe_pairs",
         booking_sums="players:guests balls_used bibs_used shoes_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-            "ball_size": BALL_SIZES,
-        },
+        booking_by="format purpose division level ball_size",
     )

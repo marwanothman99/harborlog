@@ -53,13 +53,16 @@ _VENUE = venue_bookings.bind_venue(
     "futsal",
     "court",
     4,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-        ("Goalkeeper glove hire", "gloves_used", "glove_cents"),
-    ),
+    hire="ball bib shoe glove=Goalkeeper_glove_hire",
     kinds=COURT_KINDS,
+    choices={
+        "court_size": COURT_SIZES,
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "ball_size": BALL_SIZES,
+    },
 )
 
 
@@ -130,18 +133,12 @@ def create_court(
     _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
     _VENUE.require_range(glove_pairs, 0, MAX_GLOVE_PAIRS, "glove_pairs")
     _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "ball_cents bib_cents shoe_cents glove_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind court_size:clean_size "
-            "surface:clean_surface length_cm width_cm ceiling_cm goals "
-            "spectator_seats floodlit scoreboard foul_board "
-            "balls_available bib_sets shoe_pairs glove_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind court_size:clean_size surface:clean_surface "
+        "length_cm width_cm ceiling_cm goals spectator_seats floodlit "
+        "scoreboard foul_board balls_available bib_sets shoe_pairs "
+        "glove_pairs",
     )
 
 
@@ -198,10 +195,11 @@ def book_court(
             f"a futsal tournament is 5v5, not {clean_format}",
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_referee, "referee")
-    _VENUE.require_official(clean_purpose, clean_second, "second_referee", ("tournament",))
-    _VENUE.require_distinct_officials(
-        clean_second, clean_referee, "second_referee", "referee", code="referees_must_differ"
+    _VENUE.require_officials(
+        clean_purpose,
+        distinct_code="referees_must_differ",
+        referee=clean_referee,
+        second_referee=(clean_second, ("tournament",)),
     )
     _VENUE.require_advanced_coach(clean_level, clean_coach)
     _VENUE.require_players(
@@ -334,21 +332,16 @@ def book_court(
             shoes=(shoes_used, "shoe_pairs"),
             gloves=(gloves_used, "glove_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach referee:clean_referee "
-                "second_referee:clean_second youngest_age "
-                "ball_size:clean_ball halves half_minutes goals_used "
-                "foul_limit extra_time_minutes wind_knots balls_used "
-                "bibs_used shoes_used gloves_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "referee:clean_referee second_referee:clean_second youngest_age "
+            "ball_size:clean_ball halves half_minutes goals_used foul_limit "
+            "extra_time_minutes wind_knots balls_used bibs_used shoes_used "
+            "gloves_used",
         )
 
 
@@ -359,15 +352,9 @@ def futsal_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
+        venue_by="kind court_size surface",
         flagged="floodlit scoreboard foul_board",
         venue_sums="goals spectator_seats balls_available bib_sets shoe_pairs glove_pairs",
         booking_sums="players:guests balls_used bibs_used shoes_used gloves_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-            "ball_size": BALL_SIZES,
-        },
+        booking_by="format purpose division level ball_size",
     )

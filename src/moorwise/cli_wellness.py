@@ -2,17 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_wellness_commands(commands: Subparsers) -> None:
-    massage, add_room, book_room = venue_leaves(
-        commands,
-        "massage",
-        "massage rooms",
-        unit="room",
-        label="massage room",
-    )
+    massage, add_room, book_room = sport_leaves(commands, "massage", "room", guests="guests")
     add_room.choice("--kind", ["single", "couples", "suite"], default="single")
     add_room.required_int("--capacity", "--tables", "--hourly-cents", "--deposit-cents")
     add_room.optional_int("--showers", "--aromatherapy-cents", default=0)

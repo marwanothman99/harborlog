@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_gaelic_football_commands(commands: Subparsers) -> None:
-    gaelic, add_pitch, book_pitch = venue_leaves(
+    gaelic, add_pitch, book_pitch = sport_leaves(
         commands,
         "gaelic-football",
-        "gaelic football pitches",
-        unit="pitch",
+        "pitch",
         plural="pitches",
-        label="gaelic football pitch",
-        plural_label="gaelic football pitches",
-        guests="players",
     )
     add_pitch.choice("--kind", ["full", "reduced", "training"], default="full")
     add_pitch.choice("--surface", ["grass", "hybrid", "artificial"], default="grass")

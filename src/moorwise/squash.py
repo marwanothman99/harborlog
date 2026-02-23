@@ -29,7 +29,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("singles", "doubles")
@@ -58,12 +58,9 @@ _VENUE = venue_bookings.bind_venue(
     "squash",
     "court",
     2,
-    priced_lines=(
-        ("Racket hire", "rackets_used", "racket_cents"),
-        ("Balls", "balls_used", "ball_cents"),
-        ("Eyewear hire", "eyewear_used", "eyewear_cents"),
-    ),
+    hire="racket ball=Balls eyewear",
     kinds=COURT_KINDS,
+    choices={"back_wall": BACK_WALLS, "format": FORMATS, "purpose": PURPOSES, "scoring": SCORING},
 )
 
 
@@ -107,17 +104,12 @@ def create_court(
         eyewear_sets=(eyewear_sets, 0, MAX_PLAYERS),
         balls_available=(balls_available, 0, MAX_BALLS),
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "racket_cents ball_cents eyewear_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind width_cm back_wall:clean_back_wall "
-            "floor:clean_floor spectator_seats air_conditioned "
-            "racket_sets eyewear_sets balls_available",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind width_cm back_wall:clean_back_wall "
+        "floor:clean_floor spectator_seats air_conditioned racket_sets "
+        "eyewear_sets balls_available",
+        capacity=MAX_PLAYERS,
     )
 
 
@@ -178,17 +170,13 @@ def book_court(
             eyewear=(eyewear_used, "eyewear_sets"),
             balls=(balls_used, "balls_available"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "scoring:clean_scoring best_of coach:clean_coach "
-                "youngest_age rackets_used balls_used eyewear_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose scoring:clean_scoring "
+            "best_of coach:clean_coach youngest_age rackets_used balls_used "
+            "eyewear_used",
         )
 
 
@@ -199,9 +187,9 @@ def squash_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "back_wall": BACK_WALLS},
+        venue_by="kind back_wall",
         flagged="air_conditioned",
         venue_sums="spectator_seats racket_sets eyewear_sets balls_available",
         booking_sums="players:guests rackets_used balls_used eyewear_used",
-        booking_by={"format": FORMATS, "purpose": PURPOSES, "scoring": SCORING},
+        booking_by="format purpose scoring",
     )

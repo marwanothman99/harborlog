@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("silent", "group", "children")
@@ -38,6 +38,7 @@ _VENUE = venue_bookings.bind_venue(
     8,
     priced_lines=(("Printing", "printing_pages", "printing_cents"),),
     kinds=ROOM_KINDS,
+    choices={"purpose": PURPOSES},
 )
 
 
@@ -60,12 +61,10 @@ def create_room(
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(desks, capacity, "desks", low=1)
     _VENUE.require_range(outlets, 0, desks, "outlets")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "collection_items printing_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind desks outlets"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind desks outlets",
+        prices="collection_items printing_cents",
     )
 
 
@@ -110,15 +109,11 @@ def book_room(
                 f"{reserved_items} reserved items from a collection of "
                 f"{room['collection_items']} in library room {room['code']}",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             room,
-            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, readers),
-            **_VENUE.fields(
-                locals(),
-                "purpose:clean_purpose desks_used outlets_used " "reserved_items printing_pages",
-            ),
+            readers,
+            "purpose:clean_purpose desks_used outlets_used reserved_items " "printing_pages",
         )
 
 
@@ -129,8 +124,8 @@ def library_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="rooms",
-        venue_by={"kind": ROOM_KINDS},
+        venue_by="kind",
         venue_sums="desks outlets collection_items",
         booking_sums="readers:guests desks_used outlets_used reserved_items printing_pages",
-        booking_by={"purpose": PURPOSES},
+        booking_by="purpose",
     )

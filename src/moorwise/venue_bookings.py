@@ -17,21 +17,25 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Mapping
 from datetime import datetime, timedelta
+from typing import cast
 
-from moorwise import booking_common, store, validate, venue_common, venue_reports
+from moorwise import booking_common, store, venue_common, venue_reports
 from moorwise.errors import ValidationError
+from moorwise.venue_columns import BOOKING_COLUMNS
 from moorwise.venue_common import VenueSpec
-from moorwise.venue_guards import SportGuards
+from moorwise.venue_guards import BoundGuards
 from moorwise.venue_spec import (
     BookingMethods,
     Decorator,
     ExtraLines,
     QuantityLines,
     VenueMethods,
+    hire_lines,
     quantity_lines,
     venue_spec,
 )
-from moorwise.venue_tables import BOOKING_COLUMNS, FILTER_COLUMNS, VENUE_TABLES
+from moorwise.venue_sport_guards import SportGuards
+from moorwise.venue_tables import FILTER_COLUMNS, VENUE_TABLES
 
 __all__ = [
     "BookingMethods",
@@ -39,12 +43,13 @@ __all__ = [
     "VenueBookings",
     "VenueMethods",
     "bind_venue",
+    "hire_lines",
     "quantity_lines",
     "venue_spec",
 ]
 
 
-class VenueBookings(SportGuards, venue_reports.VenueReports):
+class VenueBookings(BoundGuards, SportGuards, venue_reports.VenueReports):
     """The shared venue mechanics bound to one family's spec.
 
     Each venue module binds its spec once and re-exports the bound
@@ -65,69 +70,14 @@ class VenueBookings(SportGuards, venue_reports.VenueReports):
         list_extra_select: str = "",
         invoice_extra_lines: ExtraLines | None = None,
         venue_filters: tuple[tuple[str, tuple[str, ...]], ...] = (),
+        choices: dict[str, tuple[str, ...]] | None = None,
     ) -> None:
         self.spec = spec
         self._decorate = decorate_booking
         self._list_extra_select = list_extra_select
         self._invoice_extra_lines = invoice_extra_lines
         self._venue_filters = venue_filters
-
-    def require_range(self, value: int, low: int, high: int, field: str) -> None:
-        """Refuse a whole number outside ``low..high`` for this family."""
-        venue_common.require_range(self.spec, value, low, high, field)
-
-    def require_flag(self, value: bool, field: str) -> bool:
-        """Refuse a non-boolean flag for this family."""
-        return venue_common.require_flag(self.spec, value, field)
-
-    def require_ceiling(self, kind: str, ceiling_cm: int, low: int, high: int) -> None:
-        """Indoor ceiling held to the hall; none recorded outdoors."""
-        venue_common.require_ceiling(self.spec, kind, ceiling_cm, low, high)
-
-    def require_floodlit(self, kind: str, floodlit: bool) -> None:
-        """Floodlights only outdoors, as a real boolean flag."""
-        venue_common.require_floodlit(self.spec, kind, floodlit)
-
-    def require_wind(self, venue: dict[str, object], wind_knots: int, limit: int) -> None:
-        """No declared wind indoors; play stops over the limit."""
-        venue_common.require_wind(self.spec, venue, wind_knots, limit)
-
-    def require_daylight(self, venue: dict[str, object], starts_at: str, ends_at: str) -> None:
-        """An unlit outdoor venue closes at dusk, same day only."""
-        venue_common.require_daylight(self.spec, venue, starts_at, ends_at)
-
-    def require_inventory(
-        self, value: int, capacity: int, field: str, *, low: int = 0, noun: str = ""
-    ) -> None:
-        """Refuse inventory outside this venue's capacity."""
-        venue_common.require_inventory(self.spec, value, capacity, field, low=low, noun=noun)
-
-    def require_held(self, venue: dict[str, object], **items: venue_common.HeldItem) -> None:
-        """Refuse equipment asks beyond what this venue holds."""
-        venue_common.require_held(self.spec, venue, **items)
-
-    def require_asked(self, venue: dict[str, object], **items: venue_common.HeldItem) -> None:
-        """Refuse equipment asks beyond what this venue holds."""
-        venue_common.require_asked(self.spec, venue, **items)
-
-    def require_used(self, guests: int, guest_label: str, **fields: int) -> None:
-        """Refuse equipment counts beyond the party asking for them,
-        each ``field=value`` in order."""
-        for field, value in fields.items():
-            venue_common.require_used(self.spec.family, guest_label, value, guests, field)
-
-    def optional_name(self, value: str, field: str) -> str:
-        """An optional coach/instructor name under this family's
-        ``invalid_<family>_<field>`` code."""
-        return validate.require_optional_name(value, f"invalid_{self.spec.family}_{field}", field)
-
-    def require_room_for(self, venue: dict[str, object], guests: int, noun: str) -> None:
-        """Refuse a party beyond this venue's capacity."""
-        venue_common.require_room_for(self.spec, venue, guests, noun)
-
-    def require_advanced_instructor(self, label: str, instructor: str, *, needed: bool) -> None:
-        """Refuse an advanced class with no named instructor."""
-        venue_common.require_advanced_instructor(self.spec, label, instructor, needed=needed)
+        self._choices = choices or {}
 
     def parse_booking_window(self, starts_at: str, ends_at: str) -> None:
         """Bound a booking window to this family's maximum length."""
@@ -181,6 +131,49 @@ class VenueBookings(SportGuards, venue_reports.VenueReports):
             + [(column, value, "non_negative") for column, value in priced.items()]
         )
         return venue_common.create_venue(conn, actor, self.spec, shell, extra=extra)
+
+    def create_from(
+        self,
+        values: Mapping[str, object],
+        fields: str = "",
+        *,
+        capacity: int | None = None,
+        prices: str | None = None,
+    ) -> dict[str, object]:
+        """Create a venue from a create leaf's own locals.
+
+        The shell (``code``, ``name``, ``capacity``,
+        ``hourly_cents`` and ``deposit_cents`` where the family
+        takes one) and the connection/actor ride in ``values``
+        under their parameter names, so the leaf declares only
+        its family columns as a :meth:`fields` string. The hire
+        prices default to the priced lines' price columns picked
+        from the same locals, in declaration order; a family
+        whose validated non-negative columns are not exactly
+        those declares them as a ``prices`` fields string.
+        ``capacity`` overrides the local of that name for the
+        families whose shell capacity is a fixed maximum.
+        """
+        if prices is None:
+            priced: dict[str, object] = {}
+            if isinstance(self._invoice_extra_lines, QuantityLines):
+                for _label, _quantity, cents in self._invoice_extra_lines.items:
+                    if cents not in priced:
+                        priced[cents] = values[cents]
+        else:
+            priced = self.fields(values, prices)
+        deposit = values.get("deposit_cents")
+        shell = venue_common.VenueShell(
+            str(values["code"]),
+            str(values["name"]),
+            capacity if capacity is not None else store.as_int(values["capacity"]),
+            store.as_int(values["hourly_cents"]),
+            None if deposit is None else store.as_int(deposit),
+        )
+        conn = cast(sqlite3.Connection, values["conn"])
+        return self.create(
+            conn, str(values["actor"]), shell, prices=priced, **self.fields(values, fields)
+        )
 
     def get_venue(self, conn: sqlite3.Connection, venue_id: int) -> dict[str, object]:
         return venue_common.get_venue(conn, self.spec, venue_id)
@@ -285,11 +278,12 @@ class VenueBookings(SportGuards, venue_reports.VenueReports):
         )
         if isinstance(self._invoice_extra_lines, QuantityLines):
             supplied = {column for column, _value in extra}
-            extra = extra + tuple(
-                (cents, store.as_int(venue[cents]))
-                for _label, _quantity, cents in self._invoice_extra_lines.items
-                if cents not in supplied
-            )
+            snapshot = []
+            for _label, _quantity, cents in self._invoice_extra_lines.items:
+                if cents not in supplied:
+                    supplied.add(cents)
+                    snapshot.append((cents, store.as_int(venue[cents])))
+            extra = extra + tuple(snapshot)
         for column, _value in extra:
             if column not in BOOKING_COLUMNS:
                 raise ValidationError("unknown_table", f"no venue writer for {column}")
@@ -327,6 +321,41 @@ class VenueBookings(SportGuards, venue_reports.VenueReports):
         )
         store.audit(conn, actor, "book", spec.booking_entity, booking_id, str(venue["code"]))
         return self.get_booking(conn, booking_id)
+
+    def book_from(
+        self,
+        values: Mapping[str, object],
+        venue: dict[str, object],
+        guests: int,
+        fields: str = "",
+        **extra: object,
+    ) -> dict[str, object]:
+        """Insert a booking from a book leaf's own locals.
+
+        The connection, actor, customer and window ride in
+        ``values`` under their parameter names and the party
+        size is passed as ``guests`` (its parameter name is the
+        family's own: players, archers, readers), so the leaf
+        declares only its family columns as a :meth:`fields`
+        string. The venue row was re-read inside the caller's
+        write transaction, as :meth:`insert_booking` requires.
+        """
+        shell = venue_common.BookingShell(
+            store.as_int(venue["id"]),
+            store.as_int(values["customer_id"]),
+            str(values["starts_at"]),
+            str(values["ends_at"]),
+            guests,
+        )
+        conn = cast(sqlite3.Connection, values["conn"])
+        return self.insert_booking(
+            conn,
+            str(values["actor"]),
+            venue,
+            shell,
+            **self.fields(values, fields),
+            **extra,
+        )
 
     def get_booking(self, conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
         booking = venue_common.get_booking_row(conn, self.spec, booking_id)
@@ -396,8 +425,10 @@ def bind_venue(
     max_hours: int,
     *,
     kinds: tuple[str, ...] = (),
+    choices: dict[str, tuple[str, ...]] | None = None,
     extra_filters: tuple[tuple[str, tuple[str, ...]], ...] = (),
     priced_lines: tuple[tuple[str, str, str], ...] = (),
+    hire: str = "",
     decorate_booking: Decorator | None = None,
     list_extra_select: str = "",
     invoice_extra_lines: ExtraLines | None = None,
@@ -412,9 +443,13 @@ def bind_venue(
 
     The spec derives from the family/unit naming convention (see
     :func:`~moorwise.venue_spec.venue_spec`); ``kinds`` is the
-    family's kind choices for the venue list filter, ``priced_lines``
-    its snapshotted quantity invoice lines, and the remaining
-    keywords carry the genuine exceptions.
+    family's kind choices for the venue list filter and its
+    ``kind`` report grouping, ``choices`` its other choice
+    columns for report groupings by name, ``hire`` its
+    snapshotted quantity invoice lines by item stem (see
+    :func:`~moorwise.venue_spec.hire_lines`), ``priced_lines`` any
+    further such lines whose columns break the stem convention,
+    and the remaining keywords carry the genuine exceptions.
     """
     filters = ((("kind", kinds),) if kinds else ()) + extra_filters
     return VenueBookings(
@@ -432,7 +467,10 @@ def bind_venue(
         decorate_booking=decorate_booking,
         list_extra_select=list_extra_select,
         invoice_extra_lines=(
-            quantity_lines(*priced_lines) if priced_lines else invoice_extra_lines
+            quantity_lines(*hire_lines(hire), *priced_lines)
+            if hire or priced_lines
+            else invoice_extra_lines
         ),
         venue_filters=filters,
+        choices={"kind": kinds, **(choices or {})} if kinds else choices,
     )

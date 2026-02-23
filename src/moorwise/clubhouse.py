@@ -89,10 +89,8 @@ def create_room(
     hourly_cents: int,
     deposit_cents: int,
 ) -> dict[str, object]:
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
+    return _VENUE.create_from(
+        locals(),
     )
 
 

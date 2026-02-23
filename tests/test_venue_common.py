@@ -747,3 +747,142 @@ def test_report_declared_head_string_specs(seeded: sqlite3.Connection) -> None:
         "players",
         "paddles_used",
     ]
+
+
+def test_hire_lines_derive_labels_quantities_and_prices() -> None:
+    assert venue_bookings.hire_lines(
+        "ball shin_guard harness headgear eyewear ball=Balls "
+        "keeper_kit=Goalkeeper_kit_hire monitor=Heart-rate_monitor_hire"
+    ) == (
+        ("Ball hire", "balls_used", "ball_cents"),
+        ("Shin guard hire", "shin_guards_used", "shin_guard_cents"),
+        ("Harness hire", "harnesses_used", "harness_cents"),
+        ("Headgear hire", "headgear_used", "headgear_cents"),
+        ("Eyewear hire", "eyewear_used", "eyewear_cents"),
+        ("Balls", "balls_used", "ball_cents"),
+        ("Goalkeeper kit hire", "keeper_kits_used", "keeper_kit_cents"),
+        ("Heart-rate monitor hire", "monitors_used", "monitor_cents"),
+    )
+    assert venue_bookings.hire_lines("") == ()
+
+
+def test_require_officials_bundle_order_and_exceptions() -> None:
+    venue = venue_bookings.bind_venue("cricket", "ground", 8)
+    venue.require_officials("practice", umpire="", second_umpire=("", ("tournament",)))
+    venue.require_officials(
+        "tournament",
+        umpire="Ada",
+        second_umpire=("Bea", ("tournament",)),
+        scorer=("Cid", ("tournament",)),
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_officials("match", umpire="", second_umpire=("", ("tournament",)))
+    assert exc.value.code == "cricket_match_needs_umpire"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_officials("tournament", umpire="Ada", second_umpire=("ada", ("tournament",)))
+    assert exc.value.code == "cricket_second_umpire_is_umpire"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_officials(
+            "tournament",
+            distinct_code="umpires_must_differ",
+            umpire="Ada",
+            second_umpire=("Ada", ("tournament",)),
+        )
+    assert exc.value.code == "cricket_umpires_must_differ"
+    # Handball's referee and timekeeper may be one person.
+    handball = venue_bookings.bind_venue("handball", "court", 4)
+    handball.require_officials(
+        "tournament",
+        distinct=False,
+        referee=("Ada", ("tournament",)),
+        timekeeper=("Ada", ("tournament",)),
+    )
+
+
+def test_create_and_book_from_locals(seeded: sqlite3.Connection) -> None:
+    venue = venue_bookings.bind_venue(
+        "korfball", "court", 4, hire="ball bib shoe", kinds=("indoor", "outdoor", "beach")
+    )
+    conn = seeded
+    actor = ACTOR
+    code = "K1"
+    name = "Korfball court"
+    capacity = 32
+    hourly_cents = 4000
+    deposit_cents = 5000
+    ball_cents = 150
+    bib_cents = 200
+    shoe_cents = 300
+    clean_kind = "indoor"
+    court_size = "full"
+    surface = "synthetic"
+    length_cm = 4000
+    width_cm = 2000
+    ceiling_cm = 900
+    korfs = 2
+    korf_height_cm = 350
+    spectator_seats = 100
+    floodlit = False
+    scoreboard = True
+    shot_clock = True
+    post_padding = True
+    balls_available = 12
+    bib_sets = 32
+    shoe_pairs = 32
+    court = venue.create_from(
+        locals(),
+        "kind:clean_kind court_size surface length_cm width_cm ceiling_cm "
+        "korfs korf_height_cm spectator_seats floodlit scoreboard shot_clock "
+        "post_padding balls_available bib_sets shoe_pairs",
+    )
+    assert court["code"] == "K1"
+    assert court["ball_cents"] == 150
+    customer_id = 1
+    starts_at = "2027-01-01T10:00"
+    ends_at = "2027-01-01T11:00"
+    players = 16
+    balls_used = 2
+    bibs_used = 16
+    shoes_used = 4
+    format = "eight-a-side"
+    purpose = "match"
+    division = "mixed"
+    level = "all-levels"
+    coach = ""
+    referee = "Ada"
+    second_referee = ""
+    youngest_age = 0
+    ball_size = "size-5"
+    halves = 2
+    half_minutes = 25
+    extra_time_minutes = 0
+    korfs_used = 2
+    shot_clock_seconds = 0
+    wind_knots = 0
+    booking = venue.book_from(
+        locals(),
+        court,
+        players,
+        "format purpose division level coach referee second_referee "
+        "youngest_age ball_size halves half_minutes extra_time_minutes "
+        "korfs_used shot_clock_seconds wind_knots balls_used bibs_used shoes_used",
+    )
+    assert booking["guests"] == 16
+    assert booking["ball_cents"] == 150
+    assert booking["deposit_cents"] == 5000
+
+
+def test_report_groupings_resolve_bound_choices(seeded: sqlite3.Connection) -> None:
+    venue = venue_bookings.bind_venue(
+        "korfball",
+        "court",
+        4,
+        kinds=("indoor", "outdoor", "beach"),
+        choices={"format": ("eight-a-side", "four-a-side")},
+    )
+    report = venue.report(seeded, count="courts", venue_by="kind", booking_by="format level")
+    assert report["courts_by_kind"] == {"indoor": 0, "outdoor": 0, "beach": 0}
+    assert report["bookings_by_format"] == {"eight-a-side": 0, "four-a-side": 0}
+    assert list(report["bookings_by_level"]) == list(venue_common.LEVELS)
+    with pytest.raises(TypeError, match="no bound choices"):
+        venue.report(seeded, count="courts", booking_by="purpose")

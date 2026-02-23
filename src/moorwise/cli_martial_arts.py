@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_martial_arts_commands(commands: Subparsers) -> None:
-    martial, add_studio, book_studio = venue_leaves(
+    martial, add_studio, book_studio = sport_leaves(
         commands,
         "martial-arts",
-        "martial arts studios",
-        unit="studio",
-        label="martial arts studio",
+        "studio",
         guests="students",
     )
     add_studio.choice("--kind", ["tatami", "ring", "cage", "mixed"], default="mixed")

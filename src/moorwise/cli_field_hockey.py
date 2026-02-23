@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_field_hockey_commands(commands: Subparsers) -> None:
-    hockey, add_pitch, book_pitch = venue_leaves(
+    hockey, add_pitch, book_pitch = sport_leaves(
         commands,
         "field-hockey",
-        "field hockey pitches",
-        unit="pitch",
-        label="field hockey pitch",
-        guests="players",
+        "pitch",
         plural="pitches",
-        plural_label="field hockey pitches",
     )
     add_pitch.choice("--kind", ["outdoor", "indoor"], default="outdoor")
     add_pitch.choice("--pitch-size", ["full", "half", "training"], default="full")

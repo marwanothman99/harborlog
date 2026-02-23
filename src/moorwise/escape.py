@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -86,16 +86,9 @@ def create_room(
         )
     _VENUE.require_range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age")
     _VENUE.require_flag(live_actor, "live_actor")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "hint_cents photo_cents actor_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind difficulty puzzles duration_minutes "
-            "min_players minimum_age live_actor",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind difficulty puzzles duration_minutes min_players " "minimum_age live_actor",
     )
 
 
@@ -176,16 +169,11 @@ def book_room(
                 "escape_no_live_actor",
                 f"escape room {room['code']} offers no live actor",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             room,
-            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "youngest_age experience:clean_experience hints_bought "
-                "photo_packs actor_requested",
-            ),
+            players,
+            "youngest_age experience:clean_experience hints_bought " "photo_packs actor_requested",
         )
 
 

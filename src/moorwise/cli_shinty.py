@@ -2,20 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_shinty_commands(commands: Subparsers) -> None:
-    shinty, add_pitch, book_pitch = venue_leaves(
-        commands,
-        "shinty",
-        "shinty pitches",
-        unit="pitch",
-        plural="pitches",
-        label="shinty pitch",
-        plural_label="shinty pitches",
-        guests="players",
-    )
+    shinty, add_pitch, book_pitch = sport_leaves(commands, "shinty", "pitch", plural="pitches")
     add_pitch.choice("--kind", ["full", "training", "indoor"], default="full")
     add_pitch.choice(
         "--surface",

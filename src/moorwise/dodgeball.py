@@ -82,13 +82,9 @@ _VENUE = venue_bookings.bind_venue(
     "dodgeball",
     "court",
     3,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Knee pad hire", "knee_pads_used", "knee_pad_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-    ),
+    hire="ball knee_pad bib shoe",
     kinds=COURT_KINDS,
+    choices={"surface": SURFACES, "format": FORMATS, "purpose": PURPOSES, "ball_type": BALL_TYPES},
 )
 
 
@@ -128,17 +124,11 @@ def create_court(
     _VENUE.require_inventories(
         MAX_PLAYERS, knee_pads=knee_pads, bib_sets=bib_sets, shoe_pairs=shoe_pairs
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "ball_cents knee_pad_cents bib_cents shoe_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface ceiling_cm "
-            "spectator_seats floodlit balls_available knee_pads "
-            "bib_sets shoe_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface ceiling_cm spectator_seats "
+        "floodlit balls_available knee_pads bib_sets shoe_pairs",
+        capacity=MAX_PLAYERS,
     )
 
 
@@ -232,18 +222,14 @@ def book_court(
             bibs=(bibs_used, "bib_sets"),
             shoes=(shoes_used, "shoe_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "ball_type:clean_ball best_of level:clean_level "
-                "coach:clean_coach referee:clean_referee youngest_age "
-                "wind_knots balls_used knee_pads_used bibs_used shoes_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose ball_type:clean_ball "
+            "best_of level:clean_level coach:clean_coach "
+            "referee:clean_referee youngest_age wind_knots balls_used "
+            "knee_pads_used bibs_used shoes_used",
         )
 
 
@@ -254,14 +240,9 @@ def dodgeball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit",
         venue_sums="spectator_seats balls_available knee_pads bib_sets shoe_pairs",
         booking_sums="players:guests balls_used knee_pads_used bibs_used shoes_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "ball_type": BALL_TYPES,
-            "level": venue_common.LEVELS,
-        },
+        booking_by="format purpose ball_type level",
     )

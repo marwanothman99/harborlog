@@ -31,7 +31,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -59,12 +59,15 @@ _VENUE = venue_bookings.bind_venue(
     "badminton",
     "court",
     3,
-    priced_lines=(
-        ("Racket hire", "rackets_used", "racket_cents"),
-        ("Shuttles", "shuttles_used", "shuttle_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-    ),
+    hire="racket shuttle=Shuttles shoe",
     kinds=COURT_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "scoring": SCORING,
+        "shuttle_type": SHUTTLE_TYPES,
+    },
 )
 
 
@@ -106,17 +109,11 @@ def create_court(
         )
     _VENUE.require_inventories(MAX_PLAYERS, racket_sets=racket_sets, shoe_pairs=shoe_pairs)
     _VENUE.require_range(shuttles_available, 0, MAX_SHUTTLES, "shuttles_available")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "racket_cents shuttle_cents shoe_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface ceiling_cm "
-            "spectator_seats air_conditioned racket_sets shoe_pairs "
-            "shuttles_available",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface ceiling_cm spectator_seats "
+        "air_conditioned racket_sets shoe_pairs shuttles_available",
+        capacity=MAX_PLAYERS,
     )
 
 
@@ -187,18 +184,13 @@ def book_court(
             shoes=(shoes_used, "shoe_pairs"),
             shuttles=(shuttles_used, "shuttles_available"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "scoring:clean_scoring best_of coach:clean_coach "
-                "shuttle_type:clean_shuttle wind_knots rackets_used "
-                "shuttles_used shoes_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose scoring:clean_scoring "
+            "best_of coach:clean_coach shuttle_type:clean_shuttle wind_knots "
+            "rackets_used shuttles_used shoes_used",
         )
 
 
@@ -209,14 +201,9 @@ def badminton_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="air_conditioned",
         venue_sums="spectator_seats racket_sets shoe_pairs shuttles_available",
         booking_sums="players:guests rackets_used shuttles_used shoes_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "scoring": SCORING,
-            "shuttle_type": SHUTTLE_TYPES,
-        },
+        booking_by="format purpose scoring shuttle_type",
     )

@@ -39,11 +39,9 @@ _VENUE = venue_bookings.bind_venue(
     "spinning",
     "studio",
     2,
-    priced_lines=(
-        ("Heart-rate monitor hire", "monitors_used", "monitor_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-    ),
+    hire="monitor=Heart-rate_monitor_hire shoe",
     kinds=STUDIO_KINDS,
+    choices={"style": STYLES},
 )
 
 
@@ -82,14 +80,9 @@ def create_studio(
             "spinning_endurance_studio_needs_fans",
             "an endurance or mixed spinning studio carries at least one fan",
         )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "monitor_cents shoe_cents"),
-        **_VENUE.fields(
-            locals(), "kind:clean_kind bikes screens fans heart_monitors " "shoe_pairs"
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind bikes screens fans heart_monitors shoe_pairs",
     )
 
 
@@ -150,17 +143,12 @@ def book_studio(
             monitors=(monitors_used, "heart_monitors"),
             shoes=(shoes_used, "shoe_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, riders),
-            **_VENUE.fields(
-                locals(),
-                "style:clean_style level:clean_level "
-                "instructor:clean_instructor bikes_used monitors_used "
-                "shoes_used",
-            ),
+            riders,
+            "style:clean_style level:clean_level instructor:clean_instructor "
+            "bikes_used monitors_used shoes_used",
         )
 
 
@@ -171,8 +159,8 @@ def spinning_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS},
+        venue_by="kind",
         venue_sums="bikes screens fans heart_monitors shoe_pairs",
         booking_sums="riders:guests bikes_used monitors_used shoes_used",
-        booking_by={"style": STYLES, "level": venue_common.LEVELS},
+        booking_by="style level",
     )

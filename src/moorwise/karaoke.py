@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("standard", "party", "vip")
@@ -72,12 +72,9 @@ def create_room(
     _VENUE.require_range(screens, 1, MAX_SCREENS, "screens")
     _VENUE.require_range(songs, 0, MAX_SONGS, "songs")
     _VENUE.require_flag(soundproof, "soundproof")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "refreshment_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind microphones screens songs soundproof"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind microphones screens songs soundproof",
     )
 
 
@@ -122,12 +119,11 @@ def book_room(
                 "karaoke_room_not_soundproof",
                 f"karaoke room {room['code']} is not soundproofed and " f"closes at {CURFEW}",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             room,
-            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, singers),
-            **_VENUE.fields(locals(), "microphones_used song_requests refreshment_packs"),
+            singers,
+            "microphones_used song_requests refreshment_packs",
         )
 
 
@@ -138,7 +134,7 @@ def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="rooms",
-        venue_by={"kind": ROOM_KINDS},
+        venue_by="kind",
         flagged="soundproof",
         venue_sums="microphones",
         booking_sums="singers:guests song_requests refreshment_packs_sold:refreshment_packs",

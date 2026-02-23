@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 LANE_KINDS = ("tenpin", "duckpin")
@@ -38,6 +38,7 @@ _VENUE = venue_bookings.bind_venue(
     priced_lines=(("Shoe hire", "shoes", "shoe_cents"),),
     kinds=LANE_KINDS,
     extra_filters=(("pinsetter", PINSETTERS),),
+    choices={"pinsetter": PINSETTERS},
 )
 
 
@@ -57,12 +58,10 @@ def create_lane(
     clean_kind = validate.require_choice(kind, "kind", LANE_KINDS)
     clean_pinsetter = validate.require_choice(pinsetter, "pinsetter", PINSETTERS)
     _VENUE.require_flag(bumpers, "bumpers")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "shoe_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind pinsetter:clean_pinsetter bumpers"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind pinsetter:clean_pinsetter bumpers",
+        capacity=MAX_PLAYERS,
     )
 
 
@@ -99,12 +98,11 @@ def book_lane(
                 "bowling_lane_no_bumpers",
                 f"bowling lane {lane['code']} is not fitted with bumpers",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             lane,
-            venue_common.BookingShell(lane_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(locals(), "games shoes bumpers"),
+            players,
+            "games shoes bumpers",
         )
 
 
@@ -115,7 +113,7 @@ def bowling_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="lanes",
-        venue_by={"kind": LANE_KINDS, "pinsetter": PINSETTERS},
+        venue_by="kind pinsetter",
         flagged="bumper_lanes:bumpers",
         booking_sums="players:guests games shoes_hired:shoes bumper_bookings:bumpers",
     )

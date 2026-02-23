@@ -70,6 +70,7 @@ _VENUE = venue_bookings.bind_venue(
     ),
     kinds=BAY_KINDS,
     label="golf simulator bay",
+    choices={"format": FORMATS, "purpose": PURPOSES, "tee": TEES},
 )
 
 
@@ -129,17 +130,11 @@ def create_bay(
         shoe_pairs=shoe_pairs,
     )
     _VENUE.require_range(ball_packs_available, 0, MAX_BALL_PACKS, "ball_packs_available")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "club_cents shoe_cents ball_pack_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind screen_width_cm launch_monitors "
-            "spectator_seats auto_tee putting_green left_handed_sets "
-            "right_handed_sets shoe_pairs ball_packs_available",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind screen_width_cm launch_monitors spectator_seats "
+        "auto_tee putting_green left_handed_sets right_handed_sets "
+        "shoe_pairs ball_packs_available",
     )
 
 
@@ -266,20 +261,14 @@ def book_bay(
             shoes=(shoes_used, "shoe_pairs"),
             ball_packs=(ball_packs_used, "ball_packs_available"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             bay,
-            venue_common.BookingShell(bay_id, customer_id, starts_at, ends_at, golfers),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "level:clean_level coach:clean_coach holes tee:clean_tee "
-                "slope_rating youngest_age left_handed_golfers "
-                "left_club_sets_used right_club_sets_used shoes_used "
-                "ball_packs_used auto_tee_used putting_green_used",
-            ),
-            club_cents=store.as_int(bay["club_cents"]),
+            golfers,
+            "format:clean_format purpose:clean_purpose level:clean_level "
+            "coach:clean_coach holes tee:clean_tee slope_rating youngest_age "
+            "left_handed_golfers left_club_sets_used right_club_sets_used "
+            "shoes_used ball_packs_used auto_tee_used putting_green_used",
         )
 
 
@@ -290,7 +279,7 @@ def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="bays",
-        venue_by={"kind": BAY_KINDS},
+        venue_by="kind",
         flagged="auto_tee putting_green",
         venue_sums=(
             "launch_monitors spectator_seats left_handed_sets "
@@ -300,10 +289,5 @@ def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
             "golfers:guests holes left_handed_golfers left_club_sets_used "
             "right_club_sets_used shoes_used ball_packs_used"
         ),
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "level": venue_common.LEVELS,
-            "tee": TEES,
-        },
+        booking_by="format purpose level tee",
     )

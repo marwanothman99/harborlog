@@ -56,12 +56,9 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     _require_temperature(clean_kind, temperature_c)
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=None,
-        **_VENUE.fields(locals(), "kind:clean_kind temperature_c"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind temperature_c",
     )
 
 
@@ -92,5 +89,5 @@ def sauna_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="rooms",
-        venue_by={"kind": ROOM_KINDS},
+        venue_by="kind",
     )

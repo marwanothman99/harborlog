@@ -86,16 +86,10 @@ _VENUE = venue_bookings.bind_venue(
     "shinty",
     "pitch",
     5,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Caman hire", "camans_used", "caman_cents"),
-        ("Helmet hire", "helmets_used", "helmet_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Boot hire", "boots_used", "boot_cents"),
-        ("Goalkeeper kit hire", "keeper_kits_used", "keeper_kit_cents"),
-    ),
+    hire="ball caman helmet bib boot keeper_kit=Goalkeeper_kit_hire",
     kinds=PITCH_KINDS,
     venue_table="shinty_pitches",
+    choices={"surface": SURFACES, "format": FORMATS, "purpose": PURPOSES, "division": DIVISIONS},
 )
 
 
@@ -181,20 +175,12 @@ def create_pitch(
         bib_sets=bib_sets,
         boot_pairs=boot_pairs,
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(
-            locals(), "ball_cents caman_cents helmet_cents bib_cents boot_cents keeper_kit_cents"
-        ),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface length_cm width_cm "
-            "ceiling_cm goals spectator_seats changing_rooms floodlit "
-            "scoreboard goal_nets boards balls_available caman_sets "
-            "helmet_sets bib_sets boot_pairs keeper_kits",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface length_cm width_cm "
+        "ceiling_cm goals spectator_seats changing_rooms floodlit "
+        "scoreboard goal_nets boards balls_available caman_sets "
+        "helmet_sets bib_sets boot_pairs keeper_kits",
     )
 
 
@@ -246,9 +232,9 @@ def book_pitch(
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_coach(clean_level, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_referee, "referee")
-    _VENUE.require_official(clean_purpose, clean_judge, "goal_judge", ("tournament",))
-    _VENUE.require_distinct_officials(clean_judge, clean_referee, "goal_judge", "referee")
+    _VENUE.require_officials(
+        clean_purpose, referee=clean_referee, goal_judge=(clean_judge, ("tournament",))
+    )
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
@@ -395,21 +381,15 @@ def book_pitch(
             boots=(boots_used, "boot_pairs"),
             keeper_kits=(keeper_kits_used, "keeper_kits"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             pitch,
-            venue_common.BookingShell(pitch_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach referee:clean_referee "
-                "goal_judge:clean_judge youngest_age halves "
-                "half_minutes extra_time_minutes goals_used wind_knots "
-                "balls_used camans_used helmets_used bibs_used "
-                "boots_used keeper_kits_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "referee:clean_referee goal_judge:clean_judge youngest_age halves "
+            "half_minutes extra_time_minutes goals_used wind_knots balls_used "
+            "camans_used helmets_used bibs_used boots_used keeper_kits_used",
         )
 
 
@@ -420,16 +400,11 @@ def shinty_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="pitches",
-        venue_by={"kind": PITCH_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit scoreboard goal_nets boards",
         venue_sums="goals spectator_seats changing_rooms balls_available "
         "caman_sets helmet_sets bib_sets boot_pairs keeper_kits",
         booking_sums="players:guests balls_used camans_used helmets_used "
         "bibs_used boots_used keeper_kits_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-        },
+        booking_by="format purpose division level",
     )

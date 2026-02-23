@@ -72,11 +72,9 @@ _VENUE = venue_bookings.bind_venue(
     "martial_arts",
     "studio",
     3,
-    priced_lines=(
-        ("Glove hire", "gloves_used", "glove_cents"),
-        ("Shin guard hire", "shin_guards_used", "shin_guard_cents"),
-    ),
+    hire="glove shin_guard",
     kinds=STUDIO_KINDS,
+    choices={"discipline": DISCIPLINES},
 )
 
 
@@ -125,16 +123,9 @@ def create_studio(
             "martial_arts_sparring_needs_protection",
             "a martial arts studio that allows sparring lends gloves and shin guards",
         )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "glove_cents shin_guard_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind mat_area_sqm heavy_bags glove_pairs "
-            "shin_guard_sets allows_sparring",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind mat_area_sqm heavy_bags glove_pairs " "shin_guard_sets allows_sparring",
     )
 
 
@@ -226,17 +217,13 @@ def book_studio(
             gloves=(gloves_used, "glove_pairs"),
             shin_guards=(shin_guards_used, "shin_guard_sets", "shin_guards"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, students),
-            **_VENUE.fields(
-                locals(),
-                "discipline:clean_discipline level:clean_level "
-                "instructor:clean_instructor youngest_age sparring "
-                "bags_used gloves_used shin_guards_used",
-            ),
+            students,
+            "discipline:clean_discipline level:clean_level "
+            "instructor:clean_instructor youngest_age sparring bags_used "
+            "gloves_used shin_guards_used",
         )
 
 
@@ -247,11 +234,11 @@ def martial_arts_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS},
+        venue_by="kind",
         flagged="sparring_studios:allows_sparring",
         venue_sums="mat_area_sqm heavy_bags glove_pairs shin_guard_sets",
         booking_sums=(
             "students:guests sparring_sessions:sparring bags_used " "gloves_used shin_guards_used"
         ),
-        booking_by={"discipline": DISCIPLINES, "level": venue_common.LEVELS},
+        booking_by="discipline level",
     )

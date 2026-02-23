@@ -38,8 +38,9 @@ _VENUE = venue_bookings.bind_venue(
     "dance",
     "studio",
     3,
-    priced_lines=(("Shoe hire", "shoes_used", "shoe_cents"),),
+    hire="shoe",
     kinds=STUDIO_KINDS,
+    choices={"floor": FLOORS, "style": STYLES},
 )
 
 
@@ -83,12 +84,9 @@ def create_studio(
             "dance_street_needs_sprung_or_marley",
             "a street dance studio has a sprung or marley floor, not parquet",
         )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "shoe_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind floor:clean_floor barre_places mirrors"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind floor:clean_floor barre_places mirrors",
     )
 
 
@@ -147,16 +145,12 @@ def book_studio(
                 f"{barre_used} barre places for dance studio {studio['code']} "
                 f"with {studio['barre_places']} barre places",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, dancers),
-            **_VENUE.fields(
-                locals(),
-                "style:clean_style level:clean_level "
-                "instructor:clean_instructor barre_used shoes_used",
-            ),
+            dancers,
+            "style:clean_style level:clean_level instructor:clean_instructor "
+            "barre_used shoes_used",
         )
 
 
@@ -167,8 +161,8 @@ def dance_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS, "floor": FLOORS},
+        venue_by="kind floor",
         venue_sums="barre_places mirrors",
         booking_sums="dancers:guests barre_used shoes_used",
-        booking_by={"style": STYLES, "level": venue_common.LEVELS},
+        booking_by="style level",
     )

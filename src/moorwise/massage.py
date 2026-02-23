@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 ROOM_KINDS = ("single", "couples", "suite")
@@ -47,6 +47,7 @@ _VENUE = venue_bookings.bind_venue(
     3,
     priced_lines=(("Aromatherapy packs", "aromatherapy_packs", "aromatherapy_cents"),),
     kinds=ROOM_KINDS,
+    choices={"treatment": TREATMENTS, "pressure": PRESSURES},
 )
 
 
@@ -90,14 +91,9 @@ def create_room(
         _VENUE.require_flag(value, field)
     low, high = TEMPERATURE_C
     _VENUE.require_range(temperature_c, low, high, "temperature_c")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "aromatherapy_cents"),
-        **_VENUE.fields(
-            locals(), "kind:clean_kind tables showers heated_tables aromatherapy " "temperature_c"
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind tables showers heated_tables aromatherapy " "temperature_c",
     )
 
 
@@ -154,17 +150,13 @@ def book_room(
                 f"massage room {room['code']} does not offer aromatherapy",
             )
         _VENUE.require_held(room, tables=(tables_used, "tables"), showers=(showers_used, "showers"))
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             room,
-            venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, guests),
-            **_VENUE.fields(
-                locals(),
-                "treatment:clean_treatment pressure:clean_pressure "
-                "therapist:clean_therapist tables_used showers_used "
-                "aromatherapy_packs",
-            ),
+            guests,
+            "treatment:clean_treatment pressure:clean_pressure "
+            "therapist:clean_therapist tables_used showers_used "
+            "aromatherapy_packs",
         )
 
 
@@ -175,10 +167,10 @@ def massage_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="rooms",
-        venue_by={"kind": ROOM_KINDS},
+        venue_by="kind",
         venue_sums=(
             "heated_table_rooms:heated_tables " "aromatherapy_rooms:aromatherapy tables showers"
         ),
         booking_sums="guests tables_used showers_used aromatherapy_packs",
-        booking_by={"treatment": TREATMENTS, "pressure": PRESSURES},
+        booking_by="treatment pressure",
     )

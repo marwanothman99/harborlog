@@ -49,11 +49,9 @@ _VENUE = venue_bookings.bind_venue(
     "rowing",
     "studio",
     2,
-    priced_lines=(
-        ("Heart-rate monitor hire", "monitors_used", "monitor_cents"),
-        ("Seat pad hire", "seat_pads_used", "seat_pad_cents"),
-    ),
+    hire="monitor=Heart-rate_monitor_hire seat_pad",
     kinds=STUDIO_KINDS,
+    choices={"format": FORMATS},
 )
 
 
@@ -103,15 +101,9 @@ def create_studio(
     _VENUE.require_inventory(sliders, air_ergs + water_ergs, "sliders")
     _VENUE.require_range(screens, 0, 12, "screens")
     _VENUE.require_inventories(capacity, heart_monitors=heart_monitors, seat_pads=seat_pads)
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "monitor_cents seat_pad_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind air_ergs water_ergs sliders screens " "heart_monitors seat_pads",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind air_ergs water_ergs sliders screens " "heart_monitors seat_pads",
     )
 
 
@@ -232,17 +224,13 @@ def book_studio(
             monitors=(monitors_used, "heart_monitors"),
             seat_pads=(seat_pads_used, "seat_pads"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, rowers),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format level:clean_level coach:clean_coach "
-                "youngest_age target_rate_spm target_split_seconds "
-                "ergs_used sliders_used monitors_used seat_pads_used",
-            ),
+            rowers,
+            "format:clean_format level:clean_level coach:clean_coach "
+            "youngest_age target_rate_spm target_split_seconds ergs_used "
+            "sliders_used monitors_used seat_pads_used",
         )
 
 
@@ -253,8 +241,8 @@ def rowing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS},
+        venue_by="kind",
         venue_sums="air_ergs water_ergs sliders screens heart_monitors seat_pads",
         booking_sums="rowers:guests ergs_used sliders_used monitors_used seat_pads_used",
-        booking_by={"format": FORMATS, "level": venue_common.LEVELS},
+        booking_by="format level",
     )
