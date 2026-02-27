@@ -65,14 +65,16 @@ _VENUE = venue_bookings.bind_venue(
     "pitch",
     5,
     venue_table="rugby_pitches",
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Headguard hire", "headguards_used", "headguard_cents"),
-        ("Mouthguard hire", "mouthguards_used", "mouthguard_cents"),
-        ("Boot hire", "boots_used", "boot_cents"),
-    ),
+    hire="ball bib headguard mouthguard boot",
     kinds=PITCH_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "ball_size": BALL_SIZES,
+        "scrums": SCRUMS,
+    },
 )
 
 
@@ -129,20 +131,11 @@ def create_pitch(
         mouthguards=mouthguards,
         boot_pairs=boot_pairs,
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(
-            locals(), "ball_cents bib_cents headguard_cents mouthguard_cents " "boot_cents"
-        ),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface length_cm width_cm "
-            "posts changing_rooms spectator_seats floodlit scoreboard "
-            "padded_posts balls_available bib_sets headguards "
-            "mouthguards boot_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface length_cm width_cm posts "
+        "changing_rooms spectator_seats floodlit scoreboard padded_posts "
+        "balls_available bib_sets headguards mouthguards boot_pairs",
     )
 
 
@@ -195,9 +188,9 @@ def book_pitch(
     _VENUE.require_flag(lineouts_used, "lineouts_used")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_coach(clean_level, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_referee, "referee")
-    _VENUE.require_official(clean_purpose, clean_touch_judge, "touch_judge", ("tournament",))
-    _VENUE.require_distinct_officials(clean_touch_judge, clean_referee, "touch_judge", "referee")
+    _VENUE.require_officials(
+        clean_purpose, referee=clean_referee, touch_judge=(clean_touch_judge, ("tournament",))
+    )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_format == "touch" and clean_scrums != "none":
         raise ValidationError(
@@ -341,22 +334,16 @@ def book_pitch(
             mouthguards=(mouthguards_used, "mouthguards"),
             boots=(boots_used, "boot_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             pitch,
-            venue_common.BookingShell(pitch_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach referee:clean_referee "
-                "touch_judge:clean_touch_judge youngest_age "
-                "ball_size:clean_ball halves half_minutes "
-                "scrums:clean_scrums lineouts_used posts_used wind_knots "
-                "balls_used bibs_used headguards_used mouthguards_used "
-                "boots_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "referee:clean_referee touch_judge:clean_touch_judge youngest_age "
+            "ball_size:clean_ball halves half_minutes scrums:clean_scrums "
+            "lineouts_used posts_used wind_knots balls_used bibs_used "
+            "headguards_used mouthguards_used boots_used",
         )
 
 
@@ -367,7 +354,7 @@ def rugby_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="pitches",
-        venue_by={"kind": PITCH_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit scoreboard padded_post_pitches:padded_posts",
         venue_sums=(
             "posts changing_rooms spectator_seats balls_available bib_sets "
@@ -376,12 +363,5 @@ def rugby_report(conn: sqlite3.Connection) -> dict[str, object]:
         booking_sums=(
             "players:guests balls_used bibs_used headguards_used " "mouthguards_used boots_used"
         ),
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-            "ball_size": BALL_SIZES,
-            "scrums": SCRUMS,
-        },
+        booking_by="format purpose division level ball_size scrums",
     )

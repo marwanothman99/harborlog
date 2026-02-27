@@ -21,7 +21,6 @@ from moorwise import (
     store,
     validate,
     venue_bookings,
-    venue_common,
     window_common,
 )
 from moorwise.errors import ConflictError, StateError, ValidationError
@@ -61,12 +60,9 @@ def create_room(
     hourly_cents: int,
     members_only: bool = False,
 ) -> dict[str, object]:
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents),
-        prices=None,
-        **_VENUE.fields(locals(), "members_only"),
+    return _VENUE.create_from(
+        locals(),
+        "members_only",
     )
 
 

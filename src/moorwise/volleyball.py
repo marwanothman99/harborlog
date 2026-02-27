@@ -87,12 +87,15 @@ _VENUE = venue_bookings.bind_venue(
     "volleyball",
     "court",
     4,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Knee pad hire", "knee_pads_used", "knee_pad_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-    ),
+    hire="ball knee_pad shoe",
     kinds=COURT_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "scoring": SCORING,
+        "division": DIVISIONS,
+    },
 )
 
 
@@ -140,17 +143,12 @@ def create_court(
             "volleyball_beach_no_shoes",
             "beach volleyball is played barefoot; a beach court lends no shoes",
         )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "ball_cents knee_pad_cents shoe_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface net_height_cm "
-            "ceiling_cm spectator_seats floodlit balls_available "
-            "knee_pads shoe_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface net_height_cm "
+        "ceiling_cm spectator_seats floodlit balls_available "
+        "knee_pads shoe_pairs",
+        capacity=MAX_PLAYERS,
     )
 
 
@@ -246,18 +244,14 @@ def book_court(
             knee_pads=(knee_pads_used, "knee_pads"),
             shoes=(shoes_used, "shoe_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "scoring:clean_scoring best_of division:clean_division "
-                "level:clean_level coach:clean_coach youngest_age "
-                "wind_knots balls_used knee_pads_used shoes_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose scoring:clean_scoring "
+            "best_of division:clean_division level:clean_level "
+            "coach:clean_coach youngest_age wind_knots balls_used "
+            "knee_pads_used shoes_used",
         )
 
 
@@ -268,15 +262,9 @@ def volleyball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit",
         venue_sums="spectator_seats balls_available knee_pads shoe_pairs",
         booking_sums="players:guests balls_used knee_pads_used shoes_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "scoring": SCORING,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-        },
+        booking_by="format purpose scoring division level",
     )

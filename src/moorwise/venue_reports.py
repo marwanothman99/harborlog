@@ -152,6 +152,34 @@ class VenueReports:
     """
 
     spec: VenueSpec
+    _choices: dict[str, tuple[str, ...]]
+
+    def _groupings(
+        self, by: dict[str, tuple[str, ...]] | str | None
+    ) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """Normalise report groupings to ``(column, choices)``.
+
+        The declared form is one space-separated string of choice
+        columns, resolved against the choices the family bound
+        through ``bind_venue`` (its ``kinds`` as ``kind``, the
+        shared class levels as ``level``); the dict form stays
+        for callers that build their groupings programmatically.
+        A column with no bound choices is a programming error,
+        refused loudly rather than grouped by nothing.
+        """
+        if by is None:
+            return ()
+        if isinstance(by, dict):
+            return tuple(by.items())
+        groupings = []
+        for column in by.split():
+            choices = self._choices.get(column)
+            if choices is None and column == "level":
+                choices = venue_common.LEVELS
+            if choices is None:
+                raise TypeError(f"report() got no bound choices for {column!r}")
+            groupings.append((column, choices))
+        return tuple(groupings)
 
     def report(
         self,
@@ -159,17 +187,18 @@ class VenueReports:
         head: dict[str, object] | None = None,
         *,
         count: str = "",
-        venue_by: dict[str, tuple[str, ...]] | None = None,
+        venue_by: dict[str, tuple[str, ...]] | str | None = None,
         flagged: dict[str, str] | str | None = None,
         venue_sums: str | tuple[str | tuple[str, str], ...] = (),
         booking_sums: str | tuple[str | tuple[str, str], ...] = (),
-        booking_by: dict[str, tuple[str, ...]] | None = None,
+        booking_by: dict[str, tuple[str, ...]] | str | None = None,
         deposits: bool = True,
     ) -> dict[str, object]:
         """The family report head plus the shared booking tail.
 
         The head is declared, in report order: the venue ``count``
-        key, ``venue_by`` groupings (reported as
+        key, ``venue_by`` groupings (one string of choice columns
+        bound through ``bind_venue``, reported as
         ``<count>_by_<column>``), ``flagged`` venue counts (a
         space-separated string of boolean columns, reported as
         ``<column>_<count>`` unless a ``key:column`` token renames
@@ -185,7 +214,7 @@ class VenueReports:
         figures: dict[str, object] = {}
         if count:
             figures[count] = venue_count(conn, self.spec)
-        for column, choices in (venue_by or {}).items():
+        for column, choices in self._groupings(venue_by):
             figures[f"{count}_by_{column}"] = venues_by(conn, self.spec, column, choices)
         for key, column in _flagged_items(flagged, count):
             figures[key] = venues_flagged(conn, self.spec, column)
@@ -193,7 +222,7 @@ class VenueReports:
             figures.update(_venue_sums(conn, self.spec, _sum_items(venue_sums)))
         if booking_sums:
             figures.update(_booking_sums(conn, self.spec, _sum_items(booking_sums)))
-        for column, choices in (booking_by or {}).items():
+        for column, choices in self._groupings(booking_by):
             figures[f"bookings_by_{column}"] = bookings_by(conn, self.spec, column, choices)
         figures.update(head or {})
         counts = venue_common.booking_counts(conn, self.spec)

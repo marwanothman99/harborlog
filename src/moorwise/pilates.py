@@ -37,8 +37,9 @@ _VENUE = venue_bookings.bind_venue(
     "pilates",
     "studio",
     2,
-    priced_lines=(("Reformer hire", "reformers_used", "reformer_cents"),),
+    hire="reformer",
     kinds=STUDIO_KINDS,
+    choices={"focus": FOCUSES},
 )
 
 
@@ -75,12 +76,9 @@ def create_studio(
             "pilates_mixed_studio_needs_apparatus",
             "a mixed pilates studio carries reformers plus chairs or barrels",
         )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "reformer_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind reformers chairs barrels"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind reformers chairs barrels",
     )
 
 
@@ -142,17 +140,12 @@ def book_studio(
             chairs=(chairs_used, "chairs"),
             barrels=(barrels_used, "barrels"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, participants),
-            **_VENUE.fields(
-                locals(),
-                "focus:clean_focus level:clean_level "
-                "instructor:clean_instructor reformers_used chairs_used "
-                "barrels_used",
-            ),
+            participants,
+            "focus:clean_focus level:clean_level instructor:clean_instructor "
+            "reformers_used chairs_used barrels_used",
         )
 
 
@@ -163,8 +156,8 @@ def pilates_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS},
+        venue_by="kind",
         venue_sums="reformers chairs barrels",
         booking_sums="participants:guests reformers_used chairs_used barrels_used",
-        booking_by={"focus": FOCUSES, "level": venue_common.LEVELS},
+        booking_by="focus level",
     )

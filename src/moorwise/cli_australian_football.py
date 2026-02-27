@@ -2,19 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_australian_football_commands(commands: Subparsers) -> None:
-    australian, add_oval, book_oval = venue_leaves(
-        commands,
-        "australian-football",
-        "australian football ovals",
-        unit="oval",
-        label="australian football oval",
-        plural_label="australian football ovals",
-        guests="players",
-    )
+    australian, add_oval, book_oval = sport_leaves(commands, "australian-football", "oval")
     add_oval.choice("--kind", ["full", "reduced", "training"], default="full")
     add_oval.choice("--surface", ["grass", "hybrid", "artificial"], default="grass")
     add_oval.required_int("--capacity", "--length-cm", "--width-cm")

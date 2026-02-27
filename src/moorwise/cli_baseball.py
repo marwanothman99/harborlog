@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_baseball_commands(commands: Subparsers) -> None:
-    baseball, add_diamond, book_diamond = venue_leaves(
-        commands,
-        "baseball",
-        "baseball diamonds",
-        unit="diamond",
-        label="baseball diamond",
-        guests="players",
-    )
+    baseball, add_diamond, book_diamond = sport_leaves(commands, "baseball", "diamond")
     add_diamond.choice("--kind", ["regulation", "intermediate", "youth"], default="regulation")
     add_diamond.required_int(
         "--capacity", "--base-distance-m", "--mound-distance-m", "--fence-distance-m"

@@ -91,15 +91,15 @@ _VENUE = venue_bookings.bind_venue(
     "cricket",
     "ground",
     8,
-    priced_lines=(
-        ("Bat hire", "bats_used", "bat_cents"),
-        ("Pad hire", "pads_used", "pad_cents"),
-        ("Glove hire", "gloves_used", "glove_cents"),
-        ("Helmet hire", "helmets_used", "helmet_cents"),
-        ("Stump hire", "stumps_used", "stump_cents"),
-        ("Balls", "balls_used", "ball_cents"),
-    ),
+    hire="bat pad glove helmet stump ball=Balls",
     kinds=GROUND_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "ball_type": BALL_TYPES,
+    },
 )
 
 
@@ -188,21 +188,12 @@ def create_ground(
     )
     _VENUE.require_range(stump_sets, 0, 4, "stump_sets")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(
-            locals(), "bat_cents pad_cents glove_cents helmet_cents stump_cents " "ball_cents"
-        ),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface boundary_m "
-            "pitch_length_cm ceiling_cm spectator_seats changing_rooms "
-            "floodlit scoreboard pitch_covers sightscreens nets "
-            "bat_sets pad_sets glove_pairs helmet_sets stump_sets "
-            "balls_available",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface boundary_m pitch_length_cm "
+        "ceiling_cm spectator_seats changing_rooms floodlit scoreboard "
+        "pitch_covers sightscreens nets bat_sets pad_sets glove_pairs "
+        "helmet_sets stump_sets balls_available",
     )
 
 
@@ -257,12 +248,12 @@ def book_ground(
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("cricket", clean_coach, needed=clean_level == "advanced")
-    _VENUE.require_official(clean_purpose, clean_umpire, "umpire")
-    _VENUE.require_official(clean_purpose, clean_second, "second_umpire", ("tournament",))
-    _VENUE.require_official(clean_purpose, clean_scorer, "scorer", ("tournament",))
-    _VENUE.require_distinct_officials(clean_second, clean_umpire, "second_umpire", "umpire")
-    _VENUE.require_distinct_officials(clean_scorer, clean_umpire, "scorer", "umpire")
-    _VENUE.require_distinct_officials(clean_scorer, clean_second, "scorer", "second_umpire")
+    _VENUE.require_officials(
+        clean_purpose,
+        umpire=clean_umpire,
+        second_umpire=(clean_second, ("tournament",)),
+        scorer=(clean_scorer, ("tournament",)),
+    )
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(overs, 10, 50, "overs")
     if overs not in OVERS:
@@ -408,21 +399,16 @@ def book_ground(
             stumps=(stumps_used, "stump_sets"),
             balls=(balls_used, "balls_available"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             ground,
-            venue_common.BookingShell(ground_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach umpire:clean_umpire "
-                "second_umpire:clean_second scorer:clean_scorer overs "
-                "innings youngest_age ball_type:clean_ball wind_knots "
-                "nets_used bats_used pads_used gloves_used helmets_used "
-                "stumps_used balls_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "umpire:clean_umpire second_umpire:clean_second "
+            "scorer:clean_scorer overs innings youngest_age "
+            "ball_type:clean_ball wind_knots nets_used bats_used pads_used "
+            "gloves_used helmets_used stumps_used balls_used",
         )
 
 
@@ -433,7 +419,7 @@ def cricket_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="grounds",
-        venue_by={"kind": GROUND_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit scoreboard covered_grounds:pitch_covers",
         venue_sums=(
             "spectator_seats changing_rooms sightscreens nets bat_sets "
@@ -443,11 +429,5 @@ def cricket_report(conn: sqlite3.Connection) -> dict[str, object]:
             "players:guests nets_used bats_used pads_used gloves_used "
             "helmets_used stumps_used balls_used"
         ),
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-            "ball_type": BALL_TYPES,
-        },
+        booking_by="format purpose division level ball_type",
     )

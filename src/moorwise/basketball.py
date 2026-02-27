@@ -82,12 +82,15 @@ _VENUE = venue_bookings.bind_venue(
     "basketball",
     "court",
     4,
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Shoe hire", "shoes_used", "shoe_cents"),
-    ),
+    hire="ball bib shoe",
     kinds=COURT_KINDS,
+    choices={
+        "court_size": COURT_SIZES,
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "ball_size": BALL_SIZES,
+    },
 )
 
 
@@ -154,18 +157,11 @@ def create_court(
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "ball_cents bib_cents shoe_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind court_size:clean_size "
-            "surface:clean_surface length_cm ceiling_cm hoops "
-            "spectator_seats floodlit scoreboard shot_clock "
-            "balls_available bib_sets shoe_pairs",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind court_size:clean_size surface:clean_surface "
+        "length_cm ceiling_cm hoops spectator_seats floodlit scoreboard "
+        "shot_clock balls_available bib_sets shoe_pairs",
     )
 
 
@@ -286,18 +282,14 @@ def book_court(
             bibs=(bibs_used, "bib_sets"),
             shoes=(shoes_used, "shoe_pairs"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "level:clean_level coach:clean_coach referee:clean_referee "
-                "youngest_age ball_size:clean_ball periods period_minutes "
-                "hoops_used wind_knots balls_used bibs_used shoes_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose level:clean_level "
+            "coach:clean_coach referee:clean_referee youngest_age "
+            "ball_size:clean_ball periods period_minutes hoops_used "
+            "wind_knots balls_used bibs_used shoes_used",
         )
 
 
@@ -308,14 +300,9 @@ def basketball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "court_size": COURT_SIZES, "surface": SURFACES},
+        venue_by="kind court_size surface",
         flagged="floodlit scoreboard shot_clock",
         venue_sums="hoops spectator_seats balls_available bib_sets shoe_pairs",
         booking_sums="players:guests balls_used bibs_used shoes_used",
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "level": venue_common.LEVELS,
-            "ball_size": BALL_SIZES,
-        },
+        booking_by="format purpose level ball_size",
     )

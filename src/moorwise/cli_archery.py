@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_archery_commands(commands: Subparsers) -> None:
-    archery, add_range, book_range = venue_leaves(
-        commands,
-        "archery",
-        "archery ranges",
-        unit="range",
-        label="archery range",
-        guests="archers",
-    )
+    archery, add_range, book_range = sport_leaves(commands, "archery", "range", guests="archers")
     add_range.choice("--kind", ["indoor", "outdoor", "field"], default="outdoor")
     add_range.required_int("--capacity", "--lanes", "--max-distance-m")
     add_range.optional_int("--target-faces", "--bow-sets", "--arm-guard-sets", default=0)

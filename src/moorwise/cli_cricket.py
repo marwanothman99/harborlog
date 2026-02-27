@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_cricket_commands(commands: Subparsers) -> None:
-    cricket, add_ground, book_ground = venue_leaves(
-        commands,
-        "cricket",
-        "cricket grounds",
-        unit="ground",
-        label="cricket ground",
-        guests="players",
-    )
+    cricket, add_ground, book_ground = sport_leaves(commands, "cricket", "ground")
     add_ground.choice("--kind", ["oval", "junior", "indoor"], default="oval")
     add_ground.required_int("--capacity", "--boundary-m", "--pitch-length-cm")
     add_ground.choice(

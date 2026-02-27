@@ -289,3 +289,34 @@ def venue_leaves(
         book_required_ints=book_required_ints,
     )
     return VenueLeaves(group.actions, Leaf(group.add), Leaf(group.book))
+
+
+def sport_leaves(
+    commands: Subparsers,
+    command: str,
+    unit: str,
+    *,
+    guests: str = "players",
+    plural: str = "",
+    book_required_ints: Sequence[str] = (),
+) -> VenueLeaves:
+    """The venue shell for a match-sport family, labels derived.
+
+    A sport command names its venue after itself -- ``korfball``
+    courts, ``field-hockey`` pitches -- so the help text, label
+    and plural label derive from the command and unit instead of
+    being spelled out in every parser module; only the party
+    noun and an irregular plural are declared where they differ.
+    """
+    name = command.replace("-", " ")
+    return venue_leaves(
+        commands,
+        command,
+        f"{name} {plural or unit + 's'}",
+        unit=unit,
+        label=f"{name} {unit}",
+        guests=guests,
+        plural=plural,
+        plural_label=f"{name} {plural or unit + 's'}",
+        book_required_ints=book_required_ints,
+    )

@@ -57,12 +57,9 @@ _VENUE = venue_bookings.bind_venue(
     "archery",
     "range",
     3,
-    priced_lines=(
-        ("Bow hire", "bows_used", "bow_cents"),
-        ("Arm guard hire", "arm_guards_used", "arm_guard_cents"),
-        ("Target faces", "faces_used", "face_cents"),
-    ),
+    hire="bow arm_guard face=Target_faces",
     kinds=RANGE_KINDS,
+    choices={"discipline": DISCIPLINES, "purpose": PURPOSES},
 )
 
 
@@ -93,15 +90,9 @@ def create_range(
     _VENUE.require_range(target_faces, 0, MAX_TARGET_FACES, "target_faces")
     _VENUE.require_inventories(capacity, bow_sets=bow_sets, arm_guard_sets=arm_guard_sets)
     _VENUE.require_floodlit(clean_kind, floodlit)
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "bow_cents arm_guard_cents face_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind lanes max_distance_m target_faces bow_sets " "arm_guard_sets floodlit",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind lanes max_distance_m target_faces bow_sets " "arm_guard_sets floodlit",
     )
 
 
@@ -195,18 +186,13 @@ def book_range(
             arm_guards=(arm_guards_used, "arm_guard_sets"),
             faces=(faces_used, "target_faces", "target faces"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             range_row,
-            venue_common.BookingShell(range_id, customer_id, starts_at, ends_at, archers),
-            **_VENUE.fields(
-                locals(),
-                "discipline:clean_discipline purpose:clean_purpose "
-                "level:clean_level instructor:clean_instructor distance_m "
-                "lanes_used bows_used arm_guards_used faces_used "
-                "youngest_age",
-            ),
+            archers,
+            "discipline:clean_discipline purpose:clean_purpose "
+            "level:clean_level instructor:clean_instructor distance_m "
+            "lanes_used bows_used arm_guards_used faces_used youngest_age",
         )
 
 
@@ -217,9 +203,9 @@ def archery_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="ranges",
-        venue_by={"kind": RANGE_KINDS},
+        venue_by="kind",
         flagged="floodlit",
         venue_sums="lanes target_faces bow_sets arm_guard_sets",
         booking_sums="archers:guests lanes_used bows_used arm_guards_used faces_used",
-        booking_by={"discipline": DISCIPLINES, "purpose": PURPOSES, "level": venue_common.LEVELS},
+        booking_by="discipline purpose level",
     )

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import booking_common, store, validate, venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -69,7 +69,12 @@ def _session_lines(
 
 
 _VENUE = venue_bookings.bind_venue(
-    "recording", "studio", 12, invoice_extra_lines=_session_lines, kinds=STUDIO_KINDS
+    "recording",
+    "studio",
+    12,
+    invoice_extra_lines=_session_lines,
+    kinds=STUDIO_KINDS,
+    choices={"purpose": PURPOSES},
 )
 
 
@@ -99,14 +104,10 @@ def create_studio(
             f"{headphone_mixes} headphone mixes for a studio holding {capacity}",
         )
     _VENUE.require_range(isolation_booths, 0, MAX_BOOTHS, "isolation_booths")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "engineer_hourly_cents mix_cents"),
-        **_VENUE.fields(
-            locals(), "kind:clean_kind input_channels headphone_mixes " "isolation_booths"
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind input_channels headphone_mixes isolation_booths",
+        prices="engineer_hourly_cents mix_cents",
     )
 
 
@@ -178,15 +179,11 @@ def book_studio(
                 f"mastering runs in a production studio, not {studio['code']} "
                 f"({studio['kind']})",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             studio,
-            venue_common.BookingShell(studio_id, customer_id, starts_at, ends_at, musicians),
-            **_VENUE.fields(
-                locals(),
-                "purpose:clean_purpose channels_used mixes_used booths_used " "engineer tracks",
-            ),
+            musicians,
+            "purpose:clean_purpose channels_used mixes_used booths_used " "engineer tracks",
             engineer_hourly_cents=store.as_int(studio["engineer_hourly_cents"]),
             mix_cents=store.as_int(studio["mix_cents"]),
         )
@@ -199,10 +196,10 @@ def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="studios",
-        venue_by={"kind": STUDIO_KINDS},
+        venue_by="kind",
         venue_sums="input_channels isolation_booths",
         booking_sums=(
             "musicians:guests channels_used tracks_finished:tracks " "engineer_sessions:engineer"
         ),
-        booking_by={"purpose": PURPOSES},
+        booking_by="purpose",
     )

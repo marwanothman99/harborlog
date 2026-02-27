@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import booking_common, store, validate, venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -58,11 +58,9 @@ def create_deck(
     guide_hourly_cents: int,
     deposit_cents: int,
 ) -> dict[str, object]:
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "telescopes guide_hourly_cents"),
+    return _VENUE.create_from(
+        locals(),
+        prices="telescopes guide_hourly_cents",
     )
 
 
@@ -102,12 +100,11 @@ def book_deck(
                 f"{telescopes} telescopes exceed deck {deck['code']} "
                 f"count {deck['telescopes']}",
             )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             deck,
-            venue_common.BookingShell(deck_id, customer_id, starts_at, ends_at, guests),
-            **_VENUE.fields(locals(), "purpose telescopes guide_requested:guide"),
+            guests,
+            "purpose telescopes guide_requested:guide",
             guide_hourly_cents=store.as_int(deck["guide_hourly_cents"]) if guide else 0,
         )
 

@@ -68,14 +68,17 @@ _VENUE = venue_bookings.bind_venue(
     5,
     venue_table="australian_football_ovals",
     label="australian football oval",
-    priced_lines=(
-        ("Ball hire", "balls_used", "ball_cents"),
-        ("Bib hire", "bibs_used", "bib_cents"),
-        ("Mouthguard hire", "mouthguards_used", "mouthguard_cents"),
-        ("Boot hire", "boots_used", "boot_cents"),
-        ("Headgear hire", "headgear_used", "headgear_cents"),
-    ),
+    hire="ball bib mouthguard boot headgear",
     kinds=OVAL_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "contact": CONTACTS,
+        "restart": RESTARTS,
+        "ball_size": BALL_SIZES,
+    },
 )
 
 
@@ -135,20 +138,12 @@ def create_oval(
         boot_pairs=boot_pairs,
         headgear_sets=headgear_sets,
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(
-            locals(), "ball_cents bib_cents mouthguard_cents boot_cents headgear_cents"
-        ),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface length_cm width_cm "
-            "post_sets changing_rooms spectator_seats floodlit scoreboard "
-            "padded_posts siren interchange_benches balls_available bib_sets "
-            "mouthguards boot_pairs headgear_sets",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface length_cm width_cm "
+        "post_sets changing_rooms spectator_seats floodlit scoreboard "
+        "padded_posts siren interchange_benches balls_available bib_sets "
+        "mouthguards boot_pairs headgear_sets",
     )
 
 
@@ -223,19 +218,11 @@ def book_oval(
     _VENUE.require_flags(send_off=send_off)
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_coach(clean_level, clean_coach)
-    _VENUE.require_official(clean_purpose, clean_field_umpire, "field_umpire")
-    _VENUE.require_official(
-        clean_purpose, clean_boundary_umpire, "boundary_umpire", ("tournament",)
-    )
-    _VENUE.require_official(clean_purpose, clean_goal_umpire, "goal_umpire", ("tournament",))
-    _VENUE.require_distinct_officials(
-        clean_boundary_umpire, clean_field_umpire, "boundary_umpire", "field_umpire"
-    )
-    _VENUE.require_distinct_officials(
-        clean_goal_umpire, clean_field_umpire, "goal_umpire", "field_umpire"
-    )
-    _VENUE.require_distinct_officials(
-        clean_goal_umpire, clean_boundary_umpire, "goal_umpire", "boundary_umpire"
+    _VENUE.require_officials(
+        clean_purpose,
+        field_umpire=clean_field_umpire,
+        boundary_umpire=(clean_boundary_umpire, ("tournament",)),
+        goal_umpire=(clean_goal_umpire, ("tournament",)),
     )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_purpose == "tournament" and clean_format not in {"18-a-side", "16-a-side"}:
@@ -433,24 +420,19 @@ def book_oval(
             boots=(boots_used, "boot_pairs"),
             headgear=(headgear_used, "headgear_sets"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             oval,
-            venue_common.BookingShell(oval_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach field_umpire:clean_field_umpire "
-                "boundary_umpire:clean_boundary_umpire "
-                "goal_umpire:clean_goal_umpire timekeeper:clean_timekeeper "
-                "youngest_age contact:clean_contact restart:clean_restart "
-                "ball_size:clean_ball quarters quarter_minutes "
-                "extra_time_minutes send_off mercy_rule_points post_sets_used "
-                "wind_knots balls_used bibs_used mouthguards_used boots_used "
-                "headgear_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "field_umpire:clean_field_umpire "
+            "boundary_umpire:clean_boundary_umpire "
+            "goal_umpire:clean_goal_umpire timekeeper:clean_timekeeper "
+            "youngest_age contact:clean_contact restart:clean_restart "
+            "ball_size:clean_ball quarters quarter_minutes extra_time_minutes "
+            "send_off mercy_rule_points post_sets_used wind_knots balls_used "
+            "bibs_used mouthguards_used boots_used headgear_used",
         )
 
 
@@ -461,7 +443,7 @@ def australian_football_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="ovals",
-        venue_by={"kind": OVAL_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit scoreboard padded_post_ovals:padded_posts siren_ovals:siren",
         venue_sums=(
             "post_sets changing_rooms spectator_seats interchange_benches "
@@ -470,13 +452,5 @@ def australian_football_report(conn: sqlite3.Connection) -> dict[str, object]:
         booking_sums=(
             "players:guests balls_used bibs_used mouthguards_used boots_used headgear_used"
         ),
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-            "contact": CONTACTS,
-            "restart": RESTARTS,
-            "ball_size": BALL_SIZES,
-        },
+        booking_by="format purpose division level contact restart ball_size",
     )

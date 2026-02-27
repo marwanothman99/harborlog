@@ -59,11 +59,9 @@ _VENUE = venue_bookings.bind_venue(
     "boxing",
     "ring",
     3,
-    priced_lines=(
-        ("Glove hire", "gloves_used", "glove_cents"),
-        ("Headgear hire", "headgear_used", "headgear_cents"),
-    ),
+    hire="glove headgear",
     kinds=RING_KINDS,
+    choices={"format": FORMATS},
 )
 
 
@@ -94,12 +92,9 @@ def create_ring(
             "a competition boxing ring carries four ropes",
         )
     _VENUE.require_inventories(capacity, glove_pairs=glove_pairs, headgear_sets=headgear_sets)
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "glove_cents headgear_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind size_cm ropes glove_pairs headgear_sets"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind size_cm ropes glove_pairs headgear_sets",
     )
 
 
@@ -198,16 +193,12 @@ def book_ring(
         _VENUE.require_held(
             ring, gloves=(gloves_used, "glove_pairs"), headgear=(headgear_used, "headgear_sets")
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             ring,
-            venue_common.BookingShell(ring_id, customer_id, starts_at, ends_at, boxers),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format level:clean_level coach:clean_coach "
-                "youngest_age rounds gloves_used headgear_used",
-            ),
+            boxers,
+            "format:clean_format level:clean_level coach:clean_coach "
+            "youngest_age rounds gloves_used headgear_used",
         )
 
 
@@ -218,8 +209,8 @@ def boxing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="rings",
-        venue_by={"kind": RING_KINDS},
+        venue_by="kind",
         venue_sums="glove_pairs headgear_sets",
         booking_sums="boxers:guests rounds gloves_used headgear_used",
-        booking_by={"format": FORMATS, "level": venue_common.LEVELS},
+        booking_by="format level",
     )

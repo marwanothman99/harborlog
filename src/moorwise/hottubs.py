@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 TUB_KINDS = ("cedar", "acrylic", "inflatable")
@@ -53,6 +53,7 @@ _VENUE = venue_bookings.bind_venue(
     venue_table="hot_tubs",
     booking_table="hot_tub_bookings",
     label="hot tub",
+    choices={"cover": COVER_KINDS},
 )
 
 
@@ -89,15 +90,9 @@ def create_tub(
         )
     low, high = TEMPERATURE_C
     _VENUE.require_range(max_temperature_c, low, high, "max_temperature_c")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "towel_cents"),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind jet_seats jets volume_litres " "max_temperature_c cover:clean_cover",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind jet_seats jets volume_litres max_temperature_c " "cover:clean_cover",
     )
 
 
@@ -140,12 +135,11 @@ def book_tub(
                 f"limited to {tub['max_temperature_c']} C",
             )
         _VENUE.require_held(tub, jets=(jets_used, "jet_seats", "jet seats"))
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             tub,
-            venue_common.BookingShell(tub_id, customer_id, starts_at, ends_at, guests),
-            **_VENUE.fields(locals(), "youngest_age jets_used towels temperature_c"),
+            guests,
+            "youngest_age jets_used towels temperature_c",
         )
 
 
@@ -156,7 +150,7 @@ def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="tubs",
-        venue_by={"kind": TUB_KINDS, "cover": COVER_KINDS},
+        venue_by="kind cover",
         venue_sums="jet_seats jets volume_litres",
         booking_sums="guests jets_used towels",
     )

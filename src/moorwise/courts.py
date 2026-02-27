@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("tennis", "padel")
@@ -52,6 +52,7 @@ _VENUE = venue_bookings.bind_venue(
     venue_table="courts",
     booking_table="court_bookings",
     label="court",
+    choices={"surface": SURFACES},
 )
 
 
@@ -82,12 +83,10 @@ def create_court(
     clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
     clean_surface = _require_surface(clean_kind, surface)
     _VENUE.require_flag(floodlit, "floodlit")
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, MAX_PLAYERS, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "racket_cents ball_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind surface:clean_surface floodlit"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface floodlit",
+        capacity=MAX_PLAYERS,
     )
 
 
@@ -139,12 +138,11 @@ def book_court(
                 f"{rackets} rackets for {players} players",
             )
         _VENUE.require_daylight(court, starts_at, ends_at)
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             court,
-            venue_common.BookingShell(court_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(locals(), "rackets ball_tubes"),
+            players,
+            "rackets ball_tubes",
         )
 
 
@@ -155,7 +153,7 @@ def court_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="courts",
-        venue_by={"kind": COURT_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit",
         booking_sums="players:guests rackets_hired:rackets ball_tubes_hired:ball_tubes",
     )

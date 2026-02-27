@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_climbing_commands(commands: Subparsers) -> None:
-    climbing, add_wall, book_wall = venue_leaves(
-        commands,
-        "climbing",
-        "climbing walls",
-        unit="wall",
-        label="climbing wall",
-        guests="climbers",
-    )
+    climbing, add_wall, book_wall = sport_leaves(commands, "climbing", "wall", guests="climbers")
     add_wall.choice("--kind", ["boulder", "top-rope", "lead", "mixed"], default="mixed")
     add_wall.required_int("--capacity", "--height-cm", "--routes")
     add_wall.required_int("--hourly-cents", "--deposit-cents")

@@ -93,7 +93,7 @@ docstring stating its invariants; that docstring is the contract.
 
 - `cli.py` — Command-line entry point: parse, call a handler, format, exit.
 - `config.py` — Optional TOML config file for the global options.
-- `cli_common.py` — Shared helpers for building the command-line parser; a venue family's own parser module takes the bound add/book leaves from `venue_leaves` and declares only its options on them.
+- `cli_common.py` — Shared helpers for building the command-line parser; a venue family's own parser module takes the bound add/book leaves from `venue_leaves` (match-sport families from `sport_leaves`, which derives the labels from the command and unit) and declares only its options on them.
 - `cli_runtime.py` — CLI runtime support: structured logging, error log, config resolution.
 - `cli_readonly.py` — Read-only command classification: which leaves open the database `mode=ro`.
 - `cli_core.py` — Core marina operations: customers, vessels, berths, bookings, billing, crew.
@@ -115,6 +115,7 @@ docstring stating its invariants; that docstring is the contract.
 - `handlers_jobs.py` — CLI handlers: Pilotage, towage, harbour dues, salvage, trade jobs, shuttle, bike and kayak hire,.
 - `handlers_leisure.py` — CLI handlers: Harbour tours, boat show, jet ski hire and parasailing.
 - `handlers_leisure_venues.py` — Shared venue-family routes merged by the leisure dispatcher.
+- `handlers_leisure_sports.py` — Match-sport venue routes (court, pitch, field and diamond families) merged by the leisure dispatcher.
 - `render.py` — Text rendering for CLI results. Formatting only; no derivations.
 - `completions.py` — Shell completion scripts generated from the argument parser.
 - `manpage.py` — The moorwise(1) manual page generated from the argument parser.
@@ -287,73 +288,50 @@ docstring stating its invariants; that docstring is the contract.
 - `cli_rowing.py` — Rowing erg studio parser leaves (split out at the jobs/leisure line cap).
 - `fencing.py` — Fencing halls: kind/piste/electric gates, weapon and format rules, mask/jacket/weapon hire lines, exclusive bookings with held deposits.
 - `cli_fencing.py` — Fencing hall parser leaves (split out at the jobs/leisure line cap).
-- `handlers_fencing.py` — Fencing hall routes (split out at the handlers_leisure line cap).
 - `archery.py` — Archery ranges: kind/distance/floodlight gates, discipline, purpose and level, supervision and arm-guard rules, bow/arm-guard/target-face hire lines, exclusive bookings with held deposits.
 - `cli_archery.py` — Archery range parser leaves (split out at the jobs/leisure line cap).
-- `handlers_archery.py` — Archery range routes (split out at the handlers_leisure line cap).
 - `badminton.py` — Badminton courts: kind/ceiling/surface gates, format, purpose and scoring, feather-shuttle and wind rules, racket/shuttle/shoe hire lines, exclusive bookings with held deposits.
 - `cli_badminton.py` — Badminton court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_badminton.py` — Badminton court routes (split out at the handlers_leisure line cap).
 - `basketball.py` — Basketball courts: kind/size/surface/ceiling/floodlight gates, format, purpose and level, scoreboard and shot-clock rules, ball-size and junior rules, ball/bib/shoe hire lines, exclusive bookings with held deposits.
 - `cli_basketball.py` — Basketball court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_basketball.py` — Basketball court routes (split out at the handlers_leisure line cap).
 - `volleyball.py` — Volleyball courts: kind/surface/ceiling/floodlight gates, division net heights, format, purpose and scoring, beach and wind rules, ball/knee-pad/shoe hire lines, exclusive bookings with held deposits.
 - `cli_volleyball.py` — Volleyball court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_volleyball.py` — Volleyball court routes (split out at the handlers_leisure line cap).
 - `dodgeball.py` — Dodgeball courts: kind/surface/ceiling/floodlight gates, format, purpose and ball type, junior foam-ball and wind rules, ball/knee-pad/bib/shoe hire lines, exclusive bookings with held deposits.
 - `cli_dodgeball.py` — Dodgeball court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_dodgeball.py` — Dodgeball court routes (split out at the handlers_leisure line cap).
 - `pickleball.py` — Pickleball courts: kind/surface/ceiling/floodlight gates, format, purpose and scoring, ball-type and wind rules, paddle/ball/shoe hire lines, exclusive bookings with held deposits.
 - `cli_pickleball.py` — Pickleball court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_pickleball.py` — Pickleball court routes (split out at the handlers_leisure line cap).
 - `handball.py` — Handball courts: kind/size/surface/ceiling/floodlight gates, format, purpose and defense, scoreboard, suspension-clock and resin rules, ball-size and junior rules, ball/bib/shoe/goalkeeper-glove hire lines, exclusive bookings with held deposits.
 - `cli_handball.py` — Handball court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_handball.py` — Handball court routes (split out at the handlers_leisure line cap).
 - `futsal.py` — Futsal courts: kind/size/surface/ceiling/floodlight gates, format, purpose, division and level, referee, foul-board, halves and accumulated-foul rules, ball-size and junior rules, ball/bib/shoe/goalkeeper-glove hire lines, exclusive bookings with held deposits.
 - `cli_futsal.py` — Futsal court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_futsal.py` — Futsal court routes (split out at the handlers_leisure line cap).
 - `lacrosse.py` — Lacrosse fields: kind/shape/surface/ceiling/floodlight/board gates, format, purpose, division and contact, scoreboard and shot-clock rules, quarter and junior rules, ball/stick/helmet/glove/goalie-set hire lines, exclusive bookings with held deposits.
 - `cli_lacrosse.py` — Lacrosse field parser leaves (split out at the jobs/leisure line cap).
-- `handlers_lacrosse.py` — Lacrosse field routes (split out at the handlers_leisure line cap).
 - `softball.py` — Softball diamonds: kind/capacity/base/fence gates, format, purpose, division and level, umpire and scorekeeper, backstop/dugout/scoreboard, innings and ball-size rules, bat/glove/helmet/ball hire lines, exclusive bookings with held deposits.
 - `cli_softball.py` — Softball diamond parser leaves (split out at the jobs/leisure line cap).
-- `handlers_softball.py` — Softball diamond routes (split out at the handlers_leisure line cap).
 - `rugby.py` — Rugby pitches: kind/surface/dimension/post gates, format, purpose, division and level, referee and touch-judge, scrum and lineout, scoreboard and padded-post rules, ball-size and junior rules, ball/bib/headguard/mouthguard/boot hire lines, exclusive bookings with held deposits.
 - `cli_rugby.py` — Rugby pitch parser leaves (split out at the jobs/leisure line cap).
-- `handlers_rugby.py` — Rugby pitch routes (split out at the handlers_leisure line cap).
 - `field_hockey.py` — Field hockey pitches: kind/size/surface/ceiling/floodlight/watering gates, format, purpose, division and level, umpire and second-umpire, scoreboard and video-umpire, quarter and junior rules, ball/stick/shin-guard/bib/goalkeeper-kit hire lines, exclusive bookings with held deposits.
 - `cli_field_hockey.py` — Field hockey pitch parser leaves (split out at the jobs/leisure line cap).
-- `handlers_field_hockey.py` — Field hockey pitch routes (split out at the handlers_leisure line cap).
 - `baseball.py` — Baseball diamonds: kind/capacity/base/mound/fence gates, format, purpose, division and level, umpire and base umpire, backstop/dugout/bullpen/scoreboard, innings, bat-material, designated-hitter, mercy-rule and pitch-limit rules, bat/glove/helmet/catcher-kit/ball/pitching-machine hire lines, exclusive bookings with held deposits.
 - `cli_baseball.py` — Baseball diamond parser leaves (split out at the jobs/leisure line cap).
-- `handlers_baseball.py` — Baseball diamond routes (split out at the handlers_leisure line cap).
 - `gaelic_football.py` — Gaelic football pitches: kind/surface/dimension/goal gates, format, purpose, division and level, referee and linesman, advanced-mark and sin-bin, scoreboard and goal-net rules, ball-size and junior rules, ball/bib/glove/mouthguard/boot hire lines, exclusive bookings with held deposits.
 - `cli_gaelic_football.py` — Gaelic football pitch parser leaves (split out at the jobs/leisure line cap).
-- `handlers_gaelic_football.py` — Gaelic football pitch routes (split out at the handlers_leisure line cap).
 - `cricket.py` — Cricket grounds: kind/capacity/boundary/pitch-length gates, format, purpose, division and level, umpires and scorer, sightscreen/scoreboard/nets rules, overs and innings, ball-type and junior rules, bat/pad/glove/helmet/stump/ball hire lines, exclusive bookings with held deposits.
 - `cli_cricket.py` — Cricket ground parser leaves (split out at the jobs/leisure line cap).
-- `handlers_cricket.py` — Cricket ground routes (split out at the handlers_leisure line cap).
 - `netball.py` — Netball courts: kind/size/surface/ceiling/floodlight gates, ring-height, format, purpose, division and level, umpire and second-umpire, scoreboard and post-padding, quarter and ball-size rules, ball/bib/shoe hire lines, exclusive bookings with held deposits.
 - `cli_netball.py` — Netball court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_netball.py` — Netball court routes (split out at the handlers_leisure line cap).
 - `australian_football.py` — Australian football ovals: kind/surface/dimension/post-set gates, format, purpose, division and level, field/boundary/goal umpires, contact, restart, send-off and mercy-rule, scoreboard, padded-post and siren rules, ball-size and junior rules, ball/bib/mouthguard/boot/headgear hire lines, exclusive bookings with held deposits.
 - `cli_australian_football.py` — Australian football oval parser leaves (split out at the jobs/leisure line cap).
-- `handlers_australian_football.py` — Australian football oval routes (split out at the handlers_leisure line cap).
 - `shinty.py` — Shinty pitches: kind/surface/dimension/ceiling/floodlight/board gates, format, purpose, division and level, referee and goal judge, scoreboard and goal-net, half and junior helmet rules, ball/caman/helmet/bib/boot/goalkeeper-kit hire lines, exclusive bookings with held deposits.
 - `cli_shinty.py` — Shinty pitch parser leaves (split out at the jobs/leisure line cap).
-- `handlers_shinty.py` — Shinty pitch routes (split out at the handlers_leisure line cap).
 - `hurling.py` — Hurling pitches: kind/surface/dimension/goal gates, format, purpose, division (camogie) and level, referee, linesman and umpire, sin-bin and penalty-competition, scoreboard, goal-net and dugout rules, sliotar-type and junior rules, sliotar/hurley/helmet/bib/boot hire lines, exclusive bookings with held deposits.
 - `cli_hurling.py` — Hurling pitch parser leaves (split out at the jobs/leisure line cap).
-- `handlers_hurling.py` — Hurling pitch routes (split out at the handlers_leisure line cap).
 - `korfball.py` — Korfball courts: kind/size/surface/ceiling/floodlight gates, korf-height, format, purpose, division (mixed/junior/masters) and level, referee and second-referee, scoreboard, shot-clock and post-padding, half and ball-size rules, beach barefoot gate, ball/bib/shoe hire lines, exclusive bookings with held deposits.
 - `cli_korfball.py` — Korfball court parser leaves (split out at the jobs/leisure line cap).
-- `handlers_korfball.py` — Korfball court routes (split out at the handlers_leisure line cap).
 - `golf.py` — Indoor golf simulator bays: kind/screen/monitor gates, format, purpose, holes, tee and slope rules, handedness club-set gates, club/shoe/ball-pack hire lines, exclusive bookings with held deposits.
 - `cli_golf.py` — Golf simulator bay parser leaves (split out at the jobs/leisure line cap).
-- `handlers_golf.py` — Golf simulator bay routes (split out at the handlers_leisure line cap).
 - `table_tennis.py` — Table tennis halls: kind/floor/table gates, format, purpose and scoring, tournament umpire and plastic-ball rules, ball-robot practice rule, bat/ball/shoe/robot hire lines, exclusive bookings with held deposits.
 - `cli_table_tennis.py` — Table tennis hall parser leaves (split out at the jobs/leisure line cap).
-- `handlers_table_tennis.py` — Table tennis hall routes (split out at the handlers_leisure line cap).
 - `coworking.py` — Coworking desk zones: kind/desk/monitor/booth/locker gates, purpose rules and hire lines, exclusive bookings with held deposits.
 - `cinema.py` — Marina cinema: screening rooms, film screenings and seat bookings with an accessible-seat subset.
 - `cinema_reports.py` — Cinema invoicing and occupancy/revenue reporting.
@@ -373,10 +351,12 @@ docstring stating its invariants; that docstring is the contract.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
 - `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball, softball, lacrosse, rugby, field hockey, gaelic football, cricket, baseball, netball, australian football, hurling, korfball).
-- `venue_bookings.py` — Venue mechanics bound to one family's spec through `bind_venue`; priced quantity extras declared once through `quantity_lines` are snapshotted onto the booking row at insert and invoiced from there. Creation takes the hire prices as one validated `prices` mapping; a family's create/book columns are forwarded from its parameters by one declared `fields(locals(), ...)` string (`column:local` where the cleaned spelling differs) instead of a page of `field=field` lines, and reports declare their head figures (`count`, groupings, flagged counts and sums) instead of assembling the aggregate dict per family.
-- `venue_spec.py` — Venue declarations: the naming-convention spec factory, priced quantity lines, and the bound method shapes families re-export.
-- `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges, boolean flags, indoor ceilings, floodlights, declared wind and unlit daylight closes with family-derived codes), re-exported by `venue_common.py`; the bound `SportGuards` mixin carries the match-sport gates (coaching and advanced coaches, match officials, beginner tournaments, format player counts, youngest and junior supervision (the usual age sequence in one `require_age` call), venue fittings and competitive windows) plus the plural flag, inventory, range and name checks, inherited by `VenueBookings`.
-- `venue_tables.py` — Closed allowlists for the bound venue facade and venue reports.
+- `venue_bookings.py` — Venue mechanics bound to one family's spec through `bind_venue`; priced quantity extras declared by item stem through `hire` (explicit `priced_lines` where a column breaks the stem convention) are snapshotted onto the booking row at insert and invoiced from there. A family's create/book leaf forwards its own locals through `create_from`/`book_from`, declaring only its family columns as one `fields` string (`column:local` where the cleaned spelling differs) instead of a page of `field=field` lines, and reports declare their head figures (`count`, groupings by bound choice column, flagged counts and sums) instead of assembling the aggregate dict per family.
+- `venue_spec.py` — Venue declarations: the naming-convention spec factory, priced quantity lines and their hire-stem derivation, and the bound method shapes families re-export.
+- `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges, boolean flags, indoor ceilings, floodlights, declared wind and unlit daylight closes with family-derived codes), re-exported by `venue_common.py`, plus the `BoundGuards` mixin carrying them bound to one family's spec for `VenueBookings`.
+- `venue_sport_guards.py` — The bound `SportGuards` mixin carrying the match-sport gates (coaching and advanced coaches, match officials checked together in one `require_officials` call, beginner tournaments, format player counts, youngest and junior supervision (the usual age sequence in one `require_age` call), venue fittings and competitive windows) plus the plural flag, inventory, range and name checks, inherited by `VenueBookings`.
+- `venue_tables.py` — Closed venue-table allowlist for the bound venue facade, plus the report column set assembled from `venue_columns`.
+- `venue_columns.py` — Closed extra booking/venue column allowlists for the bound venue facade (split out of `venue_tables` at its line cap).
 - `venue_reports.py` — Aggregate figures for venue family reports, plus the bound `VenueReports` mixin carrying the declared-head report (flagged counts and sums declared as space-separated column strings, `key:column` where the report key renames the column) and its aggregate accessors for `VenueBookings`.
 - `seat_bookings.py` — Seat-departure transitions and booking lists bound to one crossing family.
 - `window_common.py` — Shared mechanics for timed window bookings and coded fleets.

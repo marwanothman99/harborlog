@@ -29,11 +29,9 @@ def create_area(
     hourly_cents: int,
     deposit_cents: int,
 ) -> dict[str, object]:
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "grills"),
+    return _VENUE.create_from(
+        locals(),
+        prices="grills",
     )
 
 

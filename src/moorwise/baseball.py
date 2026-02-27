@@ -93,15 +93,20 @@ _VENUE = venue_bookings.bind_venue(
     "baseball",
     "diamond",
     5,
+    hire="bat glove helmet",
     priced_lines=(
-        ("Bat hire", "bats_used", "bat_cents"),
-        ("Glove hire", "gloves_used", "glove_cents"),
-        ("Helmet hire", "helmets_used", "helmet_cents"),
         ("Catcher kit hire", "catcher_kits_used", "catcher_cents"),
         ("Balls", "balls_used", "ball_cents"),
         ("Pitching machine hire", "machines_used", "machine_cents"),
     ),
     kinds=DIAMOND_KINDS,
+    choices={
+        "surface": SURFACES,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "division": DIVISIONS,
+        "bat_material": BAT_MATERIALS,
+    },
 )
 
 
@@ -158,21 +163,13 @@ def create_diamond(
     _VENUE.require_inventories(
         capacity, bat_sets=bat_sets, glove_pairs=glove_pairs, helmet_sets=helmet_sets
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(
-            locals(), "bat_cents glove_cents helmet_cents catcher_cents " "ball_cents machine_cents"
-        ),
-        **_VENUE.fields(
-            locals(),
-            "kind:clean_kind surface:clean_surface base_distance_m "
-            "mound_distance_m fence_distance_m spectator_seats floodlit "
-            "scoreboard backstop dugouts bullpens batting_cages "
-            "bat_sets glove_pairs helmet_sets catcher_kits "
-            "pitching_machines balls_available",
-        ),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind surface:clean_surface base_distance_m "
+        "mound_distance_m fence_distance_m spectator_seats floodlit "
+        "scoreboard backstop dugouts bullpens batting_cages bat_sets "
+        "glove_pairs helmet_sets catcher_kits pitching_machines "
+        "balls_available",
     )
 
 
@@ -227,9 +224,9 @@ def book_diamond(
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("baseball", clean_coach, needed=clean_level == "advanced")
-    _VENUE.require_official(clean_purpose, clean_umpire, "umpire")
-    _VENUE.require_official(clean_purpose, clean_base_umpire, "base_umpire", ("tournament",))
-    _VENUE.require_distinct_officials(clean_base_umpire, clean_umpire, "base_umpire", "umpire")
+    _VENUE.require_officials(
+        clean_purpose, umpire=clean_umpire, base_umpire=(clean_base_umpire, ("tournament",))
+    )
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(innings, 6, 9, "innings")
     if innings not in INNINGS:
@@ -386,21 +383,17 @@ def book_diamond(
             balls=(balls_used, "balls_available"),
             machines=(machines_used, "pitching_machines"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             diamond,
-            venue_common.BookingShell(diamond_id, customer_id, starts_at, ends_at, players),
-            **_VENUE.fields(
-                locals(),
-                "format:clean_format purpose:clean_purpose "
-                "division:clean_division level:clean_level "
-                "coach:clean_coach umpire:clean_umpire "
-                "base_umpire:clean_base_umpire innings youngest_age "
-                "pitch_limit bat_material:clean_bat designated_hitter "
-                "mercy_rule_runs wind_knots bats_used gloves_used "
-                "helmets_used catcher_kits_used balls_used machines_used",
-            ),
+            players,
+            "format:clean_format purpose:clean_purpose "
+            "division:clean_division level:clean_level coach:clean_coach "
+            "umpire:clean_umpire base_umpire:clean_base_umpire innings "
+            "youngest_age pitch_limit bat_material:clean_bat "
+            "designated_hitter mercy_rule_runs wind_knots bats_used "
+            "gloves_used helmets_used catcher_kits_used balls_used "
+            "machines_used",
         )
 
 
@@ -411,7 +404,7 @@ def baseball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="diamonds",
-        venue_by={"kind": DIAMOND_KINDS, "surface": SURFACES},
+        venue_by="kind surface",
         flagged="floodlit scoreboard backstop",
         venue_sums=(
             "spectator_seats dugouts bullpens batting_cages bat_sets "
@@ -422,11 +415,5 @@ def baseball_report(conn: sqlite3.Connection) -> dict[str, object]:
             "players:guests bats_used gloves_used helmets_used "
             "catcher_kits_used balls_used machines_used"
         ),
-        booking_by={
-            "format": FORMATS,
-            "purpose": PURPOSES,
-            "division": DIVISIONS,
-            "level": venue_common.LEVELS,
-            "bat_material": BAT_MATERIALS,
-        },
+        booking_by="format purpose division level bat_material",
     )

@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-23
+
+### Changed
+
+- Hire shorthand and venue splits; duplication 36.70%, ceiling 36.8.
+
 ## [0.64.0] - 2026-12-23
 
 ### Added

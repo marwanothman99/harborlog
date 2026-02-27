@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 ZONE_KINDS = ("open", "focus", "team")
@@ -35,11 +35,9 @@ _VENUE = venue_bookings.bind_venue(
     "coworking",
     "zone",
     12,
-    priced_lines=(
-        ("Monitor hire", "monitors_used", "monitor_cents"),
-        ("Locker hire", "lockers_used", "locker_cents"),
-    ),
+    hire="monitor locker",
     kinds=ZONE_KINDS,
+    choices={"purpose": PURPOSES},
 )
 
 
@@ -68,12 +66,9 @@ def create_zone(
         phone_booths=(phone_booths, 0, capacity),
         lockers=(lockers, 0, capacity),
     )
-    return _VENUE.create(
-        conn,
-        actor,
-        venue_common.VenueShell(code, name, capacity, hourly_cents, deposit_cents),
-        prices=_VENUE.fields(locals(), "monitor_cents locker_cents"),
-        **_VENUE.fields(locals(), "kind:clean_kind desks monitors phone_booths lockers"),
+    return _VENUE.create_from(
+        locals(),
+        "kind:clean_kind desks monitors phone_booths lockers",
     )
 
 
@@ -128,15 +123,11 @@ def book_zone(
             booths=(booths_used, "phone_booths", "phone booths"),
             lockers=(lockers_used, "lockers"),
         )
-        return _VENUE.insert_booking(
-            conn,
-            actor,
+        return _VENUE.book_from(
+            locals(),
             zone,
-            venue_common.BookingShell(zone_id, customer_id, starts_at, ends_at, workers),
-            **_VENUE.fields(
-                locals(),
-                "purpose:clean_purpose desks_used monitors_used booths_used " "lockers_used",
-            ),
+            workers,
+            "purpose:clean_purpose desks_used monitors_used booths_used " "lockers_used",
         )
 
 
@@ -147,8 +138,8 @@ def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
         count="zones",
-        venue_by={"kind": ZONE_KINDS},
+        venue_by="kind",
         venue_sums="desks monitors phone_booths lockers",
         booking_sums="workers:guests desks_used monitors_used booths_used lockers_used",
-        booking_by={"purpose": PURPOSES},
+        booking_by="purpose",
     )

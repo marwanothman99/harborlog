@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_pickleball_commands(commands: Subparsers) -> None:
-    pickleball, add_court, book_court = venue_leaves(
-        commands,
-        "pickleball",
-        "pickleball courts",
-        unit="court",
-        label="pickleball court",
-        guests="players",
-    )
+    pickleball, add_court, book_court = sport_leaves(commands, "pickleball", "court")
     add_court.choice("--kind", ["indoor", "outdoor"], default="indoor")
     add_court.choice("--surface", ["synthetic", "acrylic", "concrete"], default="acrylic")
     add_court.optional_int("--ceiling-cm", "--spectator-seats", default=0)

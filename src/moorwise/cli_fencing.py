@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_fencing_commands(commands: Subparsers) -> None:
-    fencing, add_hall, book_hall = venue_leaves(
-        commands,
-        "fencing",
-        "fencing halls",
-        unit="hall",
-        label="fencing hall",
-        guests="fencers",
-    )
+    fencing, add_hall, book_hall = sport_leaves(commands, "fencing", "hall", guests="fencers")
     add_hall.choice("--kind", ["foil", "epee", "sabre", "mixed"], default="mixed")
     add_hall.required_int("--capacity", "--pistes")
     add_hall.choice("--floor", ["sprung", "metal", "vinyl"], default="sprung")

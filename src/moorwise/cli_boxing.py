@@ -2,18 +2,11 @@
 
 from __future__ import annotations
 
-from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
+from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_boxing_commands(commands: Subparsers) -> None:
-    boxing, add_ring, book_ring = venue_leaves(
-        commands,
-        "boxing",
-        "boxing rings",
-        unit="ring",
-        label="boxing ring",
-        guests="boxers",
-    )
+    boxing, add_ring, book_ring = sport_leaves(commands, "boxing", "ring", guests="boxers")
     add_ring.choice("--kind", ["competition", "training", "fitness"], default="training")
     add_ring.required_int("--capacity", "--size-cm", "--hourly-cents", "--deposit-cents")
     add_ring.optional_int("--ropes", default=4)
