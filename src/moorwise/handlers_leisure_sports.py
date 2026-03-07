@@ -13,12 +13,14 @@ from moorwise import (
     archery,
     australian_football,
     badminton,
+    bandy,
     baseball,
     basketball,
     cricket,
     dodgeball,
     fencing,
     field_hockey,
+    floorball,
     futsal,
     gaelic_football,
     golf,
@@ -28,10 +30,12 @@ from moorwise import (
     lacrosse,
     netball,
     pickleball,
+    rink_hockey,
     rugby,
     shinty,
     softball,
     table_tennis,
+    tchoukball,
     volleyball,
 )
 from moorwise.handlers_common import Route, venue_routes
@@ -308,5 +312,62 @@ ROUTES: dict[tuple[str, str], Route] = {
         "goal_judge youngest_age halves half_minutes extra_time_minutes "
         "goals_used wind_knots balls_used camans_used helmets_used bibs_used "
         "boots_used keeper_kits_used",
+    ),
+    **venue_routes(
+        "floorball",
+        floorball,
+        "rink",
+        create_same="code name kind surface capacity length_cm width_cm "
+        "ceiling_cm goals board_height_cm spectator_seats scoreboard "
+        "penalty_benches balls_available stick_sets bib_sets keeper_kits "
+        "eyewear_sets hourly_cents deposit_cents ball_cents stick_cents "
+        "bib_cents keeper_kit_cents eyewear_cents",
+        book_same="players format purpose division level coach referee "
+        "second_referee youngest_age ball_type periods period_minutes "
+        "extra_time_minutes penalty_shootout goals_used balls_used sticks_used "
+        "bibs_used keeper_kits_used eyewear_used",
+    ),
+    **venue_routes(
+        "tchoukball",
+        tchoukball,
+        "court",
+        create_same="code name kind court_size surface capacity length_cm width_cm "
+        "ceiling_cm rebound_frames forbidden_zone_cm spectator_seats floodlit "
+        "scoreboard landing_mats balls_available bib_sets knee_pads shoe_pairs "
+        "hourly_cents deposit_cents ball_cents bib_cents knee_pad_cents shoe_cents",
+        book_same="players format purpose division level coach referee "
+        "second_referee youngest_age ball_size periods period_minutes "
+        "extra_time_minutes frames_used max_passes wind_knots balls_used "
+        "bibs_used knee_pads_used shoes_used",
+    ),
+    **venue_routes(
+        "bandy",
+        bandy,
+        "rink",
+        create_same="code name kind surface capacity length_cm width_cm "
+        "ceiling_cm goals spectator_seats changing_rooms penalty_boxes "
+        "floodlit scoreboard goal_nets boards resurfacer balls_available "
+        "stick_sets helmet_sets bib_sets skate_pairs keeper_kits hourly_cents "
+        "deposit_cents ball_cents stick_cents helmet_cents bib_cents "
+        "skate_cents keeper_kit_cents",
+        book_same="players format purpose division level coach referee linesman "
+        "youngest_age halves half_minutes extra_time_minutes penalty_strokes "
+        "sin_bin ice_resurfaced goals_used wind_knots balls_used sticks_used "
+        "helmets_used bibs_used skates_used keeper_kits_used",
+    ),
+    **venue_routes(
+        "rink-hockey",
+        rink_hockey,
+        "rink",
+        create_same="code name kind rink_size surface capacity length_cm width_cm "
+        "ceiling_cm goals spectator_seats changing_rooms floodlit scoreboard "
+        "goal_nets boards penalty_box balls_available stick_sets skate_pairs "
+        "helmet_sets glove_sets keeper_kits hourly_cents deposit_cents "
+        "ball_cents stick_cents skate_cents helmet_cents glove_cents "
+        "keeper_kit_cents",
+        book_same="players format purpose division level coach referee "
+        "second_referee youngest_age halves half_minutes extra_time_minutes "
+        "penalty_shootout goals_used wind_knots balls_used sticks_used "
+        "skates_used helmets_used gloves_used keeper_kits_used",
     ),
 }

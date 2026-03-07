@@ -234,6 +234,13 @@ BOOKING_COLUMNS = {
     "goal_judge",
     "camans_used",
     "caman_cents",
+    "penalty_strokes",
+    "ice_resurfaced",
+    "skates_used",
+    "skate_cents",
+    "penalty_shootout",
+    "frames_used",
+    "max_passes",
 }
 
 # Extra venue columns a create may set, beyond the shared shell.
@@ -447,4 +454,15 @@ EXTRA_COLUMNS = {
     "korf_height_cm",
     "caman_sets",
     "caman_cents",
+    "board_height_cm",
+    "penalty_benches",
+    "rebound_frames",
+    "forbidden_zone_cm",
+    "landing_mats",
+    "rink_size",
+    "penalty_box",
+    "skate_pairs",
+    "skate_cents",
+    "penalty_boxes",
+    "resurfacer",
 }

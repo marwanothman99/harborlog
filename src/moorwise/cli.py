@@ -21,6 +21,7 @@ from moorwise.cli_admin import add_admin_commands
 from moorwise.cli_archery import add_archery_commands
 from moorwise.cli_australian_football import add_australian_football_commands
 from moorwise.cli_badminton import add_badminton_commands
+from moorwise.cli_bandy import add_bandy_commands
 from moorwise.cli_baseball import add_baseball_commands
 from moorwise.cli_basketball import add_basketball_commands
 from moorwise.cli_boxing import add_boxing_commands
@@ -31,6 +32,7 @@ from moorwise.cli_dodgeball import add_dodgeball_commands
 from moorwise.cli_facilities import add_facilities_commands
 from moorwise.cli_fencing import add_fencing_commands
 from moorwise.cli_field_hockey import add_field_hockey_commands
+from moorwise.cli_floorball import add_floorball_commands
 from moorwise.cli_futsal import add_futsal_commands
 from moorwise.cli_gaelic_football import add_gaelic_football_commands
 from moorwise.cli_golf import add_golf_commands
@@ -46,6 +48,7 @@ from moorwise.cli_operations import add_operations_commands
 from moorwise.cli_photo import add_photo_commands
 from moorwise.cli_pickleball import add_pickleball_commands
 from moorwise.cli_readonly import is_read_only
+from moorwise.cli_rink_hockey import add_rink_hockey_commands
 from moorwise.cli_rowing import add_rowing_commands
 from moorwise.cli_rugby import add_rugby_commands
 from moorwise.cli_runtime import (
@@ -60,6 +63,7 @@ from moorwise.cli_softball import add_softball_commands
 from moorwise.cli_spinning import add_spinning_commands
 from moorwise.cli_squash import add_squash_commands
 from moorwise.cli_table_tennis import add_table_tennis_commands
+from moorwise.cli_tchoukball import add_tchoukball_commands
 from moorwise.cli_volleyball import add_volleyball_commands
 from moorwise.cli_wellness import add_wellness_commands
 from moorwise.errors import MoorwiseError
@@ -165,6 +169,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_hurling_commands(commands)
     add_korfball_commands(commands)
     add_shinty_commands(commands)
+    add_bandy_commands(commands)
+    add_tchoukball_commands(commands)
+    add_floorball_commands(commands)
+    add_rink_hockey_commands(commands)
     add_admin_commands(commands)
     return parser
 

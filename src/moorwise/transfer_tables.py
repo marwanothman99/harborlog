@@ -298,4 +298,12 @@ TABLES = (
     "korfball_bookings",
     "shinty_pitches",
     "shinty_bookings",
+    "tchoukball_courts",
+    "tchoukball_bookings",
+    "floorball_rinks",
+    "floorball_bookings",
+    "bandy_rinks",
+    "bandy_bookings",
+    "rink_hockey_rinks",
+    "rink_hockey_bookings",
 )
