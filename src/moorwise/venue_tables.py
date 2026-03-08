@@ -63,6 +63,10 @@ VENUE_TABLES = {
     "australian_football_ovals",
     "korfball_courts",
     "shinty_pitches",
+    "bandy_rinks",
+    "rink_hockey_rinks",
+    "tchoukball_courts",
+    "floorball_rinks",
 }
 
 # Venue columns a filtered list may match on.

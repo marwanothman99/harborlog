@@ -10,6 +10,7 @@ from moorwise import (
     archery,
     australian_football,
     badminton,
+    bandy,
     baseball,
     basketball,
     boatshow,
@@ -28,6 +29,7 @@ from moorwise import (
     escape,
     fencing,
     field_hockey,
+    floorball,
     futsal,
     gaelic_football,
     golf,
@@ -54,6 +56,7 @@ from moorwise import (
     pool,
     ramp,
     recording,
+    rink_hockey,
     rowing,
     rugby,
     sauna,
@@ -62,6 +65,7 @@ from moorwise import (
     spinning,
     squash,
     table_tennis,
+    tchoukball,
     tours,
     volleyball,
     yoga,
@@ -253,6 +257,10 @@ _TRANSITIONS = {
     "hurling": hurling,
     "korfball": korfball,
     "shinty": shinty,
+    "bandy": bandy,
+    "tchoukball": tchoukball,
+    "floorball": floorball,
+    "rink-hockey": rink_hockey,
 }
 _DEPOSITS = {k: v for k, v in _TRANSITIONS.items() if k != "gym"}
 
