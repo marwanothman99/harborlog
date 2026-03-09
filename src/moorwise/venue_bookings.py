@@ -15,7 +15,8 @@ after the hourly hire line. The unbound mechanics stay in
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from typing import cast
 
@@ -253,6 +254,26 @@ class VenueBookings(BoundGuards, SportGuards, venue_reports.VenueReports):
                 f"{guests} {guest_label} exceed {self.spec.label} " f"capacity {venue['capacity']}",
             )
         return venue
+
+    @contextmanager
+    def bookable(
+        self,
+        conn: sqlite3.Connection,
+        venue_id: int,
+        customer_id: int,
+        guests: int = 0,
+        guest_label: str = "guests",
+    ) -> Iterator[dict[str, object]]:
+        """The bookable venue row, held inside the write transaction.
+
+        A book leaf re-reads its venue and customer inside
+        ``BEGIN IMMEDIATE`` so the gates and the insert see one
+        state; binding the transaction and the fetch together
+        keeps that order in one place instead of a two-line
+        preamble per family.
+        """
+        with store.write_transaction(conn):
+            yield self.fetch_bookable(conn, venue_id, customer_id, guests, guest_label)
 
     def insert_booking(
         self,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from moorwise import gaelic_football
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
@@ -12,8 +13,8 @@ def add_gaelic_football_commands(commands: Subparsers) -> None:
         "pitch",
         plural="pitches",
     )
-    add_pitch.choice("--kind", ["full", "reduced", "training"], default="full")
-    add_pitch.choice("--surface", ["grass", "hybrid", "artificial"], default="grass")
+    add_pitch.choice("--kind", gaelic_football.PITCH_KINDS, default="full")
+    add_pitch.choice("--surface", gaelic_football.SURFACES, default="grass")
     add_pitch.required_int("--capacity", "--length-cm", "--width-cm")
     add_pitch.optional_int("--goals", default=2)
     add_pitch.optional_int("--changing-rooms", "--spectator-seats", "--dugouts", default=0)
@@ -37,15 +38,15 @@ def add_gaelic_football_commands(commands: Subparsers) -> None:
     )
     book_pitch.choice(
         "--format",
-        ["15-a-side", "13-a-side", "11-a-side", "7-a-side"],
+        gaelic_football.FORMATS,
         default="15-a-side",
     )
     book_pitch.purpose_choice()
-    book_pitch.choice("--division", ["men", "women", "mixed", "junior"], default="mixed")
+    book_pitch.choice("--division", gaelic_football.DIVISIONS, default="mixed")
     book_pitch.level_choice()
     book_pitch.optional("--coach", "--referee", "--linesman", "--timekeeper")
     book_pitch.optional_int("--youngest-age", "--wind-knots", "--extra-time-minutes", default=0)
-    book_pitch.choice("--ball-size", ["size-3", "size-4", "size-5"], default="size-5")
+    book_pitch.choice("--ball-size", gaelic_football.BALL_SIZES, default="size-5")
     book_pitch.optional_int("--halves", default=2)
     book_pitch.optional_int("--half-minutes", default=30)
     book_pitch.flag("--advanced-mark", "--sin-bin")

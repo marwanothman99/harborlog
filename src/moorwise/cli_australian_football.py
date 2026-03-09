@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from moorwise import australian_football
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_australian_football_commands(commands: Subparsers) -> None:
     australian, add_oval, book_oval = sport_leaves(commands, "australian-football", "oval")
-    add_oval.choice("--kind", ["full", "reduced", "training"], default="full")
-    add_oval.choice("--surface", ["grass", "hybrid", "artificial"], default="grass")
+    add_oval.choice("--kind", australian_football.OVAL_KINDS, default="full")
+    add_oval.choice("--surface", australian_football.SURFACES, default="grass")
     add_oval.required_int("--capacity", "--length-cm", "--width-cm")
     add_oval.optional_int("--post-sets", default=2)
     add_oval.optional_int(
@@ -34,19 +35,19 @@ def add_australian_football_commands(commands: Subparsers) -> None:
     )
     book_oval.choice(
         "--format",
-        ["18-a-side", "16-a-side", "12-a-side", "9-a-side"],
+        australian_football.FORMATS,
         default="18-a-side",
     )
     book_oval.purpose_choice()
-    book_oval.choice("--division", ["men", "women", "mixed", "junior"], default="mixed")
+    book_oval.choice("--division", australian_football.DIVISIONS, default="mixed")
     book_oval.level_choice()
     book_oval.optional(
         "--coach", "--field-umpire", "--boundary-umpire", "--goal-umpire", "--timekeeper"
     )
     book_oval.optional_int("--youngest-age", "--wind-knots", "--extra-time-minutes", default=0)
-    book_oval.choice("--contact", ["full-contact", "modified", "non-contact"], default="modified")
-    book_oval.choice("--restart", ["centre-bounce", "throw-up", "ball-up"], default="centre-bounce")
-    book_oval.choice("--ball-size", ["size-2", "size-3", "size-4", "size-5"], default="size-5")
+    book_oval.choice("--contact", australian_football.CONTACTS, default="modified")
+    book_oval.choice("--restart", australian_football.RESTARTS, default="centre-bounce")
+    book_oval.choice("--ball-size", australian_football.BALL_SIZES, default="size-5")
     book_oval.optional_int("--quarters", default=4)
     book_oval.optional_int("--quarter-minutes", default=20)
     book_oval.flag("--send-off")

@@ -42,7 +42,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -110,8 +110,7 @@ def create_court(
     bib_cents: int = 0,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
     if SURFACE_KINDS[clean_surface] != clean_kind:
         raise ValidationError(
             "dodgeball_surface_needs_kind",
@@ -158,11 +157,8 @@ def book_court(
     bibs_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_ball, clean_level = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        ball_type=(ball_type, BALL_TYPES),
-        level=(level, venue_common.LEVELS),
+    clean_format, clean_purpose, clean_ball, clean_level = _VENUE.clean_choices(
+        locals(), "format purpose ball_type level"
     )
     clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
     _VENUE.require_coaching_coach(clean_purpose, clean_coach, ("coaching", "tournament"))
@@ -206,15 +202,13 @@ def book_court(
     )
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 7, BEST_OF_SEVEN_MINIMUM)
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
+    with _VENUE.bookable(conn, court_id, customer_id) as court:
         if clean_ball == "rubber" and court["kind"] == "outdoor":
             raise ValidationError(
                 "dodgeball_rubber_not_outdoor",
                 f"court {court['code']} is outdoors; a rubber ball skids on a wet hard court",
             )
-        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(court, starts_at, ends_at)
+        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             court,
             balls=(balls_used, "balls_available"),
@@ -239,7 +233,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def dodgeball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind surface",
         flagged="floodlit",
         venue_sums="spectator_seats balls_available knee_pads bib_sets shoe_pairs",

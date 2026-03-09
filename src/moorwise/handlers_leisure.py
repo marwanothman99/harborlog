@@ -6,69 +6,18 @@ import argparse
 import sqlite3
 
 from moorwise import (
-    arcade,
-    archery,
-    australian_football,
-    badminton,
-    bandy,
-    baseball,
-    basketball,
     boatshow,
-    bowling,
-    boxing,
     catering,
-    climbing,
     clubhouse,
     courtesy,
     courtesy_reports,
-    courts,
-    coworking,
-    cricket,
-    dance,
-    dodgeball,
-    escape,
-    fencing,
-    field_hockey,
-    floorball,
-    futsal,
-    gaelic_football,
-    golf,
     gym,
-    handball,
     handlers_leisure_sports,
     handlers_leisure_venues,
-    hottubs,
-    hurling,
     jetski,
-    karaoke,
-    korfball,
-    lacrosse,
-    library,
-    martial_arts,
-    massage,
-    netball,
-    observatory,
     parasailing,
-    photo,
-    pickleball,
-    picnic,
-    pilates,
-    pool,
     ramp,
-    recording,
-    rink_hockey,
-    rowing,
-    rugby,
-    sauna,
-    shinty,
-    softball,
-    spinning,
-    squash,
-    table_tennis,
-    tchoukball,
     tours,
-    volleyball,
-    yoga,
 )
 from moorwise.errors import ValidationError
 from moorwise.handlers_common import UNROUTED, dispatch_route, route, route_commands
@@ -205,65 +154,6 @@ _ROUTES = {
 }
 
 
-# Venue families whose cancel/complete and deposit leaves share the
-# same shape; gym has transitions but no deposit.
-_TRANSITIONS = {
-    "picnic": picnic,
-    "gym": gym,
-    "clubhouse": clubhouse,
-    "observatory": observatory,
-    "sauna": sauna,
-    "pool": pool,
-    "court": courts,
-    "bowling": bowling,
-    "arcade": arcade,
-    "library": library,
-    "yoga": yoga,
-    "coworking": coworking,
-    "karaoke": karaoke,
-    "hot-tub": hottubs,
-    "recording": recording,
-    "pilates": pilates,
-    "escape-room": escape,
-    "dance": dance,
-    "photo-studio": photo,
-    "massage": massage,
-    "climbing": climbing,
-    "squash": squash,
-    "spinning": spinning,
-    "martial-arts": martial_arts,
-    "boxing": boxing,
-    "rowing": rowing,
-    "fencing": fencing,
-    "archery": archery,
-    "badminton": badminton,
-    "basketball": basketball,
-    "golf-sim": golf,
-    "table-tennis": table_tennis,
-    "volleyball": volleyball,
-    "dodgeball": dodgeball,
-    "pickleball": pickleball,
-    "handball": handball,
-    "futsal": futsal,
-    "lacrosse": lacrosse,
-    "field-hockey": field_hockey,
-    "rugby": rugby,
-    "softball": softball,
-    "cricket": cricket,
-    "baseball": baseball,
-    "gaelic-football": gaelic_football,
-    "netball": netball,
-    "australian-football": australian_football,
-    "hurling": hurling,
-    "korfball": korfball,
-    "shinty": shinty,
-    "bandy": bandy,
-    "tchoukball": tchoukball,
-    "floorball": floorball,
-    "rink-hockey": rink_hockey,
-}
-_DEPOSITS = {k: v for k, v in _TRANSITIONS.items() if k != "gym"}
-
 COMMANDS = route_commands(_ROUTES)
 
 
@@ -273,11 +163,5 @@ def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namesp
     payload = dispatch_route(_ROUTES, conn, actor, args)
     if payload is not UNROUTED:
         return payload
-    if action in {"cancel", "complete"} and command in _TRANSITIONS:
-        target = "completed" if action == "complete" else "cancelled"
-        return _TRANSITIONS[command].transition_booking(conn, actor, args.id, target)
-    if action in {"return-deposit", "forfeit-deposit"} and command in _DEPOSITS:
-        outcome = "returned" if action == "return-deposit" else "forfeited"
-        return _DEPOSITS[command].settle_deposit(conn, actor, args.id, outcome)
 
     raise ValidationError("unknown_command", f"unknown command: {command} {action}")

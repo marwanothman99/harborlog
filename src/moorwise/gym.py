@@ -192,8 +192,7 @@ def book_room(
     validate.require_positive(people, "people")
     _VENUE.parse_booking_window(starts_at, ends_at)
     requests = _parse_equipment_requests(equipment)
-    with store.write_transaction(conn):
-        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
+    with _VENUE.bookable(conn, room_id, customer_id) as room:
         if store.as_int(room["members_only"]):
             start_day = date.fromisoformat(starts_at[:10])
             if not memberships.has_active_membership(conn, customer_id, start_day):

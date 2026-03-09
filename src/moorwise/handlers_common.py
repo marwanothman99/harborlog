@@ -20,8 +20,9 @@ Positional entries name attributes of the parsed namespace;
 attribute under its own name, or under the name before the colon
 where the parser and domain spellings differ, the common case for
 create/book leaves. ``"@actor"`` passes
-the acting user and ``"@today"`` passes
-``date.today()`` evaluated at dispatch time, matching the hand-written
+the acting user, ``"@today"`` passes
+``date.today()`` evaluated at dispatch time, and ``"=completed"``
+passes the literal after the equals sign, matching the hand-written
 calls they replaced. Commands needing real logic (parsing, branching,
 file handling) stay as explicit code in the handler module and run
 when no route matches.
@@ -30,6 +31,7 @@ when no route matches.
 from __future__ import annotations
 
 import argparse
+import inspect
 import sqlite3
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -66,6 +68,8 @@ def _value(name: str, actor: str, args: argparse.Namespace) -> object:
         return actor
     if name == "@today":
         return date.today()
+    if name.startswith("="):
+        return name[1:]
     return getattr(args, name)
 
 
@@ -102,26 +106,40 @@ def venue_routes(
     module: ModuleType,
     unit: str,
     *,
-    create_same: str,
-    book_same: str,
     list_same: str = "status kind limit",
     plural: str = "",
+    deposits: bool = True,
 ) -> dict[tuple[str, str], Route]:
-    """The nine routes every venue family shares.
+    """The routes every venue family shares.
 
     Venue modules name their operations after the unit they hire
     (``create_room``, ``list_rooms``, ``book_room`` and so on) and
     their report after the command, so the add/list/show/status/
-    book/list/show/invoice/report leaves are declared here once;
-    only the create and book argument lists differ per family.
-    Cancel/complete and deposit leaves stay with the dispatcher's
-    transition tables.
+    book/list/show/invoice/report leaves are declared here once.
+    The create and book leaves forward every parameter of
+    ``create_<unit>``/``book_<unit>`` under its own name, so
+    those argument lists derive from the signatures instead of
+    being restated per family; the parser leaves declare the
+    same names, which the CLI sweep exercises end to end.
+    Cancel/complete forward to ``transition_booking`` and, unless
+    the family takes no deposit (``deposits=False``, the gym),
+    the deposit leaves to ``settle_deposit``.
     """
 
     def handler(name: str) -> Handler:
         return cast(Handler, getattr(module, name))
 
-    return {
+    def forwarded(name: str, skip: frozenset[str]) -> str:
+        parameters = inspect.signature(handler(name)).parameters
+        return " ".join(parameter for parameter in parameters if parameter not in skip)
+
+    create_same = forwarded(f"create_{unit}", frozenset({"conn", "actor"}))
+    book_same = forwarded(
+        f"book_{unit}",
+        frozenset({"conn", "actor", f"{unit}_id", "customer_id", "starts_at", "ends_at"}),
+    )
+
+    routes = {
         (command, f"add-{unit}"): route(handler(f"create_{unit}"), "@actor", same=create_same),
         (command, plural or f"{unit}s"): route(
             handler(f"list_{plural or unit + 's'}"), same=list_same
@@ -136,8 +154,18 @@ def venue_routes(
         ),
         (command, "list"): route(handler("list_bookings"), same="limit"),
         (command, "show"): route(handler("get_booking"), "id"),
+        (command, "cancel"): route(handler("transition_booking"), "@actor", "id", "=cancelled"),
+        (command, "complete"): route(handler("transition_booking"), "@actor", "id", "=completed"),
         (command, "invoice"): route(
             handler("invoice_booking"), "@actor", same="booking_id:id due_date:due"
         ),
         (command, "report"): route(handler(f"{command.replace('-', '_')}_report")),
     }
+    if deposits:
+        routes[(command, "return-deposit")] = route(
+            handler("settle_deposit"), "@actor", "id", "=returned"
+        )
+        routes[(command, "forfeit-deposit")] = route(
+            handler("settle_deposit"), "@actor", "id", "=forfeited"
+        )
+    return routes

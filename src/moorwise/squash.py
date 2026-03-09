@@ -29,7 +29,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("singles", "doubles")
@@ -60,7 +60,13 @@ _VENUE = venue_bookings.bind_venue(
     2,
     hire="racket ball=Balls eyewear",
     kinds=COURT_KINDS,
-    choices={"back_wall": BACK_WALLS, "format": FORMATS, "purpose": PURPOSES, "scoring": SCORING},
+    choices={
+        "back_wall": BACK_WALLS,
+        "floor": FLOORS,
+        "format": FORMATS,
+        "purpose": PURPOSES,
+        "scoring": SCORING,
+    },
 )
 
 
@@ -85,8 +91,8 @@ def create_court(
     ball_cents: int = 0,
     eyewear_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind, clean_back_wall, clean_floor = validate.require_choices(
-        kind=(kind, COURT_KINDS), back_wall=(back_wall, BACK_WALLS), floor=(floor, FLOORS)
+    clean_kind, clean_back_wall, clean_floor = _VENUE.clean_choices(
+        locals(), "kind back_wall floor"
     )
     low, high = SINGLES_WIDTH_CM if clean_kind == "singles" else DOUBLES_WIDTH_CM
     _VENUE.require_range(width_cm, low, high, "width_cm")
@@ -135,8 +141,8 @@ def book_court(
     balls_used: int = 1,
     eyewear_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_scoring = validate.require_choices(
-        format=(format, FORMATS), purpose=(purpose, PURPOSES), scoring=(scoring, SCORING)
+    clean_format, clean_purpose, clean_scoring = _VENUE.clean_choices(
+        locals(), "format purpose scoring"
     )
     clean_coach = _VENUE.optional_name(coach, "coach")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
@@ -157,8 +163,7 @@ def book_court(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
+    with _VENUE.bookable(conn, court_id, customer_id) as court:
         if clean_format == "doubles" and court["kind"] != "doubles":
             raise ValidationError(
                 "squash_doubles_needs_doubles_court",
@@ -186,7 +191,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def squash_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind back_wall",
         flagged="air_conditioned",
         venue_sums="spectator_seats racket_sets eyewear_sets balls_available",

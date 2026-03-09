@@ -43,7 +43,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -134,8 +134,7 @@ def create_field(
     glove_cents: int = 0,
     goalie_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", FIELD_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
     if clean_kind not in SURFACE_KINDS[clean_surface]:
         raise ValidationError(
             "lacrosse_surface_needs_kind",
@@ -218,14 +217,8 @@ def book_field(
     gloves_used: int = 0,
     goalie_sets_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_contact, clean_level = (
-        validate.require_choices(
-            format=(format, FORMATS),
-            purpose=(purpose, PURPOSES),
-            division=(division, DIVISIONS),
-            contact=(contact, CONTACTS),
-            level=(level, venue_common.LEVELS),
-        )
+    clean_format, clean_purpose, clean_division, clean_contact, clean_level = _VENUE.clean_choices(
+        locals(), "format purpose division contact level"
     )
     clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
     competitive = clean_purpose in ("match", "tournament")
@@ -303,8 +296,7 @@ def book_field(
             "lacrosse_window_too_short",
             "the booking window does not hold the periods and their breaks",
         )
-    with store.write_transaction(conn):
-        field = _VENUE.fetch_bookable(conn, field_id, customer_id)
+    with _VENUE.bookable(conn, field_id, customer_id) as field:
         if clean_format == "tens" and field["kind"] != "outdoor":
             raise ValidationError(
                 "lacrosse_tens_needs_outdoor",
@@ -326,11 +318,9 @@ def book_field(
                 f"{goals_used} goals for lacrosse field {field['code']} "
                 f"with {field['goals']} goals",
             )
-        _VENUE.require_fitting(field, clean_purpose, "scoreboard")
-        _VENUE.require_fitting(field, clean_purpose, "shot_clock", ("tournament",))
+        _VENUE.require_fittings(field, clean_purpose, "scoreboard", tournament="shot_clock")
         if field["kind"] == "outdoor":
-            _VENUE.require_wind(field, wind_knots, MAX_WIND_KNOTS)
-            _VENUE.require_daylight(field, starts_at, ends_at)
+            _VENUE.require_outdoor(field, locals(), MAX_WIND_KNOTS)
         elif wind_knots:
             raise ValidationError(
                 "lacrosse_indoor_wind",
@@ -362,7 +352,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def lacrosse_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="fields",
         venue_by="kind surface",
         flagged="floodlit scoreboard shot_clock boarded_fields:boards",
         venue_sums=(

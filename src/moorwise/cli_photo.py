@@ -7,11 +7,12 @@ venue families in ``handlers_leisure``.
 
 from __future__ import annotations
 
+from moorwise import photo
 from moorwise.cli_common import Subparsers, booking_leaves, venue_leaves
 
 
 def add_photo_commands(commands: Subparsers) -> None:
-    photo, add_studio, book = venue_leaves(
+    actions, add_studio, book = venue_leaves(
         commands,
         "photo-studio",
         "photo studios",
@@ -21,7 +22,7 @@ def add_photo_commands(commands: Subparsers) -> None:
     )
     add_studio.choice(
         "--kind",
-        ["daylight", "studio", "darkroom", "product"],
+        photo.STUDIO_KINDS,
         default="studio",
     )
     add_studio.required_int("--capacity", "--hourly-cents", "--deposit-cents")
@@ -29,7 +30,7 @@ def add_photo_commands(commands: Subparsers) -> None:
     add_studio.optional_int("--photographer-hourly-cents", "--retouch-cents", default=0)
     book.choice(
         "--purpose",
-        ["portrait", "product", "fashion", "family", "headshot"],
+        photo.PURPOSES,
         default="portrait",
     )
     book.optional_int(
@@ -40,4 +41,4 @@ def add_photo_commands(commands: Subparsers) -> None:
         default=0,
     )
     book.flag("--photographer")
-    booking_leaves(photo, "photo studio")
+    booking_leaves(actions, "photo studio")

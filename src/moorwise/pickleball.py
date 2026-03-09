@@ -33,7 +33,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -102,9 +102,7 @@ def create_court(
     ball_cents: int = 0,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind, clean_surface, clean_net = validate.require_choices(
-        kind=(kind, COURT_KINDS), surface=(surface, SURFACES), net_type=(net_type, NET_TYPES)
-    )
+    clean_kind, clean_surface, clean_net = _VENUE.clean_choices(locals(), "kind surface net_type")
     # Concrete is an outdoor slab; indoors the hall floor is
     # synthetic or acrylic, and a synthetic mat outdoors would
     # lift in the harbour wind.
@@ -163,12 +161,8 @@ def book_court(
     balls_used: int = 1,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        scoring=(scoring, SCORING),
-        level=(level, venue_common.LEVELS),
-        ball_type=(ball_type, BALL_TYPES),
+    clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = _VENUE.clean_choices(
+        locals(), "format purpose scoring level ball_type"
     )
     clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
@@ -202,16 +196,14 @@ def book_court(
     _VENUE.require_used(players, "players", paddles=paddles_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
+    with _VENUE.bookable(conn, court_id, customer_id) as court:
         if clean_ball != court["kind"]:
             raise ValidationError(
                 "pickleball_ball_type_mismatch",
                 f"court {court['code']} is {court['kind']}; it plays "
                 f"{court['kind']} balls, not {clean_ball}",
             )
-        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(court, starts_at, ends_at)
+        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             court,
             paddles=(paddles_used, "paddle_sets"),
@@ -235,7 +227,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def pickleball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind surface net_type",
         flagged="floodlit",
         venue_sums="spectator_seats paddle_sets shoe_pairs balls_available",

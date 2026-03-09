@@ -109,8 +109,7 @@ def book_room(
             f"{refreshment_packs} refreshment packs for {singers} singers",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
+    with _VENUE.bookable(conn, room_id, customer_id) as room:
         _VENUE.require_room_for(room, singers, "singers")
         _VENUE.require_asked(room, microphones=(microphones_used, "microphones"))
         late = ends_at[:10] != starts_at[:10] or ends_at[11:16] > CURFEW
@@ -133,7 +132,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="rooms",
         venue_by="kind",
         flagged="soundproof",
         venue_sums="microphones",

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from moorwise import tchoukball
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_tchoukball_commands(commands: Subparsers) -> None:
-    tchoukball, add_court, book_court = sport_leaves(commands, "tchoukball", "court")
-    add_court.choice("--kind", ["indoor", "outdoor", "beach"], default="indoor")
-    add_court.choice("--court-size", ["full", "reduced"], default="full")
+    actions, add_court, book_court = sport_leaves(commands, "tchoukball", "court")
+    add_court.choice("--kind", tchoukball.COURT_KINDS, default="indoor")
+    add_court.choice("--court-size", tchoukball.COURT_SIZES, default="full")
     add_court.choice(
         "--surface",
-        ["maple", "synthetic", "artificial-grass", "acrylic", "sand"],
+        tchoukball.SURFACES,
         default="synthetic",
     )
     add_court.required_int("--capacity", "--length-cm", "--width-cm")
@@ -28,19 +29,19 @@ def add_tchoukball_commands(commands: Subparsers) -> None:
     )
     book_court.choice(
         "--format",
-        ["seven-a-side", "five-a-side", "frame-practice"],
+        tchoukball.FORMATS,
         default="seven-a-side",
     )
     book_court.purpose_choice()
-    book_court.choice("--division", ["mixed", "junior", "masters"], default="mixed")
+    book_court.choice("--division", tchoukball.DIVISIONS, default="mixed")
     book_court.level_choice()
     book_court.optional("--coach", "--referee", "--second-referee")
     book_court.optional_int("--youngest-age", "--wind-knots", "--extra-time-minutes", default=0)
-    book_court.choice("--ball-size", ["size-0", "size-1", "size-2"], default="size-2")
+    book_court.choice("--ball-size", tchoukball.BALL_SIZES, default="size-2")
     book_court.optional_int("--periods", default=3)
     book_court.optional_int("--period-minutes", default=15)
     book_court.optional_int("--frames-used", default=2)
     book_court.optional_int("--max-passes", default=3)
     book_court.optional_int("--balls-used", default=1)
     book_court.optional_int("--bibs-used", "--knee-pads-used", "--shoes-used", default=0)
-    booking_leaves(tchoukball, "tchoukball")
+    booking_leaves(actions, "tchoukball")

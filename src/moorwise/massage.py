@@ -116,8 +116,7 @@ def book_room(
     showers_used: int = 0,
     aromatherapy_packs: int = 0,
 ) -> dict[str, object]:
-    clean_treatment = validate.require_choice(treatment, "treatment", TREATMENTS)
-    clean_pressure = validate.require_choice(pressure, "pressure", PRESSURES)
+    clean_treatment, clean_pressure = _VENUE.clean_choices(locals(), "treatment pressure")
     clean_therapist = _VENUE.optional_name(therapist, "therapist")
     validate.require_positive(guests, "guests")
     _VENUE.require_ranges(
@@ -136,8 +135,7 @@ def book_room(
             "prenatal massage is never firm pressure",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        room = _VENUE.fetch_bookable(conn, room_id, customer_id, guests, "guests")
+    with _VENUE.bookable(conn, room_id, customer_id, guests, "guests") as room:
         if clean_treatment == "hot-stone" and not store.as_int(room["heated_tables"]):
             raise ValidationError(
                 "massage_hot_stone_needs_heated_tables",
@@ -166,7 +164,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def massage_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="rooms",
         venue_by="kind",
         venue_sums=(
             "heated_table_rooms:heated_tables " "aromatherapy_rooms:aromatherapy tables showers"

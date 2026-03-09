@@ -43,7 +43,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 PITCH_KINDS = ("full", "training", "indoor")
@@ -127,9 +127,7 @@ def create_pitch(
     boot_cents: int = 0,
     keeper_kit_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind, clean_surface = validate.require_choices(
-        kind=(kind, PITCH_KINDS), surface=(surface, SURFACES)
-    )
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
     # Grass, hybrid and artificial turf are laid outdoors;
     # synthetic and sport-court are hall floors. A training
     # pitch may be either side of the wall.
@@ -143,9 +141,9 @@ def create_pitch(
             "shinty_hall_surface_needs_small_pitch",
             f"a {clean_surface} shinty pitch is a training or indoor pitch",
         )
-    _VENUE.require_kind_range(clean_kind, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_kind, "length_cm", length_cm, LENGTH_CM)
-    _VENUE.require_kind_range(clean_kind, "width_cm", width_cm, WIDTH_CM)
+    _VENUE.require_kind_ranges(
+        clean_kind, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
+    )
     _VENUE.require_range(goals, 1, 2, "goals")
     if clean_kind != "training" and goals != 2:
         raise ValidationError(
@@ -216,11 +214,8 @@ def book_pitch(
     boots_used: int = 0,
     keeper_kits_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_level = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        division=(division, DIVISIONS),
-        level=(level, venue_common.LEVELS),
+    clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
+        locals(), "format purpose division level"
     )
     clean_coach, clean_referee, clean_judge = _VENUE.optional_names(
         coach=coach, referee=referee, goal_judge=goal_judge
@@ -230,8 +225,7 @@ def book_pitch(
             "shinty_skills_practice_not_competitive",
             f"skills practice is not a {clean_purpose}; " "declare twelve-a-side or six-a-side",
         )
-    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose, referee=clean_referee, goal_judge=(clean_judge, ("tournament",))
     )
@@ -339,18 +333,15 @@ def book_pitch(
             f"every under-{HELMET_AGE} shinty player wears a helmet: "
             f"{helmets_used} for {players} players",
         )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute shinty",
     )
-    with store.write_transaction(conn):
-        pitch = _VENUE.fetch_bookable(conn, pitch_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         kind = str(pitch["kind"])
         if clean_format == "twelve-a-side" and kind != "full":
             raise ValidationError(
@@ -368,10 +359,8 @@ def book_pitch(
                 "shinty_goals_beyond_pitch",
                 f"pitch {pitch['code']} carries {pitch['goals']} hail(s), " f"not {goals_used}",
             )
-        _VENUE.require_fitting(pitch, clean_purpose, "scoreboard")
-        _VENUE.require_fitting(pitch, clean_purpose, "goal_nets")
-        _VENUE.require_wind(pitch, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(pitch, starts_at, ends_at)
+        _VENUE.require_fittings(pitch, clean_purpose, "scoreboard goal_nets")
+        _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             pitch,
             balls=(balls_used, "balls_available"),
@@ -399,7 +388,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def shinty_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="pitches",
         venue_by="kind surface",
         flagged="floodlit scoreboard goal_nets boards",
         venue_sums="goals spectator_seats changing_rooms balls_available "

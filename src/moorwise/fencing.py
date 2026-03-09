@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import validate, venue_bookings
 from moorwise.errors import ValidationError
 
 HALL_KINDS = ("foil", "epee", "sabre", "mixed")
@@ -77,8 +77,7 @@ def create_hall(
     jacket_cents: int = 0,
     weapon_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", HALL_KINDS)
-    clean_floor = validate.require_choice(floor, "floor", FLOORS)
+    clean_kind, clean_floor = _VENUE.clean_choices(locals(), "kind floor")
     validate.require_positive(capacity, "capacity")
     _VENUE.require_range(pistes, 1, MAX_PISTES, "pistes")
     # Two fencers share a piste, so a hall cannot take more
@@ -130,9 +129,7 @@ def book_hall(
     jackets_used: int = 0,
     weapons_used: int = 0,
 ) -> dict[str, object]:
-    clean_weapon, clean_format, clean_level = validate.require_choices(
-        weapon=(weapon, WEAPONS), format=(format, FORMATS), level=(level, venue_common.LEVELS)
-    )
+    clean_weapon, clean_format, clean_level = _VENUE.clean_choices(locals(), "weapon format level")
     clean_coach = _VENUE.optional_name(coach, "coach")
     if clean_format in ("lesson", "tournament") and not clean_coach:
         raise ValidationError(
@@ -183,8 +180,7 @@ def book_hall(
             f"a fencing bout puts each of its {fencers} fencers in a mask and jacket",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        hall = _VENUE.fetch_bookable(conn, hall_id, customer_id, fencers, "fencers")
+    with _VENUE.bookable(conn, hall_id, customer_id, fencers, "fencers") as hall:
         if hall["kind"] not in (clean_weapon, "mixed"):
             raise ValidationError(
                 "fencing_weapon_not_in_hall",
@@ -219,7 +215,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def fencing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="halls",
         venue_by="kind floor",
         flagged="electric",
         venue_sums="pistes scoring_boxes mask_sets jacket_sets weapon_sets",

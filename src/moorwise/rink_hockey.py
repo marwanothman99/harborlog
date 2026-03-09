@@ -48,7 +48,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 RINK_KINDS = ("indoor", "outdoor")
@@ -148,11 +148,7 @@ def create_rink(
     glove_cents: int = 0,
     keeper_kit_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind, clean_size, clean_surface = validate.require_choices(
-        kind=(kind, RINK_KINDS),
-        rink_size=(rink_size, RINK_SIZES),
-        surface=(surface, SURFACES),
-    )
+    clean_kind, clean_size, clean_surface = _VENUE.clean_choices(locals(), "kind rink_size surface")
     # Parquet is a hall floor and asphalt is laid outdoors;
     # a championship is played on parquet or sport-court,
     # never on asphalt or polished concrete.
@@ -171,9 +167,9 @@ def create_rink(
             "rink_hockey_championship_surface",
             f"a championship rink hockey rink is parquet or sport-court, not {clean_surface}",
         )
-    _VENUE.require_kind_range(clean_size, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_size, "length_cm", length_cm, LENGTH_CM)
-    _VENUE.require_kind_range(clean_size, "width_cm", width_cm, WIDTH_CM)
+    _VENUE.require_kind_ranges(
+        clean_size, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
+    )
     _VENUE.require_range(goals, 1, 2, "goals")
     if clean_size != "training" and goals != 2:
         raise ValidationError(
@@ -254,11 +250,8 @@ def book_rink(
     gloves_used: int = 0,
     keeper_kits_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_level = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        division=(division, DIVISIONS),
-        level=(level, venue_common.LEVELS),
+    clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
+        locals(), "format purpose division level"
     )
     clean_coach, clean_referee, clean_second = _VENUE.optional_names(
         coach=coach, referee=referee, second_referee=second_referee
@@ -269,8 +262,7 @@ def book_rink(
             f"goalkeeper practice is not a {clean_purpose}; "
             "declare five-a-side, four-a-side or three-a-side",
         )
-    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
     )
@@ -409,18 +401,15 @@ def book_rink(
             f"every under-{HELMET_AGE} rink hockey player wears a helmet: "
             f"{helmets_used} for {players} players",
         )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute rink hockey",
     )
-    with store.write_transaction(conn):
-        rink = _VENUE.fetch_bookable(conn, rink_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, rink_id, customer_id, players, "players") as rink:
         size = str(rink["rink_size"])
         if clean_format == "five-a-side" and size == "training":
             raise ValidationError(
@@ -445,11 +434,8 @@ def book_rink(
                 "rink_hockey_goals_beyond_rink",
                 f"rink {rink['code']} carries {rink['goals']} goal(s), not {goals_used}",
             )
-        _VENUE.require_fitting(rink, clean_purpose, "scoreboard")
-        _VENUE.require_fitting(rink, clean_purpose, "boards")
-        _VENUE.require_fitting(rink, clean_purpose, "penalty_box", ("tournament",))
-        _VENUE.require_wind(rink, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(rink, starts_at, ends_at)
+        _VENUE.require_fittings(rink, clean_purpose, "scoreboard boards", tournament="penalty_box")
+        _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             rink,
             balls=(balls_used, "balls_available"),
@@ -478,7 +464,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def rink_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="rinks",
         venue_by="kind rink_size surface",
         flagged="floodlit scoreboard goal_nets boards penalty_box",
         venue_sums="goals spectator_seats changing_rooms balls_available "

@@ -55,8 +55,7 @@ def create_lane(
     deposit_cents: int,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", LANE_KINDS)
-    clean_pinsetter = validate.require_choice(pinsetter, "pinsetter", PINSETTERS)
+    clean_kind, clean_pinsetter = _VENUE.clean_choices(locals(), "kind pinsetter")
     _VENUE.require_flag(bumpers, "bumpers")
     return _VENUE.create_from(
         locals(),
@@ -91,8 +90,7 @@ def book_lane(
         )
     _VENUE.require_flag(bumpers, "bumpers")
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        lane = _VENUE.fetch_bookable(conn, lane_id, customer_id)
+    with _VENUE.bookable(conn, lane_id, customer_id) as lane:
         if bumpers and not store.as_int(lane["bumpers"]):
             raise ValidationError(
                 "bowling_lane_no_bumpers",
@@ -112,7 +110,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def bowling_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="lanes",
         venue_by="kind pinsetter",
         flagged="bumper_lanes:bumpers",
         booking_sums="players:guests games shoes_hired:shoes bumper_bookings:bumpers",

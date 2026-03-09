@@ -31,7 +31,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -91,8 +91,7 @@ def create_court(
     shuttle_cents: int = 0,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
     # Sprung wood is a hall floor; outdoors it would rot.
     if clean_surface == "sprung-wood" and clean_kind != "indoor":
         raise ValidationError(
@@ -140,11 +139,8 @@ def book_court(
     shuttles_used: int = 1,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_scoring, clean_shuttle = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        scoring=(scoring, SCORING),
-        shuttle_type=(shuttle_type, SHUTTLE_TYPES),
+    clean_format, clean_purpose, clean_scoring, clean_shuttle = _VENUE.clean_choices(
+        locals(), "format purpose scoring shuttle_type"
     )
     clean_coach = _VENUE.optional_name(coach, "coach")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
@@ -161,8 +157,7 @@ def book_court(
     _VENUE.require_used(players, "players", rackets=rackets_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
+    with _VENUE.bookable(conn, court_id, customer_id) as court:
         if court["kind"] == "indoor" and wind_knots:
             raise ValidationError(
                 "badminton_indoor_wind",
@@ -200,7 +195,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def badminton_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind surface",
         flagged="air_conditioned",
         venue_sums="spectator_seats racket_sets shoe_pairs shuttles_available",

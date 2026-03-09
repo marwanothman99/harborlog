@@ -93,7 +93,7 @@ docstring stating its invariants; that docstring is the contract.
 
 - `cli.py` — Command-line entry point: parse, call a handler, format, exit.
 - `config.py` — Optional TOML config file for the global options.
-- `cli_common.py` — Shared helpers for building the command-line parser; a venue family's own parser module takes the bound add/book leaves from `venue_leaves` (match-sport families from `sport_leaves`, which derives the labels from the command and unit) and declares only its options on them.
+- `cli_common.py` — Shared helpers for building the command-line parser; a venue family's own parser module takes the bound add/book leaves from `venue_leaves` (match-sport families from `sport_leaves`, which derives the labels from the command and unit) and declares only its options on them, choice lists single-sourced from the domain module's constants.
 - `cli_runtime.py` — CLI runtime support: structured logging, error log, config resolution.
 - `cli_readonly.py` — Read-only command classification: which leaves open the database `mode=ro`.
 - `cli_core.py` — Core marina operations: customers, vessels, berths, bookings, billing, crew.
@@ -106,7 +106,7 @@ docstring stating its invariants; that docstring is the contract.
 - `handlers.py` — CLI handlers: parse-shaped arguments in, domain call, payload out.
 - `handlers_operations.py` — CLI handlers for billing, operations, reports, and data transfer.
 - `handlers_depth.py` — Thin dispatcher over the grouped depth command handlers; its command set is the union of the groups' route tables, each derived from its own table plus impure extras.
-- `handlers_common.py` — Table-driven dispatch for the depth command handlers; `route(..., same="code customer_id:customer")` forwards namespace attributes, renamed where parser and domain spellings differ.
+- `handlers_common.py` — Table-driven dispatch for the depth command handlers; `route(..., same="code customer_id:customer")` forwards namespace attributes, renamed where parser and domain spellings differ; `venue_routes` derives a venue family's create/book forwarding from the domain signatures and carries its cancel/complete and deposit leaves.
 - `handlers_marina.py` — CLI handlers: Fuel dock, yard, crew, events, passes, tariffs, lockers, services and moorings.
 - `handlers_finance.py` — CLI handlers: Credits, winter storage, regattas, deposits, dunning, dry stack, documents, credit.
 - `handlers_site.py` — CLI handlers: Waste, keys, charters, sublets, storm preparation, memberships, bank.

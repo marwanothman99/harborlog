@@ -164,8 +164,7 @@ def book_studio(
             "finished tracks are sold on mixing or mastering sessions only",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id)
+    with _VENUE.bookable(conn, studio_id, customer_id) as studio:
         _VENUE.require_room_for(studio, musicians, "musicians")
         _VENUE.require_asked(
             studio,
@@ -195,7 +194,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="studios",
         venue_by="kind",
         venue_sums="input_channels isolation_booths",
         booking_sums=(

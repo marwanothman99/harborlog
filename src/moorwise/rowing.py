@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("air", "water", "mixed")
@@ -130,8 +130,7 @@ def book_studio(
     monitors_used: int = 0,
     seat_pads_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_format, clean_level = _VENUE.clean_choices(locals(), "format level")
     clean_coach = _VENUE.optional_name(coach, "coach")
     _VENUE.require_advanced_instructor("rowing", clean_coach, needed=clean_level == "advanced")
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
@@ -204,8 +203,7 @@ def book_studio(
             f"each of the {rowers} rowers rows an erg, not {ergs_used} ergs",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, rowers, "rowers")
+    with _VENUE.bookable(conn, studio_id, customer_id, rowers, "rowers") as studio:
         held_ergs = store.as_int(studio["air_ergs"]) + store.as_int(studio["water_ergs"])
         if ergs_used > held_ergs:
             raise ValidationError(
@@ -240,7 +238,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def rowing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="studios",
         venue_by="kind",
         venue_sums="air_ergs water_ergs sliders screens heart_monitors seat_pads",
         booking_sums="rowers:guests ergs_used sliders_used monitors_used seat_pads_used",

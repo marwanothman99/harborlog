@@ -35,7 +35,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -120,8 +120,8 @@ def create_court(
     bib_cents: int = 0,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind, clean_size, clean_surface = validate.require_choices(
-        kind=(kind, COURT_KINDS), court_size=(court_size, COURT_SIZES), surface=(surface, SURFACES)
+    clean_kind, clean_size, clean_surface = _VENUE.clean_choices(
+        locals(), "kind court_size surface"
     )
     # Maple is a hall floor; asphalt and concrete are laid
     # outdoors. Synthetic plays either side of the wall.
@@ -192,11 +192,8 @@ def book_court(
     bibs_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_level, clean_ball = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        level=(level, venue_common.LEVELS),
-        ball_size=(ball_size, BALL_SIZES),
+    clean_format, clean_purpose, clean_level, clean_ball = _VENUE.clean_choices(
+        locals(), "format purpose level ball_size"
     )
     clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
     if clean_format == "shootaround" and clean_purpose in {"match", "tournament"}:
@@ -249,18 +246,15 @@ def book_court(
     _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
     _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
     _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used)
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         periods * period_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{periods}x{period_minutes}-minute basketball",
     )
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
         if clean_format == "5v5" and court["court_size"] != "full":
             raise ValidationError(
                 "basketball_5v5_needs_full_court",
@@ -272,10 +266,8 @@ def book_court(
                 f"{hoops_used} hoops for basketball court {court['code']} "
                 f"with {court['hoops']} hoops",
             )
-        _VENUE.require_fitting(court, clean_purpose, "scoreboard")
-        _VENUE.require_fitting(court, clean_purpose, "shot_clock", ("tournament",))
-        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(court, starts_at, ends_at)
+        _VENUE.require_fittings(court, clean_purpose, "scoreboard", tournament="shot_clock")
+        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             court,
             balls=(balls_used, "balls_available"),
@@ -299,7 +291,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def basketball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind court_size surface",
         flagged="floodlit scoreboard shot_clock",
         venue_sums="hoops spectator_seats balls_available bib_sets shoe_pairs",

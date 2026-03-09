@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from moorwise import bandy
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_bandy_commands(commands: Subparsers) -> None:
-    bandy, add_rink, book_rink = sport_leaves(commands, "bandy", "rink")
-    add_rink.choice("--kind", ["outdoor", "indoor", "rink"], default="outdoor")
+    actions, add_rink, book_rink = sport_leaves(commands, "bandy", "rink")
+    add_rink.choice("--kind", bandy.RINK_KINDS, default="outdoor")
     add_rink.choice(
         "--surface",
-        ["natural-ice", "artificial-ice", "synthetic-ice"],
+        bandy.SURFACES,
         default="artificial-ice",
     )
     add_rink.required_int("--capacity", "--length-cm", "--width-cm")
@@ -40,11 +41,11 @@ def add_bandy_commands(commands: Subparsers) -> None:
     )
     book_rink.choice(
         "--format",
-        ["eleven-a-side", "seven-a-side", "rink-bandy", "skills-practice"],
+        bandy.FORMATS,
         default="eleven-a-side",
     )
     book_rink.purpose_choice()
-    book_rink.choice("--division", ["men", "women", "mixed", "junior"], default="men")
+    book_rink.choice("--division", bandy.DIVISIONS, default="men")
     book_rink.level_choice()
     book_rink.optional("--coach", "--referee", "--linesman")
     book_rink.optional_int("--youngest-age", "--extra-time-minutes", "--wind-knots", default=0)
@@ -61,4 +62,4 @@ def add_bandy_commands(commands: Subparsers) -> None:
         "--keeper-kits-used",
         default=0,
     )
-    booking_leaves(bandy, "bandy")
+    booking_leaves(actions, "bandy")

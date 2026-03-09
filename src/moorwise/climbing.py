@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import validate, venue_bookings
 from moorwise.errors import ValidationError
 
 WALL_KINDS = ("boulder", "top-rope", "lead", "mixed")
@@ -116,8 +116,7 @@ def book_wall(
     harnesses_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_discipline = validate.require_choice(discipline, "discipline", DISCIPLINES)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_discipline, clean_level = _VENUE.clean_choices(locals(), "discipline level")
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
     if clean_discipline == "lead" and clean_level == "beginner" and not clean_instructor:
         raise ValidationError(
@@ -150,8 +149,7 @@ def book_wall(
             f"a {clean_discipline} session puts each of its {climbers} climbers in a harness",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        wall = _VENUE.fetch_bookable(conn, wall_id, customer_id, climbers, "climbers")
+    with _VENUE.bookable(conn, wall_id, customer_id, climbers, "climbers") as wall:
         if wall["kind"] != "mixed" and wall["kind"] != clean_discipline:
             raise ValidationError(
                 "climbing_discipline_not_on_wall",
@@ -180,7 +178,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def climbing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="walls",
         venue_by="kind",
         venue_sums="routes auto_belays harness_sets shoe_pairs",
         booking_sums="climbers:guests routes_used auto_belays_used harnesses_used shoes_used",

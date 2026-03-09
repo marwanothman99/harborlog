@@ -186,7 +186,7 @@ class VenueReports:
         conn: sqlite3.Connection,
         head: dict[str, object] | None = None,
         *,
-        count: str = "",
+        count: str | None = None,
         venue_by: dict[str, tuple[str, ...]] | str | None = None,
         flagged: dict[str, str] | str | None = None,
         venue_sums: str | tuple[str | tuple[str, str], ...] = (),
@@ -197,7 +197,9 @@ class VenueReports:
         """The family report head plus the shared booking tail.
 
         The head is declared, in report order: the venue ``count``
-        key, ``venue_by`` groupings (one string of choice columns
+        key (the unit plural unless declared; ``""`` where a ready
+        ``head`` carries its own count), ``venue_by`` groupings
+        (one string of choice columns
         bound through ``bind_venue``, reported as
         ``<count>_by_<column>``), ``flagged`` venue counts (a
         space-separated string of boolean columns, reported as
@@ -211,6 +213,9 @@ class VenueReports:
         totals (unless the family takes no deposit) and invoiced
         revenue by month.
         """
+        if count is None:
+            unit = self.spec.unit
+            count = unit + ("es" if unit.endswith(("s", "x", "ch", "sh")) else "s") if unit else ""
         figures: dict[str, object] = {}
         if count:
             figures[count] = venue_count(conn, self.spec)

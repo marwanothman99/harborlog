@@ -92,8 +92,7 @@ def book_deck(
     if not isinstance(guide, bool):
         raise ValidationError("invalid_guide", "guide must be true or false")
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        deck = _VENUE.fetch_bookable(conn, deck_id, customer_id, guests, "guests")
+    with _VENUE.bookable(conn, deck_id, customer_id, guests, "guests") as deck:
         if telescopes > store.as_int(deck["telescopes"]):
             raise ValidationError(
                 "observatory_telescopes_exceed_deck",
@@ -115,7 +114,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="decks",
         venue_sums="telescopes",
         booking_sums="telescopes_reserved:telescopes guided_bookings:guide_requested",
     )

@@ -130,8 +130,7 @@ def book_room(
         )
         // 60
     )
-    with store.write_transaction(conn):
-        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
+    with _VENUE.bookable(conn, room_id, customer_id) as room:
         _VENUE.require_room_for(room, players, "players")
         if players < store.as_int(room["min_players"]):
             raise ValidationError(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from moorwise import field_hockey
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
@@ -12,11 +13,11 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
         "pitch",
         plural="pitches",
     )
-    add_pitch.choice("--kind", ["outdoor", "indoor"], default="outdoor")
-    add_pitch.choice("--pitch-size", ["full", "half", "training"], default="full")
+    add_pitch.choice("--kind", field_hockey.PITCH_KINDS, default="outdoor")
+    add_pitch.choice("--pitch-size", field_hockey.PITCH_SIZES, default="full")
     add_pitch.choice(
         "--surface",
-        ["water-based", "sand-dressed", "hybrid", "synthetic"],
+        field_hockey.SURFACES,
         default="water-based",
     )
     add_pitch.required_int("--capacity", "--length-cm", "--width-cm")
@@ -42,13 +43,13 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
     )
     book_pitch.choice(
         "--format",
-        ["11v11", "7v7", "5v5", "goalkeeper-practice"],
+        field_hockey.FORMATS,
         default="11v11",
     )
     book_pitch.purpose_choice()
     book_pitch.choice(
         "--division",
-        ["men", "women", "mixed", "junior", "masters"],
+        field_hockey.DIVISIONS,
         default="mixed",
     )
     book_pitch.level_choice()

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings
+from moorwise import validate, venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("tennis", "padel")
@@ -129,8 +129,7 @@ def book_court(
             f"at most {MAX_BALL_TUBES} tubes of balls per booking, not {ball_tubes}",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
+    with _VENUE.bookable(conn, court_id, customer_id) as court:
         _require_players(str(court["kind"]), players)
         if rackets > players:
             raise ValidationError(
@@ -152,7 +151,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def court_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind surface",
         flagged="floodlit",
         booking_sums="players:guests rackets_hired:rackets ball_tubes_hired:ball_tubes",

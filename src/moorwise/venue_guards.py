@@ -11,8 +11,9 @@ match-sport mixin lives in ``venue_sport_guards``.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from moorwise import store, validate
 from moorwise.crew import parse_datetime
@@ -264,6 +265,19 @@ class BoundGuards:
     def require_daylight(self, venue: dict[str, object], starts_at: str, ends_at: str) -> None:
         """An unlit outdoor venue closes at dusk, same day only."""
         require_daylight(self.spec, venue, starts_at, ends_at)
+
+    def require_outdoor(
+        self, venue: dict[str, object], values: Mapping[str, object], wind_limit: int
+    ) -> None:
+        """The outdoor gates together, in the usual order.
+
+        Declared wind is held to the family's limit (and refused
+        indoors), then an unlit outdoor venue closes at dusk;
+        the wind and window ride in the book leaf's own locals
+        under ``wind_knots``/``starts_at``/``ends_at``.
+        """
+        self.require_wind(venue, cast(int, values["wind_knots"]), wind_limit)
+        self.require_daylight(venue, cast(str, values["starts_at"]), cast(str, values["ends_at"]))
 
     def require_inventory(
         self, value: int, capacity: int, field: str, *, low: int = 0, noun: str = ""

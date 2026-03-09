@@ -80,8 +80,7 @@ def book_room(
     _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
     _VENUE.require_range(token_packs, 0, MAX_TOKEN_PACKS, "token_packs")
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        room = _VENUE.fetch_bookable(conn, room_id, customer_id)
+    with _VENUE.bookable(conn, room_id, customer_id) as room:
         _VENUE.require_room_for(room, players, "players")
         if youngest_age < store.as_int(room["minimum_age"]):
             raise ValidationError(
@@ -103,7 +102,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="rooms",
         venue_by="kind",
         venue_sums="machines",
         booking_sums="players:guests token_packs_sold:token_packs",

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import validate, venue_bookings
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("rhythm", "endurance", "mixed")
@@ -105,8 +105,7 @@ def book_studio(
     monitors_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_style = validate.require_choice(style, "style", STYLES)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_style, clean_level = _VENUE.clean_choices(locals(), "style level")
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
     _VENUE.require_advanced_instructor(
         "spinning", clean_instructor, needed=clean_level == "advanced"
@@ -126,8 +125,7 @@ def book_studio(
             f"each of the {riders} spinning riders rides a bike, not {bikes_used} bikes",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, riders, "riders")
+    with _VENUE.bookable(conn, studio_id, customer_id, riders, "riders") as studio:
         if clean_style in {"rhythm", "endurance"} and studio["kind"] not in {
             clean_style,
             "mixed",
@@ -158,7 +156,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def spinning_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="studios",
         venue_by="kind",
         venue_sums="bikes screens fans heart_monitors shoe_pairs",
         booking_sums="riders:guests bikes_used monitors_used shoes_used",
