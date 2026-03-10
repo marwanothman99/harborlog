@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-23
+
+### Changed
+
+- Derived venue routes; duplication 37.11%, ceiling 37.2.
+
 ## [0.66.0] - 2026-12-23
 
 ### Added
