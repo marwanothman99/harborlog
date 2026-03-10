@@ -47,7 +47,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor", "beach")
@@ -156,8 +156,8 @@ def create_court(
     bib_cents: int = 0,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind, clean_size, clean_surface = validate.require_choices(
-        kind=(kind, COURT_KINDS), court_size=(court_size, COURT_SIZES), surface=(surface, SURFACES)
+    clean_kind, clean_size, clean_surface = _VENUE.clean_choices(
+        locals(), "kind court_size surface"
     )
     # Maple is a hall floor, artificial grass and acrylic are
     # laid outdoors, and sand is the beach. Synthetic plays
@@ -261,12 +261,8 @@ def book_court(
     bibs_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_level, clean_ball = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        division=(division, DIVISIONS),
-        level=(level, venue_common.LEVELS),
-        ball_size=(ball_size, BALL_SIZES),
+    clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
+        locals(), "format purpose division level ball_size"
     )
     clean_coach, clean_referee, clean_second = _VENUE.optional_names(
         coach=coach, referee=referee, second_referee=second_referee
@@ -277,8 +273,7 @@ def book_court(
             f"shooting practice is not a {clean_purpose}; "
             "declare eight-a-side, four-a-side or mono-korfball",
         )
-    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
     )
@@ -375,18 +370,15 @@ def book_court(
             "a korfball match or tournament keeps at least 2 balls in play",
         )
     _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used)
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute korfball",
     )
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
         if clean_format == "eight-a-side" and court["court_size"] != "full":
             raise ValidationError(
                 "korfball_format_needs_full_court",
@@ -430,8 +422,7 @@ def book_court(
                 "korfball_match_needs_senior_korf",
                 f"a competitive korfball game is played at a 350 cm korf, not {height} cm",
             )
-        _VENUE.require_fitting(court, clean_purpose, "scoreboard")
-        _VENUE.require_fitting(court, clean_purpose, "post_padding")
+        _VENUE.require_fittings(court, clean_purpose, "scoreboard post_padding")
         if shot_clock_seconds and not store.as_int(court["shot_clock"]):
             raise ValidationError(
                 "korfball_shot_clock_not_fitted",
@@ -443,8 +434,7 @@ def book_court(
                 f"court {court['code']} is a beach court; beach korfball "
                 "is played barefoot, not in hired shoes",
             )
-        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(court, starts_at, ends_at)
+        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             court,
             balls=(balls_used, "balls_available"),
@@ -470,7 +460,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def korfball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind court_size surface",
         flagged="floodlit scoreboard shot_clock post_padding",
         venue_sums="korfs spectator_seats balls_available bib_sets shoe_pairs",

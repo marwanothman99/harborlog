@@ -95,8 +95,7 @@ def book_room(
         printing_pages=(printing_pages, 0, MAX_PRINTING_PAGES),
     )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        room = _VENUE.fetch_bookable(conn, room_id, customer_id, readers, "readers")
+    with _VENUE.bookable(conn, room_id, customer_id, readers, "readers") as room:
         if clean_purpose == "meeting" and room["kind"] != "group":
             raise ValidationError(
                 "library_meeting_needs_group_room",
@@ -123,7 +122,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def library_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="rooms",
         venue_by="kind",
         venue_sums="desks outlets collection_items",
         booking_sums="readers:guests desks_used outlets_used reserved_items printing_pages",

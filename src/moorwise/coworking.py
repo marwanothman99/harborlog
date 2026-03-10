@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings
+from moorwise import validate, venue_bookings
 from moorwise.errors import ValidationError
 
 ZONE_KINDS = ("open", "focus", "team")
@@ -109,8 +109,7 @@ def book_zone(
             "call coworking must reserve at least one phone booth",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        zone = _VENUE.fetch_bookable(conn, zone_id, customer_id, workers, "workers")
+    with _VENUE.bookable(conn, zone_id, customer_id, workers, "workers") as zone:
         if clean_purpose == "team" and zone["kind"] != "team":
             raise ValidationError(
                 "coworking_team_needs_team_zone",
@@ -137,7 +136,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="zones",
         venue_by="kind",
         venue_sums="desks monitors phone_booths lockers",
         booking_sums="workers:guests desks_used monitors_used booths_used lockers_used",

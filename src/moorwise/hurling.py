@@ -28,7 +28,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 PITCH_KINDS = ("full", "reduced", "training")
@@ -110,11 +110,10 @@ def create_pitch(
     bib_cents: int = 0,
     boot_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", PITCH_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
-    _VENUE.require_kind_range(clean_kind, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_kind, "length_cm", length_cm, LENGTH_CM)
-    _VENUE.require_kind_range(clean_kind, "width_cm", width_cm, WIDTH_CM)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
+    _VENUE.require_kind_ranges(
+        clean_kind, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
+    )
     _VENUE.require_range(goals, 1, 2, "goals")
     if clean_kind in {"full", "reduced"} and goals != 2:
         raise ValidationError(
@@ -194,14 +193,8 @@ def book_pitch(
     bibs_used: int = 0,
     boots_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_level, clean_sliotar = (
-        validate.require_choices(
-            format=(format, FORMATS),
-            purpose=(purpose, PURPOSES),
-            division=(division, DIVISIONS),
-            level=(level, venue_common.LEVELS),
-            sliotar_type=(sliotar_type, SLIOTAR_TYPES),
-        )
+    clean_format, clean_purpose, clean_division, clean_level, clean_sliotar = _VENUE.clean_choices(
+        locals(), "format purpose division level sliotar_type"
     )
     clean_coach, clean_referee, clean_linesman, clean_umpire, clean_timekeeper = (
         _VENUE.optional_names(
@@ -213,8 +206,7 @@ def book_pitch(
         )
     )
     _VENUE.require_flags(sin_bin=sin_bin, penalty_competition=penalty_competition)
-    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose,
         referee=clean_referee,
@@ -338,18 +330,15 @@ def book_pitch(
             f"every competitive player carries a hurley: {players} "
             f"players, not {hurleys_used} hurleys",
         )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute hurling",
     )
-    with store.write_transaction(conn):
-        pitch = _VENUE.fetch_bookable(conn, pitch_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if pitch["kind"] not in FORMAT_KINDS[clean_format]:
             raise ValidationError(
                 "hurling_format_not_on_pitch",
@@ -361,15 +350,13 @@ def book_pitch(
                 "hurling_goals_exceed_pitch",
                 f"{goals_used} goals for hurling pitch {pitch['code']} " f"with {pitch['goals']}",
             )
-        _VENUE.require_fitting(pitch, clean_purpose, "goal_nets")
-        _VENUE.require_fitting(pitch, clean_purpose, "scoreboard", ("tournament",))
+        _VENUE.require_fittings(pitch, clean_purpose, "goal_nets", tournament="scoreboard")
         if clean_purpose == "tournament" and store.as_int(pitch["dugouts"]) < 2:
             raise ValidationError(
                 "hurling_tournament_needs_dugouts",
                 f"pitch {pitch['code']} has {pitch['dugouts']} dugouts; " "a tournament needs two",
             )
-        _VENUE.require_wind(pitch, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(pitch, starts_at, ends_at)
+        _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             pitch,
             balls=(balls_used, "balls_available"),
@@ -399,7 +386,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def hurling_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="pitches",
         venue_by="kind surface",
         flagged="floodlit scoreboard goal_net_pitches:goal_nets",
         venue_sums=(

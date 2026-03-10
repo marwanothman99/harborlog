@@ -43,7 +43,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "beach", "outdoor")
@@ -120,8 +120,7 @@ def create_court(
     knee_pad_cents: int = 0,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
     if SURFACE_KINDS[clean_surface] != clean_kind:
         raise ValidationError(
             "volleyball_surface_needs_kind",
@@ -177,14 +176,8 @@ def book_court(
     knee_pads_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_scoring, clean_division, clean_level = (
-        validate.require_choices(
-            format=(format, FORMATS),
-            purpose=(purpose, PURPOSES),
-            scoring=(scoring, SCORING),
-            division=(division, DIVISIONS),
-            level=(level, venue_common.LEVELS),
-        )
+    clean_format, clean_purpose, clean_scoring, clean_division, clean_level = _VENUE.clean_choices(
+        locals(), "format purpose scoring division level"
     )
     clean_coach = _VENUE.optional_name(coach, "coach")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach, ("coaching", "tournament"))
@@ -208,8 +201,7 @@ def book_court(
     _VENUE.require_used(players, "players", knee_pads=knee_pads_used, shoes=shoes_used)
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
-    with store.write_transaction(conn):
-        court = _VENUE.fetch_bookable(conn, court_id, customer_id)
+    with _VENUE.bookable(conn, court_id, customer_id) as court:
         if clean_format == "pairs" and court["kind"] != "beach":
             raise ValidationError(
                 "volleyball_pairs_needs_beach",
@@ -236,8 +228,7 @@ def book_court(
                 f"court {court['code']} carries a {court['net_height_cm']} cm net; "
                 f"the {clean_division} division plays over {NET_HEIGHTS_CM[clean_division]} cm",
             )
-        _VENUE.require_wind(court, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(court, starts_at, ends_at)
+        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             court,
             balls=(balls_used, "balls_available"),
@@ -261,7 +252,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def volleyball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="courts",
         venue_by="kind surface",
         flagged="floodlit",
         venue_sums="spectator_seats balls_available knee_pads shoe_pairs",

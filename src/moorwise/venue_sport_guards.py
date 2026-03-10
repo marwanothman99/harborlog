@@ -7,10 +7,11 @@ inherited by ``VenueBookings`` lives here.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from moorwise import store, validate
+from moorwise import store, validate, venue_common
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 from moorwise.venue_guards import require_flag, require_inventory, require_range
@@ -34,6 +35,7 @@ class SportGuards:
     """
 
     spec: VenueSpec
+    _choices: dict[str, tuple[str, ...]]
 
     @property
     def _sport(self) -> str:
@@ -60,6 +62,13 @@ class SportGuards:
                 "advanced_needs_coach",
                 f"an advanced {self._sport} session must name its coach",
             )
+
+    def require_coach(self, purpose: str, level: str, coach: str) -> None:
+        """The coach a session names, checked together: a coaching
+        session and an advanced session both name their coach, in
+        that order."""
+        self.require_coaching_coach(purpose, coach)
+        self.require_advanced_coach(level, coach)
 
     def require_official(
         self,
@@ -241,6 +250,26 @@ class SportGuards:
                 f"{column.replace('_', ' ')} for a {purpose}",
             )
 
+    def require_fittings(
+        self,
+        venue: dict[str, object],
+        purpose: str,
+        match: str = "",
+        *,
+        tournament: str = "",
+    ) -> None:
+        """The fittings a competitive game needs, checked together.
+
+        ``match`` names the fittings every match or tournament
+        needs and ``tournament`` the further fittings only a
+        tournament needs, each a space-separated column list
+        checked in declaration order, match fittings first.
+        """
+        for column in match.split():
+            self.require_fitting(venue, purpose, column)
+        for column in tournament.split():
+            self.require_fitting(venue, purpose, column, ("tournament",))
+
     def require_competitive_window(
         self,
         starts_at: str,
@@ -309,9 +338,87 @@ class SportGuards:
             for field, value in names.items()
         )
 
+    def clean_choices(self, values: Mapping[str, object], names: str) -> tuple[str, ...]:
+        """Clean a leaf's choice fields against the bound choices.
+
+        The family's choice columns are declared once at
+        :func:`bind_venue` (its kinds and ``choices``), so a
+        create/book leaf names only the fields it cleans, in
+        order, as a space-separated string picked out of its own
+        locals (``format purpose division level`` -- a
+        ``column:local`` token where the parameter spelling
+        differs, as in :meth:`fields`). The shared ``level``
+        column cleans against the common levels. A field the
+        family did not bind is a programming error, refused
+        loudly rather than cleaned against a guessed tuple.
+        """
+        cleaned = []
+        for token in names.split():
+            column, _, local = token.partition(":")
+            choices = self._choices.get(column)
+            if choices is None and column == "level":
+                choices = venue_common.LEVELS
+            if choices is None:
+                raise TypeError(f"clean_choices() got no bound choices for {token!r}")
+            if (local or column) not in values:
+                raise TypeError(f"clean_choices() got no local value for {token!r}")
+            value = cast(str, values[local or column])
+            cleaned.append(validate.require_choice(value, column, choices))
+        return tuple(cleaned)
+
+    def require_game_window(
+        self,
+        values: Mapping[str, object],
+        purpose: str,
+        playing_minutes: int,
+        match_breaks: timedelta,
+        tournament_breaks: timedelta,
+        description: str,
+    ) -> None:
+        """Bound the window, then hold a competitive game to it.
+
+        A match-sport leaf checks its window in the usual order:
+        the half-open window itself parses and fits the family's
+        maximum length, and a match or tournament window holds
+        the playing time plus its breaks. The window rides in
+        the leaf's own locals under ``starts_at``/``ends_at``.
+        """
+        starts_at = cast(str, values["starts_at"])
+        ends_at = cast(str, values["ends_at"])
+        venue_common.parse_booking_window(self.spec, starts_at, ends_at)
+        self.require_competitive_window(
+            starts_at,
+            ends_at,
+            purpose,
+            playing_minutes,
+            match_breaks,
+            tournament_breaks,
+            description,
+        )
+
     def require_kind_range(
         self, kind: str, field: str, value: int, ranges: dict[str, tuple[int, int]]
     ) -> None:
         """A dimension held to the range its venue kind allows."""
         low, high = ranges[kind]
         require_range(self.spec, value, low, high, field)
+
+    def require_kind_ranges(
+        self,
+        kind: str,
+        values: Mapping[str, object],
+        **ranges_by_field: dict[str, tuple[int, int]],
+    ) -> None:
+        """Several dimensions held to their kind's ranges together.
+
+        A pitch family's capacity, length and width are each
+        held to the range its kind allows, checked in
+        declaration order; the values ride in the create leaf's
+        own locals under their field names, so the leaf declares
+        only ``capacity=CAPACITY length_cm=LENGTH_CM`` and the
+        like instead of one call per dimension.
+        """
+        for field, ranges in ranges_by_field.items():
+            if field not in values:
+                raise TypeError(f"require_kind_ranges() got no local value for {field!r}")
+            self.require_kind_range(kind, field, cast(int, values[field]), ranges)

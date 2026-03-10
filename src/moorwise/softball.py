@@ -37,7 +37,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 DIAMOND_KINDS = ("slow-pitch", "fast-pitch", "youth")
@@ -122,11 +122,14 @@ def create_diamond(
     helmet_cents: int = 0,
     ball_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", DIAMOND_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
-    _VENUE.require_kind_range(clean_kind, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_kind, "base_distance_m", base_distance_m, BASE_DISTANCE_M)
-    _VENUE.require_kind_range(clean_kind, "fence_distance_m", fence_distance_m, FENCE_DISTANCE_M)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
+    _VENUE.require_kind_ranges(
+        clean_kind,
+        locals(),
+        capacity=CAPACITY,
+        base_distance_m=BASE_DISTANCE_M,
+        fence_distance_m=FENCE_DISTANCE_M,
+    )
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_flags(floodlit=floodlit, scoreboard=scoreboard, backstop=backstop)
     _VENUE.require_range(dugouts, 0, 2, "dugouts")
@@ -170,12 +173,8 @@ def book_diamond(
     helmets_used: int = 0,
     balls_used: int = 1,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_level, clean_ball = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        division=(division, DIVISIONS),
-        level=(level, venue_common.LEVELS),
-        ball_size=(ball_size, BALL_SIZES),
+    clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
+        locals(), "format purpose division level ball_size"
     )
     clean_coach, clean_umpire, clean_scorekeeper = _VENUE.optional_names(
         coach=coach, umpire=umpire, scorekeeper=scorekeeper
@@ -225,18 +224,15 @@ def book_diamond(
     _VENUE.require_used(
         players, "players", bats=bats_used, gloves=gloves_used, helmets=helmets_used
     )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         innings * INNING_MINUTES,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{innings}-inning softball",
     )
-    with store.write_transaction(conn):
-        diamond = _VENUE.fetch_bookable(conn, diamond_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, diamond_id, customer_id, players, "players") as diamond:
         if diamond["kind"] not in FORMAT_KINDS[clean_format]:
             raise ValidationError(
                 "softball_format_diamond_mismatch",
@@ -267,8 +263,7 @@ def book_diamond(
                     f"diamond {diamond['code']} needs two dugouts for a competitive game",
                 )
         _VENUE.require_fitting(diamond, clean_purpose, "scoreboard", ("tournament",))
-        _VENUE.require_wind(diamond, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(diamond, starts_at, ends_at)
+        _VENUE.require_outdoor(diamond, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             diamond,
             bats=(bats_used, "bat_sets"),
@@ -294,7 +289,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def softball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="diamonds",
         venue_by="kind surface",
         flagged="floodlit scoreboard",
         venue_sums="spectator_seats dugouts bat_sets glove_pairs helmet_sets balls_available",

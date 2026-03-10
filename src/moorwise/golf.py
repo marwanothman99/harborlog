@@ -32,7 +32,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import validate, venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -166,11 +166,8 @@ def book_bay(
     auto_tee_used: bool = False,
     putting_green_used: bool = False,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_level, clean_tee = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        level=(level, venue_common.LEVELS),
-        tee=(tee, TEES),
+    clean_format, clean_purpose, clean_level, clean_tee = _VENUE.clean_choices(
+        locals(), "format purpose level tee"
     )
     clean_coach = _VENUE.optional_name(coach, "coach")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
@@ -243,8 +240,7 @@ def book_bay(
                 "golf_holes_too_short",
                 f"{holes} holes of simulator golf need at least {minutes} minutes",
             )
-    with store.write_transaction(conn):
-        bay = _VENUE.fetch_bookable(conn, bay_id, customer_id, golfers, "golfers")
+    with _VENUE.bookable(conn, bay_id, customer_id, golfers, "golfers") as bay:
         if auto_tee_used and not bay["auto_tee"]:
             raise ValidationError(
                 "golf_bay_has_no_auto_tee", f"golf simulator bay {bay['code']} has no auto-tee"
@@ -278,7 +274,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="bays",
         venue_by="kind",
         flagged="auto_tee putting_green",
         venue_sums=(

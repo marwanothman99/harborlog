@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from moorwise import baseball
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_baseball_commands(commands: Subparsers) -> None:
-    baseball, add_diamond, book_diamond = sport_leaves(commands, "baseball", "diamond")
-    add_diamond.choice("--kind", ["regulation", "intermediate", "youth"], default="regulation")
+    actions, add_diamond, book_diamond = sport_leaves(commands, "baseball", "diamond")
+    add_diamond.choice("--kind", baseball.DIAMOND_KINDS, default="regulation")
     add_diamond.required_int(
         "--capacity", "--base-distance-m", "--mound-distance-m", "--fence-distance-m"
     )
-    add_diamond.choice("--surface", ["grass", "turf", "clay"], default="grass")
+    add_diamond.choice("--surface", baseball.SURFACES, default="grass")
     add_diamond.optional_int("--spectator-seats", default=0)
     add_diamond.flag("--floodlit", "--scoreboard", "--backstop")
     add_diamond.optional_int("--dugouts", default=2)
@@ -37,16 +38,16 @@ def add_baseball_commands(commands: Subparsers) -> None:
     )
     book_diamond.choice(
         "--format",
-        ["nine-a-side", "batting-practice", "pitching-practice"],
+        baseball.FORMATS,
         default="nine-a-side",
     )
     book_diamond.purpose_choice()
-    book_diamond.choice("--division", ["men", "women", "mixed", "junior"], default="men")
+    book_diamond.choice("--division", baseball.DIVISIONS, default="men")
     book_diamond.level_choice()
     book_diamond.optional("--coach", "--umpire", "--base-umpire")
     book_diamond.optional_int("--innings", default=9)
     book_diamond.optional_int("--youngest-age", "--pitch-limit", "--mercy-rule-runs", default=0)
-    book_diamond.choice("--bat-material", ["wood", "composite", "aluminium"], default="wood")
+    book_diamond.choice("--bat-material", baseball.BAT_MATERIALS, default="wood")
     book_diamond.flag("--designated-hitter")
     book_diamond.optional_int("--wind-knots", default=0)
     book_diamond.optional_int(
@@ -58,4 +59,4 @@ def add_baseball_commands(commands: Subparsers) -> None:
         default=0,
     )
     book_diamond.optional_int("--balls-used", default=1)
-    booking_leaves(baseball, "baseball")
+    booking_leaves(actions, "baseball")

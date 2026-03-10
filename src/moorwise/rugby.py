@@ -23,7 +23,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 PITCH_KINDS = ("union", "league", "sevens")
@@ -108,11 +108,10 @@ def create_pitch(
     mouthguard_cents: int = 0,
     boot_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", PITCH_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
-    _VENUE.require_kind_range(clean_kind, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_kind, "length_cm", length_cm, LENGTH_CM)
-    _VENUE.require_kind_range(clean_kind, "width_cm", width_cm, WIDTH_CM)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
+    _VENUE.require_kind_ranges(
+        clean_kind, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
+    )
     _VENUE.require_range(posts, 1, 2, "posts")
     if clean_kind in {"union", "league"} and posts != 2:
         raise ValidationError(
@@ -173,21 +172,13 @@ def book_pitch(
     boots_used: int = 0,
 ) -> dict[str, object]:
     clean_format, clean_purpose, clean_division, clean_level, clean_ball, clean_scrums = (
-        validate.require_choices(
-            format=(format, FORMATS),
-            purpose=(purpose, PURPOSES),
-            division=(division, DIVISIONS),
-            level=(level, venue_common.LEVELS),
-            ball_size=(ball_size, BALL_SIZES),
-            scrums=(scrums, SCRUMS),
-        )
+        _VENUE.clean_choices(locals(), "format purpose division level ball_size scrums")
     )
     clean_coach, clean_referee, clean_touch_judge = _VENUE.optional_names(
         coach=coach, referee=referee, touch_judge=touch_judge
     )
     _VENUE.require_flag(lineouts_used, "lineouts_used")
-    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose, referee=clean_referee, touch_judge=(clean_touch_judge, ("tournament",))
     )
@@ -298,18 +289,15 @@ def book_pitch(
         mouthguards=mouthguards_used,
         boots=boots_used,
     )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         halves * half_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute rugby",
     )
-    with store.write_transaction(conn):
-        pitch = _VENUE.fetch_bookable(conn, pitch_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if pitch["kind"] not in FORMAT_KINDS[clean_format]:
             raise ValidationError(
                 "rugby_format_not_on_pitch",
@@ -322,10 +310,8 @@ def book_pitch(
                 f"{posts_used} sets of posts for rugby pitch {pitch['code']} "
                 f"with {pitch['posts']}",
             )
-        _VENUE.require_fitting(pitch, clean_purpose, "scoreboard")
-        _VENUE.require_fitting(pitch, clean_purpose, "padded_posts")
-        _VENUE.require_wind(pitch, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(pitch, starts_at, ends_at)
+        _VENUE.require_fittings(pitch, clean_purpose, "scoreboard padded_posts")
+        _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             pitch,
             balls=(balls_used, "balls_available"),
@@ -353,7 +339,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def rugby_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="pitches",
         venue_by="kind surface",
         flagged="floodlit scoreboard padded_post_pitches:padded_posts",
         venue_sums=(

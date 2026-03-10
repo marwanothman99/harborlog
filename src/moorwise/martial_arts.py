@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("tatami", "ring", "cage", "mixed")
@@ -150,8 +150,7 @@ def book_studio(
     gloves_used: int = 0,
     shin_guards_used: int = 0,
 ) -> dict[str, object]:
-    clean_discipline = validate.require_choice(discipline, "discipline", DISCIPLINES)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_discipline, clean_level = _VENUE.clean_choices(locals(), "discipline level")
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
     _VENUE.require_flag(sparring, "sparring")
     _VENUE.require_advanced_instructor(
@@ -189,8 +188,7 @@ def book_studio(
             f"a sparring session puts each of its {students} students " "in gloves and shin guards",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, students, "students")
+    with _VENUE.bookable(conn, studio_id, customer_id, students, "students") as studio:
         studio_kind = str(studio["kind"])
         if clean_discipline not in _KIND_DISCIPLINES[studio_kind]:
             raise ValidationError(
@@ -233,7 +231,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def martial_arts_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="studios",
         venue_by="kind",
         flagged="sparring_studios:allows_sparring",
         venue_sums="mat_area_sqm heavy_bags glove_pairs shin_guard_sets",

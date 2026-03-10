@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from moorwise import floorball
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_floorball_commands(commands: Subparsers) -> None:
-    floorball, add_rink, book_rink = sport_leaves(commands, "floorball", "rink")
-    add_rink.choice("--kind", ["full", "small", "training"], default="full")
-    add_rink.choice("--surface", ["synthetic", "parquet", "sport-court"], default="synthetic")
+    actions, add_rink, book_rink = sport_leaves(commands, "floorball", "rink")
+    add_rink.choice("--kind", floorball.RINK_KINDS, default="full")
+    add_rink.choice("--surface", floorball.SURFACES, default="synthetic")
     add_rink.required_int("--capacity", "--length-cm", "--width-cm")
     add_rink.optional_int("--ceiling-cm", default=800)
     add_rink.optional_int("--goals", default=2)
@@ -32,15 +33,13 @@ def add_floorball_commands(commands: Subparsers) -> None:
         "--eyewear-cents",
         default=0,
     )
-    book_rink.choice(
-        "--format", ["six-a-side", "three-a-side", "skills-practice"], default="six-a-side"
-    )
+    book_rink.choice("--format", floorball.FORMATS, default="six-a-side")
     book_rink.purpose_choice()
-    book_rink.choice("--division", ["men", "women", "mixed", "junior", "masters"], default="mixed")
+    book_rink.choice("--division", floorball.DIVISIONS, default="mixed")
     book_rink.level_choice()
     book_rink.optional("--coach", "--referee", "--second-referee")
     book_rink.optional_int("--youngest-age", "--extra-time-minutes", default=0)
-    book_rink.choice("--ball-type", ["standard", "soft"], default="standard")
+    book_rink.choice("--ball-type", floorball.BALL_TYPES, default="standard")
     book_rink.optional_int("--periods", default=3)
     book_rink.optional_int("--period-minutes", default=20)
     book_rink.flag("--penalty-shootout")
@@ -49,4 +48,4 @@ def add_floorball_commands(commands: Subparsers) -> None:
     book_rink.optional_int(
         "--sticks-used", "--bibs-used", "--keeper-kits-used", "--eyewear-used", default=0
     )
-    booking_leaves(floorball, "floorball")
+    booking_leaves(actions, "floorball")

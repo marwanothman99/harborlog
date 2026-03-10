@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from moorwise import rink_hockey
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_rink_hockey_commands(commands: Subparsers) -> None:
-    rink_hockey, add_rink, book_rink = sport_leaves(commands, "rink-hockey", "rink")
-    add_rink.choice("--kind", ["indoor", "outdoor"], default="indoor")
-    add_rink.choice("--rink-size", ["championship", "standard", "training"], default="championship")
+    actions, add_rink, book_rink = sport_leaves(commands, "rink-hockey", "rink")
+    add_rink.choice("--kind", rink_hockey.RINK_KINDS, default="indoor")
+    add_rink.choice("--rink-size", rink_hockey.RINK_SIZES, default="championship")
     add_rink.choice(
         "--surface",
-        ["parquet", "sport-court", "polished-concrete", "asphalt"],
+        rink_hockey.SURFACES,
         default="parquet",
     )
     add_rink.required_int("--capacity", "--length-cm", "--width-cm")
@@ -39,11 +40,11 @@ def add_rink_hockey_commands(commands: Subparsers) -> None:
     )
     book_rink.choice(
         "--format",
-        ["five-a-side", "four-a-side", "three-a-side", "goalkeeper-practice"],
+        rink_hockey.FORMATS,
         default="five-a-side",
     )
     book_rink.purpose_choice()
-    book_rink.choice("--division", ["men", "women", "mixed", "junior", "masters"], default="men")
+    book_rink.choice("--division", rink_hockey.DIVISIONS, default="men")
     book_rink.level_choice()
     book_rink.optional("--coach", "--referee", "--second-referee")
     book_rink.optional_int("--youngest-age", "--extra-time-minutes", "--wind-knots", default=0)
@@ -60,4 +61,4 @@ def add_rink_hockey_commands(commands: Subparsers) -> None:
         "--keeper-kits-used",
         default=0,
     )
-    booking_leaves(rink_hockey, "rink-hockey")
+    booking_leaves(actions, "rink-hockey")

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from moorwise import handball
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_handball_commands(commands: Subparsers) -> None:
-    handball, add_court, book_court = sport_leaves(commands, "handball", "court")
-    add_court.choice("--kind", ["indoor", "beach", "outdoor"], default="indoor")
-    add_court.choice("--court-size", ["full", "beach", "half"], default="full")
+    actions, add_court, book_court = sport_leaves(commands, "handball", "court")
+    add_court.choice("--kind", handball.COURT_KINDS, default="indoor")
+    add_court.choice("--court-size", handball.COURT_SIZES, default="full")
     add_court.choice(
         "--surface",
-        ["wood", "synthetic", "sand", "asphalt"],
+        handball.SURFACES,
         default="synthetic",
     )
     add_court.required_int("--capacity", "--length-cm")
@@ -27,7 +28,7 @@ def add_handball_commands(commands: Subparsers) -> None:
     )
     book_court.choice(
         "--format",
-        ["7v7", "6v6", "beach-4v4", "goalkeeper-practice"],
+        handball.FORMATS,
         default="7v7",
     )
     book_court.purpose_choice()
@@ -36,7 +37,7 @@ def add_handball_commands(commands: Subparsers) -> None:
     book_court.optional_int("--youngest-age", "--wind-knots", default=0)
     book_court.choice(
         "--ball-size",
-        ["size-0", "size-1", "size-2", "size-3"],
+        handball.BALL_SIZES,
         default="size-3",
     )
     book_court.optional_int("--periods", default=2)
@@ -44,10 +45,10 @@ def add_handball_commands(commands: Subparsers) -> None:
     book_court.optional_int("--goals-used", default=2)
     book_court.choice(
         "--defense",
-        ["6-0", "5-1", "3-2-1", "man-to-man", "none"],
+        handball.DEFENSES,
         default="6-0",
     )
     book_court.flag("--resin-used")
     book_court.optional_int("--balls-used", default=1)
     book_court.optional_int("--bibs-used", "--shoes-used", "--gloves-used", default=0)
-    booking_leaves(handball, "handball")
+    booking_leaves(actions, "handball")

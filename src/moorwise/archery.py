@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 RANGE_KINDS = ("indoor", "outdoor", "field")
@@ -119,10 +119,8 @@ def book_range(
     faces_used: int = 1,
     youngest_age: int = 0,
 ) -> dict[str, object]:
-    clean_discipline, clean_purpose, clean_level = validate.require_choices(
-        discipline=(discipline, DISCIPLINES),
-        purpose=(purpose, PURPOSES),
-        level=(level, venue_common.LEVELS),
+    clean_discipline, clean_purpose, clean_level = _VENUE.clean_choices(
+        locals(), "discipline purpose level"
     )
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
     _VENUE.require_range(archers, 1, MAX_ARCHERS, "archers")
@@ -169,8 +167,7 @@ def book_range(
             f"all {archers} beginner archers wear an arm guard",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        range_row = _VENUE.fetch_bookable(conn, range_id, customer_id)
+    with _VENUE.bookable(conn, range_id, customer_id) as range_row:
         _VENUE.require_room_for(range_row, archers, "archers")
         if distance_m > store.as_int(range_row["max_distance_m"]):
             raise ValidationError(
@@ -202,7 +199,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def archery_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="ranges",
         venue_by="kind",
         flagged="floodlit",
         venue_sums="lanes target_faces bow_sets arm_guard_sets",

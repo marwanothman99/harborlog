@@ -23,7 +23,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 PITCH_KINDS, PITCH_SIZES = ("outdoor", "indoor"), ("full", "half", "training")
@@ -98,8 +98,8 @@ def create_pitch(
     bib_cents: int = 0,
     keeper_kit_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind, clean_size, clean_surface = validate.require_choices(
-        kind=(kind, PITCH_KINDS), pitch_size=(pitch_size, PITCH_SIZES), surface=(surface, SURFACES)
+    clean_kind, clean_size, clean_surface = _VENUE.clean_choices(
+        locals(), "kind pitch_size surface"
     )
     if clean_kind == "indoor" and clean_size != "training":
         raise ValidationError(
@@ -111,9 +111,9 @@ def create_pitch(
             "field_hockey_indoor_needs_synthetic",
             "an indoor field hockey pitch is synthetic",
         )
-    _VENUE.require_kind_range(clean_size, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_size, "length_cm", length_cm, LENGTH_CM)
-    _VENUE.require_kind_range(clean_size, "width_cm", width_cm, WIDTH_CM)
+    _VENUE.require_kind_ranges(
+        clean_size, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
+    )
     _VENUE.require_range(goals, 1, 2, "goals")
     if clean_size in {"full", "half"} and goals != 2:
         raise ValidationError(
@@ -183,11 +183,8 @@ def book_pitch(
     bibs_used: int = 0,
     keeper_kits_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_level = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        division=(division, DIVISIONS),
-        level=(level, venue_common.LEVELS),
+    clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
+        locals(), "format purpose division level"
     )
     clean_coach, clean_umpire, clean_second = _VENUE.optional_names(
         coach=coach, umpire=umpire, second_umpire=second_umpire
@@ -288,18 +285,15 @@ def book_pitch(
             "invalid_field_hockey_keeper_kits_used",
             f"a field hockey game fields two goalkeepers, not {keeper_kits_used} kits",
         )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{quarters}x{quarter_minutes}-minute field hockey",
     )
-    with store.write_transaction(conn):
-        pitch = _VENUE.fetch_bookable(conn, pitch_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if clean_format == "11v11" and pitch["pitch_size"] != "full":
             raise ValidationError(
                 "field_hockey_11v11_needs_full_pitch",
@@ -316,8 +310,7 @@ def book_pitch(
                 f"{goals_used} goals for field hockey pitch {pitch['code']} "
                 f"with {pitch['goals']} goals",
             )
-        _VENUE.require_fitting(pitch, clean_purpose, "scoreboard")
-        _VENUE.require_fitting(pitch, clean_purpose, "video_umpire", ("tournament",))
+        _VENUE.require_fittings(pitch, clean_purpose, "scoreboard", tournament="video_umpire")
         if pitch_watered and not store.as_int(pitch["watering_system"]):
             raise ValidationError(
                 "field_hockey_pitch_not_watered",
@@ -333,8 +326,7 @@ def book_pitch(
                 f"pitch {pitch['code']} is water-based; a {clean_purpose} "
                 "is played on a watered pitch",
             )
-        _VENUE.require_wind(pitch, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(pitch, starts_at, ends_at)
+        _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             pitch,
             balls=(balls_used, "balls_available"),
@@ -362,7 +354,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def field_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="pitches",
         venue_by="kind pitch_size surface",
         flagged="floodlit scoreboard video_umpire watering_system",
         venue_sums=(

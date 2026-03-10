@@ -28,7 +28,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 GROUND_KINDS = ("oval", "junior", "indoor")
@@ -137,11 +137,14 @@ def create_ground(
     stump_cents: int = 0,
     ball_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", GROUND_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
-    _VENUE.require_kind_range(clean_kind, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_kind, "boundary_m", boundary_m, BOUNDARY_M)
-    _VENUE.require_kind_range(clean_kind, "pitch_length_cm", pitch_length_cm, PITCH_LENGTH_CM)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
+    _VENUE.require_kind_ranges(
+        clean_kind,
+        locals(),
+        capacity=CAPACITY,
+        boundary_m=BOUNDARY_M,
+        pitch_length_cm=PITCH_LENGTH_CM,
+    )
     if clean_kind == "indoor" and clean_surface != "synthetic":
         raise ValidationError(
             "cricket_indoor_surface",
@@ -230,12 +233,8 @@ def book_ground(
     stumps_used: int = 0,
     balls_used: int = 1,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_division, clean_level, clean_ball = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        division=(division, DIVISIONS),
-        level=(level, venue_common.LEVELS),
-        ball_type=(ball_type, BALL_TYPES),
+    clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
+        locals(), "format purpose division level ball_type"
     )
     clean_coach, clean_umpire, clean_second, clean_scorer = _VENUE.optional_names(
         coach=coach, umpire=umpire, second_umpire=second_umpire, scorer=scorer
@@ -358,18 +357,15 @@ def book_ground(
         gloves=gloves_used,
         helmets=helmets_used,
     )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         innings * overs * OVER_MINUTES,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{overs}-over cricket",
     )
-    with store.write_transaction(conn):
-        ground = _VENUE.fetch_bookable(conn, ground_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, ground_id, customer_id, players, "players") as ground:
         if ground["kind"] not in FORMAT_KINDS[clean_format]:
             raise ValidationError(
                 "cricket_format_ground_mismatch",
@@ -387,8 +383,7 @@ def book_ground(
                 f"ground {ground['code']} needs two sightscreens for a competitive game",
             )
         _VENUE.require_fitting(ground, clean_purpose, "scoreboard", ("tournament",))
-        _VENUE.require_wind(ground, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(ground, starts_at, ends_at)
+        _VENUE.require_outdoor(ground, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             ground,
             nets=(nets_used, "nets"),
@@ -418,7 +413,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def cricket_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="grounds",
         venue_by="kind surface",
         flagged="floodlit scoreboard covered_grounds:pitch_covers",
         venue_sums=(

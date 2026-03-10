@@ -27,7 +27,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
 
 OVAL_KINDS = ("full", "reduced", "training")
@@ -114,11 +114,10 @@ def create_oval(
     boot_cents: int = 0,
     headgear_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", OVAL_KINDS)
-    clean_surface = validate.require_choice(surface, "surface", SURFACES)
-    _VENUE.require_kind_range(clean_kind, "capacity", capacity, CAPACITY)
-    _VENUE.require_kind_range(clean_kind, "length_cm", length_cm, LENGTH_CM)
-    _VENUE.require_kind_range(clean_kind, "width_cm", width_cm, WIDTH_CM)
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
+    _VENUE.require_kind_ranges(
+        clean_kind, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
+    )
     _VENUE.require_range(post_sets, 1, 2, "post_sets")
     if clean_kind in {"full", "reduced"} and post_sets != 2:
         raise ValidationError(
@@ -193,15 +192,7 @@ def book_oval(
         clean_contact,
         clean_restart,
         clean_ball,
-    ) = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        division=(division, DIVISIONS),
-        level=(level, venue_common.LEVELS),
-        contact=(contact, CONTACTS),
-        restart=(restart, RESTARTS),
-        ball_size=(ball_size, BALL_SIZES),
-    )
+    ) = _VENUE.clean_choices(locals(), "format purpose division level contact restart ball_size")
     (
         clean_coach,
         clean_field_umpire,
@@ -216,8 +207,7 @@ def book_oval(
         timekeeper=timekeeper,
     )
     _VENUE.require_flags(send_off=send_off)
-    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose,
         field_umpire=clean_field_umpire,
@@ -378,18 +368,15 @@ def book_oval(
             f"every competitive player wears a mouthguard: {players} "
             f"players, not {mouthguards_used} mouthguards",
         )
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    _VENUE.require_competitive_window(
-        starts_at,
-        ends_at,
+    _VENUE.require_game_window(
+        locals(),
         clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
         MATCH_BREAKS,
         TOURNAMENT_BREAKS,
         f"{quarters}x{quarter_minutes}-minute australian football",
     )
-    with store.write_transaction(conn):
-        oval = _VENUE.fetch_bookable(conn, oval_id, customer_id, players, "players")
+    with _VENUE.bookable(conn, oval_id, customer_id, players, "players") as oval:
         if oval["kind"] not in FORMAT_KINDS[clean_format]:
             raise ValidationError(
                 "australian_football_format_not_on_oval",
@@ -407,11 +394,8 @@ def book_oval(
                 f"{post_sets_used} post sets for australian football oval "
                 f"{oval['code']} with {oval['post_sets']}",
             )
-        _VENUE.require_fitting(oval, clean_purpose, "padded_posts")
-        _VENUE.require_fitting(oval, clean_purpose, "scoreboard", ("tournament",))
-        _VENUE.require_fitting(oval, clean_purpose, "siren", ("tournament",))
-        _VENUE.require_wind(oval, wind_knots, MAX_WIND_KNOTS)
-        _VENUE.require_daylight(oval, starts_at, ends_at)
+        _VENUE.require_fittings(oval, clean_purpose, "padded_posts", tournament="scoreboard siren")
+        _VENUE.require_outdoor(oval, locals(), MAX_WIND_KNOTS)
         _VENUE.require_held(
             oval,
             balls=(balls_used, "balls_available"),
@@ -442,7 +426,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def australian_football_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="ovals",
         venue_by="kind surface",
         flagged="floodlit scoreboard padded_post_ovals:padded_posts siren_ovals:siren",
         venue_sums=(

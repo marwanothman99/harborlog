@@ -74,8 +74,7 @@ def create_tub(
     deposit_cents: int,
     towel_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", TUB_KINDS)
-    clean_cover = validate.require_choice(cover, "cover", COVER_KINDS)
+    clean_kind, clean_cover = _VENUE.clean_choices(locals(), "kind cover")
     validate.require_positive(capacity, "capacity")
     _VENUE.require_ranges(
         jet_seats=(jet_seats, 0, capacity),
@@ -126,8 +125,7 @@ def book_tub(
     low, high = TEMPERATURE_C
     _VENUE.require_range(temperature_c, low, high, "temperature_c")
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        tub = _VENUE.fetch_bookable(conn, tub_id, customer_id, guests, "guests")
+    with _VENUE.bookable(conn, tub_id, customer_id, guests, "guests") as tub:
         if temperature_c > store.as_int(tub["max_temperature_c"]):
             raise ValidationError(
                 "hottub_temperature_exceeds_tub",
@@ -149,7 +147,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="tubs",
         venue_by="kind cover",
         venue_sums="jet_seats jets volume_litres",
         booking_sums="guests jets_used towels",

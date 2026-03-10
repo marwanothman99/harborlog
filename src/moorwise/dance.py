@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 STUDIO_KINDS = ("ballet", "ballroom", "contemporary", "street")
@@ -59,8 +59,7 @@ def create_studio(
     deposit_cents: int,
     shoe_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
-    clean_floor = validate.require_choice(floor, "floor", FLOORS)
+    clean_kind, clean_floor = _VENUE.clean_choices(locals(), "kind floor")
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(barre_places, capacity, "barre_places", noun="barre places")
     _VENUE.require_range(mirrors, 0, 40, "mirrors")
@@ -108,8 +107,7 @@ def book_studio(
     barre_used: int = 0,
     shoes_used: int = 0,
 ) -> dict[str, object]:
-    clean_style = validate.require_choice(style, "style", STYLES)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_style, clean_level = _VENUE.clean_choices(locals(), "style level")
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
     if clean_style == "pointe" and clean_level != "advanced":
         raise ValidationError(
@@ -129,8 +127,7 @@ def book_studio(
             f"a pointe class puts each of its {dancers} dancers at the barre",
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
-    with store.write_transaction(conn):
-        studio = _VENUE.fetch_bookable(conn, studio_id, customer_id, dancers, "dancers")
+    with _VENUE.bookable(conn, studio_id, customer_id, dancers, "dancers") as studio:
         studio_kind = str(studio["kind"])
         expected = "ballet" if clean_style == "pointe" else clean_style
         if expected != studio_kind:
@@ -160,7 +157,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def dance_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="studios",
         venue_by="kind floor",
         venue_sums="barre_places mirrors",
         booking_sums="dancers:guests barre_used shoes_used",

@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from moorwise import cricket
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_cricket_commands(commands: Subparsers) -> None:
-    cricket, add_ground, book_ground = sport_leaves(commands, "cricket", "ground")
-    add_ground.choice("--kind", ["oval", "junior", "indoor"], default="oval")
+    actions, add_ground, book_ground = sport_leaves(commands, "cricket", "ground")
+    add_ground.choice("--kind", cricket.GROUND_KINDS, default="oval")
     add_ground.required_int("--capacity", "--boundary-m", "--pitch-length-cm")
     add_ground.choice(
         "--surface",
-        ["grass", "hybrid", "artificial", "synthetic"],
+        cricket.SURFACES,
         default="grass",
     )
     add_ground.optional_int("--ceiling-cm", "--spectator-seats", "--changing-rooms", default=0)
@@ -38,17 +39,17 @@ def add_cricket_commands(commands: Subparsers) -> None:
     )
     book_ground.choice(
         "--format",
-        ["eleven-a-side", "eight-a-side", "six-a-side", "nets-practice"],
+        cricket.FORMATS,
         default="eleven-a-side",
     )
     book_ground.purpose_choice()
-    book_ground.choice("--division", ["men", "women", "mixed", "junior"], default="mixed")
+    book_ground.choice("--division", cricket.DIVISIONS, default="mixed")
     book_ground.level_choice()
     book_ground.optional("--coach", "--umpire", "--second-umpire", "--scorer")
     book_ground.optional_int("--overs", default=20)
     book_ground.optional_int("--innings", default=2)
     book_ground.optional_int("--youngest-age", "--wind-knots", "--nets-used", default=0)
-    book_ground.choice("--ball-type", ["leather", "synthetic", "tennis"], default="leather")
+    book_ground.choice("--ball-type", cricket.BALL_TYPES, default="leather")
     book_ground.optional_int(
         "--bats-used",
         "--pads-used",
@@ -58,4 +59,4 @@ def add_cricket_commands(commands: Subparsers) -> None:
         default=0,
     )
     book_ground.optional_int("--balls-used", default=1)
-    booking_leaves(cricket, "cricket")
+    booking_leaves(actions, "cricket")

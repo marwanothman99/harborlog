@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from moorwise import lacrosse
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_lacrosse_commands(commands: Subparsers) -> None:
-    lacrosse, add_field, book_field = sport_leaves(commands, "lacrosse", "field")
-    add_field.choice("--kind", ["outdoor", "indoor", "box"], default="outdoor")
+    actions, add_field, book_field = sport_leaves(commands, "lacrosse", "field")
+    add_field.choice("--kind", lacrosse.FIELD_KINDS, default="outdoor")
     add_field.choice(
         "--surface",
-        ["grass", "turf", "sport-court", "concrete"],
+        lacrosse.SURFACES,
         default="turf",
     )
     add_field.optional_int("--capacity", default=24)
@@ -36,10 +37,10 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
         "--goalie-cents",
         default=0,
     )
-    book_field.choice("--format", ["tens", "sevens", "sixes", "box"], default="tens")
+    book_field.choice("--format", lacrosse.FORMATS, default="tens")
     book_field.purpose_choice()
-    book_field.choice("--division", ["men", "women", "mixed", "junior"], default="men")
-    book_field.choice("--contact", ["full", "limited", "no-contact"], default="full")
+    book_field.choice("--division", lacrosse.DIVISIONS, default="men")
+    book_field.choice("--contact", lacrosse.CONTACTS, default="full")
     book_field.level_choice()
     book_field.optional("--coach", "--referee")
     book_field.optional_int("--youngest-age", "--wind-knots", default=0)
@@ -53,4 +54,4 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
         "--goalie-sets-used",
         default=0,
     )
-    booking_leaves(lacrosse, "lacrosse")
+    booking_leaves(actions, "lacrosse")

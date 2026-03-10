@@ -886,3 +886,168 @@ def test_report_groupings_resolve_bound_choices(seeded: sqlite3.Connection) -> N
     assert list(report["bookings_by_level"]) == list(venue_common.LEVELS)
     with pytest.raises(TypeError, match="no bound choices"):
         venue.report(seeded, count="courts", booking_by="purpose")
+
+
+def test_clean_choices_from_locals_against_bound_choices() -> None:
+    venue = venue_bookings.bind_venue(
+        "bandy",
+        "rink",
+        5,
+        kinds=("outdoor", "indoor", "rink"),
+        choices={"surface": ("natural-ice", "artificial-ice"), "shuttle_type": ("feather",)},
+    )
+    kind = "indoor"
+    surface = "artificial-ice"
+    level = "advanced"
+    shuttle = "feather"
+    assert venue.clean_choices(locals(), "kind surface level shuttle_type:shuttle") == (
+        "indoor",
+        "artificial-ice",
+        "advanced",
+        "feather",
+    )
+    surface = "bogus"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.clean_choices(locals(), "kind surface")
+    assert exc.value.code == "invalid_choice"
+    assert exc.value.message == "surface must be one of: natural-ice, artificial-ice"
+    with pytest.raises(TypeError, match="no bound choices"):
+        venue.clean_choices(locals(), "purpose")
+    with pytest.raises(TypeError, match="no local value"):
+        venue.clean_choices(locals(), "kind:clean_kind")
+
+
+def test_kind_ranges_coach_fittings_and_outdoor_bundles() -> None:
+    venue = venue_bookings.bind_venue("bandy", "rink", 5)
+    capacity = 22
+    length_cm = 9500
+    venue.require_kind_ranges(
+        "outdoor",
+        locals(),
+        capacity={"outdoor": (22, 36)},
+        length_cm={"outdoor": (9500, 11000)},
+    )
+    capacity = 21
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_kind_ranges("outdoor", locals(), capacity={"outdoor": (22, 36)})
+    assert exc.value.code == "invalid_bandy_capacity"
+    with pytest.raises(TypeError, match="no local value"):
+        venue.require_kind_ranges("outdoor", locals(), width_cm={"outdoor": (6000, 6500)})
+    venue.require_coach("practice", "beginner", "")
+    venue.require_coach("coaching", "advanced", "Ada")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_coach("coaching", "advanced", "")
+    assert exc.value.code == "bandy_coaching_needs_coach"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_coach("match", "advanced", "")
+    assert exc.value.code == "bandy_advanced_needs_coach"
+    rink: dict[str, object] = {
+        "code": "R1",
+        "kind": "outdoor",
+        "floodlit": 0,
+        "scoreboard": 1,
+        "goal_nets": 0,
+        "siren": 0,
+    }
+    venue.require_fittings(rink, "practice", "scoreboard goal_nets", tournament="siren")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_fittings(rink, "match", "scoreboard goal_nets", tournament="siren")
+    assert exc.value.code == "bandy_match_needs_goal_nets"
+    rink["goal_nets"] = 1
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_fittings(rink, "tournament", "scoreboard goal_nets", tournament="siren")
+    assert exc.value.code == "bandy_tournament_needs_siren"
+    wind_knots = 25
+    starts_at = "2027-01-01T16:00"
+    ends_at = "2027-01-01T19:00"
+    venue.require_outdoor(rink, locals(), 25)
+    wind_knots = 26
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_outdoor(rink, locals(), 25)
+    assert exc.value.code == "bandy_wind_too_strong"
+    wind_knots = 0
+    ends_at = "2027-01-01T19:01"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_outdoor(rink, locals(), 25)
+    assert exc.value.code == "bandy_rink_not_floodlit"
+
+
+def test_game_window_bookable_and_report_count_derivation(
+    seeded: sqlite3.Connection,
+) -> None:
+    from moorwise import bandy
+
+    venue = bandy._VENUE
+    starts_at = "2027-01-01T10:00"
+    ends_at = "2027-01-01T12:20"
+    breaks = timedelta(minutes=20)
+    venue.require_game_window(locals(), "match", 120, breaks, breaks, "2x60-minute bandy")
+    ends_at = "2027-01-01T12:19"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_game_window(locals(), "match", 120, breaks, breaks, "2x60-minute bandy")
+    assert exc.value.code == "bandy_window_too_short"
+    ends_at = "2027-01-01T16:00"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_game_window(locals(), "practice", 120, breaks, breaks, "2x60-minute bandy")
+    assert exc.value.code == "bandy_booking_too_long"
+    created = bandy.create_rink(
+        seeded,
+        ACTOR,
+        code="R1",
+        name="North rink",
+        kind="outdoor",
+        capacity=22,
+        length_cm=9500,
+        width_cm=6000,
+        hourly_cents=5000,
+        deposit_cents=10000,
+    )
+    with venue.bookable(seeded, int(created["id"]), 1, 22, "players") as rink:
+        assert rink["code"] == "R1"
+    with (
+        pytest.raises(MoorwiseError) as exc,
+        venue.bookable(seeded, int(created["id"]), 1, 23, "players"),
+    ):
+        pass
+    assert exc.value.code == "guests_exceed_capacity"
+    report = venue.report(seeded)
+    assert report["rinks"] == 1
+    assert next(iter(report)) == "rinks"
+    from moorwise import rugby
+
+    assert rugby._VENUE.report(seeded)["pitches"] == 0
+
+
+def test_venue_routes_derive_forwarding_from_signatures() -> None:
+    from moorwise import bandy, handlers_common
+
+    routes = handlers_common.venue_routes("bandy", bandy, "rink")
+    create = routes[("bandy", "add-rink")]
+    assert [key for key, _name in create.keywords][:4] == ["code", "name", "kind", "surface"]
+    assert create.keywords[-1] == ("keeper_kit_cents", "keeper_kit_cents")
+    book = routes[("bandy", "book")]
+    assert [key for key, _name in book.keywords][:3] == ["players", "format", "purpose"]
+    assert book.keywords[-4:] == (
+        ("rink_id", "rink"),
+        ("customer_id", "customer"),
+        ("starts_at", "starts"),
+        ("ends_at", "ends"),
+    )
+    assert routes[("bandy", "rinks")].keywords == (
+        ("status", "status"),
+        ("kind", "kind"),
+        ("limit", "limit"),
+    )
+
+
+def test_venue_routes_carry_transitions_and_deposits() -> None:
+    from moorwise import bandy, gym, handlers_common
+
+    routes = handlers_common.venue_routes("bandy", bandy, "rink")
+    assert routes[("bandy", "cancel")].positional == ("@actor", "id", "=cancelled")
+    assert routes[("bandy", "complete")].positional == ("@actor", "id", "=completed")
+    assert routes[("bandy", "return-deposit")].positional == ("@actor", "id", "=returned")
+    assert routes[("bandy", "forfeit-deposit")].positional == ("@actor", "id", "=forfeited")
+    gym_routes = handlers_common.venue_routes("gym", gym, "room", deposits=False)
+    assert ("gym", "cancel") in gym_routes
+    assert ("gym", "return-deposit") not in gym_routes

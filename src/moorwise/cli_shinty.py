@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+from moorwise import shinty
 from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 
 
 def add_shinty_commands(commands: Subparsers) -> None:
-    shinty, add_pitch, book_pitch = sport_leaves(commands, "shinty", "pitch", plural="pitches")
-    add_pitch.choice("--kind", ["full", "training", "indoor"], default="full")
+    actions, add_pitch, book_pitch = sport_leaves(commands, "shinty", "pitch", plural="pitches")
+    add_pitch.choice("--kind", shinty.PITCH_KINDS, default="full")
     add_pitch.choice(
         "--surface",
-        ["grass", "hybrid", "artificial", "synthetic", "sport-court"],
+        shinty.SURFACES,
         default="grass",
     )
     add_pitch.required_int("--capacity", "--length-cm", "--width-cm")
@@ -38,11 +39,11 @@ def add_shinty_commands(commands: Subparsers) -> None:
     )
     book_pitch.choice(
         "--format",
-        ["twelve-a-side", "six-a-side", "skills-practice"],
+        shinty.FORMATS,
         default="twelve-a-side",
     )
     book_pitch.purpose_choice()
-    book_pitch.choice("--division", ["men", "women", "mixed", "junior"], default="men")
+    book_pitch.choice("--division", shinty.DIVISIONS, default="men")
     book_pitch.level_choice()
     book_pitch.optional("--coach", "--referee", "--goal-judge")
     book_pitch.optional_int("--youngest-age", "--extra-time-minutes", "--wind-knots", default=0)
@@ -58,4 +59,4 @@ def add_shinty_commands(commands: Subparsers) -> None:
         "--keeper-kits-used",
         default=0,
     )
-    booking_leaves(shinty, "shinty")
+    booking_leaves(actions, "shinty")

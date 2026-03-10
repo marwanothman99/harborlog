@@ -32,7 +32,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings, venue_common
+from moorwise import store, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 HALL_KINDS = ("indoor", "outdoor")
@@ -91,8 +91,7 @@ def create_hall(
     shoe_cents: int = 0,
     robot_cents: int = 0,
 ) -> dict[str, object]:
-    clean_kind = validate.require_choice(kind, "kind", HALL_KINDS)
-    clean_floor = validate.require_choice(floor, "floor", FLOORS)
+    clean_kind, clean_floor = _VENUE.clean_choices(locals(), "kind floor")
     # Sprung wood is a hall floor; outdoors it would rot.
     if clean_floor == "sprung-wood" and clean_kind != "indoor":
         raise ValidationError(
@@ -146,16 +145,11 @@ def book_hall(
     shoes_used: int = 0,
     robots_used: int = 0,
 ) -> dict[str, object]:
-    clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = validate.require_choices(
-        format=(format, FORMATS),
-        purpose=(purpose, PURPOSES),
-        scoring=(scoring, SCORING),
-        level=(level, venue_common.LEVELS),
-        ball_type=(ball_type, BALL_TYPES),
+    clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = _VENUE.clean_choices(
+        locals(), "format purpose scoring level ball_type"
     )
     clean_coach, clean_umpire = _VENUE.optional_names(coach=coach, umpire=umpire)
-    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_official(clean_purpose, clean_umpire, "umpire", ("tournament",))
     if clean_purpose == "tournament":
         if clean_ball != "plastic":
@@ -208,8 +202,7 @@ def book_hall(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 7, BEST_OF_SEVEN_MINIMUM)
-    with store.write_transaction(conn):
-        hall = _VENUE.fetch_bookable(conn, hall_id, customer_id)
+    with _VENUE.bookable(conn, hall_id, customer_id) as hall:
         _VENUE.require_wind(hall, wind_knots, MAX_WIND_KNOTS)
         if tables_used > store.as_int(hall["tables"]):
             raise ValidationError(
@@ -241,7 +234,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def table_tennis_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="halls",
         venue_by="kind floor",
         flagged="air_conditioned",
         venue_sums="tables spectator_seats bat_sets shoe_pairs balls_available robots",

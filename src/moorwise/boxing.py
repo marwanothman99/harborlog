@@ -33,7 +33,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import booking_common, store, validate, venue_bookings, venue_common
+from moorwise import booking_common, validate, venue_bookings
 from moorwise.errors import ValidationError
 
 RING_KINDS = ("competition", "training", "fitness")
@@ -118,8 +118,7 @@ def book_ring(
     gloves_used: int = 0,
     headgear_used: int = 0,
 ) -> dict[str, object]:
-    clean_format = validate.require_choice(format, "format", FORMATS)
-    clean_level = validate.require_choice(level, "level", venue_common.LEVELS)
+    clean_format, clean_level = _VENUE.clean_choices(locals(), "format level")
     clean_coach = _VENUE.optional_name(coach, "coach")
     contact = clean_format in CONTACT_FORMATS
     if contact and not clean_coach:
@@ -178,8 +177,7 @@ def book_ring(
             "boxing_rounds_exceed_window",
             f"{rounds} rounds need {needed} minutes, " f"not the {window_minutes} minutes booked",
         )
-    with store.write_transaction(conn):
-        ring = _VENUE.fetch_bookable(conn, ring_id, customer_id, boxers, "boxers")
+    with _VENUE.bookable(conn, ring_id, customer_id, boxers, "boxers") as ring:
         if clean_format == "bout" and ring["kind"] != "competition":
             raise ValidationError(
                 "boxing_bout_needs_competition_ring",
@@ -208,7 +206,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def boxing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="rings",
         venue_by="kind",
         venue_sums="glove_pairs headgear_sets",
         booking_sums="boxers:guests rounds gloves_used headgear_used",

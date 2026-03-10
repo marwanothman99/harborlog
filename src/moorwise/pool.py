@@ -93,6 +93,5 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def pool_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        count="lanes",
         venue_by="status",
     )
