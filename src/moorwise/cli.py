@@ -25,6 +25,7 @@ from moorwise.cli_bandy import add_bandy_commands
 from moorwise.cli_baseball import add_baseball_commands
 from moorwise.cli_basketball import add_basketball_commands
 from moorwise.cli_boxing import add_boxing_commands
+from moorwise.cli_broomball import add_broomball_commands
 from moorwise.cli_climbing import add_climbing_commands
 from moorwise.cli_core import add_core_commands
 from moorwise.cli_cricket import add_cricket_commands
@@ -38,6 +39,7 @@ from moorwise.cli_gaelic_football import add_gaelic_football_commands
 from moorwise.cli_golf import add_golf_commands
 from moorwise.cli_handball import add_handball_commands
 from moorwise.cli_hurling import add_hurling_commands
+from moorwise.cli_ice_hockey import add_ice_hockey_commands
 from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_korfball import add_korfball_commands
 from moorwise.cli_lacrosse import add_lacrosse_commands
@@ -48,7 +50,9 @@ from moorwise.cli_operations import add_operations_commands
 from moorwise.cli_photo import add_photo_commands
 from moorwise.cli_pickleball import add_pickleball_commands
 from moorwise.cli_readonly import is_read_only
+from moorwise.cli_ringette import add_ringette_commands
 from moorwise.cli_rink_hockey import add_rink_hockey_commands
+from moorwise.cli_roller_hockey import add_roller_hockey_commands
 from moorwise.cli_rowing import add_rowing_commands
 from moorwise.cli_rugby import add_rugby_commands
 from moorwise.cli_runtime import (
@@ -173,6 +177,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_tchoukball_commands(commands)
     add_floorball_commands(commands)
     add_rink_hockey_commands(commands)
+    add_roller_hockey_commands(commands)
+    add_ice_hockey_commands(commands)
+    add_broomball_commands(commands)
+    add_ringette_commands(commands)
     add_admin_commands(commands)
     return parser
 
