@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_20`, concatenated in order
+`schema_migrations_1` … `schema_migrations_22`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -334,8 +334,16 @@ docstring stating its invariants; that docstring is the contract.
 - `cli_tchoukball.py` — Tchoukball court parser leaves (split out at the jobs/leisure line cap).
 - `rink_hockey.py` — Rink hockey rinks: kind/size/surface/ceiling/floodlight/board gates, format, purpose, division and level, referee and second-referee, scoreboard and penalty-box, half, shootout and junior helmet rules, ball/stick/skate/helmet/glove/goalkeeper-kit hire lines, exclusive bookings with held deposits.
 - `cli_rink_hockey.py` — Rink hockey rink parser leaves (split out at the jobs/leisure line cap).
+- `roller_hockey.py` — Roller hockey rinks: kind/size/surface/ceiling/floodlight/board gates, format, purpose, division and level, referee and linesman, scoreboard and penalty-box, period, body-checking, shootout and junior helmet rules, puck/stick/skate/helmet/glove/shin-guard/goalkeeper-kit hire lines, exclusive bookings with held deposits.
+- `cli_roller_hockey.py` — Roller hockey rink parser leaves.
+- `broomball.py` — Broomball rinks: kind/size/surface/ceiling/floodlight/board gates, format, purpose, division and level, referee and second-referee, scoreboard, goal-net and penalty-box, half, extra-time, shootout, resurfaced-ice, wind and daylight rules, broom/shoe/helmet gates, ball/broom/shoe/helmet/bib/goalkeeper-kit hire lines, exclusive bookings with held deposits.
+- `cli_broomball.py` — Broomball rink parser leaves.
+- `ringette.py` — Ringette rinks: kind/size/surface/ceiling/floodlight/board gates, format, purpose, division and level, referee and second-referee, scoreboard, shot-clock, goal-net, free-play-line, resurfacer and penalty-box rules, half, extra-time, shootout, sin-bin, resurfaced-ice, wind and daylight rules, stick/skate/helmet gates, ring/stick/skate/helmet/glove/bib/goalkeeper-kit hire lines, exclusive bookings with held deposits.
+- `cli_ringette.py` — Ringette rink parser leaves.
 - `bandy.py` — Bandy rinks: kind/surface/dimension/ceiling/floodlight/board gates, format, purpose, division and level, referee and linesman, scoreboard, goal-net, resurfacer and penalty-box rules, half, sin-bin, penalty-stroke and junior helmet rules, goalkeeper-no-stick gate, ball/stick/helmet/bib/skate/goalkeeper-kit hire lines, exclusive bookings with held deposits.
 - `cli_bandy.py` — Bandy rink parser leaves (split out at the jobs/leisure line cap).
+- `ice_hockey.py` — Ice hockey rinks: kind/size/surface/dimension/ceiling/floodlight/board/glass gates, format, purpose, division and level, referee and linesman, scoreboard, goal-net, resurfacer and penalty-box rules, period, overtime, shootout, body-checking and junior helmet rules, puck/stick/helmet/glove/skate/pad/goalkeeper-kit hire lines, exclusive bookings with held deposits.
+- `cli_ice_hockey.py` — Ice hockey rink parser leaves (split out at the jobs/leisure line cap).
 - `golf.py` — Indoor golf simulator bays: kind/screen/monitor gates, format, purpose, holes, tee and slope rules, handedness club-set gates, club/shoe/ball-pack hire lines, exclusive bookings with held deposits.
 - `cli_golf.py` — Golf simulator bay parser leaves (split out at the jobs/leisure line cap).
 - `table_tennis.py` — Table tennis halls: kind/floor/table gates, format, purpose and scoring, tournament umpire and plastic-ball rules, ball-robot practice rule, bat/ball/shoe/robot hire lines, exclusive bookings with held deposits.
@@ -358,7 +366,7 @@ docstring stating its invariants; that docstring is the contract.
 - `hire_reports.py` — Hire fleet report figures: counts, utilisation, and revenue.
 - `booking_common.py` — Shared mechanics for seat and window bookings.
 - `booking_tables.py` — Closed allowlists for the generic writers in `booking_common`.
-- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball, softball, lacrosse, rugby, field hockey, gaelic football, cricket, baseball, netball, australian football, hurling, korfball, floorball, tchoukball, rink hockey, bandy).
+- `venue_common.py` — Shared mechanics for bookable venues (picnic, clubhouse, gym, observatory, sauna, pool, courts, bowling, arcade, library, yoga, coworking, karaoke, pilates, recording, escape, hot tub, dance, photo, massage, climbing, squash, spinning, martial arts, boxing, rowing, fencing, archery, badminton, basketball, volleyball, table tennis, golf, dodgeball, pickleball, futsal, handball, softball, lacrosse, rugby, field hockey, gaelic football, cricket, baseball, netball, australian football, hurling, korfball, floorball, tchoukball, rink hockey, bandy, broomball, ringette).
 - `venue_bookings.py` — Venue mechanics bound to one family's spec through `bind_venue`; priced quantity extras declared by item stem through `hire` (explicit `priced_lines` where a column breaks the stem convention) are snapshotted onto the booking row at insert and invoiced from there. A family's create/book leaf forwards its own locals through `create_from`/`book_from`, declaring only its family columns as one `fields` string (`column:local` where the cleaned spelling differs) instead of a page of `field=field` lines, and reports declare their head figures (`count`, groupings by bound choice column, flagged counts and sums) instead of assembling the aggregate dict per family.
 - `venue_spec.py` — Venue declarations: the naming-convention spec factory, priced quantity lines and their hire-stem derivation, and the bound method shapes families re-export.
 - `venue_guards.py` — Booking gates shared by the venue families (inventory, held equipment, room, instructor, whole-number ranges, boolean flags, indoor ceilings, floodlights, declared wind and unlit daylight closes with family-derived codes), re-exported by `venue_common.py`, plus the `BoundGuards` mixin carrying them bound to one family's spec for `VenueBookings`.
@@ -400,7 +408,9 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_17.py` — Append-only migrations 148-150.
 - `schema_migrations_18.py` — Append-only migrations 151-153.
 - `schema_migrations_19.py` — Append-only migrations 154-156.
-- `schema_migrations_20.py` — Append-only migrations 157 onwards.
+- `schema_migrations_20.py` — Append-only migrations 157-158.
+- `schema_migrations_21.py` — Append-only migrations 159-160.
+- `schema_migrations_22.py` — Append-only migrations 161 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

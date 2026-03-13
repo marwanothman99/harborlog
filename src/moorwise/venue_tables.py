@@ -67,6 +67,10 @@ VENUE_TABLES = {
     "rink_hockey_rinks",
     "tchoukball_courts",
     "floorball_rinks",
+    "ice_hockey_rinks",
+    "broomball_rinks",
+    "ringette_rinks",
+    "roller_hockey_rinks",
 }
 
 # Venue columns a filtered list may match on.

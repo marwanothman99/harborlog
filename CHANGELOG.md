@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-23
+
+### Added
+
+- Ice hockey, broomball, ringette and roller hockey.
+
 ## [0.67.0] - 2026-12-23
 
 ### Changed

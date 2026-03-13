@@ -190,7 +190,7 @@ def test_depth_commands_are_the_union_of_the_group_tables() -> None:
     assert "basketball" in handlers_depth.COMMANDS
     assert "csv" in handlers_depth.COMMANDS
     assert "customer" not in handlers_depth.COMMANDS
-    assert len(handlers_depth.COMMANDS) == 148
+    assert len(handlers_depth.COMMANDS) == 152
 
 
 def test_dispatch_show_uses_core_getters_and_rejects_unknown(

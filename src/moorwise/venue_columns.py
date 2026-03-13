@@ -241,6 +241,15 @@ BOOKING_COLUMNS = {
     "penalty_shootout",
     "frames_used",
     "max_passes",
+    "pucks_used",
+    "puck_cents",
+    "overtime_minutes",
+    "body_checking",
+    "brooms_used",
+    "broom_cents",
+    "rings_used",
+    "ring_cents",
+    "free_play_lines",
 }
 
 # Extra venue columns a create may set, beyond the shared shell.
@@ -465,4 +474,12 @@ EXTRA_COLUMNS = {
     "skate_cents",
     "penalty_boxes",
     "resurfacer",
+    "glass",
+    "pucks_available",
+    "puck_cents",
+    "broom_sets",
+    "broom_cents",
+    "rings_available",
+    "ring_cents",
+    "free_play_lines",
 }
