@@ -101,7 +101,7 @@ def book_room(
                 "library_meeting_needs_group_room",
                 f"library room {room['code']} is a {room['kind']} room, not a group room",
             )
-        _VENUE.require_held(room, desks=(desks_used, "desks"), outlets=(outlets_used, "outlets"))
+        _VENUE.require_held_from(room, locals(), "desks:desks outlets:outlets")
         if reserved_items > store.as_int(room["collection_items"]):
             raise ValidationError(
                 "library_reserved_items_exceed_collection",

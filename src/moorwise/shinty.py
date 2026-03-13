@@ -151,14 +151,15 @@ def create_pitch(
             f"a {clean_kind} shinty pitch carries 2 hails, not {goals}",
         )
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_ranges(
-        spectator_seats=(spectator_seats, 0, MAX_SPECTATOR_SEATS),
-        changing_rooms=(changing_rooms, 0, MAX_CHANGING_ROOMS),
-        balls_available=(balls_available, 0, MAX_BALLS),
-        keeper_kits=(keeper_kits, 0, MAX_KEEPER_KITS),
+    _VENUE.require_capped(
+        locals(),
+        spectator_seats=MAX_SPECTATOR_SEATS,
+        changing_rooms=MAX_CHANGING_ROOMS,
+        balls_available=MAX_BALLS,
+        keeper_kits=MAX_KEEPER_KITS,
     )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, goal_nets=goal_nets, boards=boards)
+    _VENUE.require_flags_from(locals(), "scoreboard goal_nets boards")
     # Boards keep the ball in play in the hall; an outdoor
     # pitch is bounded by its lines, not by boards.
     if boards and clean_kind != "indoor":
@@ -166,12 +167,8 @@ def create_pitch(
             "shinty_boards_need_indoor",
             "a boarded shinty pitch is an indoor pitch",
         )
-    _VENUE.require_inventories(
-        capacity,
-        caman_sets=caman_sets,
-        helmet_sets=helmet_sets,
-        bib_sets=bib_sets,
-        boot_pairs=boot_pairs,
+    _VENUE.require_inventories_from(
+        capacity, locals(), "caman_sets helmet_sets bib_sets boot_pairs"
     )
     return _VENUE.create_from(
         locals(),
@@ -217,8 +214,8 @@ def book_pitch(
     clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
         locals(), "format purpose division level"
     )
-    clean_coach, clean_referee, clean_judge = _VENUE.optional_names(
-        coach=coach, referee=referee, goal_judge=goal_judge
+    clean_coach, clean_referee, clean_judge = _VENUE.optional_names_from(
+        locals(), "coach referee goal_judge"
     )
     if clean_format == "skills-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -233,18 +230,8 @@ def book_pitch(
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_range(halves, 1, 2, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_shinty_halves",
-            f"a shinty {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 20, 45, "half_minutes")
-    if half_minutes not in HALF_MINUTES:
-        raise ValidationError(
-            "invalid_shinty_half_minutes",
-            f"a shinty half is 20, 25, 30, 35, 40 or 45 minutes, not {half_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
+    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
     # The senior twelve-a-side game plays long halves, the
     # women's game forty, six-a-side and juniors shorter.
     if (
@@ -276,63 +263,20 @@ def book_pitch(
             "invalid_shinty_half_minutes",
             f"a junior half is at most 30 minutes, not {half_minutes}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 20, "extra_time_minutes")
-    if extra_time_minutes not in {0, 10, 20}:
-        raise ValidationError(
-            "invalid_shinty_extra_time_minutes",
-            f"shinty extra time is 0, 10 or 20 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "shinty_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 10, 20))
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
-    if clean_format != "skills-practice" and goals_used != 2:
-        raise ValidationError(
-            "invalid_shinty_goals_used",
-            f"shinty {clean_format} uses 2 hails, not {goals_used}",
-        )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    if clean_purpose in {"match", "tournament"} and balls_used < 2:
-        raise ValidationError(
-            "shinty_match_needs_balls",
-            "a shinty match or tournament keeps at least 2 balls in play",
-        )
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
-    if clean_purpose in {"match", "tournament"} and keeper_kits_used < 2:
-        raise ValidationError(
-            "shinty_match_needs_keeper_kits",
-            "a shinty match or tournament kits both goalkeepers",
-        )
-    if clean_format == "skills-practice" and keeper_kits_used > 2:
-        raise ValidationError(
-            "invalid_shinty_keeper_kits_used",
-            f"skills practice kits at most 2 goalkeepers, not {keeper_kits_used}",
-        )
-    _VENUE.require_used(
-        players,
-        "players",
-        camans=camans_used,
-        helmets=helmets_used,
-        bibs=bibs_used,
-        boots=boots_used,
+    _VENUE.require_goals_used(
+        clean_format, goals_used, None if clean_format == "skills-practice" else 2, noun="hails"
     )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "skills-practice")
+    _VENUE.require_used_from(players, "players", locals(), "camans helmets bibs boots")
     # Every competitive player carries a caman, and every
     # under-eighteen player wears a helmet.
-    if clean_purpose in {"match", "tournament"} and camans_used < players:
-        raise ValidationError(
-            "shinty_match_needs_camans",
-            f"every player in a shinty {clean_purpose} carries a caman: "
-            f"{camans_used} for {players} players",
-        )
-    if 0 < youngest_age < HELMET_AGE and helmets_used < players:
-        raise ValidationError(
-            "shinty_junior_needs_helmets",
-            f"every under-{HELMET_AGE} shinty player wears a helmet: "
-            f"{helmets_used} for {players} players",
-        )
+    _VENUE.require_player_equipment(clean_purpose, players, locals(), camans="carries a caman")
+    _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -361,14 +305,11 @@ def book_pitch(
             )
         _VENUE.require_fittings(pitch, clean_purpose, "scoreboard goal_nets")
         _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             pitch,
-            balls=(balls_used, "balls_available"),
-            camans=(camans_used, "caman_sets"),
-            helmets=(helmets_used, "helmet_sets"),
-            bibs=(bibs_used, "bib_sets"),
-            boots=(boots_used, "boot_pairs"),
-            keeper_kits=(keeper_kits_used, "keeper_kits"),
+            locals(),
+            "balls:balls_available camans:caman_sets helmets:helmet_sets bibs:bib_sets "
+            "boots:boot_pairs keeper_kits:keeper_kits",
         )
         return _VENUE.book_from(
             locals(),

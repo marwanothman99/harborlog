@@ -131,11 +131,9 @@ def create_diamond(
         fence_distance_m=FENCE_DISTANCE_M,
     )
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_flags(floodlit=floodlit, scoreboard=scoreboard, backstop=backstop)
+    _VENUE.require_flags_from(locals(), "floodlit scoreboard backstop")
     _VENUE.require_range(dugouts, 0, 2, "dugouts")
-    _VENUE.require_inventories(
-        capacity, bat_sets=bat_sets, glove_pairs=glove_pairs, helmet_sets=helmet_sets
-    )
+    _VENUE.require_inventories_from(capacity, locals(), "bat_sets glove_pairs helmet_sets")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     return _VENUE.create_from(
         locals(),
@@ -176,8 +174,8 @@ def book_diamond(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_size"
     )
-    clean_coach, clean_umpire, clean_scorekeeper = _VENUE.optional_names(
-        coach=coach, umpire=umpire, scorekeeper=scorekeeper
+    clean_coach, clean_umpire, clean_scorekeeper = _VENUE.optional_names_from(
+        locals(), "coach umpire scorekeeper"
     )
     if clean_format == "batting-practice" and clean_purpose in ("match", "tournament"):
         raise ValidationError(
@@ -209,21 +207,14 @@ def book_diamond(
             "softball_adult_ball_size",
             f"players from {JUNIOR_AGE} play with the 12-inch ball, not {clean_ball}",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    if clean_purpose in ("match", "tournament") and balls_used < 3:
-        raise ValidationError(
-            "softball_match_needs_balls",
-            "a softball match or tournament keeps at least 3 balls in play",
-        )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
+    _VENUE.require_match_balls(clean_purpose, balls_used, 3)
     if clean_purpose in ("match", "tournament") and helmets_used < 2:
         raise ValidationError(
             "softball_match_needs_helmets",
             "a softball match or tournament hires at least 2 batting helmets",
         )
-    _VENUE.require_used(
-        players, "players", bats=bats_used, gloves=gloves_used, helmets=helmets_used
-    )
+    _VENUE.require_used_from(players, "players", locals(), "bats gloves helmets")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -264,12 +255,10 @@ def book_diamond(
                 )
         _VENUE.require_fitting(diamond, clean_purpose, "scoreboard", ("tournament",))
         _VENUE.require_outdoor(diamond, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             diamond,
-            bats=(bats_used, "bat_sets"),
-            gloves=(gloves_used, "glove_pairs"),
-            helmets=(helmets_used, "helmet_sets"),
-            balls=(balls_used, "balls_available"),
+            locals(),
+            "bats:bat_sets gloves:glove_pairs helmets:helmet_sets balls:balls_available",
         )
         return _VENUE.book_from(
             locals(),

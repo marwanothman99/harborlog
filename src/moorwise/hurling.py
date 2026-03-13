@@ -120,18 +120,14 @@ def create_pitch(
             "invalid_hurling_goals",
             f"a {clean_kind} hurling pitch carries 2 goals, not {goals}",
         )
-    _VENUE.require_range(changing_rooms, 0, MAX_CHANGING_ROOMS, "changing_rooms")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_ranges_from(
+        locals(), changing_rooms=(0, MAX_CHANGING_ROOMS), spectator_seats=(0, MAX_SPECTATOR_SEATS)
+    )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, goal_nets=goal_nets)
-    _VENUE.require_range(dugouts, 0, MAX_DUGOUTS, "dugouts")
-    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(
-        capacity,
-        hurley_sets=hurley_sets,
-        helmet_sets=helmet_sets,
-        bib_sets=bib_sets,
-        boot_pairs=boot_pairs,
+    _VENUE.require_flags_from(locals(), "scoreboard goal_nets")
+    _VENUE.require_ranges_from(locals(), dugouts=(0, MAX_DUGOUTS), balls_available=(0, MAX_BALLS))
+    _VENUE.require_inventories_from(
+        capacity, locals(), "hurley_sets helmet_sets bib_sets boot_pairs"
     )
     return _VENUE.create_from(
         locals(),
@@ -197,15 +193,9 @@ def book_pitch(
         locals(), "format purpose division level sliotar_type"
     )
     clean_coach, clean_referee, clean_linesman, clean_umpire, clean_timekeeper = (
-        _VENUE.optional_names(
-            coach=coach,
-            referee=referee,
-            linesman=linesman,
-            umpire=umpire,
-            timekeeper=timekeeper,
-        )
+        _VENUE.optional_names_from(locals(), "coach referee linesman umpire timekeeper")
     )
-    _VENUE.require_flags(sin_bin=sin_bin, penalty_competition=penalty_competition)
+    _VENUE.require_flags_from(locals(), "sin_bin penalty_competition")
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose,
@@ -245,19 +235,10 @@ def book_pitch(
     _VENUE.require_junior_coach(
         youngest_age, 14, clean_coach, clean_purpose, ("match", "tournament")
     )
-    _VENUE.require_range(halves, 1, 4, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_hurling_halves",
-            f"a hurling {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 10, 35, "half_minutes")
-    if half_minutes not in HALF_MINUTES[clean_format]:
-        allowed = ", ".join(str(value) for value in sorted(HALF_MINUTES[clean_format]))
-        raise ValidationError(
-            "invalid_hurling_half_minutes",
-            f"a hurling {clean_format} half is {allowed} minutes, not {half_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2, maximum=4)
+    _VENUE.require_segment_minutes(
+        half_minutes, "half", HALF_MINUTES[clean_format], low=10, high=35, format_name=clean_format
+    )
     if youngest_age and youngest_age < 14 and half_minutes > 25:
         raise ValidationError(
             "hurling_junior_half_too_long",
@@ -298,8 +279,7 @@ def book_pitch(
             "invalid_hurling_goals_used",
             f"a hurling {clean_purpose} uses 2 goals, not {goals_used}",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
     if clean_purpose in {"match", "tournament"} and balls_used < 6:
         raise ValidationError(
             "hurling_competitive_needs_sliotars",
@@ -310,14 +290,7 @@ def book_pitch(
             "hurling_tournament_needs_sliotars",
             f"a hurling tournament keeps at least 12 sliotars in play, not {balls_used}",
         )
-    _VENUE.require_used(
-        players,
-        "players",
-        hurleys=hurleys_used,
-        helmets=helmets_used,
-        bibs=bibs_used,
-        boots=boots_used,
-    )
+    _VENUE.require_used_from(players, "players", locals(), "hurleys helmets bibs boots")
     if helmets_used != players:
         raise ValidationError(
             "hurling_helmets_for_all",
@@ -345,11 +318,7 @@ def book_pitch(
                 f"pitch {pitch['code']} is a {pitch['kind']} pitch; "
                 f"{clean_format} is not played on it",
             )
-        if goals_used > store.as_int(pitch["goals"]):
-            raise ValidationError(
-                "hurling_goals_exceed_pitch",
-                f"{goals_used} goals for hurling pitch {pitch['code']} " f"with {pitch['goals']}",
-            )
+        _VENUE.require_held_from(pitch, locals(), "goals:goals")
         _VENUE.require_fittings(pitch, clean_purpose, "goal_nets", tournament="scoreboard")
         if clean_purpose == "tournament" and store.as_int(pitch["dugouts"]) < 2:
             raise ValidationError(
@@ -357,13 +326,11 @@ def book_pitch(
                 f"pitch {pitch['code']} has {pitch['dugouts']} dugouts; " "a tournament needs two",
             )
         _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             pitch,
-            balls=(balls_used, "balls_available"),
-            hurleys=(hurleys_used, "hurley_sets"),
-            helmets=(helmets_used, "helmet_sets"),
-            bibs=(bibs_used, "bib_sets"),
-            boots=(boots_used, "boot_pairs"),
+            locals(),
+            "balls:balls_available hurleys:hurley_sets helmets:helmet_sets bibs:bib_sets "
+            "boots:boot_pairs",
         )
         return _VENUE.book_from(
             locals(),

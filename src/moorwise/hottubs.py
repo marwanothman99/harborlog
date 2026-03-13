@@ -120,8 +120,7 @@ def book_tub(
             f"children under {MINIMUM_AGE} are not booked into a hot tub, "
             f"youngest guest is {youngest_age}",
         )
-    _VENUE.require_range(jets_used, 0, guests, "jets_used")
-    _VENUE.require_range(towels, 0, guests, "towels")
+    _VENUE.require_ranges_from(locals(), jets_used=(0, guests), towels=(0, guests))
     low, high = TEMPERATURE_C
     _VENUE.require_range(temperature_c, low, high, "temperature_c")
     _VENUE.parse_booking_window(starts_at, ends_at)
@@ -132,7 +131,7 @@ def book_tub(
                 f"{temperature_c} C for hot tub {tub['code']} "
                 f"limited to {tub['max_temperature_c']} C",
             )
-        _VENUE.require_held(tub, jets=(jets_used, "jet_seats", "jet seats"))
+        _VENUE.require_held_from(tub, locals(), "jets:jet_seats=jet_seats")
         return _VENUE.book_from(
             locals(),
             tub,

@@ -148,19 +148,24 @@ def create_rink(
             "a parquet floorball rink is a full or small rink, not a training rink",
         )
     capacity_range, length_range, width_range, goal_range = SHAPES[clean_kind]
-    _VENUE.require_range(capacity, *capacity_range, "capacity")
-    _VENUE.require_range(length_cm, *length_range, "length_cm")
-    _VENUE.require_range(width_cm, *width_range, "width_cm")
-    _VENUE.require_range(goals, *goal_range, "goals")
-    _VENUE.require_ceiling("indoor", ceiling_cm, *CEILING_CM)
-    _VENUE.require_range(board_height_cm, BOARD_HEIGHT_CM, BOARD_HEIGHT_CM, "board_height_cm")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_flags(scoreboard=scoreboard, penalty_benches=penalty_benches)
-    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_range(keeper_kits, 0, MAX_KEEPER_KITS, "keeper_kits")
-    _VENUE.require_inventories(
-        capacity, stick_sets=stick_sets, bib_sets=bib_sets, eyewear_sets=eyewear_sets
+    _VENUE.require_ranges_from(
+        locals(),
+        capacity=capacity_range,
+        length_cm=length_range,
+        width_cm=width_range,
+        goals=goal_range,
     )
+    _VENUE.require_ceiling("indoor", ceiling_cm, *CEILING_CM)
+    _VENUE.require_ranges_from(
+        locals(),
+        board_height_cm=(BOARD_HEIGHT_CM, BOARD_HEIGHT_CM),
+        spectator_seats=(0, MAX_SPECTATOR_SEATS),
+    )
+    _VENUE.require_flags_from(locals(), "scoreboard penalty_benches")
+    _VENUE.require_ranges_from(
+        locals(), balls_available=(0, MAX_BALLS), keeper_kits=(0, MAX_KEEPER_KITS)
+    )
+    _VENUE.require_inventories_from(capacity, locals(), "stick_sets bib_sets eyewear_sets")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind surface:clean_surface length_cm width_cm "
@@ -205,8 +210,8 @@ def book_rink(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_type"
     )
-    clean_coach, clean_referee, clean_second = _VENUE.optional_names(
-        coach=coach, referee=referee, second_referee=second_referee
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names_from(
+        locals(), "coach referee second_referee"
     )
     if clean_format == "skills-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -221,12 +226,7 @@ def book_rink(
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    if clean_division == "masters" and 0 < youngest_age < MASTERS_AGE:
-        raise ValidationError(
-            "floorball_masters_division_age",
-            f"the masters division is played from {MASTERS_AGE}; "
-            f"the youngest player is {youngest_age}",
-        )
+    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "soft":
         raise ValidationError(
             "floorball_junior_ball_type",
@@ -243,18 +243,8 @@ def book_rink(
             "a competitive game with no youngest player declared "
             f"plays with the standard ball, not {clean_ball}",
         )
-    _VENUE.require_range(periods, 1, 3, "periods")
-    if clean_purpose in {"match", "tournament"} and periods != 3:
-        raise ValidationError(
-            "invalid_floorball_periods",
-            f"a floorball {clean_purpose} is three periods, not {periods}",
-        )
-    _VENUE.require_range(period_minutes, 10, 20, "period_minutes")
-    if period_minutes not in PERIOD_MINUTES:
-        raise ValidationError(
-            "invalid_floorball_period_minutes",
-            f"a floorball period is 10, 15 or 20 minutes, not {period_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, periods, "periods", 3)
+    _VENUE.require_segment_minutes(period_minutes, "period", PERIOD_MINUTES)
     # The six-a-side game plays senior periods; the small
     # game and under-twelves play shorter ones.
     if (
@@ -277,55 +267,23 @@ def book_rink(
             "invalid_floorball_period_minutes",
             f"under-{JUNIOR_AGE} periods are at most 15 minutes, not {period_minutes}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 10, "extra_time_minutes")
-    if extra_time_minutes not in EXTRA_TIME_MINUTES:
-        raise ValidationError(
-            "invalid_floorball_extra_time_minutes",
-            f"floorball extra time is 0, 5 or 10 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "floorball_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
-    _VENUE.require_flags(penalty_shootout=penalty_shootout)
-    if penalty_shootout and clean_purpose != "tournament":
-        raise ValidationError(
-            "floorball_shootout_needs_tournament",
-            f"a penalty shootout settles a tournament, not a {clean_purpose}",
-        )
-    if penalty_shootout and not extra_time_minutes:
-        raise ValidationError(
-            "floorball_shootout_needs_extra_time",
-            "a penalty shootout follows extra time, not regulation alone",
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, EXTRA_TIME_MINUTES)
+    _VENUE.require_flags_from(locals(), "penalty_shootout")
+    _VENUE.require_shootout(clean_purpose, penalty_shootout, extra_time_minutes)
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
-    if goals_used != GOALS_USED[clean_format]:
-        raise ValidationError(
-            "invalid_floorball_goals_used",
-            f"floorball {clean_format} uses {GOALS_USED[clean_format]} "
-            f"goal(s), not {goals_used}",
-        )
+    _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
     _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    if clean_purpose in {"match", "tournament"} and balls_used < 2:
-        raise ValidationError(
-            "floorball_match_needs_balls",
-            "a floorball match or tournament keeps at least 2 balls in play",
-        )
+    _VENUE.require_match_balls(clean_purpose, balls_used)
     _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
-    if clean_purpose in {"match", "tournament"} and keeper_kits_used < 2:
-        raise ValidationError(
-            "floorball_match_needs_goalkeepers",
-            "a floorball match or tournament kits both goalkeepers",
-        )
-    if clean_format == "skills-practice" and keeper_kits_used > 2:
-        raise ValidationError(
-            "floorball_skills_goalkeeper_kits",
-            "skills practice at one goal kits at most 2 goalkeepers",
-        )
-    _VENUE.require_used(
-        players, "players", sticks=sticks_used, bibs=bibs_used, eyewear=eyewear_used
+    _VENUE.require_keeper_kits(
+        clean_purpose,
+        clean_format,
+        keeper_kits_used,
+        "skills-practice",
+        match_code="match_needs_goalkeepers",
+        practice_code="floorball_skills_goalkeeper_kits",
     )
+    _VENUE.require_used_from(players, "players", locals(), "sticks bibs eyewear")
     # The goalkeeper plays without a stick, so a competitive
     # party never hires a stick for every player.
     if clean_purpose in {"match", "tournament"} and sticks_used > players - 2:
@@ -360,13 +318,11 @@ def book_rink(
                 "three-a-side is played on the small rink",
             )
         _VENUE.require_fittings(rink, clean_purpose, "scoreboard penalty_benches")
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             rink,
-            balls=(balls_used, "balls_available"),
-            sticks=(sticks_used, "stick_sets"),
-            bibs=(bibs_used, "bib_sets"),
-            keeper_kits=(keeper_kits_used, "keeper_kits"),
-            eyewear=(eyewear_used, "eyewear_sets"),
+            locals(),
+            "balls:balls_available sticks:stick_sets bibs:bib_sets keeper_kits:keeper_kits "
+            "eyewear:eyewear_sets",
         )
         return _VENUE.book_from(
             locals(),

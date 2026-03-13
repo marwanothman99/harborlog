@@ -189,8 +189,7 @@ def create_court(
     low, high = FULL_LENGTH_CM if clean_size == "full" else REDUCED_LENGTH_CM
     _VENUE.require_range(length_cm, low, high, "length_cm")
     low, high = FULL_WIDTH_CM if clean_size == "full" else REDUCED_WIDTH_CM
-    _VENUE.require_range(width_cm, low, high, "width_cm")
-    _VENUE.require_range(rebound_frames, 1, 2, "rebound_frames")
+    _VENUE.require_ranges_from(locals(), width_cm=(low, high), rebound_frames=(1, 2))
     if clean_size == "full" and rebound_frames != 2:
         raise ValidationError(
             "invalid_tchoukball_rebound_frames",
@@ -210,11 +209,9 @@ def create_court(
             "tchoukball_beach_not_floodlit",
             "a beach tchoukball court carries no floodlights",
         )
-    _VENUE.require_flags(scoreboard=scoreboard, landing_mats=landing_mats)
+    _VENUE.require_flags_from(locals(), "scoreboard landing_mats")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(
-        capacity, bib_sets=bib_sets, knee_pads=knee_pads, shoe_pairs=shoe_pairs
-    )
+    _VENUE.require_inventories_from(capacity, locals(), "bib_sets knee_pads shoe_pairs")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind court_size:clean_size surface:clean_surface "
@@ -259,8 +256,8 @@ def book_court(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_size"
     )
-    clean_coach, clean_referee, clean_second = _VENUE.optional_names(
-        coach=coach, referee=referee, second_referee=second_referee
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names_from(
+        locals(), "coach referee second_referee"
     )
     if clean_format == "frame-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -275,12 +272,7 @@ def book_court(
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    if clean_division == "masters" and 0 < youngest_age < MASTERS_AGE:
-        raise ValidationError(
-            "tchoukball_masters_division_age",
-            f"the masters division is played from {MASTERS_AGE}; "
-            f"the youngest player is {youngest_age}",
-        )
+    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
     if 0 < youngest_age < SMALLEST_ZONE_AGE and clean_ball != "size-0":
         raise ValidationError(
             "tchoukball_junior_ball_size",
@@ -302,18 +294,8 @@ def book_court(
             "a competitive game with no youngest player declared "
             f"plays with the size-2 ball, not {clean_ball}",
         )
-    _VENUE.require_range(periods, 1, 3, "periods")
-    if clean_purpose in {"match", "tournament"} and periods != 3:
-        raise ValidationError(
-            "invalid_tchoukball_periods",
-            f"a tchoukball {clean_purpose} is three periods, not {periods}",
-        )
-    _VENUE.require_range(period_minutes, 10, 15, "period_minutes")
-    if period_minutes not in PERIOD_MINUTES:
-        raise ValidationError(
-            "invalid_tchoukball_period_minutes",
-            f"a tchoukball period is 10, 12 or 15 minutes, not {period_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, periods, "periods", 3)
+    _VENUE.require_segment_minutes(period_minutes, "period", PERIOD_MINUTES)
     # The seven-a-side game plays senior periods; the
     # five-a-side game and juniors play shorter ones.
     if (
@@ -335,17 +317,7 @@ def book_court(
             "invalid_tchoukball_period_minutes",
             f"under-{JUNIOR_AGE} periods are at most 12 minutes, not {period_minutes}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 5, "extra_time_minutes")
-    if extra_time_minutes not in {0, 5}:
-        raise ValidationError(
-            "invalid_tchoukball_extra_time_minutes",
-            f"tchoukball extra time is 0 or 5 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "tchoukball_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 5))
     _VENUE.require_range(frames_used, 1, 2, "frames_used")
     if frames_used != FRAMES_USED[clean_format]:
         raise ValidationError(
@@ -360,16 +332,9 @@ def book_court(
             f"a tchoukball {clean_purpose} allows {MAX_PASSES} passes "
             f"before the shot, not {max_passes}",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    if clean_purpose in {"match", "tournament"} and balls_used < 2:
-        raise ValidationError(
-            "tchoukball_match_needs_balls",
-            "a tchoukball match or tournament keeps at least 2 balls in play",
-        )
-    _VENUE.require_used(
-        players, "players", bibs=bibs_used, knee_pads=knee_pads_used, shoes=shoes_used
-    )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_used_from(players, "players", locals(), "bibs knee_pads shoes")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -431,12 +396,10 @@ def book_court(
                 "is played barefoot, not in hired shoes",
             )
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             court,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            knee_pads=(knee_pads_used, "knee_pads"),
-            shoes=(shoes_used, "shoe_pairs"),
+            locals(),
+            "balls:balls_available bibs:bib_sets knee_pads:knee_pads shoes:shoe_pairs",
         )
         return _VENUE.book_from(
             locals(),

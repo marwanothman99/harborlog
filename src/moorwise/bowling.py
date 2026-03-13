@@ -80,8 +80,7 @@ def book_lane(
     shoes: int = 0,
     bumpers: bool = False,
 ) -> dict[str, object]:
-    _VENUE.require_range(players, 1, MAX_PLAYERS, "players")
-    _VENUE.require_range(games, 1, MAX_GAMES, "games")
+    _VENUE.require_ranges_from(locals(), players=(1, MAX_PLAYERS), games=(1, MAX_GAMES))
     validate.require_non_negative(shoes, "shoes")
     if shoes > players:
         raise ValidationError(

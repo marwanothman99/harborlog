@@ -154,18 +154,17 @@ def create_diamond(
         fence_distance_m=FENCE_DISTANCE_M,
     )
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_flags(floodlit=floodlit, scoreboard=scoreboard, backstop=backstop)
-    _VENUE.require_ranges(
-        dugouts=(dugouts, 0, 2),
-        bullpens=(bullpens, 0, 2),
-        batting_cages=(batting_cages, 0, 4),
-        catcher_kits=(catcher_kits, 0, MAX_CATCHER_KITS),
-        pitching_machines=(pitching_machines, 0, MAX_MACHINES),
-        balls_available=(balls_available, 0, MAX_BALLS),
+    _VENUE.require_flags_from(locals(), "floodlit scoreboard backstop")
+    _VENUE.require_capped(
+        locals(),
+        dugouts=2,
+        bullpens=2,
+        batting_cages=4,
+        catcher_kits=MAX_CATCHER_KITS,
+        pitching_machines=MAX_MACHINES,
+        balls_available=MAX_BALLS,
     )
-    _VENUE.require_inventories(
-        capacity, bat_sets=bat_sets, glove_pairs=glove_pairs, helmet_sets=helmet_sets
-    )
+    _VENUE.require_inventories_from(capacity, locals(), "bat_sets glove_pairs helmet_sets")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind surface:clean_surface base_distance_m "
@@ -212,8 +211,8 @@ def book_diamond(
     clean_format, clean_purpose, clean_division, clean_level, clean_bat = _VENUE.clean_choices(
         locals(), "format purpose division level bat_material"
     )
-    clean_coach, clean_umpire, clean_base_umpire = _VENUE.optional_names(
-        coach=coach, umpire=umpire, base_umpire=base_umpire
+    clean_coach, clean_umpire, clean_base_umpire = _VENUE.optional_names_from(
+        locals(), "coach umpire base_umpire"
     )
     competitive = clean_purpose in ("match", "tournament")
     if clean_format != "nine-a-side" and competitive:
@@ -244,7 +243,7 @@ def book_diamond(
                 f"a pitcher under {age_cap} declares a pitch limit of "
                 f"1..{limit_cap}, not {pitch_limit}",
             )
-    _VENUE.require_flags(designated_hitter=designated_hitter)
+    _VENUE.require_flags_from(locals(), "designated_hitter")
     if designated_hitter and not competitive:
         raise ValidationError(
             "baseball_designated_hitter_not_competitive",
@@ -261,8 +260,7 @@ def book_diamond(
             "baseball_mercy_rule_not_competitive",
             "a mercy rule belongs to a competitive game",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
     if clean_purpose == "match" and balls_used < 6:
         raise ValidationError(
             "baseball_match_needs_balls",
@@ -283,21 +281,15 @@ def book_diamond(
             "baseball_match_needs_catcher_kits",
             "a competitive baseball game hires at least 2 catcher kits",
         )
-    _VENUE.require_range(catcher_kits_used, 0, MAX_CATCHER_KITS, "catcher_kits_used")
-    _VENUE.require_range(machines_used, 0, MAX_MACHINES, "machines_used")
+    _VENUE.require_ranges_from(
+        locals(), catcher_kits_used=(0, MAX_CATCHER_KITS), machines_used=(0, MAX_MACHINES)
+    )
     if machines_used and clean_format != "batting-practice":
         raise ValidationError(
             "baseball_machine_needs_batting_practice",
             "a pitching machine is batting-practice equipment",
         )
-    _VENUE.require_used(
-        players,
-        "players",
-        bats=bats_used,
-        gloves=gloves_used,
-        helmets=helmets_used,
-        catcher_kits=catcher_kits_used,
-    )
+    _VENUE.require_used_from(players, "players", locals(), "bats gloves helmets catcher_kits")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -351,16 +343,20 @@ def book_diamond(
                     "baseball_match_needs_dugouts",
                     f"diamond {diamond['code']} needs two dugouts for a competitive game",
                 )
-        if clean_format == "pitching-practice" and not store.as_int(diamond["bullpens"]):
-            raise ValidationError(
-                "baseball_pitching_practice_needs_bullpen",
-                f"diamond {diamond['code']} has no bullpen for pitching practice",
-            )
-        if clean_purpose == "tournament" and not store.as_int(diamond["bullpens"]):
-            raise ValidationError(
-                "baseball_tournament_needs_bullpen",
-                f"diamond {diamond['code']} has no bullpen for a tournament",
-            )
+        _VENUE.require_declared_fitting(
+            diamond,
+            clean_format == "pitching-practice",
+            "bullpens",
+            "pitching_practice_needs_bullpen",
+            "bullpen for pitching practice",
+        )
+        _VENUE.require_declared_fitting(
+            diamond,
+            clean_purpose == "tournament",
+            "bullpens",
+            "tournament_needs_bullpen",
+            "bullpen for a tournament",
+        )
         _VENUE.require_fitting(diamond, clean_purpose, "scoreboard", ("tournament",))
         _VENUE.require_outdoor(diamond, locals(), MAX_WIND_KNOTS)
         if machines_used > store.as_int(diamond["batting_cages"]):
@@ -369,14 +365,11 @@ def book_diamond(
                 f"diamond {diamond['code']} has {diamond['batting_cages']} "
                 "batting cage(s) for the machines hired",
             )
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             diamond,
-            bats=(bats_used, "bat_sets"),
-            gloves=(gloves_used, "glove_pairs"),
-            helmets=(helmets_used, "helmet_sets"),
-            catcher_kits=(catcher_kits_used, "catcher_kits"),
-            balls=(balls_used, "balls_available"),
-            machines=(machines_used, "pitching_machines"),
+            locals(),
+            "bats:bat_sets gloves:glove_pairs helmets:helmet_sets catcher_kits:catcher_kits "
+            "balls:balls_available machines:pitching_machines",
         )
         return _VENUE.book_from(
             locals(),

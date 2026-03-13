@@ -293,11 +293,76 @@ class BoundGuards:
         """Refuse equipment asks beyond what this venue holds."""
         require_asked(self.spec, venue, **items)
 
+    def _held_from(self, values: Mapping[str, object], pairs: str) -> dict[str, HeldItem]:
+        """Pick equipment asks out of a book leaf's own locals.
+
+        Each ``item:held_column`` token names the ask and the
+        venue column holding it; the count rides in ``values``
+        under ``<item>_used``, and an ``=noun`` suffix (spaces
+        as underscores) carries the noun where the item name
+        alone does not read as one, as in :meth:`fields`. A
+        count the caller does not hold is a programming error,
+        refused loudly rather than asked as zero.
+        """
+        items: dict[str, HeldItem] = {}
+        for token in pairs.split():
+            item, _, rest = token.partition(":")
+            column, _, noun = rest.partition("=")
+            if f"{item}_used" not in values:
+                raise TypeError(f"held asks got no local value for {token!r}")
+            items[item] = (
+                cast(int, values[f"{item}_used"]),
+                column,
+                noun.replace("_", " ") if noun else item.replace("_", " "),
+            )
+        return items
+
+    def require_held_from(
+        self, venue: dict[str, object], values: Mapping[str, object], pairs: str
+    ) -> None:
+        """Refuse equipment asks beyond what this venue holds,
+        the asks declared as ``item:held_column`` tokens picked
+        out of the book leaf's own locals."""
+        require_held(self.spec, venue, **self._held_from(values, pairs))
+
+    def require_asked_from(
+        self, venue: dict[str, object], values: Mapping[str, object], pairs: str
+    ) -> None:
+        """The ``not_enough`` spelling of :meth:`require_held_from`."""
+        require_asked(self.spec, venue, **self._held_from(values, pairs))
+
+    def require_declared_fitting(
+        self, venue: dict[str, object], needed: bool, column: str, code: str, tail: str
+    ) -> None:
+        """A declared fitting the venue must carry: resurfaced
+        ice needs a resurfacer, body checking needs boards.
+        ``code`` is the family's suffix and ``tail`` completes
+        ``<unit> <code> has no ...``."""
+        if needed and not store.as_int(venue[column]):
+            raise ValidationError(
+                f"{self.spec.family}_{code}",
+                f"{self.spec.unit} {venue['code']} has no {tail}",
+            )
+
     def require_used(self, guests: int, guest_label: str, **fields: int) -> None:
         """Refuse equipment counts beyond the party asking for them,
         each ``field=value`` in order."""
         for field, value in fields.items():
             require_used(self.spec.family, guest_label, value, guests, field)
+
+    def require_used_from(
+        self, guests: int, guest_label: str, values: Mapping[str, object], names: str
+    ) -> None:
+        """Refuse equipment counts beyond the party asking for
+        them, the items declared as a space-separated string
+        and their counts picked out of the book leaf's own
+        locals under ``<item>_used``."""
+        for item in names.split():
+            if f"{item}_used" not in values:
+                raise TypeError(f"require_used_from() got no local value for {item!r}")
+            require_used(
+                self.spec.family, guest_label, cast(int, values[f"{item}_used"]), guests, item
+            )
 
     def optional_name(self, value: str, field: str) -> str:
         """An optional coach/instructor name under this family's

@@ -174,20 +174,15 @@ def create_rink(
             f"a {clean_size} broomball rink carries 2 goals, not {goals}",
         )
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_ranges(
-        spectator_seats=(spectator_seats, 0, MAX_SPECTATOR_SEATS),
-        changing_rooms=(changing_rooms, 0, MAX_CHANGING_ROOMS),
-        balls_available=(balls_available, 0, MAX_BALLS),
-        keeper_kits=(keeper_kits, 0, MAX_KEEPER_KITS),
+    _VENUE.require_capped(
+        locals(),
+        spectator_seats=MAX_SPECTATOR_SEATS,
+        changing_rooms=MAX_CHANGING_ROOMS,
+        balls_available=MAX_BALLS,
+        keeper_kits=MAX_KEEPER_KITS,
     )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(
-        scoreboard=scoreboard,
-        goal_nets=goal_nets,
-        boards=boards,
-        penalty_box=penalty_box,
-        resurfacer=resurfacer,
-    )
+    _VENUE.require_flags_from(locals(), "scoreboard goal_nets boards penalty_box resurfacer")
     # The boards keep the ball in play: a full or small sheet
     # is boarded all round, and only a training sheet may be
     # bounded by its lines alone.
@@ -201,12 +196,8 @@ def create_rink(
             "broomball_penalty_box_needs_scoreboard",
             "a broomball penalty box is timed off a scoreboard",
         )
-    _VENUE.require_inventories(
-        capacity,
-        broom_sets=broom_sets,
-        shoe_pairs=shoe_pairs,
-        helmet_sets=helmet_sets,
-        bib_sets=bib_sets,
+    _VENUE.require_inventories_from(
+        capacity, locals(), "broom_sets shoe_pairs helmet_sets bib_sets"
     )
     return _VENUE.create_from(
         locals(),
@@ -255,8 +246,8 @@ def book_rink(
     clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
         locals(), "format purpose division level"
     )
-    clean_coach, clean_referee, clean_second = _VENUE.optional_names(
-        coach=coach, referee=referee, second_referee=second_referee
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names_from(
+        locals(), "coach referee second_referee"
     )
     if clean_format == "goalkeeper-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -271,24 +262,9 @@ def book_rink(
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    if clean_division == "masters" and 0 < youngest_age < MASTERS_AGE:
-        raise ValidationError(
-            "broomball_masters_division_age",
-            f"the masters division is played from {MASTERS_AGE}; "
-            f"the youngest player is {youngest_age}",
-        )
-    _VENUE.require_range(halves, 1, 2, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_broomball_halves",
-            f"a broomball {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 12, 20, "half_minutes")
-    if half_minutes not in HALF_MINUTES:
-        raise ValidationError(
-            "invalid_broomball_half_minutes",
-            f"a broomball half is 12, 15, 18 or 20 minutes, not {half_minutes}",
-        )
+    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
+    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
     # The senior six-a-side game plays eighteen-minute
     # halves; the women's and junior games, the small format
     # and goalkeeper practice play shorter ones.
@@ -322,95 +298,31 @@ def book_rink(
             "invalid_broomball_half_minutes",
             f"under-{JUNIOR_AGE} halves are at most 12 minutes, not {half_minutes}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 10, "extra_time_minutes")
-    if extra_time_minutes not in EXTRA_TIME_MINUTES:
-        raise ValidationError(
-            "invalid_broomball_extra_time_minutes",
-            f"broomball extra time is 0, 5 or 10 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "broomball_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
-    _VENUE.require_flags(penalty_shootout=penalty_shootout, ice_resurfaced=ice_resurfaced)
-    if penalty_shootout and clean_purpose != "tournament":
-        raise ValidationError(
-            "broomball_shootout_needs_tournament",
-            f"a penalty shootout settles a tournament, not a {clean_purpose}",
-        )
-    if penalty_shootout and not extra_time_minutes:
-        raise ValidationError(
-            "broomball_shootout_needs_extra_time",
-            "a penalty shootout follows extra time; declare the extra time first",
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, EXTRA_TIME_MINUTES)
+    _VENUE.require_flags_from(locals(), "penalty_shootout ice_resurfaced")
+    _VENUE.require_shootout(clean_purpose, penalty_shootout, extra_time_minutes)
     # A competitive game is played on fresh ice: the sheet is
     # resurfaced before the first half, never left cut up.
-    if clean_purpose in {"match", "tournament"} and not ice_resurfaced:
-        raise ValidationError(
-            "broomball_match_needs_resurfaced_ice",
-            f"a broomball {clean_purpose} is played on resurfaced ice",
-        )
+    _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced)
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
-    if goals_used != GOALS_USED[clean_format]:
-        raise ValidationError(
-            "invalid_broomball_goals_used",
-            f"broomball {clean_format} uses {GOALS_USED[clean_format]} "
-            f"goal(s), not {goals_used}",
-        )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    if clean_purpose in {"match", "tournament"} and balls_used < 2:
-        raise ValidationError(
-            "broomball_match_needs_balls",
-            "a broomball match or tournament keeps at least 2 balls in play",
-        )
+    _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_match_balls(clean_purpose, balls_used)
     _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
-    if clean_purpose in {"match", "tournament"} and keeper_kits_used < 2:
-        raise ValidationError(
-            "broomball_match_needs_keeper_kits",
-            "a broomball match or tournament kits both goalkeepers",
-        )
-    if clean_format == "goalkeeper-practice" and keeper_kits_used > 2:
-        raise ValidationError(
-            "invalid_broomball_keeper_kits_used",
-            f"goalkeeper practice kits at most 2 goalkeepers, not {keeper_kits_used}",
-        )
-    _VENUE.require_used(
-        players,
-        "players",
-        brooms=brooms_used,
-        shoes=shoes_used,
-        helmets=helmets_used,
-        bibs=bibs_used,
-    )
+    _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalkeeper-practice")
+    _VENUE.require_used_from(players, "players", locals(), "brooms shoes helmets bibs")
     # Every competitive player carries a broom, wears
     # broomball shoes on the ice and a helmet; nobody plays
     # a match in street shoes or bareheaded.
-    if clean_purpose in {"match", "tournament"} and brooms_used < players:
-        raise ValidationError(
-            "broomball_match_needs_brooms",
-            f"every player in a broomball {clean_purpose} carries a broom: "
-            f"{brooms_used} for {players} players",
-        )
-    if clean_purpose in {"match", "tournament"} and shoes_used < players:
-        raise ValidationError(
-            "broomball_match_needs_shoes",
-            f"every player in a broomball {clean_purpose} wears broomball shoes: "
-            f"{shoes_used} for {players} players",
-        )
-    if clean_purpose in {"match", "tournament"} and helmets_used < players:
-        raise ValidationError(
-            "broomball_match_needs_helmets",
-            f"every player in a broomball {clean_purpose} wears a helmet: "
-            f"{helmets_used} for {players} players",
-        )
-    if 0 < youngest_age < HELMET_AGE and helmets_used < players:
-        raise ValidationError(
-            "broomball_junior_needs_helmets",
-            f"every under-{HELMET_AGE} broomball player wears a helmet: "
-            f"{helmets_used} for {players} players",
-        )
+    _VENUE.require_player_equipment(
+        clean_purpose,
+        players,
+        locals(),
+        brooms="carries a broom",
+        shoes="wears broomball shoes",
+        helmets="wears a helmet",
+    )
+    _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -440,20 +352,19 @@ def book_rink(
         _VENUE.require_fittings(
             rink, clean_purpose, "scoreboard goal_nets boards", tournament="penalty_box"
         )
-        if ice_resurfaced and not store.as_int(rink["resurfacer"]):
-            raise ValidationError(
-                "broomball_resurfaced_needs_resurfacer",
-                f"rink {rink['code']} has no resurfacer for the declared ice",
-            )
-        _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_declared_fitting(
             rink,
-            balls=(balls_used, "balls_available"),
-            brooms=(brooms_used, "broom_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
-            helmets=(helmets_used, "helmet_sets"),
-            bibs=(bibs_used, "bib_sets"),
-            keeper_kits=(keeper_kits_used, "keeper_kits"),
+            ice_resurfaced,
+            "resurfacer",
+            "resurfaced_needs_resurfacer",
+            "resurfacer for the declared ice",
+        )
+        _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
+        _VENUE.require_held_from(
+            rink,
+            locals(),
+            "balls:balls_available brooms:broom_sets shoes:shoe_pairs helmets:helmet_sets "
+            "bibs:bib_sets keeper_kits:keeper_kits",
         )
         return _VENUE.book_from(
             locals(),

@@ -1051,3 +1051,138 @@ def test_venue_routes_carry_transitions_and_deposits() -> None:
     gym_routes = handlers_common.venue_routes("gym", gym, "room", deposits=False)
     assert ("gym", "cancel") in gym_routes
     assert ("gym", "return-deposit") not in gym_routes
+
+
+def test_locals_string_guard_variants() -> None:
+    venue = venue_bookings.bind_venue("ice_hockey", "rink", 5)
+    floodlit, scoreboard = True, False
+    venue.require_flags_from(locals(), "floodlit scoreboard")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_flags_from({"floodlit": 1}, "floodlit")
+    assert exc.value.code == "invalid_ice_hockey_floodlit"
+    with pytest.raises(TypeError):
+        venue.require_flags_from(locals(), "glass")
+    stick_sets, helmet_sets = 4, 20
+    venue.require_inventories_from(20, locals(), "stick_sets helmet_sets")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_inventories_from(20, {"stick_sets": 21}, "stick_sets")
+    assert exc.value.code == "invalid_ice_hockey_stick_sets"
+    coach, referee = " Ada ", ""
+    assert venue.optional_names_from(locals(), "coach referee") == ("Ada", "")
+    spectator_seats, penalty_boxes = 500, 2
+    venue.require_capped(locals(), spectator_seats=5000, penalty_boxes=2)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_capped(locals(), penalty_boxes=1)
+    assert exc.value.code == "invalid_ice_hockey_penalty_boxes"
+    goals_used, wind_knots = 2, 25
+    venue.require_ranges_from(locals(), goals_used=(1, 2), wind_knots=(0, 60))
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_ranges_from(locals(), wind_knots=(0, 20))
+    assert exc.value.code == "invalid_ice_hockey_wind_knots"
+    sticks_used, helmets_used = 12, 13
+    venue.require_used_from(12, "players", locals(), "sticks")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_used_from(12, "players", locals(), "sticks helmets")
+    assert exc.value.code == "invalid_ice_hockey_helmets_used"
+    rink = {"code": "R1", "stick_sets": 12, "resurfacer": 0}
+    venue.require_held_from(rink, locals(), "sticks:stick_sets")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_held_from(rink, {"sticks_used": 13}, "sticks:stick_sets")
+    assert exc.value.code == "ice_hockey_sticks_exceed_rink"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_asked_from(rink, {"sticks_used": 13}, "sticks:stick_sets")
+    assert exc.value.code == "ice_hockey_not_enough_sticks"
+    venue.require_declared_fitting(rink, False, "resurfacer", "resurfaced_needs_resurfacer", "x")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_declared_fitting(
+            rink, True, "resurfacer", "resurfaced_needs_resurfacer", "ice resurfacer"
+        )
+    assert exc.value.code == "ice_hockey_resurfaced_needs_resurfacer"
+    assert exc.value.message == "rink R1 has no ice resurfacer"
+
+
+def test_match_shape_guards() -> None:
+    venue = venue_bookings.bind_venue("ice_hockey", "rink", 5)
+    venue.require_masters_division("masters", 0, 35)
+    venue.require_masters_division("mixed", 20, 35)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_masters_division("masters", 20, 35)
+    assert exc.value.code == "ice_hockey_masters_division_age"
+    venue.require_segments("practice", 2, "periods", 3)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_segments("match", 2, "periods", 3)
+    assert exc.value.code == "invalid_ice_hockey_periods"
+    assert "an ice hockey match is three periods, not 2" in exc.value.message
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_segments("practice", 5, "halves", 2, maximum=4)
+    assert exc.value.code == "invalid_ice_hockey_halves"
+    venue.require_segment_minutes(15, "period", (12, 15, 20))
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_segment_minutes(13, "period", (12, 15, 20))
+    assert exc.value.code == "invalid_ice_hockey_period_minutes"
+    assert "12, 15 or 20 minutes, not 13" in exc.value.message
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_segment_minutes(
+            13, "half", {10, 15}, low=10, high=35, format_name="fifteen-a-side"
+        )
+    assert "fifteen-a-side half is 10, 15 minutes, not 13" in exc.value.message
+    venue.require_extra_time("tournament", 5, (0, 5, 10), kind="overtime")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_extra_time("match", 5, (0, 5, 10), kind="overtime")
+    assert exc.value.code == "ice_hockey_overtime_needs_tournament"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_extra_time("tournament", 7, (0, 5, 10), kind="overtime")
+    assert exc.value.code == "invalid_ice_hockey_overtime_minutes"
+    venue.require_shootout("tournament", True, 5, kind="overtime")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_shootout("tournament", True, 0, kind="overtime")
+    assert exc.value.code == "ice_hockey_shootout_needs_overtime"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_shootout("match", True, 5)
+    assert exc.value.code == "ice_hockey_shootout_needs_tournament"
+    venue.require_goals_used("six-a-side", 2, 2)
+    venue.require_goals_used("skills-practice", 1, None)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_goals_used("six-a-side", 1, 2)
+    assert exc.value.code == "invalid_ice_hockey_goals_used"
+    venue.require_keeper_kits("match", "six-a-side", 2, "goalie-practice")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_keeper_kits("match", "six-a-side", 1, "goalie-practice")
+    assert exc.value.code == "ice_hockey_match_needs_keeper_kits"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_keeper_kits("practice", "goalie-practice", 3, "goalie-practice")
+    assert exc.value.code == "invalid_ice_hockey_keeper_kits_used"
+    sticks_used, skates_used = 12, 11
+    venue.require_player_equipment(
+        "practice", 12, locals(), sticks="carries a stick", skates="wears skates"
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_player_equipment(
+            "match", 12, locals(), sticks="carries a stick", skates="wears skates"
+        )
+    assert exc.value.code == "ice_hockey_match_needs_skates"
+    venue.require_junior_helmets(16, 18, 12, 12)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_junior_helmets(16, 18, 11, 12)
+    assert exc.value.code == "ice_hockey_junior_needs_helmets"
+    venue.require_match_balls("match", 3, 3, item="pucks")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_match_balls("match", 2, 3, item="pucks")
+    assert exc.value.code == "ice_hockey_match_needs_pucks"
+    venue.require_resurfaced_ice("practice", False)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_resurfaced_ice("match", False)
+    assert exc.value.code == "ice_hockey_match_needs_resurfaced_ice"
+
+
+def test_match_guard_programming_errors_are_loud() -> None:
+    venue = venue_bookings.bind_venue("ice_hockey", "rink", 5)
+    with pytest.raises(TypeError):
+        venue.require_player_equipment("match", 12, {}, sticks="carries a stick")
+    with pytest.raises(TypeError):
+        venue.require_inventories_from(20, {}, "stick_sets")
+    with pytest.raises(TypeError):
+        venue.optional_names_from({}, "coach")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_segment_minutes(12, "period", (15,), low=10, high=20)
+    assert "is 15 minutes, not 12" in exc.value.message

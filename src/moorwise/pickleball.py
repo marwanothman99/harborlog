@@ -124,7 +124,7 @@ def create_court(
             "pickleball_floodlights_need_outdoor",
             "only an outdoor pickleball court is floodlit",
         )
-    _VENUE.require_inventories(MAX_PLAYERS, paddle_sets=paddle_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "paddle_sets shoe_pairs")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     return _VENUE.create_from(
         locals(),
@@ -164,7 +164,7 @@ def book_court(
     clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose scoring level ball_type"
     )
-    clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
+    clean_coach, clean_referee = _VENUE.optional_names_from(locals(), "coach referee")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("pickleball", clean_coach, needed=clean_level == "advanced")
     _VENUE.require_official(clean_purpose, clean_referee, "referee", ("tournament",))
@@ -191,9 +191,8 @@ def book_court(
         players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=SUPERVISED_AGE, coach=clean_coach)
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    _VENUE.require_used(players, "players", paddles=paddles_used, shoes=shoes_used)
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
+    _VENUE.require_used_from(players, "players", locals(), "paddles shoes")
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:
@@ -204,11 +203,8 @@ def book_court(
                 f"{court['kind']} balls, not {clean_ball}",
             )
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
-            court,
-            paddles=(paddles_used, "paddle_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
-            balls=(balls_used, "balls_available"),
+        _VENUE.require_held_from(
+            court, locals(), "paddles:paddle_sets shoes:shoe_pairs balls:balls_available"
         )
         return _VENUE.book_from(
             locals(),

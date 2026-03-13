@@ -67,9 +67,7 @@ def create_studio(
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(bikes, capacity, "bikes", low=1)
     _VENUE.require_range(screens, 0, 12, "screens")
-    _VENUE.require_inventories(
-        capacity, fans=fans, heart_monitors=heart_monitors, shoe_pairs=shoe_pairs
-    )
+    _VENUE.require_inventories_from(capacity, locals(), "fans heart_monitors shoe_pairs")
     if clean_kind in {"rhythm", "mixed"} and not screens:
         raise ValidationError(
             "spinning_rhythm_studio_needs_screens",
@@ -116,9 +114,7 @@ def book_studio(
             "a HIIT spinning class is never a beginner class",
         )
     validate.require_positive(riders, "riders")
-    _VENUE.require_used(
-        riders, "riders", bikes=bikes_used, monitors=monitors_used, shoes=shoes_used
-    )
+    _VENUE.require_used_from(riders, "riders", locals(), "bikes monitors shoes")
     if bikes_used != riders:
         raise ValidationError(
             "spinning_each_rider_needs_a_bike",
@@ -135,11 +131,8 @@ def book_studio(
                 f"a {clean_style} spinning class needs a {clean_style} or mixed studio, "
                 f"not the {studio['kind']} studio {studio['code']}",
             )
-        _VENUE.require_held(
-            studio,
-            bikes=(bikes_used, "bikes"),
-            monitors=(monitors_used, "heart_monitors"),
-            shoes=(shoes_used, "shoe_pairs"),
+        _VENUE.require_held_from(
+            studio, locals(), "bikes:bikes monitors:heart_monitors shoes:shoe_pairs"
         )
         return _VENUE.book_from(
             locals(),

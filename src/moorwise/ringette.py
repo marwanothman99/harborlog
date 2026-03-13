@@ -114,26 +114,25 @@ def create_rink(
             "a synthetic-ice ringette rink is a standard or training rink",
         )
     capacity_range, length_range, width_range, goal_range = SHAPES[clean_size]
-    _VENUE.require_range(capacity, *capacity_range, "capacity")
-    _VENUE.require_range(length_cm, *length_range, "length_cm")
-    _VENUE.require_range(width_cm, *width_range, "width_cm")
-    _VENUE.require_range(goals, *goal_range, "goals")
+    _VENUE.require_ranges_from(
+        locals(),
+        capacity=capacity_range,
+        length_cm=length_range,
+        width_cm=width_range,
+        goals=goal_range,
+    )
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_ranges(
-        spectator_seats=(spectator_seats, 0, MAX_SPECTATOR_SEATS),
-        changing_rooms=(changing_rooms, 0, MAX_CHANGING_ROOMS),
-        penalty_boxes=(penalty_boxes, 0, MAX_PENALTY_BOXES),
-        rings_available=(rings_available, 0, MAX_RINGS),
-        keeper_kits=(keeper_kits, 0, MAX_KEEPER_KITS),
+    _VENUE.require_capped(
+        locals(),
+        spectator_seats=MAX_SPECTATOR_SEATS,
+        changing_rooms=MAX_CHANGING_ROOMS,
+        penalty_boxes=MAX_PENALTY_BOXES,
+        rings_available=MAX_RINGS,
+        keeper_kits=MAX_KEEPER_KITS,
     )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(
-        scoreboard=scoreboard,
-        shot_clock=shot_clock,
-        goal_nets=goal_nets,
-        boards=boards,
-        free_play_lines=free_play_lines,
-        resurfacer=resurfacer,
+    _VENUE.require_flags_from(
+        locals(), "scoreboard shot_clock goal_nets boards free_play_lines resurfacer"
     )
     if clean_size != "training" and not boards:
         raise ValidationError(
@@ -154,13 +153,8 @@ def create_rink(
     ):
         if fitted and not scoreboard:
             raise ValidationError(error_code, message)
-    _VENUE.require_inventories(
-        capacity,
-        stick_sets=stick_sets,
-        skate_pairs=skate_pairs,
-        helmet_sets=helmet_sets,
-        glove_sets=glove_sets,
-        bib_sets=bib_sets,
+    _VENUE.require_inventories_from(
+        capacity, locals(), "stick_sets skate_pairs helmet_sets glove_sets bib_sets"
     )
     return _VENUE.create_from(
         locals(),
@@ -213,15 +207,10 @@ def book_rink(
     clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
         locals(), "format purpose division level"
     )
-    clean_coach, clean_referee, clean_second = _VENUE.optional_names(
-        coach=coach, referee=referee, second_referee=second_referee
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names_from(
+        locals(), "coach referee second_referee"
     )
-    _VENUE.require_flags(
-        penalty_shootout=penalty_shootout,
-        free_play_lines=free_play_lines,
-        sin_bin=sin_bin,
-        ice_resurfaced=ice_resurfaced,
-    )
+    _VENUE.require_flags_from(locals(), "penalty_shootout free_play_lines sin_bin ice_resurfaced")
     if clean_format == "goalkeeper-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
             "ringette_goalkeeper_practice_not_competitive",
@@ -235,24 +224,9 @@ def book_rink(
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    if clean_division == "masters" and 0 < youngest_age < MASTERS_AGE:
-        raise ValidationError(
-            "ringette_masters_division_age",
-            f"the masters division is played from {MASTERS_AGE}; "
-            f"the youngest player is {youngest_age}",
-        )
-    _VENUE.require_range(halves, 1, 2, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_ringette_halves",
-            f"a ringette {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 15, 25, "half_minutes")
-    if half_minutes not in HALF_MINUTES:
-        raise ValidationError(
-            "invalid_ringette_half_minutes",
-            f"a ringette half is 15, 18, 20 or 25 minutes, not {half_minutes}",
-        )
+    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
+    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
     competitive = clean_purpose in {"match", "tournament"}
     for bad, message in (
         (
@@ -278,26 +252,8 @@ def book_rink(
     ):
         if bad:
             raise ValidationError("invalid_ringette_half_minutes", f"{message}, not {half_minutes}")
-    _VENUE.require_range(extra_time_minutes, 0, 10, "extra_time_minutes")
-    if extra_time_minutes not in EXTRA_TIME_MINUTES:
-        raise ValidationError(
-            "invalid_ringette_extra_time_minutes",
-            f"ringette extra time is 0, 5 or 10 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "ringette_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
-    if penalty_shootout and clean_purpose != "tournament":
-        raise ValidationError(
-            "ringette_shootout_needs_tournament",
-            f"a penalty shootout settles a tournament, not a {clean_purpose}",
-        )
-    if penalty_shootout and not extra_time_minutes:
-        raise ValidationError(
-            "ringette_shootout_needs_extra_time", "a penalty shootout follows declared extra time"
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, EXTRA_TIME_MINUTES)
+    _VENUE.require_shootout(clean_purpose, penalty_shootout, extra_time_minutes)
     _VENUE.require_range(shot_clock_seconds, 0, SHOT_CLOCK_SECONDS, "shot_clock_seconds")
     if shot_clock_seconds not in {0, SHOT_CLOCK_SECONDS}:
         raise ValidationError(
@@ -331,39 +287,12 @@ def book_rink(
         if bad:
             raise ValidationError(error_code, message)
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
-    if goals_used != GOALS_USED[clean_format]:
-        raise ValidationError(
-            "invalid_ringette_goals_used",
-            f"ringette {clean_format} uses {GOALS_USED[clean_format]} "
-            f"goal(s), not {goals_used}",
-        )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(rings_used, 1, MAX_RINGS_USED, "rings_used")
-    if clean_purpose in {"match", "tournament"} and rings_used < 2:
-        raise ValidationError(
-            "ringette_match_needs_rings",
-            "a ringette match or tournament keeps at least 2 rings in play",
-        )
+    _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), rings_used=(1, MAX_RINGS_USED))
+    _VENUE.require_match_balls(clean_purpose, rings_used, item="rings")
     _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
-    if clean_purpose in {"match", "tournament"} and keeper_kits_used < 2:
-        raise ValidationError(
-            "ringette_match_needs_keeper_kits",
-            "a ringette match or tournament kits both goalkeepers",
-        )
-    if clean_format == "goalkeeper-practice" and keeper_kits_used > 2:
-        raise ValidationError(
-            "invalid_ringette_keeper_kits_used",
-            f"goalkeeper practice kits at most 2 goalkeepers, not {keeper_kits_used}",
-        )
-    _VENUE.require_used(
-        players,
-        "players",
-        sticks=sticks_used,
-        skates=skates_used,
-        helmets=helmets_used,
-        gloves=gloves_used,
-        bibs=bibs_used,
-    )
+    _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalkeeper-practice")
+    _VENUE.require_used_from(players, "players", locals(), "sticks skates helmets gloves bibs")
     if clean_purpose in {"match", "tournament"}:
         for used, error_code, verb in (
             (sticks_used, "ringette_match_needs_sticks", "carries a stick"),
@@ -376,12 +305,7 @@ def book_rink(
                     f"every player in a ringette {clean_purpose} {verb}: "
                     f"{used} for {players} players",
                 )
-    if 0 < youngest_age < HELMET_AGE and helmets_used < players:
-        raise ValidationError(
-            "ringette_junior_needs_helmets",
-            f"every under-{HELMET_AGE} ringette player wears a helmet: "
-            f"{helmets_used} for {players} players",
-        )
+    _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -449,15 +373,11 @@ def book_rink(
             if asked and not store.as_int(rink[column]):
                 raise ValidationError(error_code, f"rink {rink['code']} {message}")
         _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             rink,
-            rings=(rings_used, "rings_available"),
-            sticks=(sticks_used, "stick_sets"),
-            skates=(skates_used, "skate_pairs"),
-            helmets=(helmets_used, "helmet_sets"),
-            gloves=(gloves_used, "glove_sets"),
-            bibs=(bibs_used, "bib_sets"),
-            keeper_kits=(keeper_kits_used, "keeper_kits"),
+            locals(),
+            "rings:rings_available sticks:stick_sets skates:skate_pairs helmets:helmet_sets "
+            "gloves:glove_sets bibs:bib_sets keeper_kits:keeper_kits",
         )
         return _VENUE.book_from(
             locals(),

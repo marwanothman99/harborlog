@@ -124,18 +124,16 @@ def create_oval(
             "invalid_australian_football_post_sets",
             f"a {clean_kind} australian football oval carries 2 post sets, not {post_sets}",
         )
-    _VENUE.require_range(changing_rooms, 0, MAX_CHANGING_ROOMS, "changing_rooms")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_ranges_from(
+        locals(), changing_rooms=(0, MAX_CHANGING_ROOMS), spectator_seats=(0, MAX_SPECTATOR_SEATS)
+    )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, padded_posts=padded_posts, siren=siren)
-    _VENUE.require_range(interchange_benches, 0, MAX_INTERCHANGE_BENCHES, "interchange_benches")
-    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(
-        capacity,
-        bib_sets=bib_sets,
-        mouthguards=mouthguards,
-        boot_pairs=boot_pairs,
-        headgear_sets=headgear_sets,
+    _VENUE.require_flags_from(locals(), "scoreboard padded_posts siren")
+    _VENUE.require_ranges_from(
+        locals(), interchange_benches=(0, MAX_INTERCHANGE_BENCHES), balls_available=(0, MAX_BALLS)
+    )
+    _VENUE.require_inventories_from(
+        capacity, locals(), "bib_sets mouthguards boot_pairs headgear_sets"
     )
     return _VENUE.create_from(
         locals(),
@@ -199,14 +197,10 @@ def book_oval(
         clean_boundary_umpire,
         clean_goal_umpire,
         clean_timekeeper,
-    ) = _VENUE.optional_names(
-        coach=coach,
-        field_umpire=field_umpire,
-        boundary_umpire=boundary_umpire,
-        goal_umpire=goal_umpire,
-        timekeeper=timekeeper,
+    ) = _VENUE.optional_names_from(
+        locals(), "coach field_umpire boundary_umpire goal_umpire timekeeper"
     )
-    _VENUE.require_flags(send_off=send_off)
+    _VENUE.require_flags_from(locals(), "send_off")
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose,
@@ -292,20 +286,15 @@ def book_oval(
     _VENUE.require_junior_coach(
         youngest_age, 12, clean_coach, clean_purpose, ("match", "tournament")
     )
-    _VENUE.require_range(quarters, 1, 4, "quarters")
-    if clean_purpose in {"match", "tournament"} and quarters != 4:
-        raise ValidationError(
-            "invalid_australian_football_quarters",
-            f"an australian football {clean_purpose} is four quarters, not {quarters}",
-        )
-    _VENUE.require_range(quarter_minutes, 10, 20, "quarter_minutes")
-    if quarter_minutes not in QUARTER_MINUTES[clean_format]:
-        allowed = ", ".join(str(value) for value in sorted(QUARTER_MINUTES[clean_format]))
-        raise ValidationError(
-            "invalid_australian_football_quarter_minutes",
-            f"an australian football {clean_format} quarter is {allowed} minutes, "
-            f"not {quarter_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, quarters, "quarters", 4)
+    _VENUE.require_segment_minutes(
+        quarter_minutes,
+        "quarter",
+        QUARTER_MINUTES[clean_format],
+        low=10,
+        high=20,
+        format_name=clean_format,
+    )
     if youngest_age and youngest_age < 14 and quarter_minutes > 15:
         raise ValidationError(
             "australian_football_junior_quarter_too_long",
@@ -352,16 +341,8 @@ def book_oval(
             "invalid_australian_football_post_sets_used",
             f"an australian football {clean_purpose} uses 2 post sets, not {post_sets_used}",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    _VENUE.require_used(
-        players,
-        "players",
-        bibs=bibs_used,
-        mouthguards=mouthguards_used,
-        boots=boots_used,
-        headgear=headgear_used,
-    )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs mouthguards boots headgear")
     if clean_purpose in {"match", "tournament"} and mouthguards_used != players:
         raise ValidationError(
             "australian_football_mouthguards_for_all",
@@ -396,13 +377,11 @@ def book_oval(
             )
         _VENUE.require_fittings(oval, clean_purpose, "padded_posts", tournament="scoreboard siren")
         _VENUE.require_outdoor(oval, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             oval,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            mouthguards=(mouthguards_used, "mouthguards"),
-            boots=(boots_used, "boot_pairs"),
-            headgear=(headgear_used, "headgear_sets"),
+            locals(),
+            "balls:balls_available bibs:bib_sets mouthguards:mouthguards boots:boot_pairs "
+            "headgear:headgear_sets",
         )
         return _VENUE.book_from(
             locals(),

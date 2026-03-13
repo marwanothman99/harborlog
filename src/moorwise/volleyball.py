@@ -136,7 +136,7 @@ def create_court(
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(MAX_PLAYERS, knee_pads=knee_pads, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "knee_pads shoe_pairs")
     if clean_kind == "beach" and shoe_pairs:
         raise ValidationError(
             "volleyball_beach_no_shoes",
@@ -196,9 +196,8 @@ def book_court(
     _VENUE.require_players(players, clean_format, exact=FORMAT_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=SUPERVISED_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, 1)
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    _VENUE.require_used(players, "players", knee_pads=knee_pads_used, shoes=shoes_used)
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
+    _VENUE.require_used_from(players, "players", locals(), "knee_pads shoes")
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:
@@ -229,11 +228,8 @@ def book_court(
                 f"the {clean_division} division plays over {NET_HEIGHTS_CM[clean_division]} cm",
             )
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
-            court,
-            balls=(balls_used, "balls_available"),
-            knee_pads=(knee_pads_used, "knee_pads"),
-            shoes=(shoes_used, "shoe_pairs"),
+        _VENUE.require_held_from(
+            court, locals(), "balls:balls_available knee_pads:knee_pads shoes:shoe_pairs"
         )
         return _VENUE.book_from(
             locals(),

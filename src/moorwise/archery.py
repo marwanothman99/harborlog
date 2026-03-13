@@ -88,7 +88,7 @@ def create_range(
     _VENUE.require_range(lanes, 1, MAX_LANES, "lanes")
     _VENUE.require_inventory(lanes, capacity, "lanes")
     _VENUE.require_range(target_faces, 0, MAX_TARGET_FACES, "target_faces")
-    _VENUE.require_inventories(capacity, bow_sets=bow_sets, arm_guard_sets=arm_guard_sets)
+    _VENUE.require_inventories_from(capacity, locals(), "bow_sets arm_guard_sets")
     _VENUE.require_floodlit(clean_kind, floodlit)
     return _VENUE.create_from(
         locals(),
@@ -123,8 +123,7 @@ def book_range(
         locals(), "discipline purpose level"
     )
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
-    _VENUE.require_range(archers, 1, MAX_ARCHERS, "archers")
-    _VENUE.require_range(distance_m, 5, 90, "distance_m")
+    _VENUE.require_ranges_from(locals(), archers=(1, MAX_ARCHERS), distance_m=(5, 90))
     if clean_level == "beginner" and distance_m > BEGINNER_MAX_DISTANCE_M:
         raise ValidationError(
             "archery_beginner_distance_too_long",
@@ -159,7 +158,7 @@ def book_range(
                 f"{JUNIOR_AGE} shoot under a named instructor",
             )
     _VENUE.require_range(lanes_used, 1, archers, "lanes_used")
-    _VENUE.require_used(archers, "archers", bows=bows_used, arm_guards=arm_guards_used)
+    _VENUE.require_used_from(archers, "archers", locals(), "bows arm_guards")
     _VENUE.require_range(faces_used, 0, lanes_used, "faces_used")
     if clean_level == "beginner" and arm_guards_used != archers:
         raise ValidationError(
@@ -176,12 +175,10 @@ def book_range(
                 f"shooting at most {range_row['max_distance_m']} m",
             )
         _VENUE.require_daylight(range_row, starts_at, ends_at)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             range_row,
-            lanes=(lanes_used, "lanes"),
-            bows=(bows_used, "bow_sets"),
-            arm_guards=(arm_guards_used, "arm_guard_sets"),
-            faces=(faces_used, "target_faces", "target faces"),
+            locals(),
+            "lanes:lanes bows:bow_sets arm_guards:arm_guard_sets faces:target_faces=target_faces",
         )
         return _VENUE.book_from(
             locals(),

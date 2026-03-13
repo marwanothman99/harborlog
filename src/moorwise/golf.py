@@ -123,11 +123,8 @@ def create_bay(
         raise ValidationError(
             "golf_putting_green_needs_tour", "only a tour golf simulator bay has a putting green"
         )
-    _VENUE.require_inventories(
-        capacity,
-        left_handed_sets=left_handed_sets,
-        right_handed_sets=right_handed_sets,
-        shoe_pairs=shoe_pairs,
+    _VENUE.require_inventories_from(
+        capacity, locals(), "left_handed_sets right_handed_sets shoe_pairs"
     )
     _VENUE.require_range(ball_packs_available, 0, MAX_BALL_PACKS, "ball_packs_available")
     return _VENUE.create_from(
@@ -222,15 +219,13 @@ def book_bay(
         )
     _VENUE.require_age(youngest_age, 6, supervised_age=12, coach=clean_coach)
     _VENUE.require_used(golfers, "golfers", left_handed=left_handed_golfers)
-    _VENUE.require_used(
-        left_handed_golfers, "left-handed golfers", left_club_sets=left_club_sets_used
+    _VENUE.require_used_from(left_handed_golfers, "left-handed golfers", locals(), "left_club_sets")
+    _VENUE.require_used_from(
+        golfers - left_handed_golfers, "right-handed golfers", locals(), "right_club_sets"
     )
-    _VENUE.require_used(
-        golfers - left_handed_golfers, "right-handed golfers", right_club_sets=right_club_sets_used
-    )
-    _VENUE.require_used(golfers, "golfers", shoes=shoes_used)
+    _VENUE.require_used_from(golfers, "golfers", locals(), "shoes")
     _VENUE.require_range(ball_packs_used, 1, MAX_BALL_PACKS, "ball_packs_used")
-    _VENUE.require_flags(auto_tee_used=auto_tee_used, putting_green_used=putting_green_used)
+    _VENUE.require_flags_from(locals(), "auto_tee_used putting_green_used")
     _VENUE.parse_booking_window(starts_at, ends_at)
     if holes:
         window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
@@ -250,12 +245,12 @@ def book_bay(
                 "golf_bay_has_no_putting_green",
                 f"golf simulator bay {bay['code']} has no putting green",
             )
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             bay,
-            left_club_sets=(left_club_sets_used, "left_handed_sets", "left-handed club sets"),
-            right_club_sets=(right_club_sets_used, "right_handed_sets", "right-handed club sets"),
-            shoes=(shoes_used, "shoe_pairs"),
-            ball_packs=(ball_packs_used, "ball_packs_available"),
+            locals(),
+            "left_club_sets:left_handed_sets=left-handed_club_sets "
+            "right_club_sets:right_handed_sets=right-handed_club_sets shoes:shoe_pairs "
+            "ball_packs:ball_packs_available",
         )
         return _VENUE.book_from(
             locals(),

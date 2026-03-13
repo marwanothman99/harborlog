@@ -164,17 +164,16 @@ def create_rink(
             f"an {clean_kind} bandy rink carries 2 goals, not {goals}",
         )
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_ranges(
-        spectator_seats=(spectator_seats, 0, MAX_SPECTATOR_SEATS),
-        changing_rooms=(changing_rooms, 0, MAX_CHANGING_ROOMS),
-        penalty_boxes=(penalty_boxes, 0, MAX_PENALTY_BOXES),
-        balls_available=(balls_available, 0, MAX_BALLS),
-        keeper_kits=(keeper_kits, 0, MAX_KEEPER_KITS),
+    _VENUE.require_capped(
+        locals(),
+        spectator_seats=MAX_SPECTATOR_SEATS,
+        changing_rooms=MAX_CHANGING_ROOMS,
+        penalty_boxes=MAX_PENALTY_BOXES,
+        balls_available=MAX_BALLS,
+        keeper_kits=MAX_KEEPER_KITS,
     )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(
-        scoreboard=scoreboard, goal_nets=goal_nets, boards=boards, resurfacer=resurfacer
-    )
+    _VENUE.require_flags_from(locals(), "scoreboard goal_nets boards resurfacer")
     # The small sheet keeps the ball in play with boards all
     # round; a rink-bandy rink without them is not built.
     if clean_kind == "rink" and not boards:
@@ -182,12 +181,8 @@ def create_rink(
             "bandy_rink_needs_boards",
             "a rink-bandy rink is boarded all round",
         )
-    _VENUE.require_inventories(
-        capacity,
-        stick_sets=stick_sets,
-        helmet_sets=helmet_sets,
-        bib_sets=bib_sets,
-        skate_pairs=skate_pairs,
+    _VENUE.require_inventories_from(
+        capacity, locals(), "stick_sets helmet_sets bib_sets skate_pairs"
     )
     return _VENUE.create_from(
         locals(),
@@ -236,12 +231,10 @@ def book_rink(
     clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
         locals(), "format purpose division level"
     )
-    clean_coach, clean_referee, clean_linesman = _VENUE.optional_names(
-        coach=coach, referee=referee, linesman=linesman
+    clean_coach, clean_referee, clean_linesman = _VENUE.optional_names_from(
+        locals(), "coach referee linesman"
     )
-    _VENUE.require_flags(
-        penalty_strokes=penalty_strokes, sin_bin=sin_bin, ice_resurfaced=ice_resurfaced
-    )
+    _VENUE.require_flags_from(locals(), "penalty_strokes sin_bin ice_resurfaced")
     if clean_format == "skills-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
             "bandy_skills_practice_not_competitive",
@@ -261,18 +254,8 @@ def book_rink(
     )
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_range(halves, 1, 2, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_bandy_halves",
-            f"a bandy {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 20, 45, "half_minutes")
-    if half_minutes not in HALF_MINUTES:
-        raise ValidationError(
-            "invalid_bandy_half_minutes",
-            f"a bandy half is 20, 25, 30, 35, 40 or 45 minutes, not {half_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
+    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
     # The senior eleven-a-side game plays long halves, the
     # women's game forty, seven-a-side, rink bandy and
     # juniors shorter.
@@ -306,17 +289,7 @@ def book_rink(
             "invalid_bandy_half_minutes",
             f"a junior half is at most 30 minutes, not {half_minutes}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 20, "extra_time_minutes")
-    if extra_time_minutes not in {0, 10, 20}:
-        raise ValidationError(
-            "invalid_bandy_extra_time_minutes",
-            f"bandy extra time is 0, 10 or 20 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "bandy_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 10, 20))
     # Penalty strokes settle a tournament tie after extra
     # time, never instead of it and never in a friendly.
     if penalty_strokes and clean_purpose != "tournament":
@@ -336,43 +309,16 @@ def book_rink(
             "bandy_sin_bin_competitive",
             f"a sin bin is served in a match or tournament, not a {clean_purpose}",
         )
-    if clean_purpose in {"match", "tournament"} and not ice_resurfaced:
-        raise ValidationError(
-            "bandy_match_needs_resurfaced_ice",
-            f"a bandy {clean_purpose} is played on resurfaced ice",
-        )
+    _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced)
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
-    if clean_format != "skills-practice" and goals_used != 2:
-        raise ValidationError(
-            "invalid_bandy_goals_used",
-            f"bandy {clean_format} uses 2 goals, not {goals_used}",
-        )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    if clean_purpose in {"match", "tournament"} and balls_used < 2:
-        raise ValidationError(
-            "bandy_match_needs_balls",
-            "a bandy match or tournament keeps at least 2 balls in play",
-        )
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
-    if clean_purpose in {"match", "tournament"} and keeper_kits_used < 2:
-        raise ValidationError(
-            "bandy_match_needs_keeper_kits",
-            "a bandy match or tournament kits both goalkeepers",
-        )
-    if clean_format == "skills-practice" and keeper_kits_used > 2:
-        raise ValidationError(
-            "invalid_bandy_keeper_kits_used",
-            f"skills practice kits at most 2 goalkeepers, not {keeper_kits_used}",
-        )
-    _VENUE.require_used(
-        players,
-        "players",
-        sticks=sticks_used,
-        helmets=helmets_used,
-        bibs=bibs_used,
-        skates=skates_used,
+    _VENUE.require_goals_used(
+        clean_format, goals_used, None if clean_format == "skills-practice" else 2
     )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "skills-practice")
+    _VENUE.require_used_from(players, "players", locals(), "sticks helmets bibs skates")
     # Every outfield player carries a stick and the two
     # goalkeepers play without one, and every competitive
     # player is helmeted on the ice.
@@ -383,18 +329,8 @@ def book_rink(
             f"stick and the goalkeepers play without one: "
             f"{sticks_used} for {players} players",
         )
-    if clean_purpose in {"match", "tournament"} and helmets_used < players:
-        raise ValidationError(
-            "bandy_match_needs_helmets",
-            f"every player in a bandy {clean_purpose} wears a helmet: "
-            f"{helmets_used} for {players} players",
-        )
-    if 0 < youngest_age < HELMET_AGE and helmets_used < players:
-        raise ValidationError(
-            "bandy_junior_needs_helmets",
-            f"every under-{HELMET_AGE} bandy player wears a helmet: "
-            f"{helmets_used} for {players} players",
-        )
+    _VENUE.require_player_equipment(clean_purpose, players, locals(), helmets="wears a helmet")
+    _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -424,25 +360,18 @@ def book_rink(
                 f"rink {rink['code']} carries {rink['goals']} goal(s), " f"not {goals_used}",
             )
         _VENUE.require_fittings(rink, clean_purpose, "scoreboard goal_nets")
-        if ice_resurfaced and not store.as_int(rink["resurfacer"]):
-            raise ValidationError(
-                "bandy_resurfaced_needs_resurfacer",
-                f"rink {rink['code']} has no ice resurfacer",
-            )
-        if sin_bin and not store.as_int(rink["penalty_boxes"]):
-            raise ValidationError(
-                "bandy_sin_bin_needs_penalty_box",
-                f"rink {rink['code']} has no penalty box for a sin bin",
-            )
+        _VENUE.require_declared_fitting(
+            rink, ice_resurfaced, "resurfacer", "resurfaced_needs_resurfacer", "ice resurfacer"
+        )
+        _VENUE.require_declared_fitting(
+            rink, sin_bin, "penalty_boxes", "sin_bin_needs_penalty_box", "penalty box for a sin bin"
+        )
         _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             rink,
-            balls=(balls_used, "balls_available"),
-            sticks=(sticks_used, "stick_sets"),
-            helmets=(helmets_used, "helmet_sets"),
-            bibs=(bibs_used, "bib_sets"),
-            skates=(skates_used, "skate_pairs"),
-            keeper_kits=(keeper_kits_used, "keeper_kits"),
+            locals(),
+            "balls:balls_available sticks:stick_sets helmets:helmet_sets bibs:bib_sets "
+            "skates:skate_pairs keeper_kits:keeper_kits",
         )
         return _VENUE.book_from(
             locals(),

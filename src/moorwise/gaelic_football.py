@@ -25,7 +25,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 PITCH_KINDS = ("full", "reduced", "training")
@@ -117,18 +117,14 @@ def create_pitch(
             "invalid_gaelic_football_goals",
             f"a {clean_kind} gaelic football pitch carries 2 goals, not {goals}",
         )
-    _VENUE.require_range(changing_rooms, 0, MAX_CHANGING_ROOMS, "changing_rooms")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_ranges_from(
+        locals(), changing_rooms=(0, MAX_CHANGING_ROOMS), spectator_seats=(0, MAX_SPECTATOR_SEATS)
+    )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, goal_nets=goal_nets)
-    _VENUE.require_range(dugouts, 0, MAX_DUGOUTS, "dugouts")
-    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(
-        capacity,
-        bib_sets=bib_sets,
-        glove_sets=glove_sets,
-        mouthguards=mouthguards,
-        boot_pairs=boot_pairs,
+    _VENUE.require_flags_from(locals(), "scoreboard goal_nets")
+    _VENUE.require_ranges_from(locals(), dugouts=(0, MAX_DUGOUTS), balls_available=(0, MAX_BALLS))
+    _VENUE.require_inventories_from(
+        capacity, locals(), "bib_sets glove_sets mouthguards boot_pairs"
     )
     return _VENUE.create_from(
         locals(),
@@ -177,10 +173,10 @@ def book_pitch(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_size"
     )
-    clean_coach, clean_referee, clean_linesman, clean_timekeeper = _VENUE.optional_names(
-        coach=coach, referee=referee, linesman=linesman, timekeeper=timekeeper
+    clean_coach, clean_referee, clean_linesman, clean_timekeeper = _VENUE.optional_names_from(
+        locals(), "coach referee linesman timekeeper"
     )
-    _VENUE.require_flags(advanced_mark=advanced_mark, sin_bin=sin_bin)
+    _VENUE.require_flags_from(locals(), "advanced_mark sin_bin")
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials(
         clean_purpose, referee=clean_referee, linesman=(clean_linesman, ("tournament",))
@@ -245,19 +241,10 @@ def book_pitch(
     _VENUE.require_junior_coach(
         youngest_age, 14, clean_coach, clean_purpose, ("match", "tournament")
     )
-    _VENUE.require_range(halves, 1, 4, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_gaelic_football_halves",
-            f"a gaelic football {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 10, 35, "half_minutes")
-    if half_minutes not in HALF_MINUTES[clean_format]:
-        allowed = ", ".join(str(value) for value in sorted(HALF_MINUTES[clean_format]))
-        raise ValidationError(
-            "invalid_gaelic_football_half_minutes",
-            f"a gaelic football {clean_format} half is {allowed} minutes, not {half_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2, maximum=4)
+    _VENUE.require_segment_minutes(
+        half_minutes, "half", HALF_MINUTES[clean_format], low=10, high=35, format_name=clean_format
+    )
     if youngest_age and youngest_age < 14 and half_minutes > 25:
         raise ValidationError(
             "gaelic_football_junior_half_too_long",
@@ -287,16 +274,8 @@ def book_pitch(
             "invalid_gaelic_football_goals_used",
             f"a gaelic football {clean_purpose} uses 2 goals, not {goals_used}",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    _VENUE.require_used(
-        players,
-        "players",
-        bibs=bibs_used,
-        gloves=gloves_used,
-        mouthguards=mouthguards_used,
-        boots=boots_used,
-    )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs gloves mouthguards boots")
     if clean_purpose in {"match", "tournament"} and mouthguards_used != players:
         raise ValidationError(
             "gaelic_football_mouthguards_for_all",
@@ -318,21 +297,14 @@ def book_pitch(
                 f"pitch {pitch['code']} is a {pitch['kind']} pitch; "
                 f"{clean_format} is not played on it",
             )
-        if goals_used > store.as_int(pitch["goals"]):
-            raise ValidationError(
-                "gaelic_football_goals_exceed_pitch",
-                f"{goals_used} goals for gaelic football pitch {pitch['code']} "
-                f"with {pitch['goals']}",
-            )
+        _VENUE.require_held_from(pitch, locals(), "goals:goals")
         _VENUE.require_fittings(pitch, clean_purpose, "goal_nets", tournament="scoreboard")
         _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             pitch,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            gloves=(gloves_used, "glove_sets"),
-            mouthguards=(mouthguards_used, "mouthguards"),
-            boots=(boots_used, "boot_pairs"),
+            locals(),
+            "balls:balls_available bibs:bib_sets gloves:glove_sets mouthguards:mouthguards "
+            "boots:boot_pairs",
         )
         return _VENUE.book_from(
             locals(),

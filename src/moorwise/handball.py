@@ -131,7 +131,7 @@ def create_court(
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, suspension_clock=suspension_clock)
+    _VENUE.require_flags_from(locals(), "scoreboard suspension_clock")
     if suspension_clock and not scoreboard:
         raise ValidationError(
             "handball_suspension_clock_needs_scoreboard",
@@ -144,7 +144,7 @@ def create_court(
             "resin is allowed only on an indoor handball court",
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
     if clean_kind == "beach" and shoe_pairs:
         raise ValidationError(
             "handball_beach_no_shoes",
@@ -194,8 +194,8 @@ def book_court(
     clean_format, clean_purpose, clean_level, clean_ball, clean_defense = _VENUE.clean_choices(
         locals(), "format purpose level ball_size defense"
     )
-    clean_coach, clean_referee, clean_timekeeper = _VENUE.optional_names(
-        coach=coach, referee=referee, timekeeper=timekeeper
+    clean_coach, clean_referee, clean_timekeeper = _VENUE.optional_names_from(
+        locals(), "coach referee timekeeper"
     )
     _VENUE.require_flag(resin_used, "resin_used")
     if clean_format == "goalkeeper-practice" and clean_purpose in {"match", "tournament"}:
@@ -247,18 +247,8 @@ def book_court(
             f"the youngest player is {youngest_age}; under-{SENIOR_BALL_AGE} "
             "play does not use the size-3 ball",
         )
-    _VENUE.require_range(periods, 1, 4, "periods")
-    if clean_purpose in {"match", "tournament"} and periods != 2:
-        raise ValidationError(
-            "invalid_handball_periods",
-            f"a handball {clean_purpose} is two periods, not {periods}",
-        )
-    _VENUE.require_range(period_minutes, 10, 30, "period_minutes")
-    if period_minutes not in {10, 15, 20, 25, 30}:
-        raise ValidationError(
-            "invalid_handball_period_minutes",
-            f"a handball period is 10, 15, 20, 25 or 30 minutes, not {period_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, periods, "periods", 2, maximum=4)
+    _VENUE.require_segment_minutes(period_minutes, "period", (10, 15, 20, 25, 30))
     if clean_format == "beach-4v4" and period_minutes != 10:
         raise ValidationError(
             "invalid_handball_period_minutes",
@@ -271,14 +261,9 @@ def book_court(
         )
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
     expected_goals = GOALS_USED.get(clean_format)
-    if expected_goals is not None and goals_used != expected_goals:
-        raise ValidationError(
-            "invalid_handball_goals_used",
-            f"handball {clean_format} uses {expected_goals} goal(s), " f"not {goals_used}",
-        )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used, gloves=gloves_used)
+    _VENUE.require_goals_used(clean_format, goals_used, expected_goals)
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs shoes gloves")
     if clean_format != "goalkeeper-practice" and gloves_used > 2:
         raise ValidationError(
             "invalid_handball_gloves_used",
@@ -308,12 +293,7 @@ def book_court(
                 "handball_7v7_needs_full_court",
                 f"court {court['code']} is not a full court; 7v7 needs the full court",
             )
-        if goals_used > store.as_int(court["goals"]):
-            raise ValidationError(
-                "handball_goals_exceed_court",
-                f"{goals_used} goals for handball court {court['code']} "
-                f"with {court['goals']} goals",
-            )
+        _VENUE.require_held_from(court, locals(), "goals:goals")
         _VENUE.require_fittings(court, clean_purpose, "scoreboard", tournament="suspension_clock")
         if resin_used and not store.as_int(court["resin_allowed"]):
             raise ValidationError(
@@ -321,12 +301,10 @@ def book_court(
                 f"court {court['code']} does not allow resin",
             )
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             court,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
-            gloves=(gloves_used, "glove_pairs"),
+            locals(),
+            "balls:balls_available bibs:bib_sets shoes:shoe_pairs gloves:glove_pairs",
         )
         return _VENUE.book_from(
             locals(),

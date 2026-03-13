@@ -18,7 +18,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -110,9 +110,9 @@ def create_court(
             f"an {clean_surface} futsal court is an outdoor court",
         )
     capacity_range, length_range, width_range = COURT_SHAPES[clean_size]
-    _VENUE.require_range(capacity, *capacity_range, "capacity")
-    _VENUE.require_range(length_cm, *length_range, "length_cm")
-    _VENUE.require_range(width_cm, *width_range, "width_cm")
+    _VENUE.require_ranges_from(
+        locals(), capacity=capacity_range, length_cm=length_range, width_cm=width_range
+    )
     if clean_size == "training":
         _VENUE.require_range(goals, 1, 2, "goals")
     elif goals != 2:
@@ -123,14 +123,14 @@ def create_court(
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, foul_board=foul_board)
+    _VENUE.require_flags_from(locals(), "scoreboard foul_board")
     if foul_board and not scoreboard:
         raise ValidationError(
             "futsal_foul_board_needs_scoreboard",
             "a foul board is wired to a scoreboard",
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
     _VENUE.require_range(glove_pairs, 0, MAX_GLOVE_PAIRS, "glove_pairs")
     _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
     return _VENUE.create_from(
@@ -177,8 +177,8 @@ def book_court(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_size"
     )
-    clean_coach, clean_referee, clean_second = _VENUE.optional_names(
-        coach=coach, referee=referee, second_referee=second_referee
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names_from(
+        locals(), "coach referee second_referee"
     )
     if clean_format == "shooting" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -221,18 +221,8 @@ def book_court(
     _VENUE.require_junior_coach(
         youngest_age, JUNIOR_COACH_AGE, clean_coach, clean_purpose, ("match", "tournament")
     )
-    _VENUE.require_range(halves, 1, 4, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_futsal_halves",
-            f"a futsal {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 10, 20, "half_minutes")
-    if half_minutes not in {10, 15, 20}:
-        raise ValidationError(
-            "invalid_futsal_half_minutes",
-            f"a futsal half is 10, 15 or 20 minutes, not {half_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2, maximum=4)
+    _VENUE.require_segment_minutes(half_minutes, "half", (10, 15, 20))
     if clean_purpose in {"match", "tournament"} and half_minutes == 10:
         raise ValidationError(
             "invalid_futsal_half_minutes",
@@ -246,11 +236,7 @@ def book_court(
         )
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
     expected_goals = GOALS_USED[clean_format]
-    if goals_used != expected_goals:
-        raise ValidationError(
-            "invalid_futsal_goals_used",
-            f"futsal {clean_format} uses {expected_goals} goal(s), not {goals_used}",
-        )
+    _VENUE.require_goals_used(clean_format, goals_used, expected_goals)
     _VENUE.require_range(foul_limit, 0, 5, "foul_limit")
     if clean_purpose in {"match", "tournament"} and foul_limit != 5:
         raise ValidationError(
@@ -262,20 +248,9 @@ def book_court(
             "invalid_futsal_foul_limit",
             f"a futsal {clean_purpose} declares no foul limit or five, " f"not {foul_limit}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 10, "extra_time_minutes")
-    if extra_time_minutes not in {0, 5, 10}:
-        raise ValidationError(
-            "invalid_futsal_extra_time_minutes",
-            f"futsal extra time is 0, 5 or 10 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "futsal_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used, gloves=gloves_used)
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 5, 10))
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs shoes gloves")
     if gloves_used > MAX_GLOVES_USED:
         raise ValidationError(
             "invalid_futsal_gloves_used",
@@ -308,20 +283,13 @@ def book_court(
                 f"court {court['code']} is a training court; a match needs "
                 "a standard or international court",
             )
-        if goals_used > store.as_int(court["goals"]):
-            raise ValidationError(
-                "futsal_goals_exceed_court",
-                f"{goals_used} goals for futsal court {court['code']} "
-                f"with {court['goals']} goal(s)",
-            )
+        _VENUE.require_held_from(court, locals(), "goals:goals")
         _VENUE.require_fittings(court, clean_purpose, "scoreboard", tournament="foul_board")
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             court,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
-            gloves=(gloves_used, "glove_pairs"),
+            locals(),
+            "balls:balls_available bibs:bib_sets shoes:shoe_pairs gloves:glove_pairs",
         )
         return _VENUE.book_from(
             locals(),

@@ -120,7 +120,7 @@ def book_studio(
         needed=clean_level == "advanced" or clean_style == "pointe",
     )
     validate.require_positive(dancers, "dancers")
-    _VENUE.require_used(dancers, "dancers", barre=barre_used, shoes=shoes_used)
+    _VENUE.require_used_from(dancers, "dancers", locals(), "barre shoes")
     if clean_style == "pointe" and barre_used != dancers:
         raise ValidationError(
             "dance_pointe_needs_each_dancer_at_barre",

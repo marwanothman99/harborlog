@@ -61,11 +61,7 @@ def create_zone(
     clean_kind = validate.require_choice(kind, "kind", ZONE_KINDS)
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(desks, capacity, "desks", low=1)
-    _VENUE.require_ranges(
-        monitors=(monitors, 0, desks),
-        phone_booths=(phone_booths, 0, capacity),
-        lockers=(lockers, 0, capacity),
-    )
+    _VENUE.require_capped(locals(), monitors=desks, phone_booths=capacity, lockers=capacity)
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind desks monitors phone_booths lockers",
@@ -115,12 +111,10 @@ def book_zone(
                 "coworking_team_needs_team_zone",
                 f"coworking zone {zone['code']} is a {zone['kind']} zone, not a team zone",
             )
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             zone,
-            desks=(desks_used, "desks"),
-            monitors=(monitors_used, "monitors"),
-            booths=(booths_used, "phone_booths", "phone booths"),
-            lockers=(lockers_used, "lockers"),
+            locals(),
+            "desks:desks monitors:monitors booths:phone_booths=phone_booths lockers:lockers",
         )
         return _VENUE.book_from(
             locals(),

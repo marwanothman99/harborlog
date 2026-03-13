@@ -96,9 +96,7 @@ def create_hall(
             "fencing_scoring_boxes_need_electric",
             "scoring boxes belong on electric pistes",
         )
-    _VENUE.require_inventories(
-        capacity, mask_sets=mask_sets, jacket_sets=jacket_sets, weapon_sets=weapon_sets
-    )
+    _VENUE.require_inventories_from(capacity, locals(), "mask_sets jacket_sets weapon_sets")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind pistes floor:clean_floor electric scoring_boxes "
@@ -171,9 +169,7 @@ def book_hall(
             f"not {pistes_used}",
         )
     _VENUE.require_range(scoring_boxes_used, 0, pistes_used, "scoring_boxes_used")
-    _VENUE.require_used(
-        fencers, "fencers", masks=masks_used, jackets=jackets_used, weapons=weapons_used
-    )
+    _VENUE.require_used_from(fencers, "fencers", locals(), "masks jackets weapons")
     if clean_format == "bout" and (masks_used != fencers or jackets_used != fencers):
         raise ValidationError(
             "fencing_bout_needs_masks_and_jackets",
@@ -191,13 +187,11 @@ def book_hall(
                 "fencing_bout_needs_electric",
                 f"hall {hall['code']} has no electric piste; a bout is fenced electric",
             )
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             hall,
-            pistes=(pistes_used, "pistes"),
-            scoring_boxes=(scoring_boxes_used, "scoring_boxes"),
-            masks=(masks_used, "mask_sets"),
-            jackets=(jackets_used, "jacket_sets"),
-            weapons=(weapons_used, "weapon_sets"),
+            locals(),
+            "pistes:pistes scoring_boxes:scoring_boxes masks:mask_sets jackets:jacket_sets "
+            "weapons:weapon_sets",
         )
         return _VENUE.book_from(
             locals(),

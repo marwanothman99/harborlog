@@ -164,7 +164,7 @@ def create_ground(
         )
     _VENUE.require_range(changing_rooms, 0, 8, "changing_rooms")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, pitch_covers=pitch_covers)
+    _VENUE.require_flags_from(locals(), "scoreboard pitch_covers")
     if pitch_covers and clean_kind == "indoor":
         raise ValidationError(
             "cricket_indoor_pitch_covers",
@@ -182,15 +182,8 @@ def create_ground(
             "cricket_indoor_needs_nets",
             "an indoor cricket ground is a nets hall and carries at least one net",
         )
-    _VENUE.require_inventories(
-        capacity,
-        bat_sets=bat_sets,
-        pad_sets=pad_sets,
-        glove_pairs=glove_pairs,
-        helmet_sets=helmet_sets,
-    )
-    _VENUE.require_range(stump_sets, 0, 4, "stump_sets")
-    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
+    _VENUE.require_inventories_from(capacity, locals(), "bat_sets pad_sets glove_pairs helmet_sets")
+    _VENUE.require_ranges_from(locals(), stump_sets=(0, 4), balls_available=(0, MAX_BALLS))
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind surface:clean_surface boundary_m pitch_length_cm "
@@ -236,8 +229,8 @@ def book_ground(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_type"
     )
-    clean_coach, clean_umpire, clean_second, clean_scorer = _VENUE.optional_names(
-        coach=coach, umpire=umpire, second_umpire=second_umpire, scorer=scorer
+    clean_coach, clean_umpire, clean_second, clean_scorer = _VENUE.optional_names_from(
+        locals(), "coach umpire second_umpire scorer"
     )
     competitive = clean_purpose in ("match", "tournament")
     if clean_format == "nets-practice" and competitive:
@@ -300,8 +293,7 @@ def book_ground(
             "cricket_beginner_leather_ball",
             "beginner cricket does not use the leather ball",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(nets_used, 0, MAX_NETS, "nets_used")
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), nets_used=(0, MAX_NETS))
     if clean_format == "nets-practice" and not nets_used:
         raise ValidationError(
             "cricket_nets_practice_needs_net",
@@ -324,11 +316,7 @@ def book_ground(
             "nets practice hires at most one set of stumps",
         )
     _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    if competitive and balls_used < 2:
-        raise ValidationError(
-            "cricket_match_needs_balls",
-            "a cricket match or tournament keeps at least 2 balls in play",
-        )
+    _VENUE.require_match_balls(clean_purpose, balls_used)
     if clean_purpose == "tournament" and balls_used < 4:
         raise ValidationError(
             "cricket_tournament_needs_balls",
@@ -349,14 +337,7 @@ def book_ground(
             "cricket_match_needs_pads",
             "a cricket match or tournament hires at least 2 sets of pads",
         )
-    _VENUE.require_used(
-        players,
-        "players",
-        bats=bats_used,
-        pads=pads_used,
-        gloves=gloves_used,
-        helmets=helmets_used,
-    )
+    _VENUE.require_used_from(players, "players", locals(), "bats pads gloves helmets")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -384,15 +365,11 @@ def book_ground(
             )
         _VENUE.require_fitting(ground, clean_purpose, "scoreboard", ("tournament",))
         _VENUE.require_outdoor(ground, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             ground,
-            nets=(nets_used, "nets"),
-            bats=(bats_used, "bat_sets"),
-            pads=(pads_used, "pad_sets"),
-            gloves=(gloves_used, "glove_pairs"),
-            helmets=(helmets_used, "helmet_sets"),
-            stumps=(stumps_used, "stump_sets"),
-            balls=(balls_used, "balls_available"),
+            locals(),
+            "nets:nets bats:bat_sets pads:pad_sets gloves:glove_pairs helmets:helmet_sets "
+            "stumps:stump_sets balls:balls_available",
         )
         return _VENUE.book_from(
             locals(),
