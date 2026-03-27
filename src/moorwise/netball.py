@@ -154,8 +154,7 @@ def create_court(
     low, high = FULL_CAPACITY if clean_size == "full" else HALF_CAPACITY
     _VENUE.require_range(capacity, low, high, "capacity")
     low, high = FULL_LENGTH_CM if clean_size == "full" else HALF_LENGTH_CM
-    _VENUE.require_range(length_cm, low, high, "length_cm")
-    _VENUE.require_range(width_cm, *WIDTH_CM, "width_cm")
+    _VENUE.require_ranges_from(locals(), length_cm=(low, high), width_cm=WIDTH_CM)
     expected_posts = 2 if clean_size == "full" else 1
     if goal_posts != expected_posts:
         raise ValidationError(
@@ -172,9 +171,9 @@ def create_court(
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, post_padding=post_padding)
+    _VENUE.require_flags_from(locals(), "scoreboard post_padding")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind court_size:clean_size surface:clean_surface "
@@ -217,8 +216,8 @@ def book_court(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_size"
     )
-    clean_coach, clean_umpire, clean_second = _VENUE.optional_names(
-        coach=coach, umpire=umpire, second_umpire=second_umpire
+    clean_coach, clean_umpire, clean_second = _VENUE.optional_names_from(
+        locals(), "coach umpire second_umpire"
     )
     if clean_format == "shooting-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -249,18 +248,8 @@ def book_court(
             "a competitive game with no youngest player declared "
             f"plays with the size-5 ball, not {clean_ball}",
         )
-    _VENUE.require_range(quarters, 1, 4, "quarters")
-    if clean_purpose in {"match", "tournament"} and quarters != 4:
-        raise ValidationError(
-            "invalid_netball_quarters",
-            f"a netball {clean_purpose} is four quarters, not {quarters}",
-        )
-    _VENUE.require_range(quarter_minutes, 6, 15, "quarter_minutes")
-    if quarter_minutes not in QUARTER_MINUTES:
-        raise ValidationError(
-            "invalid_netball_quarter_minutes",
-            f"a netball quarter is 6, 10, 12 or 15 minutes, not {quarter_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, quarters, "quarters", 4)
+    _VENUE.require_segment_minutes(quarter_minutes, "quarter", QUARTER_MINUTES)
     # Fast5 quarters are six minutes; the seven-a-side game
     # never plays them, and under-twelves play shorter
     # quarters than the senior fifteen.
@@ -279,32 +268,14 @@ def book_court(
             "invalid_netball_quarter_minutes",
             f"under-{JUNIOR_AGE} quarters are at most 12 minutes, not {quarter_minutes}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 5, "extra_time_minutes")
-    if extra_time_minutes not in {0, 5}:
-        raise ValidationError(
-            "invalid_netball_extra_time_minutes",
-            f"netball extra time is 0 or 5 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "netball_extra_time_needs_tournament",
-            "extra time is played in a tournament, not a " f"{clean_purpose}",
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 5))
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
-    if goals_used != POSTS_USED[clean_format]:
-        raise ValidationError(
-            "invalid_netball_goals_used",
-            f"netball {clean_format} uses {POSTS_USED[clean_format]} "
-            f"goal post(s), not {goals_used}",
-        )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    if clean_purpose in {"match", "tournament"} and balls_used < 2:
-        raise ValidationError(
-            "netball_match_needs_balls",
-            "a netball match or tournament keeps at least 2 balls in play",
-        )
-    _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used)
+    _VENUE.require_goals_used(
+        clean_format, goals_used, POSTS_USED[clean_format], noun="goal post(s)"
+    )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -340,11 +311,8 @@ def book_court(
             )
         _VENUE.require_fittings(court, clean_purpose, "scoreboard post_padding")
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
-            court,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
+        _VENUE.require_held_from(
+            court, locals(), "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
         )
         return _VENUE.book_from(
             locals(),

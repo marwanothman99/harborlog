@@ -97,10 +97,8 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_ranges(
-        backdrops=(backdrops, 0, MAX_BACKDROPS),
-        strobes=(strobes, 0, MAX_STROBES),
-        changing_rooms=(changing_rooms, 0, MAX_CHANGING_ROOMS),
+    _VENUE.require_capped(
+        locals(), backdrops=MAX_BACKDROPS, strobes=MAX_STROBES, changing_rooms=MAX_CHANGING_ROOMS
     )
     if changing_rooms > capacity:
         raise ValidationError(
@@ -168,11 +166,8 @@ def book_studio(
     _VENUE.parse_booking_window(starts_at, ends_at)
     with _VENUE.bookable(conn, studio_id, customer_id) as studio:
         _VENUE.require_room_for(studio, subjects, "subjects")
-        _VENUE.require_asked(
-            studio,
-            backdrops=(backdrops_used, "backdrops"),
-            strobes=(strobes_used, "strobes"),
-            changing_rooms=(changing_rooms_used, "changing_rooms"),
+        _VENUE.require_asked_from(
+            studio, locals(), "backdrops:backdrops strobes:strobes changing_rooms:changing_rooms"
         )
         if clean_purpose == "product" and studio["kind"] != "product":
             raise ValidationError(

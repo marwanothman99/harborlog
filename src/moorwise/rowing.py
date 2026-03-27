@@ -76,7 +76,7 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_inventories(capacity, air_ergs=air_ergs, water_ergs=water_ergs)
+    _VENUE.require_inventories_from(capacity, locals(), "air_ergs water_ergs")
     if not 1 <= air_ergs + water_ergs <= capacity:
         raise ValidationError(
             "invalid_rowing_ergs",
@@ -100,7 +100,7 @@ def create_studio(
         )
     _VENUE.require_inventory(sliders, air_ergs + water_ergs, "sliders")
     _VENUE.require_range(screens, 0, 12, "screens")
-    _VENUE.require_inventories(capacity, heart_monitors=heart_monitors, seat_pads=seat_pads)
+    _VENUE.require_inventories_from(capacity, locals(), "heart_monitors seat_pads")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind air_ergs water_ergs sliders screens " "heart_monitors seat_pads",
@@ -189,14 +189,7 @@ def book_studio(
             "rowing_race_needs_crew",
             f"a race piece is a crew piece of at least two rowers, not {rowers}",
         )
-    _VENUE.require_used(
-        rowers,
-        "rowers",
-        ergs=ergs_used,
-        sliders=sliders_used,
-        monitors=monitors_used,
-        seat_pads=seat_pads_used,
-    )
+    _VENUE.require_used_from(rowers, "rowers", locals(), "ergs sliders monitors seat_pads")
     if ergs_used != rowers:
         raise ValidationError(
             "rowing_each_rower_needs_an_erg",
@@ -216,11 +209,8 @@ def book_studio(
                 f"a race piece is rowed in front of a studio screen, and rowing "
                 f"studio {studio['code']} carries none",
             )
-        _VENUE.require_held(
-            studio,
-            sliders=(sliders_used, "sliders"),
-            monitors=(monitors_used, "heart_monitors"),
-            seat_pads=(seat_pads_used, "seat_pads"),
+        _VENUE.require_held_from(
+            studio, locals(), "sliders:sliders monitors:heart_monitors seat_pads:seat_pads"
         )
         return _VENUE.book_from(
             locals(),

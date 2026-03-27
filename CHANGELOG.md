@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-23
+
+### Changed
+
+- Match guards; duplication 37.93%, ceiling 38.0.
+
 ## [0.68.0] - 2026-12-23
 
 ### Added

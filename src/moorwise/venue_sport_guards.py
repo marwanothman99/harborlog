@@ -318,11 +318,40 @@ class SportGuards:
         for field, value in flags.items():
             require_flag(self.spec, value, field)
 
+    def _picked(self, values: Mapping[str, object], names: str, caller: str) -> dict[str, object]:
+        """Pick a leaf's own locals by name, in declaration
+        order; a name the caller does not hold is a
+        programming error, refused loudly as in :meth:`fields`
+        rather than checked as a default."""
+        picked: dict[str, object] = {}
+        for name in names.split():
+            if name not in values:
+                raise TypeError(f"{caller} got no local value for {name!r}")
+            picked[name] = values[name]
+        return picked
+
+    def require_flags_from(self, values: Mapping[str, object], names: str) -> None:
+        """Boolean flags checked together, declared as a
+        space-separated string picked out of the leaf's own
+        locals instead of ``flag=flag`` pairs."""
+        for field, value in self._picked(values, names, "require_flags_from()").items():
+            require_flag(self.spec, cast(bool, value), field)
+
     def require_inventories(self, capacity: int, **items: int) -> None:
         """Venue inventory counts held to the venue's capacity,
         checked together in declaration order."""
         for field, value in items.items():
             require_inventory(self.spec, value, capacity, field)
+
+    def require_inventories_from(
+        self, capacity: int, values: Mapping[str, object], names: str
+    ) -> None:
+        """Venue inventory counts held to the venue's capacity,
+        declared as a space-separated string picked out of the
+        create leaf's own locals."""
+        picked = self._picked(values, names, "require_inventories_from()")
+        for field, value in picked.items():
+            require_inventory(self.spec, cast(int, value), capacity, field)
 
     def require_ranges(self, **fields: tuple[int, int, int]) -> None:
         """Whole-number ranges checked together, in declaration
@@ -330,12 +359,43 @@ class SportGuards:
         for field, (value, low, high) in fields.items():
             require_range(self.spec, value, low, high, field)
 
+    def require_ranges_from(self, values: Mapping[str, object], **ranges: tuple[int, int]) -> None:
+        """Whole-number ranges checked together, in declaration
+        order: each ``field=(low, high)`` count rides in the
+        leaf's own locals under its field name."""
+        for field, (low, high) in ranges.items():
+            if field not in values:
+                raise TypeError(f"require_ranges_from() got no local value for {field!r}")
+            require_range(self.spec, cast(int, values[field]), low, high, field)
+
+    def require_capped(self, values: Mapping[str, object], **maxima: int) -> None:
+        """Counts held to their declared maxima, checked
+        together in declaration order: each ``field=maximum``
+        count rides in the leaf's own locals under its field
+        name and is refused whole outside ``0..maximum``."""
+        for field, maximum in maxima.items():
+            if field not in values:
+                raise TypeError(f"require_capped() got no local value for {field!r}")
+            require_range(self.spec, cast(int, values[field]), 0, maximum, field)
+
     def optional_names(self, **names: str) -> tuple[str, ...]:
         """Optional coach/instructor/official names checked
         together, returned in declaration order for unpacking."""
         return tuple(
             validate.require_optional_name(value, f"invalid_{self.spec.family}_{field}", field)
             for field, value in names.items()
+        )
+
+    def optional_names_from(self, values: Mapping[str, object], names: str) -> tuple[str, ...]:
+        """Optional names checked together, declared as a
+        space-separated string picked out of the leaf's own
+        locals, returned in declaration order for unpacking."""
+        picked = self._picked(values, names, "optional_names_from()")
+        return tuple(
+            validate.require_optional_name(
+                cast(str, value), f"invalid_{self.spec.family}_{field}", field
+            )
+            for field, value in picked.items()
         )
 
     def clean_choices(self, values: Mapping[str, object], names: str) -> tuple[str, ...]:

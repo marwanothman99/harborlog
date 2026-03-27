@@ -96,8 +96,9 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_range(input_channels, 1, MAX_CHANNELS, "input_channels")
-    _VENUE.require_range(headphone_mixes, 0, MAX_MIXES, "headphone_mixes")
+    _VENUE.require_ranges_from(
+        locals(), input_channels=(1, MAX_CHANNELS), headphone_mixes=(0, MAX_MIXES)
+    )
     if headphone_mixes > capacity:
         raise ValidationError(
             "recording_mixes_exceed_capacity",
@@ -166,11 +167,11 @@ def book_studio(
     _VENUE.parse_booking_window(starts_at, ends_at)
     with _VENUE.bookable(conn, studio_id, customer_id) as studio:
         _VENUE.require_room_for(studio, musicians, "musicians")
-        _VENUE.require_asked(
+        _VENUE.require_asked_from(
             studio,
-            channels=(channels_used, "input_channels"),
-            mixes=(mixes_used, "headphone_mixes", "headphone mixes"),
-            booths=(booths_used, "isolation_booths", "isolation booths"),
+            locals(),
+            "channels:input_channels mixes:headphone_mixes=headphone_mixes "
+            "booths:isolation_booths=isolation_booths",
         )
         if clean_purpose == "mastering" and studio["kind"] != "production":
             raise ValidationError(

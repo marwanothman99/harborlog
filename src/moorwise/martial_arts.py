@@ -99,9 +99,7 @@ def create_studio(
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
     _VENUE.require_range(mat_area_sqm, 10, 500, "mat_area_sqm")
-    _VENUE.require_inventories(
-        capacity, heavy_bags=heavy_bags, glove_pairs=glove_pairs, shin_guard_sets=shin_guard_sets
-    )
+    _VENUE.require_inventories_from(capacity, locals(), "heavy_bags glove_pairs shin_guard_sets")
     _VENUE.require_flag(allows_sparring, "allows_sparring")
     if clean_kind in {"tatami", "mixed"} and mat_area_sqm < 30:
         raise ValidationError(
@@ -179,9 +177,7 @@ def book_studio(
             f"the youngest student is {youngest_age}; nobody under "
             f"{SPARRING_MINIMUM_AGE} spars",
         )
-    _VENUE.require_used(
-        students, "students", bags=bags_used, gloves=gloves_used, shin_guards=shin_guards_used
-    )
+    _VENUE.require_used_from(students, "students", locals(), "bags gloves shin_guards")
     if sparring and (gloves_used != students or shin_guards_used != students):
         raise ValidationError(
             "martial_arts_sparring_needs_protection",
@@ -209,11 +205,10 @@ def book_studio(
                     f"{students} grappling students need {needed} square metres of mat; "
                     f"martial arts studio {studio['code']} carries {studio['mat_area_sqm']}",
                 )
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             studio,
-            bags=(bags_used, "heavy_bags"),
-            gloves=(gloves_used, "glove_pairs"),
-            shin_guards=(shin_guards_used, "shin_guard_sets", "shin_guards"),
+            locals(),
+            "bags:heavy_bags gloves:glove_pairs shin_guards:shin_guard_sets=shin_guards",
         )
         return _VENUE.book_from(
             locals(),

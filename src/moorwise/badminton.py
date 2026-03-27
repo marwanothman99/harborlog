@@ -106,7 +106,7 @@ def create_court(
             "badminton_air_conditioning_needs_indoor",
             "only an indoor badminton court is air-conditioned",
         )
-    _VENUE.require_inventories(MAX_PLAYERS, racket_sets=racket_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "racket_sets shoe_pairs")
     _VENUE.require_range(shuttles_available, 0, MAX_SHUTTLES, "shuttles_available")
     return _VENUE.create_from(
         locals(),
@@ -152,9 +152,8 @@ def book_court(
     _VENUE.require_players(
         players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(shuttles_used, 1, MAX_SHUTTLES, "shuttles_used")
-    _VENUE.require_used(players, "players", rackets=rackets_used, shoes=shoes_used)
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), shuttles_used=(1, MAX_SHUTTLES))
+    _VENUE.require_used_from(players, "players", locals(), "rackets shoes")
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:
@@ -173,11 +172,8 @@ def book_court(
                 "badminton_wind_too_strong",
                 f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
             )
-        _VENUE.require_held(
-            court,
-            rackets=(rackets_used, "racket_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
-            shuttles=(shuttles_used, "shuttles_available"),
+        _VENUE.require_held_from(
+            court, locals(), "rackets:racket_sets shoes:shoe_pairs shuttles:shuttles_available"
         )
         return _VENUE.book_from(
             locals(),

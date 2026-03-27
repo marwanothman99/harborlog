@@ -95,8 +95,9 @@ def create_court(
         locals(), "kind back_wall floor"
     )
     low, high = SINGLES_WIDTH_CM if clean_kind == "singles" else DOUBLES_WIDTH_CM
-    _VENUE.require_range(width_cm, low, high, "width_cm")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_ranges_from(
+        locals(), width_cm=(low, high), spectator_seats=(0, MAX_SPECTATOR_SEATS)
+    )
     # A glass back wall is built for spectators; one with nowhere
     # to sit is a data error, not a show court.
     if clean_back_wall == "glass" and not spectator_seats:
@@ -105,10 +106,8 @@ def create_court(
             "a glass-backed squash court carries spectator seats",
         )
     _VENUE.require_flag(air_conditioned, "air_conditioned")
-    _VENUE.require_ranges(
-        racket_sets=(racket_sets, 0, MAX_PLAYERS),
-        eyewear_sets=(eyewear_sets, 0, MAX_PLAYERS),
-        balls_available=(balls_available, 0, MAX_BALLS),
+    _VENUE.require_capped(
+        locals(), racket_sets=MAX_PLAYERS, eyewear_sets=MAX_PLAYERS, balls_available=MAX_BALLS
     )
     return _VENUE.create_from(
         locals(),
@@ -152,9 +151,8 @@ def book_court(
     _VENUE.require_players(
         players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    _VENUE.require_used(players, "players", rackets=rackets_used, eyewear=eyewear_used)
+    _VENUE.require_ranges_from(locals(), youngest_age=(0, 120), balls_used=(1, MAX_BALLS))
+    _VENUE.require_used_from(players, "players", locals(), "rackets eyewear")
     if youngest_age and youngest_age < JUNIOR_AGE and eyewear_used != players:
         raise ValidationError(
             "squash_junior_needs_eyewear",
@@ -169,11 +167,8 @@ def book_court(
                 "squash_doubles_needs_doubles_court",
                 f"court {court['code']} is a singles court; doubles needs the wide court",
             )
-        _VENUE.require_held(
-            court,
-            rackets=(rackets_used, "racket_sets"),
-            eyewear=(eyewear_used, "eyewear_sets"),
-            balls=(balls_used, "balls_available"),
+        _VENUE.require_held_from(
+            court, locals(), "rackets:racket_sets eyewear:eyewear_sets balls:balls_available"
         )
         return _VENUE.book_from(
             locals(),

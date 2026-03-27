@@ -147,7 +147,7 @@ def book_room(
                 "massage_aromatherapy_not_offered",
                 f"massage room {room['code']} does not offer aromatherapy",
             )
-        _VENUE.require_held(room, tables=(tables_used, "tables"), showers=(showers_used, "showers"))
+        _VENUE.require_held_from(room, locals(), "tables:tables showers:showers")
         return _VENUE.book_from(
             locals(),
             room,

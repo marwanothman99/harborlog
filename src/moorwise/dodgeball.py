@@ -120,9 +120,7 @@ def create_court(
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(
-        MAX_PLAYERS, knee_pads=knee_pads, bib_sets=bib_sets, shoe_pairs=shoe_pairs
-    )
+    _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "knee_pads bib_sets shoe_pairs")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind surface:clean_surface ceiling_cm spectator_seats "
@@ -160,7 +158,7 @@ def book_court(
     clean_format, clean_purpose, clean_ball, clean_level = _VENUE.clean_choices(
         locals(), "format purpose ball_type level"
     )
-    clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
+    clean_coach, clean_referee = _VENUE.optional_names_from(locals(), "coach referee")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach, ("coaching", "tournament"))
     _VENUE.require_official(clean_purpose, clean_referee, "referee", ("tournament",))
     _VENUE.require_advanced_instructor("dodgeball", clean_coach, needed=clean_level == "advanced")
@@ -185,21 +183,14 @@ def book_court(
             "dodgeball_beginner_needs_foam",
             f"beginners learn with a foam ball, not a {clean_ball} one",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    if clean_purpose in ("match", "tournament") and balls_used < 3:
-        raise ValidationError(
-            "dodgeball_match_needs_balls",
-            "a dodgeball match puts at least three balls in play",
-        )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
+    _VENUE.require_match_balls(clean_purpose, balls_used, 3)
     if clean_format in ("sixes", "eights") and balls_used < 5:
         raise ValidationError(
             "dodgeball_sixes_needs_balls",
             f"dodgeball {clean_format} opens with at least five balls in play",
         )
-    _VENUE.require_used(
-        players, "players", knee_pads=knee_pads_used, bibs=bibs_used, shoes=shoes_used
-    )
+    _VENUE.require_used_from(players, "players", locals(), "knee_pads bibs shoes")
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 7, BEST_OF_SEVEN_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:
@@ -209,12 +200,10 @@ def book_court(
                 f"court {court['code']} is outdoors; a rubber ball skids on a wet hard court",
             )
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             court,
-            balls=(balls_used, "balls_available"),
-            knee_pads=(knee_pads_used, "knee_pads"),
-            bibs=(bibs_used, "bib_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
+            locals(),
+            "balls:balls_available knee_pads:knee_pads bibs:bib_sets shoes:shoe_pairs",
         )
         return _VENUE.book_from(
             locals(),

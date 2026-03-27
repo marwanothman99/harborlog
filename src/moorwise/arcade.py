@@ -53,8 +53,9 @@ def create_room(
     token_pack_cents: int = 0,
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
-    _VENUE.require_range(machines, 1, MAX_MACHINES, "machines")
-    _VENUE.require_range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age")
+    _VENUE.require_ranges_from(
+        locals(), machines=(1, MAX_MACHINES), minimum_age=(0, MAX_MINIMUM_AGE)
+    )
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind machines minimum_age",
@@ -77,8 +78,7 @@ def book_room(
     token_packs: int = 0,
 ) -> dict[str, object]:
     validate.require_positive(players, "players")
-    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
-    _VENUE.require_range(token_packs, 0, MAX_TOKEN_PACKS, "token_packs")
+    _VENUE.require_ranges_from(locals(), youngest_age=(0, 120), token_packs=(0, MAX_TOKEN_PACKS))
     _VENUE.parse_booking_window(starts_at, ends_at)
     with _VENUE.bookable(conn, room_id, customer_id) as room:
         _VENUE.require_room_for(room, players, "players")

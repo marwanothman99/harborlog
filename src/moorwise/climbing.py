@@ -88,7 +88,7 @@ def create_wall(
             "climbing_roped_wall_needs_auto_belays",
             f"a {clean_kind} climbing wall carries at least one auto belay",
         )
-    _VENUE.require_inventories(capacity, harness_sets=harness_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(capacity, locals(), "harness_sets shoe_pairs")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind height_cm routes auto_belays harness_sets shoe_pairs",
@@ -131,13 +131,7 @@ def book_wall(
             f"the youngest climber is {youngest_age}; nobody under {MINIMUM_AGE} climbs",
         )
     _VENUE.require_range(routes_used, 1, MAX_ROUTES, "routes_used")
-    _VENUE.require_used(
-        climbers,
-        "climbers",
-        auto_belays=auto_belays_used,
-        harnesses=harnesses_used,
-        shoes=shoes_used,
-    )
+    _VENUE.require_used_from(climbers, "climbers", locals(), "auto_belays harnesses shoes")
     if clean_discipline == "boulder" and (auto_belays_used or harnesses_used):
         raise ValidationError(
             "climbing_boulder_uses_no_ropes",
@@ -155,12 +149,11 @@ def book_wall(
                 "climbing_discipline_not_on_wall",
                 f"a {wall['kind']} climbing wall does not offer {clean_discipline} sessions",
             )
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             wall,
-            routes=(routes_used, "routes"),
-            auto_belays=(auto_belays_used, "auto_belays", "auto_belays"),
-            harnesses=(harnesses_used, "harness_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
+            locals(),
+            "routes:routes auto_belays:auto_belays=auto_belays harnesses:harness_sets "
+            "shoes:shoe_pairs",
         )
         return _VENUE.book_from(
             locals(),

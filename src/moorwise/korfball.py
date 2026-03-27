@@ -190,8 +190,7 @@ def create_court(
     low, high = FULL_CAPACITY if clean_size == "full" else HALF_CAPACITY
     _VENUE.require_range(capacity, low, high, "capacity")
     low, high = FULL_LENGTH_CM if clean_size == "full" else HALF_LENGTH_CM
-    _VENUE.require_range(length_cm, low, high, "length_cm")
-    _VENUE.require_range(width_cm, *WIDTH_CM, "width_cm")
+    _VENUE.require_ranges_from(locals(), length_cm=(low, high), width_cm=WIDTH_CM)
     expected_korfs = 2 if clean_size == "full" else 1
     if korfs != expected_korfs:
         raise ValidationError(
@@ -213,14 +212,14 @@ def create_court(
             "korfball_beach_not_floodlit",
             "a beach korfball court carries no floodlights",
         )
-    _VENUE.require_flags(scoreboard=scoreboard, shot_clock=shot_clock, post_padding=post_padding)
+    _VENUE.require_flags_from(locals(), "scoreboard shot_clock post_padding")
     if shot_clock and not scoreboard:
         raise ValidationError(
             "korfball_shot_clock_needs_scoreboard",
             "a korfball shot clock is read off a scoreboard",
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind court_size:clean_size surface:clean_surface "
@@ -264,8 +263,8 @@ def book_court(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose division level ball_size"
     )
-    clean_coach, clean_referee, clean_second = _VENUE.optional_names(
-        coach=coach, referee=referee, second_referee=second_referee
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names_from(
+        locals(), "coach referee second_referee"
     )
     if clean_format == "shooting-practice" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
@@ -281,12 +280,7 @@ def book_court(
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
     _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    if clean_division == "masters" and 0 < youngest_age < MASTERS_AGE:
-        raise ValidationError(
-            "korfball_masters_division_age",
-            f"the masters division is played from {MASTERS_AGE}; "
-            f"the youngest player is {youngest_age}",
-        )
+    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "size-4":
         raise ValidationError(
             "korfball_junior_ball_size",
@@ -303,18 +297,8 @@ def book_court(
             "a competitive game with no youngest player declared "
             f"plays with the size-5 ball, not {clean_ball}",
         )
-    _VENUE.require_range(halves, 1, 2, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_korfball_halves",
-            f"a korfball {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 15, 30, "half_minutes")
-    if half_minutes not in HALF_MINUTES:
-        raise ValidationError(
-            "invalid_korfball_half_minutes",
-            f"a korfball half is 15, 20, 25 or 30 minutes, not {half_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
+    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
     # The eight-a-side game plays senior halves; the short
     # formats play shorter ones, and under-twelves shorter
     # still than the senior twenty-five.
@@ -333,17 +317,7 @@ def book_court(
             "invalid_korfball_half_minutes",
             f"under-{JUNIOR_AGE} halves are at most 20 minutes, not {half_minutes}",
         )
-    _VENUE.require_range(extra_time_minutes, 0, 5, "extra_time_minutes")
-    if extra_time_minutes not in {0, 5}:
-        raise ValidationError(
-            "invalid_korfball_extra_time_minutes",
-            f"korfball extra time is 0 or 5 minutes, not {extra_time_minutes}",
-        )
-    if extra_time_minutes and clean_purpose != "tournament":
-        raise ValidationError(
-            "korfball_extra_time_needs_tournament",
-            f"extra time is played in a tournament, not a {clean_purpose}",
-        )
+    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 5))
     _VENUE.require_range(korfs_used, 1, 2, "korfs_used")
     if korfs_used != KORFS_USED[clean_format]:
         raise ValidationError(
@@ -362,14 +336,9 @@ def book_court(
             "korfball_tournament_needs_shot_clock",
             "a korfball tournament plays to the 25-second shot clock",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    if clean_purpose in {"match", "tournament"} and balls_used < 2:
-        raise ValidationError(
-            "korfball_match_needs_balls",
-            "a korfball match or tournament keeps at least 2 balls in play",
-        )
-    _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used)
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -423,11 +392,13 @@ def book_court(
                 f"a competitive korfball game is played at a 350 cm korf, not {height} cm",
             )
         _VENUE.require_fittings(court, clean_purpose, "scoreboard post_padding")
-        if shot_clock_seconds and not store.as_int(court["shot_clock"]):
-            raise ValidationError(
-                "korfball_shot_clock_not_fitted",
-                f"court {court['code']} has no shot clock to play to",
-            )
+        _VENUE.require_declared_fitting(
+            court,
+            bool(shot_clock_seconds),
+            "shot_clock",
+            "shot_clock_not_fitted",
+            "shot clock to play to",
+        )
         if court["kind"] == "beach" and shoes_used:
             raise ValidationError(
                 "korfball_beach_barefoot",
@@ -435,11 +406,8 @@ def book_court(
                 "is played barefoot, not in hired shoes",
             )
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
-            court,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
+        _VENUE.require_held_from(
+            court, locals(), "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
         )
         return _VENUE.book_from(
             locals(),

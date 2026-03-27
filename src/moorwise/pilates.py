@@ -60,7 +60,7 @@ def create_studio(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_inventories(capacity, reformers=reformers, chairs=chairs, barrels=barrels)
+    _VENUE.require_inventories_from(capacity, locals(), "reformers chairs barrels")
     if clean_kind == "mat" and (reformers or chairs or barrels):
         raise ValidationError(
             "pilates_mat_studio_has_apparatus",
@@ -107,13 +107,7 @@ def book_studio(
         "pilates", clean_instructor, needed=clean_level == "advanced"
     )
     validate.require_positive(participants, "participants")
-    _VENUE.require_used(
-        participants,
-        "participants",
-        reformers=reformers_used,
-        chairs=chairs_used,
-        barrels=barrels_used,
-    )
+    _VENUE.require_used_from(participants, "participants", locals(), "reformers chairs barrels")
     used = {
         "reformer": reformers_used,
         "chair": chairs_used,
@@ -132,11 +126,8 @@ def book_studio(
         )
     _VENUE.parse_booking_window(starts_at, ends_at)
     with _VENUE.bookable(conn, studio_id, customer_id, participants, "participants") as studio:
-        _VENUE.require_held(
-            studio,
-            reformers=(reformers_used, "reformers"),
-            chairs=(chairs_used, "chairs"),
-            barrels=(barrels_used, "barrels"),
+        _VENUE.require_held_from(
+            studio, locals(), "reformers:reformers chairs:chairs barrels:barrels"
         )
         return _VENUE.book_from(
             locals(),

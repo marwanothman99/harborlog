@@ -91,8 +91,7 @@ def book_studio(
     clean_style, clean_level = _VENUE.clean_choices(locals(), "style level")
     clean_instructor = _VENUE.optional_name(instructor, "instructor")
     validate.require_positive(participants, "participants")
-    _VENUE.require_range(mats_used, 0, participants, "mats_used")
-    _VENUE.require_range(props_used, 0, participants, "props_used")
+    _VENUE.require_ranges_from(locals(), mats_used=(0, participants), props_used=(0, participants))
     _VENUE.parse_booking_window(starts_at, ends_at)
     with _VENUE.bookable(conn, studio_id, customer_id, participants, "participants") as studio:
         if clean_style == "hot" and not store.as_int(studio["heated"]):
@@ -100,9 +99,7 @@ def book_studio(
                 "yoga_hot_needs_heated_studio",
                 f"yoga studio {studio['code']} is not heated, so it cannot host hot yoga",
             )
-        _VENUE.require_held(
-            studio, mats=(mats_used, "mats"), props=(props_used, "props", "prop sets")
-        )
+        _VENUE.require_held_from(studio, locals(), "mats:mats props:props=prop_sets")
         return _VENUE.book_from(
             locals(),
             studio,

@@ -91,7 +91,7 @@ def create_ring(
             "boxing_competition_ring_needs_four_ropes",
             "a competition boxing ring carries four ropes",
         )
-    _VENUE.require_inventories(capacity, glove_pairs=glove_pairs, headgear_sets=headgear_sets)
+    _VENUE.require_inventories_from(capacity, locals(), "glove_pairs headgear_sets")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind size_cm ropes glove_pairs headgear_sets",
@@ -150,7 +150,7 @@ def book_ring(
             f"nobody under {CONTACT_MINIMUM_AGE} spars or bouts",
         )
     _VENUE.require_range(rounds, 1, MAX_ROUNDS, "rounds")
-    _VENUE.require_used(boxers, "boxers", gloves=gloves_used, headgear=headgear_used)
+    _VENUE.require_used_from(boxers, "boxers", locals(), "gloves headgear")
     if contact and (gloves_used != boxers or headgear_used != boxers):
         raise ValidationError(
             "boxing_contact_needs_gloves_and_headgear",
@@ -188,9 +188,7 @@ def book_ring(
                 "boxing_sparring_not_in_fitness_ring",
                 "a fitness boxing ring does not take sparring",
             )
-        _VENUE.require_held(
-            ring, gloves=(gloves_used, "glove_pairs"), headgear=(headgear_used, "headgear_sets")
-        )
+        _VENUE.require_held_from(ring, locals(), "gloves:glove_pairs headgear:headgear_sets")
         return _VENUE.book_from(
             locals(),
             ring,

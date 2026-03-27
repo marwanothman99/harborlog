@@ -69,8 +69,7 @@ def create_room(
             "karaoke_microphones_exceed_capacity",
             f"{microphones} microphones for a karaoke room holding {capacity}",
         )
-    _VENUE.require_range(screens, 1, MAX_SCREENS, "screens")
-    _VENUE.require_range(songs, 0, MAX_SONGS, "songs")
+    _VENUE.require_ranges_from(locals(), screens=(1, MAX_SCREENS), songs=(0, MAX_SONGS))
     _VENUE.require_flag(soundproof, "soundproof")
     return _VENUE.create_from(
         locals(),
@@ -95,8 +94,9 @@ def book_room(
     refreshment_packs: int = 0,
 ) -> dict[str, object]:
     validate.require_positive(singers, "singers")
-    _VENUE.require_range(microphones_used, 1, MAX_MICROPHONES, "microphones_used")
-    _VENUE.require_range(song_requests, 0, MAX_SONG_REQUESTS, "song_requests")
+    _VENUE.require_ranges_from(
+        locals(), microphones_used=(1, MAX_MICROPHONES), song_requests=(0, MAX_SONG_REQUESTS)
+    )
     validate.require_non_negative(refreshment_packs, "refreshment_packs")
     if microphones_used > singers:
         raise ValidationError(
@@ -111,7 +111,7 @@ def book_room(
     _VENUE.parse_booking_window(starts_at, ends_at)
     with _VENUE.bookable(conn, room_id, customer_id) as room:
         _VENUE.require_room_for(room, singers, "singers")
-        _VENUE.require_asked(room, microphones=(microphones_used, "microphones"))
+        _VENUE.require_asked_from(room, locals(), "microphones:microphones")
         late = ends_at[:10] != starts_at[:10] or ends_at[11:16] > CURFEW
         if late and not store.as_int(room["soundproof"]):
             raise ValidationError(

@@ -73,8 +73,7 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     validate.require_positive(capacity, "capacity")
-    _VENUE.require_range(difficulty, 1, 5, "difficulty")
-    _VENUE.require_range(puzzles, 1, MAX_PUZZLES, "puzzles")
+    _VENUE.require_ranges_from(locals(), difficulty=(1, 5), puzzles=(1, MAX_PUZZLES))
     _VENUE.require_range(
         duration_minutes, MIN_DURATION_MINUTES, MAX_DURATION_MINUTES, "duration_minutes"
     )

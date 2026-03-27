@@ -149,14 +149,14 @@ def create_court(
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, shot_clock=shot_clock)
+    _VENUE.require_flags_from(locals(), "scoreboard shot_clock")
     if shot_clock and not scoreboard:
         raise ValidationError(
             "basketball_shot_clock_needs_scoreboard",
             "a shot clock is wired to a scoreboard",
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(capacity, bib_sets=bib_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
     return _VENUE.create_from(
         locals(),
         "kind:clean_kind court_size:clean_size surface:clean_surface "
@@ -195,7 +195,7 @@ def book_court(
     clean_format, clean_purpose, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose level ball_size"
     )
-    clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
+    clean_coach, clean_referee = _VENUE.optional_names_from(locals(), "coach referee")
     if clean_format == "shootaround" and clean_purpose in {"match", "tournament"}:
         raise ValidationError(
             "basketball_shootaround_not_competitive",
@@ -224,18 +224,8 @@ def book_court(
             f"the youngest player is {youngest_age}; under-{YOUTH_BALL_AGE} "
             "play does not use the men's ball",
         )
-    _VENUE.require_range(periods, 1, 4, "periods")
-    if clean_purpose in {"match", "tournament"} and periods != 4:
-        raise ValidationError(
-            "invalid_basketball_periods",
-            f"a basketball {clean_purpose} is four periods, not {periods}",
-        )
-    _VENUE.require_range(period_minutes, 8, 12, "period_minutes")
-    if period_minutes not in {8, 10, 12}:
-        raise ValidationError(
-            "invalid_basketball_period_minutes",
-            f"a basketball period is 8, 10 or 12 minutes, not {period_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, periods, "periods", 4)
+    _VENUE.require_segment_minutes(period_minutes, "period", (8, 10, 12))
     _VENUE.require_range(hoops_used, 1, 2, "hoops_used")
     expected_hoops = HOOPS_USED.get(clean_format)
     if expected_hoops is not None and hoops_used != expected_hoops:
@@ -243,9 +233,8 @@ def book_court(
             "invalid_basketball_hoops_used",
             f"basketball {clean_format} uses {expected_hoops} hoop(s), " f"not {hoops_used}",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    _VENUE.require_used(players, "players", bibs=bibs_used, shoes=shoes_used)
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -268,11 +257,8 @@ def book_court(
             )
         _VENUE.require_fittings(court, clean_purpose, "scoreboard", tournament="shot_clock")
         _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
-            court,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
+        _VENUE.require_held_from(
+            court, locals(), "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
         )
         return _VENUE.book_from(
             locals(),

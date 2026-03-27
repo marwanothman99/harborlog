@@ -43,7 +43,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
@@ -150,15 +150,14 @@ def create_field(
         _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     else:
         _VENUE.require_range(ceiling_cm, *INDOOR_CEILING_CM, "ceiling_cm")
-    _VENUE.require_range(goals, 1, 2, "goals")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_ranges_from(locals(), goals=(1, 2), spectator_seats=(0, MAX_SPECTATOR_SEATS))
     _VENUE.require_flag(floodlit, "floodlit")
     if floodlit and clean_kind != "outdoor":
         raise ValidationError(
             "lacrosse_indoor_not_floodlit",
             f"a {clean_kind} lacrosse field carries no floodlights",
         )
-    _VENUE.require_flags(scoreboard=scoreboard, shot_clock=shot_clock)
+    _VENUE.require_flags_from(locals(), "scoreboard shot_clock")
     if shot_clock and not scoreboard:
         raise ValidationError(
             "lacrosse_shot_clock_needs_scoreboard",
@@ -174,9 +173,7 @@ def create_field(
             "lacrosse_boards_only_box", f"a {clean_kind} lacrosse field has no boards"
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(
-        capacity, stick_sets=stick_sets, helmet_sets=helmet_sets, glove_pairs=glove_pairs
-    )
+    _VENUE.require_inventories_from(capacity, locals(), "stick_sets helmet_sets glove_pairs")
     _VENUE.require_range(goalie_sets, 0, 2, "goalie_sets")
     return _VENUE.create_from(
         locals(),
@@ -220,7 +217,7 @@ def book_field(
     clean_format, clean_purpose, clean_division, clean_contact, clean_level = _VENUE.clean_choices(
         locals(), "format purpose division contact level"
     )
-    clean_coach, clean_referee = _VENUE.optional_names(coach=coach, referee=referee)
+    clean_coach, clean_referee = _VENUE.optional_names_from(locals(), "coach referee")
     competitive = clean_purpose in ("match", "tournament")
     _VENUE.require_coaching_coach(clean_purpose, clean_coach, ("coaching", "tournament"))
     _VENUE.require_official(clean_purpose, clean_referee, "referee", code_purpose=clean_purpose)
@@ -245,12 +242,7 @@ def book_field(
             f"full-contact lacrosse starts at {FULL_CONTACT_AGE}",
         )
     _VENUE.require_range(periods, 1, 4, "periods")
-    _VENUE.require_range(period_minutes, 8, 15, "period_minutes")
-    if period_minutes not in (8, 10, 12, 15):
-        raise ValidationError(
-            "invalid_lacrosse_period_minutes",
-            "a lacrosse period is 8, 10, 12 or 15 minutes",
-        )
+    _VENUE.require_segment_minutes(period_minutes, "period", (8, 10, 12, 15))
     if competitive and periods != 4:
         raise ValidationError(
             "lacrosse_competitive_periods", "a lacrosse match or tournament is four quarters"
@@ -265,11 +257,8 @@ def book_field(
         raise ValidationError(
             "lacrosse_competitive_goals", "a lacrosse match or tournament uses both goals"
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    _VENUE.require_used(
-        players, "players", sticks=sticks_used, helmets=helmets_used, gloves=gloves_used
-    )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
+    _VENUE.require_used_from(players, "players", locals(), "sticks helmets gloves")
     _VENUE.require_range(goalie_sets_used, 0, 2, "goalie_sets_used")
     if clean_contact == "full" and helmets_used != players:
         raise ValidationError(
@@ -312,12 +301,7 @@ def book_field(
                 "lacrosse_short_format_not_box",
                 f"field {field['code']} is a box; {clean_format} is not a box game",
             )
-        if goals_used > store.as_int(field["goals"]):
-            raise ValidationError(
-                "lacrosse_goals_exceed_field",
-                f"{goals_used} goals for lacrosse field {field['code']} "
-                f"with {field['goals']} goals",
-            )
+        _VENUE.require_held_from(field, locals(), "goals:goals")
         _VENUE.require_fittings(field, clean_purpose, "scoreboard", tournament="shot_clock")
         if field["kind"] == "outdoor":
             _VENUE.require_outdoor(field, locals(), MAX_WIND_KNOTS)
@@ -326,13 +310,11 @@ def book_field(
                 "lacrosse_indoor_wind",
                 f"field {field['code']} is {field['kind']}; it declares no wind",
             )
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             field,
-            balls=(balls_used, "balls_available"),
-            sticks=(sticks_used, "stick_sets"),
-            helmets=(helmets_used, "helmet_sets"),
-            gloves=(gloves_used, "glove_pairs"),
-            goalie_sets=(goalie_sets_used, "goalie_sets", "goalie sets"),
+            locals(),
+            "balls:balls_available sticks:stick_sets helmets:helmet_sets gloves:glove_pairs "
+            "goalie_sets:goalie_sets=goalie_sets",
         )
         return _VENUE.book_from(
             locals(),

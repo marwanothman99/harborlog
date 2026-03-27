@@ -98,8 +98,9 @@ def create_hall(
             "table_tennis_wood_floor_needs_indoor",
             "a sprung-wood table tennis hall is an indoor hall",
         )
-    _VENUE.require_range(tables, 1, MAX_TABLES, "tables")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_ranges_from(
+        locals(), tables=(1, MAX_TABLES), spectator_seats=(0, MAX_SPECTATOR_SEATS)
+    )
     _VENUE.require_flag(air_conditioned, "air_conditioned")
     if air_conditioned and clean_kind != "indoor":
         raise ValidationError(
@@ -107,7 +108,7 @@ def create_hall(
             "only an indoor table tennis hall is air-conditioned",
         )
     capacity = tables * PLAYERS_PER_TABLE
-    _VENUE.require_inventories(capacity, bat_sets=bat_sets, shoe_pairs=shoe_pairs)
+    _VENUE.require_inventories_from(capacity, locals(), "bat_sets shoe_pairs")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventory(robots, tables, "robots")
     return _VENUE.create_from(
@@ -148,7 +149,7 @@ def book_hall(
     clean_format, clean_purpose, clean_scoring, clean_level, clean_ball = _VENUE.clean_choices(
         locals(), "format purpose scoring level ball_type"
     )
-    clean_coach, clean_umpire = _VENUE.optional_names(coach=coach, umpire=umpire)
+    clean_coach, clean_umpire = _VENUE.optional_names_from(locals(), "coach umpire")
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_official(clean_purpose, clean_umpire, "umpire", ("tournament",))
     if clean_purpose == "tournament":
@@ -186,15 +187,14 @@ def book_hall(
             f"{expected} players, not {players}",
         )
     _VENUE.require_age(youngest_age, 6, code="youngest_too_young")
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
     if balls_used < tables_used:
         raise ValidationError(
             "table_tennis_balls_per_table",
             "every table in use needs at least one ball",
         )
-    _VENUE.require_used(players, "players", bats=bats_used, shoes=shoes_used)
-    _VENUE.require_used(tables_used, "tables", robots=robots_used)
+    _VENUE.require_used_from(players, "players", locals(), "bats shoes")
+    _VENUE.require_used_from(tables_used, "tables", locals(), "robots")
     if robots_used and clean_purpose not in ("practice", "coaching"):
         raise ValidationError(
             "table_tennis_robot_needs_practice",
@@ -209,12 +209,8 @@ def book_hall(
                 "table_tennis_tables_exceed_hall",
                 f"hall {hall['code']} has {hall['tables']} table(s), not {tables_used}",
             )
-        _VENUE.require_held(
-            hall,
-            bats=(bats_used, "bat_sets"),
-            shoes=(shoes_used, "shoe_pairs"),
-            balls=(balls_used, "balls_available"),
-            robots=(robots_used, "robots"),
+        _VENUE.require_held_from(
+            hall, locals(), "bats:bat_sets shoes:shoe_pairs balls:balls_available robots:robots"
         )
         return _VENUE.book_from(
             locals(),

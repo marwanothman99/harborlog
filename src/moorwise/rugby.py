@@ -118,17 +118,14 @@ def create_pitch(
             "invalid_rugby_posts",
             f"a {clean_kind} rugby pitch carries 2 sets of posts, not {posts}",
         )
-    _VENUE.require_range(changing_rooms, 0, MAX_CHANGING_ROOMS, "changing_rooms")
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_ranges_from(
+        locals(), changing_rooms=(0, MAX_CHANGING_ROOMS), spectator_seats=(0, MAX_SPECTATOR_SEATS)
+    )
     _VENUE.require_floodlit(clean_kind, floodlit)
-    _VENUE.require_flags(scoreboard=scoreboard, padded_posts=padded_posts)
+    _VENUE.require_flags_from(locals(), "scoreboard padded_posts")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories(
-        capacity,
-        bib_sets=bib_sets,
-        headguards=headguards,
-        mouthguards=mouthguards,
-        boot_pairs=boot_pairs,
+    _VENUE.require_inventories_from(
+        capacity, locals(), "bib_sets headguards mouthguards boot_pairs"
     )
     return _VENUE.create_from(
         locals(),
@@ -174,8 +171,8 @@ def book_pitch(
     clean_format, clean_purpose, clean_division, clean_level, clean_ball, clean_scrums = (
         _VENUE.clean_choices(locals(), "format purpose division level ball_size scrums")
     )
-    clean_coach, clean_referee, clean_touch_judge = _VENUE.optional_names(
-        coach=coach, referee=referee, touch_judge=touch_judge
+    clean_coach, clean_referee, clean_touch_judge = _VENUE.optional_names_from(
+        locals(), "coach referee touch_judge"
     )
     _VENUE.require_flag(lineouts_used, "lineouts_used")
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
@@ -249,19 +246,10 @@ def book_pitch(
             "rugby_junior_no_contested_scrums",
             f"the youngest player is {youngest_age}; contested scrums " f"start at {CONTESTED_AGE}",
         )
-    _VENUE.require_range(halves, 1, 4, "halves")
-    if clean_purpose in {"match", "tournament"} and halves != 2:
-        raise ValidationError(
-            "invalid_rugby_halves",
-            f"a rugby {clean_purpose} is two halves, not {halves}",
-        )
-    _VENUE.require_range(half_minutes, 7, 40, "half_minutes")
-    if half_minutes not in HALF_MINUTES[clean_format]:
-        allowed = ", ".join(str(value) for value in sorted(HALF_MINUTES[clean_format]))
-        raise ValidationError(
-            "invalid_rugby_half_minutes",
-            f"a rugby {clean_format} half is {allowed} minutes, not {half_minutes}",
-        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2, maximum=4)
+    _VENUE.require_segment_minutes(
+        half_minutes, "half", HALF_MINUTES[clean_format], low=7, high=40, format_name=clean_format
+    )
     if youngest_age and youngest_age < 16 and half_minutes > 30:
         raise ValidationError(
             "rugby_junior_half_too_long",
@@ -279,16 +267,8 @@ def book_pitch(
             "invalid_rugby_posts_used",
             f"a rugby {clean_purpose} uses 2 sets of posts, not {posts_used}",
         )
-    _VENUE.require_range(wind_knots, 0, 60, "wind_knots")
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    _VENUE.require_used(
-        players,
-        "players",
-        bibs=bibs_used,
-        headguards=headguards_used,
-        mouthguards=mouthguards_used,
-        boots=boots_used,
-    )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs headguards mouthguards boots")
     _VENUE.require_game_window(
         locals(),
         clean_purpose,
@@ -312,13 +292,11 @@ def book_pitch(
             )
         _VENUE.require_fittings(pitch, clean_purpose, "scoreboard padded_posts")
         _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held(
+        _VENUE.require_held_from(
             pitch,
-            balls=(balls_used, "balls_available"),
-            bibs=(bibs_used, "bib_sets"),
-            headguards=(headguards_used, "headguards"),
-            mouthguards=(mouthguards_used, "mouthguards"),
-            boots=(boots_used, "boot_pairs"),
+            locals(),
+            "balls:balls_available bibs:bib_sets headguards:headguards mouthguards:mouthguards "
+            "boots:boot_pairs",
         )
         return _VENUE.book_from(
             locals(),
