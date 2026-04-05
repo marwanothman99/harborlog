@@ -314,4 +314,12 @@ TABLES = (
     "ringette_bookings",
     "roller_hockey_rinks",
     "roller_hockey_bookings",
+    "curling_sheets",
+    "curling_bookings",
+    "ice_stock_lanes",
+    "ice_stock_bookings",
+    "sledge_hockey_rinks",
+    "sledge_hockey_bookings",
+    "speed_skating_ovals",
+    "speed_skating_bookings",
 )
