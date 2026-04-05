@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-23
+
+### Added
+
+- Sledge hockey, curling, ice stock and speed skating.
+
 ## [0.69.0] - 2026-12-23
 
 ### Changed
