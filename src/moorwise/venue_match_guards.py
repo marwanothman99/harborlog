@@ -18,7 +18,7 @@ from moorwise.errors import ValidationError
 from moorwise.venue_guards import require_range
 from moorwise.venue_sport_guards import SportGuards
 
-_SEGMENT_WORDS = {2: "two", 3: "three", 4: "four"}
+_SEGMENT_WORDS = {2: "two", 3: "three", 4: "four", 6: "six"}
 
 
 def _choice_words(choices: Collection[int]) -> str:

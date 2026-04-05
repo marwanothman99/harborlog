@@ -10,7 +10,8 @@ from them.
 
 from __future__ import annotations
 
-from moorwise.venue_columns import BOOKING_COLUMNS, EXTRA_COLUMNS
+from moorwise.venue_columns import BOOKING_COLUMNS
+from moorwise.venue_extra_columns import EXTRA_COLUMNS
 
 # Venue tables the bound facade may list by status.
 VENUE_TABLES = {
@@ -70,7 +71,11 @@ VENUE_TABLES = {
     "ice_hockey_rinks",
     "broomball_rinks",
     "ringette_rinks",
+    "sledge_hockey_rinks",
     "roller_hockey_rinks",
+    "curling_sheets",
+    "ice_stock_lanes",
+    "speed_skating_ovals",
 }
 
 # Venue columns a filtered list may match on.

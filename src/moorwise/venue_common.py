@@ -32,7 +32,7 @@ from moorwise.billing import create_invoice
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 from moorwise.registry import get_customer
-from moorwise.venue_columns import EXTRA_COLUMNS as _EXTRA_COLUMNS
+from moorwise.venue_extra_columns import EXTRA_COLUMNS as _EXTRA_COLUMNS
 from moorwise.venue_guards import (
     HeldItem,
     require_advanced_instructor,
