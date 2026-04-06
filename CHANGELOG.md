@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.70.1] - 2026-12-23
+
+### Fixed
+
+- Ice-stock sweep steps use --game-ends.
+
 ## [0.70.0] - 2026-12-23
 
 ### Added
