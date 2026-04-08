@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.70.2] - 2026-12-23
+
+### Fixed
+
+- Curling sweep steps use --starts/--ends.
+
 ## [0.70.1] - 2026-12-23
 
 ### Fixed
