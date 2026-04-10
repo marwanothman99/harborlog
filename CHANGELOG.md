@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-23
+
+### Changed
+
+- Match bundles; duplication 37.99%, ceiling 38.0 met.
+
 ## [0.70.2] - 2026-12-23
 
 ### Fixed
