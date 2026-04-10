@@ -45,7 +45,6 @@ the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -92,8 +91,6 @@ MASTERS_AGE = 35
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {
     "eight-a-side": 16,
     "four-a-side": 8,
@@ -116,14 +113,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball bib shoe",
     kinds=COURT_KINDS,
-    choices={
-        "court_size": COURT_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -204,9 +198,9 @@ def create_court(
             "invalid_korfball_korf_height_cm",
             f"a korfball korf sits at 250, 300 or 350 cm, not {korf_height_cm}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     if floodlit and clean_kind == "beach":
         raise ValidationError(
             "korfball_beach_not_floodlit",
@@ -272,15 +266,13 @@ def book_court(
             f"shooting practice is not a {clean_purpose}; "
             "declare eight-a-side, four-a-side or mono-korfball",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        referee=clean_referee,
+        second_referee=(clean_second, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "size-4":
         raise ValidationError(
             "korfball_junior_ball_size",
@@ -297,8 +289,7 @@ def book_court(
             "a competitive game with no youngest player declared "
             f"plays with the size-5 ball, not {clean_ball}",
         )
-    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
-    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
+    _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
     # The eight-a-side game plays senior halves; the short
     # formats play shorter ones, and under-twelves shorter
     # still than the senior twenty-five.
@@ -343,8 +334,6 @@ def book_court(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute korfball",
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:

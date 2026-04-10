@@ -26,7 +26,6 @@ mechanics live in ``venue_common``.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -72,7 +71,6 @@ OVERS = (10, 20, 40, 50)
 # breaks between innings; a tournament allows a longer
 # changeover than a match.
 OVER_MINUTES = 4
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=20), timedelta(minutes=30)
 # A sightscreen in a harbour wind is a sail, and past this
 # declared wind it will not stay put and play stops; an
 # unlit ground closes at dusk.
@@ -93,13 +91,11 @@ _VENUE = venue_bookings.bind_venue(
     8,
     hire="bat pad glove helmet stump ball=Balls",
     kinds=GROUND_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "ball_type": BALL_TYPES,
-    },
+    choices={"ball_type": BALL_TYPES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -271,8 +267,7 @@ def book_ground(
             "nets practice is one innings of practice",
         )
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE)
     if 0 < youngest_age < SYNTHETIC_AGE and clean_ball != "tennis":
         raise ValidationError(
             "cricket_young_ball_type",
@@ -339,12 +334,7 @@ def book_ground(
         )
     _VENUE.require_used_from(players, "players", locals(), "bats pads gloves helmets")
     _VENUE.require_game_window(
-        locals(),
-        clean_purpose,
-        innings * overs * OVER_MINUTES,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
-        f"{overs}-over cricket",
+        locals(), clean_purpose, innings * overs * OVER_MINUTES, f"{overs}-over cricket"
     )
     with _VENUE.bookable(conn, ground_id, customer_id, players, "players") as ground:
         if ground["kind"] not in FORMAT_KINDS[clean_format]:

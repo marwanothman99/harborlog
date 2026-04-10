@@ -23,7 +23,7 @@ from moorwise.cli_common import (
 def add_leisure_commands(commands: Subparsers) -> None:
     shuttle = actions(subcommand(commands, "shuttle", "marina shuttle"))
     schedule_run = shuttle.add_parser("schedule-run", help="schedule")
-    required(schedule_run, "--route", "--departs")
+    required(schedule_run, "--route --departs")
     required_int(schedule_run, "--capacity")
     list_action(shuttle, "list", "list runs")
     id_leaf(shuttle, "show", "show one run")
@@ -38,8 +38,8 @@ def add_leisure_commands(commands: Subparsers) -> None:
 
     taxi = actions(subcommand(commands, "water-taxi", "marina water taxi"))
     add_boat = taxi.add_parser("add-boat", help="add a taxi boat")
-    required(add_boat, "--code", "--name")
-    required_int(add_boat, "--capacity", "--fare-cents")
+    required(add_boat, "--code --name")
+    required_int(add_boat, "--capacity --fare-cents")
     list_action(taxi, "boats", "list taxi boats")
     id_leaf(taxi, "show-boat", "show one taxi boat")
     status_leaf(
@@ -48,8 +48,8 @@ def add_leisure_commands(commands: Subparsers) -> None:
     reprice = id_leaf(taxi, "reprice", "set fare per seat")
     required_int(reprice, "--fare-cents")
     schedule = taxi.add_parser("schedule", help="schedule a trip")
-    required_int(schedule, "--boat", "--duration-minutes")
-    required(schedule, "--from-pier", "--to-pier", "--departs")
+    required_int(schedule, "--boat --duration-minutes")
+    required(schedule, "--from-pier --to-pier --departs")
     list_action(taxi, "trips", "list trips")
     id_leaf(taxi, "show-trip", "show one trip")
     book = taxi.add_parser("book", help="book seats")
@@ -70,12 +70,12 @@ def add_leisure_commands(commands: Subparsers) -> None:
 
     bike = actions(subcommand(commands, "bike", "bike hire"))
     add_bike = bike.add_parser("add", help="add a bike")
-    required(add_bike, "--code", "--kind")
+    required(add_bike, "--code --kind")
     required_int(add_bike, "--hourly-cents")
     list_action(bike, "list", "list bikes")
     id_leaf(bike, "show", "show one bike")
     hire_bike = bike.add_parser("hire", help="hire a bike")
-    required_int(hire_bike, "--bike", "--customer")
+    required_int(hire_bike, "--bike --customer")
     optional(hire_bike, "--at")
     list_action(bike, "hires", "list hires")
     return_bike = id_leaf(bike, "return", "return a bike")
@@ -87,11 +87,11 @@ def add_leisure_commands(commands: Subparsers) -> None:
     kayak = actions(subcommand(commands, "kayak", "kayak hire"))
     add_kayak = kayak.add_parser("add", help="add a kayak")
     required(add_kayak, "--code")
-    required_int(add_kayak, "--seats", "--hourly-cents")
+    required_int(add_kayak, "--seats --hourly-cents")
     list_action(kayak, "list", "list kayaks")
     id_leaf(kayak, "show", "show one kayak")
     hire_kayak = kayak.add_parser("hire", help="hire a kayak")
-    required_int(hire_kayak, "--kayak", "--customer", "--lifejackets")
+    required_int(hire_kayak, "--kayak --customer --lifejackets")
     optional(hire_kayak, "--at")
     list_action(kayak, "hires", "list hires")
     return_kayak = id_leaf(kayak, "return", "return a kayak")
@@ -127,7 +127,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     list_action(paddleboard, "list", "list boards")
     id_leaf(paddleboard, "show", "show one board")
     hire_board = paddleboard.add_parser("hire", help="hire a board")
-    required_int(hire_board, "--board", "--customer")
+    required_int(hire_board, "--board --customer")
     optional(hire_board, "--at")
     list_action(paddleboard, "hires", "list hires")
     return_board = id_leaf(paddleboard, "return", "return")
@@ -139,12 +139,12 @@ def add_leisure_commands(commands: Subparsers) -> None:
     dinghy = actions(subcommand(commands, "dinghy", "dinghy hire"))
     add_dinghy = dinghy.add_parser("add", help="add a dinghy")
     required(add_dinghy, "--code")
-    required_int(add_dinghy, "--seats", "--daily-cents")
+    required_int(add_dinghy, "--seats --daily-cents")
     list_action(dinghy, "list", "list dinghies")
     id_leaf(dinghy, "show", "show one dinghy")
     book_dinghy = dinghy.add_parser("book", help="book a dinghy")
-    required_int(book_dinghy, "--dinghy", "--customer")
-    required(book_dinghy, "--starts", "--ends")
+    required_int(book_dinghy, "--dinghy --customer")
+    required(book_dinghy, "--starts --ends")
     list_action(dinghy, "hires", "list hires")
     id_leaf(dinghy, "pickup", "pick up")
     id_leaf(dinghy, "return", "return")
@@ -155,8 +155,8 @@ def add_leisure_commands(commands: Subparsers) -> None:
 
     tour = actions(subcommand(commands, "tour", "harbour tours"))
     add_tour = tour.add_parser("add", help="add a tour")
-    required(add_tour, "--code", "--name")
-    required_int(add_tour, "--duration-minutes", "--capacity", "--price-cents")
+    required(add_tour, "--code --name")
+    required_int(add_tour, "--duration-minutes --capacity --price-cents")
     list_action(tour, "list", "list tours")
     id_leaf(tour, "show", "show one tour")
     schedule_tour = tour.add_parser("schedule", help="schedule")
@@ -174,13 +174,13 @@ def add_leisure_commands(commands: Subparsers) -> None:
 
     boat_show = actions(subcommand(commands, "boat-show", "boat show"))
     create_show = boat_show.add_parser("create", help="create a show")
-    required(create_show, "--name", "--starts", "--ends")
+    required(create_show, "--name --starts --ends")
     list_action(boat_show, "list", "list shows")
     id_leaf(boat_show, "show", "show one show")
     reserve_stand = boat_show.add_parser("reserve", help="reserve stand")
     required_int(reserve_stand, "--show")
-    required(reserve_stand, "--exhibitor", "--stand")
-    required_int(reserve_stand, "--area-m2", "--price-cents")
+    required(reserve_stand, "--exhibitor --stand")
+    required_int(reserve_stand, "--area-m2 --price-cents")
     optional_int(reserve_stand, "--customer")
     list_action(boat_show, "stands", "list stands")
     id_leaf(boat_show, "confirm", "confirm")
@@ -197,7 +197,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     list_action(jetski, "list", "list jet skis")
     id_leaf(jetski, "show", "show one jet ski")
     hire_jetski = jetski.add_parser("hire", help="hire a jet ski")
-    required_int(hire_jetski, "--jetski", "--customer")
+    required_int(hire_jetski, "--jetski --customer")
     optional(hire_jetski, "--at")
     list_action(jetski, "hires", "list hires")
     return_jetski = id_leaf(jetski, "return", "return")
@@ -212,7 +212,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     parasail = actions(subcommand(commands, "parasail", "parasailing"))
     schedule_slot = parasail.add_parser("schedule", help="schedule")
     required(schedule_slot, "--departs")
-    required_int(schedule_slot, "--capacity", "--price-cents")
+    required_int(schedule_slot, "--capacity --price-cents")
     list_action(parasail, "list", "list slots")
     id_leaf(parasail, "show", "show one slot")
     book_parasail = parasail.add_parser("book", help="book seats")
@@ -232,23 +232,23 @@ def add_leisure_commands(commands: Subparsers) -> None:
         label="picnic area",
         list_filters=(),
     )
-    required_int(add_area, "--capacity", "--hourly-cents", "--deposit-cents")
+    required_int(add_area, "--capacity --hourly-cents --deposit-cents")
     optional_int(add_area, "--grills", default=0)
     booking_leaves(picnic, "picnic")
 
     ramp = actions(subcommand(commands, "ramp", "boat ramp launch permits"))
     add_lane = ramp.add_parser("add", help="add a ramp lane")
-    required(add_lane, "--code", "--name")
-    required_int(add_lane, "--max-length-cm", "--fee-cents")
+    required(add_lane, "--code --name")
+    required_int(add_lane, "--max-length-cm --fee-cents")
     list_action(ramp, "list", "list ramp lanes")
     id_leaf(ramp, "show", "show one ramp lane")
     status_leaf(ramp, "status", "set ramp lane status")
     schedule_ramp = ramp.add_parser("schedule", help="schedule a launch slot")
-    required_int(schedule_ramp, "--lane", "--capacity")
-    required(schedule_ramp, "--starts", "--ends")
+    required_int(schedule_ramp, "--lane --capacity")
+    required(schedule_ramp, "--starts --ends")
     list_action(ramp, "slots", "list launch slots")
     book_ramp = ramp.add_parser("book", help="book a launch permit")
-    required_int(book_ramp, "--slot", "--customer", "--boat-length-cm")
+    required_int(book_ramp, "--slot --customer --boat-length-cm")
     required(book_ramp, "--plate")
     list_action(ramp, "permits", "list launch permits")
     id_leaf(ramp, "check-in", "check in a permit")
@@ -268,11 +268,11 @@ def add_leisure_commands(commands: Subparsers) -> None:
         guests="people",
         list_filters=(),
     )
-    required_int(add_room, "--capacity", "--hourly-cents")
+    required_int(add_room, "--capacity --hourly-cents")
     flag(add_room, "--members-only")
     add_equipment = gym.add_parser("add-equipment", help="add gym equipment")
-    required_int(add_equipment, "--room", "--quantity")
-    required(add_equipment, "--code", "--name", "--kind")
+    required_int(add_equipment, "--room --quantity")
+    required(add_equipment, "--code --name --kind")
     equipment_list = list_action(gym, "equipment", "list gym equipment")
     optional_int(equipment_list, "--room", default=0)
     id_leaf(gym, "show-equipment", "show one gym equipment item")
@@ -290,8 +290,8 @@ def add_leisure_commands(commands: Subparsers) -> None:
 
     courtesy = actions(subcommand(commands, "courtesy", "marina courtesy cars"))
     add_car = courtesy.add_parser("add", help="add a courtesy car")
-    required(add_car, "--code", "--plate")
-    required_int(add_car, "--seats", "--hourly-cents")
+    required(add_car, "--code --plate")
+    required_int(add_car, "--seats --hourly-cents")
     optional_int(add_car, "--fuel-percent", default=100)
     optional_int(add_car, "--odometer-km", default=0)
     list_action(courtesy, "list", "list courtesy cars")
@@ -302,14 +302,14 @@ def add_leisure_commands(commands: Subparsers) -> None:
     refuel_car = id_leaf(courtesy, "refuel", "record refuelling")
     required_int(refuel_car, "--fuel-percent")
     book_car = courtesy.add_parser("book", help="book a courtesy car")
-    required_int(book_car, "--car", "--customer")
-    required(book_car, "--starts", "--ends", "--licence", "--licence-expires")
+    required_int(book_car, "--car --customer")
+    required(book_car, "--starts --ends --licence --licence-expires")
     list_action(courtesy, "bookings", "list courtesy car bookings")
     id_leaf(courtesy, "show-booking", "show one courtesy car booking")
     check_out = id_leaf(courtesy, "check-out", "check out a courtesy car")
     optional(check_out, "--at")
     return_car = id_leaf(courtesy, "return", "return a courtesy car")
-    required_int(return_car, "--fuel-in-percent", "--odometer-km")
+    required_int(return_car, "--fuel-in-percent --odometer-km")
     optional(return_car, "--at")
     id_leaf(courtesy, "cancel", "cancel a courtesy car booking")
     invoice_car = id_leaf(courtesy, "invoice", "invoice a courtesy car booking")
@@ -325,7 +325,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         label="clubhouse room",
         list_filters=(),
     )
-    required_int(add_room, "--capacity", "--hourly-cents", "--deposit-cents")
+    required_int(add_room, "--capacity --hourly-cents --deposit-cents")
     list_action(clubhouse, "list", "list clubhouse bookings")
     id_leaf(clubhouse, "show", "show one clubhouse booking")
     id_leaf(clubhouse, "cancel", "cancel a clubhouse booking")
@@ -333,7 +333,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     id_leaf(clubhouse, "return-deposit", "return a clubhouse deposit")
     id_leaf(clubhouse, "forfeit-deposit", "forfeit a clubhouse deposit")
     add_item = clubhouse.add_parser("add-catering-item", help="add a catering item")
-    required(add_item, "--code", "--name", "--unit")
+    required(add_item, "--code --name --unit")
     required_int(add_item, "--unit-cents")
     list_action(clubhouse, "catering-items", "list catering items")
     id_leaf(clubhouse, "show-catering-item", "show one catering item")
@@ -343,9 +343,9 @@ def add_leisure_commands(commands: Subparsers) -> None:
     reprice = id_leaf(clubhouse, "reprice-catering", "reprice a catering item")
     required_int(reprice, "--unit-cents")
     add_catering = clubhouse.add_parser("add-catering", help="add catering to a booking")
-    required_int(add_catering, "--booking", "--item", "--quantity")
+    required_int(add_catering, "--booking --item --quantity")
     remove_catering = clubhouse.add_parser("remove-catering", help="remove catering from a booking")
-    required_int(remove_catering, "--booking", "--item")
+    required_int(remove_catering, "--booking --item")
     catering_lines = list_action(clubhouse, "catering-lines", "list booking catering lines")
     required_int(catering_lines, "--booking")
     invoice_clubhouse = id_leaf(clubhouse, "invoice", "invoice a clubhouse booking")
@@ -360,9 +360,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         label="observatory deck",
         list_filters=(),
     )
-    required_int(
-        add_deck, "--capacity", "--hourly-cents", "--guide-hourly-cents", "--deposit-cents"
-    )
+    required_int(add_deck, "--capacity --hourly-cents --guide-hourly-cents --deposit-cents")
     optional_int(add_deck, "--telescopes", default=0)
     choice(
         book_deck,
@@ -384,9 +382,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         status_label="sauna room",
     )
     choice(add_sauna_room, "--kind", ["sauna", "steam"], default="sauna")
-    required_int(
-        add_sauna_room, "--temperature-c", "--capacity", "--hourly-cents", "--deposit-cents"
-    )
+    required_int(add_sauna_room, "--temperature-c --capacity --hourly-cents --deposit-cents")
     booking_leaves(sauna, "sauna")
 
     pool, add_pool_lane, book_pool = venue_group(
@@ -400,12 +396,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     )
     required_int(
         add_pool_lane,
-        "--length-m",
-        "--depth-cm",
-        "--temperature-c",
-        "--capacity",
-        "--hourly-cents",
-        "--deposit-cents",
+        "--length-m --depth-cm --temperature-c --capacity --hourly-cents " "--deposit-cents",
     )
     booking_leaves(pool, "pool lane", deposit_label="pool", report_label="pool")
 
@@ -428,9 +419,9 @@ def add_leisure_commands(commands: Subparsers) -> None:
         default="hard",
     )
     flag(add_court, "--floodlit")
-    required_int(add_court, "--hourly-cents", "--deposit-cents")
-    optional_int(add_court, "--racket-cents", "--ball-cents", default=0)
-    optional_int(book_court, "--rackets", "--ball-tubes", default=0)
+    required_int(add_court, "--hourly-cents --deposit-cents")
+    optional_int(add_court, "--racket-cents --ball-cents", default=0)
+    optional_int(book_court, "--rackets --ball-tubes", default=0)
     booking_leaves(court, "court")
 
     bowling, add_bowling_lane, book_bowling = venue_group(
@@ -445,7 +436,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     choice(add_bowling_lane, "--kind", ["tenpin", "duckpin"], default="tenpin")
     choice(add_bowling_lane, "--pinsetter", ["freefall", "string"], default="freefall")
     flag(add_bowling_lane, "--bumpers")
-    required_int(add_bowling_lane, "--hourly-cents", "--deposit-cents")
+    required_int(add_bowling_lane, "--hourly-cents --deposit-cents")
     optional_int(add_bowling_lane, "--shoe-cents", default=0)
     optional_int(book_bowling, "--games", default=1)
     optional_int(book_bowling, "--shoes", default=0)
@@ -464,8 +455,8 @@ def add_leisure_commands(commands: Subparsers) -> None:
         book_required_ints=("--youngest-age",),
     )
     choice(add_arcade_room, "--kind", ["arcade", "games", "vr"], default="arcade")
-    required_int(add_arcade_room, "--capacity", "--machines", "--hourly-cents", "--deposit-cents")
-    optional_int(add_arcade_room, "--minimum-age", "--token-pack-cents", default=0)
+    required_int(add_arcade_room, "--capacity --machines --hourly-cents --deposit-cents")
+    optional_int(add_arcade_room, "--minimum-age --token-pack-cents", default=0)
     optional_int(book_arcade, "--token-packs", default=0)
     booking_leaves(arcade, "arcade")
 
@@ -478,11 +469,11 @@ def add_leisure_commands(commands: Subparsers) -> None:
         guests="singers",
     )
     choice(add_karaoke_room, "--kind", ["standard", "party", "vip"], default="standard")
-    required_int(add_karaoke_room, "--capacity", "--microphones")
-    required_int(add_karaoke_room, "--hourly-cents", "--deposit-cents")
+    required_int(add_karaoke_room, "--capacity --microphones")
+    required_int(add_karaoke_room, "--hourly-cents --deposit-cents")
     optional_int(add_karaoke_room, "--screens", default=1)
-    optional_int(add_karaoke_room, "--songs", "--refreshment-cents", default=0)
+    optional_int(add_karaoke_room, "--songs --refreshment-cents", default=0)
     flag(add_karaoke_room, "--soundproof")
     optional_int(book_karaoke, "--microphones-used", default=1)
-    optional_int(book_karaoke, "--song-requests", "--refreshment-packs", default=0)
+    optional_int(book_karaoke, "--song-requests --refreshment-packs", default=0)
     booking_leaves(karaoke, "karaoke")

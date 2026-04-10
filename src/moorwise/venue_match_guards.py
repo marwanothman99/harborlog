@@ -15,7 +15,7 @@ from collections.abc import Collection, Mapping
 from typing import cast
 
 from moorwise.errors import ValidationError
-from moorwise.venue_guards import require_range
+from moorwise.venue_guards import require_ceiling, require_floodlit, require_range
 from moorwise.venue_sport_guards import SportGuards
 
 _SEGMENT_WORDS = {2: "two", 3: "three", 4: "four", 6: "six"}
@@ -57,6 +57,96 @@ class MatchGuards(SportGuards):
                 f"the youngest player is {youngest_age}",
             )
 
+    def require_match_opening(
+        self,
+        values: Mapping[str, object],
+        minimum_players: Mapping[str, int],
+        maximum_players: Mapping[str, int] | None = None,
+        *,
+        distinct: bool = True,
+        distinct_code: str = "",
+        **officials: str | tuple[str, tuple[str, ...]],
+    ) -> None:
+        """The match opening gates together, in the usual order.
+
+        The cleaned purpose, level, coach and format and the
+        player count ride in the book leaf's own locals; a
+        coaching or advanced session names its coach, a
+        competitive game its officials, a tournament is not
+        beginner play, and the format fields its players.
+        Families whose opening gates differ keep the separate
+        calls.
+        """
+        picked = self._picked(
+            values,
+            "clean_purpose clean_level clean_coach players clean_format",
+            "require_match_opening()",
+        )
+        purpose = cast(str, picked["clean_purpose"])
+        level = cast(str, picked["clean_level"])
+        format_name = cast(str, picked["clean_format"])
+        self.require_coach(purpose, level, cast(str, picked["clean_coach"]))
+        self.require_officials(purpose, distinct=distinct, distinct_code=distinct_code, **officials)
+        self.require_tournament_level(purpose, level)
+        self.require_players(
+            cast(int, picked["players"]),
+            format_name,
+            minimum=minimum_players[format_name],
+            maximum=maximum_players.get(format_name) if maximum_players else None,
+        )
+
+    def require_venue_shell(
+        self,
+        values: Mapping[str, object],
+        kind: str,
+        ceiling: tuple[int, int],
+        **capped: int,
+    ) -> None:
+        """The venue shell gates together, in the usual order.
+
+        The ceiling height and floodlit flag ride in the create
+        leaf's own locals; the indoor ceiling is held to the hall
+        built, the declared counts to their maxima, and
+        floodlights belong outdoors. Families whose shell gates
+        interleave their own checks keep the separate calls.
+        """
+        picked = self._picked(values, "ceiling_cm floodlit", "require_venue_shell()")
+        require_ceiling(self.spec, kind, cast(int, picked["ceiling_cm"]), *ceiling)
+        self.require_capped(values, **capped)
+        require_floodlit(self.spec, kind, cast(bool, picked["floodlit"]))
+
+    def require_age_divisions(
+        self,
+        values: Mapping[str, object],
+        minimum: int,
+        supervised_age: int = 0,
+        masters_age: int = 0,
+    ) -> None:
+        """The age and division gates together, in the usual order.
+
+        The youngest player, the cleaned division and the cleaned
+        coach ride in the leaf's own locals; the minimum-age and
+        supervised-junior gates run first, then the junior
+        division declares its youngest, then a masters division
+        (where the family declares one) its masters youngest.
+        Families whose gates differ in code or order keep the
+        separate calls.
+        """
+        picked = self._picked(
+            values, "youngest_age clean_division clean_coach", "require_age_divisions()"
+        )
+        youngest_age = cast(int, picked["youngest_age"])
+        division = cast(str, picked["clean_division"])
+        self.require_age(
+            youngest_age,
+            minimum,
+            supervised_age=supervised_age,
+            coach=cast(str, picked["clean_coach"]),
+        )
+        self.require_junior_division(division, youngest_age, minimum)
+        if masters_age:
+            self.require_masters_division(division, youngest_age, masters_age)
+
     def require_segments(
         self, purpose: str, count: int, segment: str, expected: int, maximum: int = 0
     ) -> None:
@@ -74,6 +164,50 @@ class MatchGuards(SportGuards):
                 f"{self._article} {self._sport} {purpose} is "
                 f"{_SEGMENT_WORDS[expected]} {segment}, not {count}",
             )
+
+    def require_extra_time_shootout(
+        self,
+        values: Mapping[str, object],
+        choices: Collection[int],
+        *,
+        minutes: str = "extra_time_minutes",
+        kind: str = "extra_time",
+        flags: str = "penalty_shootout",
+    ) -> None:
+        """Extra time, its flags and the shootout together, in
+        the usual order: the extra-time length, the flag types,
+        then a shootout only after extra time in a tournament.
+        The leaf's locals carry ``clean_purpose``,
+        ``penalty_shootout`` and the minutes under ``minutes``;
+        ``flags`` names any flags checked between the two, or
+        is empty when they were checked earlier."""
+        picked = self._picked(
+            values, "clean_purpose penalty_shootout " + minutes, "require_extra_time_shootout()"
+        )
+        purpose = cast(str, picked["clean_purpose"])
+        length = cast(int, picked[minutes])
+        self.require_extra_time(purpose, length, choices, kind=kind)
+        if flags:
+            self.require_flags_from(values, flags)
+        self.require_shootout(purpose, cast(bool, picked["penalty_shootout"]), length, kind=kind)
+
+    def require_segment_shape(
+        self,
+        purpose: str,
+        count: int,
+        segment: str,
+        expected: int,
+        minutes: int,
+        choices: Collection[int],
+        *,
+        maximum: int = 0,
+    ) -> None:
+        """The segment count and minutes together, in that order:
+        a competitive game is exactly ``expected`` segments of a
+        declared length."""
+        self.require_segments(purpose, count, segment, expected, maximum=maximum)
+        singular = {"halves": "half", "game_ends": "end"}.get(segment, segment.removesuffix("s"))
+        self.require_segment_minutes(minutes, singular, choices)
 
     def require_segment_minutes(
         self,

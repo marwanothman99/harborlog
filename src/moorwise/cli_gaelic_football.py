@@ -15,48 +15,32 @@ def add_gaelic_football_commands(commands: Subparsers) -> None:
     )
     add_pitch.choice("--kind", gaelic_football.PITCH_KINDS, default="full")
     add_pitch.choice("--surface", gaelic_football.SURFACES, default="grass")
-    add_pitch.required_int("--capacity", "--length-cm", "--width-cm")
+    add_pitch.required_int("--capacity --length-cm --width-cm")
     add_pitch.optional_int("--goals", default=2)
-    add_pitch.optional_int("--changing-rooms", "--spectator-seats", "--dugouts", default=0)
-    add_pitch.flag("--floodlit", "--scoreboard", "--goal-nets")
+    add_pitch.optional_int("--changing-rooms --spectator-seats --dugouts", default=0)
+    add_pitch.flag("--floodlit --scoreboard --goal-nets")
     add_pitch.optional_int(
-        "--balls-available",
-        "--bib-sets",
-        "--glove-sets",
-        "--mouthguards",
-        "--boot-pairs",
-        default=0,
+        "--balls-available --bib-sets --glove-sets --mouthguards " "--boot-pairs", default=0
     )
-    add_pitch.required_int("--hourly-cents", "--deposit-cents")
+    add_pitch.required_int("--hourly-cents --deposit-cents")
     add_pitch.optional_int(
-        "--ball-cents",
-        "--bib-cents",
-        "--glove-cents",
-        "--mouthguard-cents",
-        "--boot-cents",
-        default=0,
+        "--ball-cents --bib-cents --glove-cents --mouthguard-cents " "--boot-cents", default=0
     )
-    book_pitch.choice(
-        "--format",
+    book_pitch.match_choices(
         gaelic_football.FORMATS,
-        default="15-a-side",
+        gaelic_football.DIVISIONS,
+        format_default="15-a-side",
+        division_default="mixed",
     )
-    book_pitch.purpose_choice()
-    book_pitch.choice("--division", gaelic_football.DIVISIONS, default="mixed")
-    book_pitch.level_choice()
-    book_pitch.optional("--coach", "--referee", "--linesman", "--timekeeper")
-    book_pitch.optional_int("--youngest-age", "--wind-knots", "--extra-time-minutes", default=0)
+    book_pitch.optional("--coach --referee --linesman --timekeeper")
+    book_pitch.optional_int("--youngest-age --wind-knots --extra-time-minutes", default=0)
     book_pitch.choice("--ball-size", gaelic_football.BALL_SIZES, default="size-5")
     book_pitch.optional_int("--halves", default=2)
     book_pitch.optional_int("--half-minutes", default=30)
-    book_pitch.flag("--advanced-mark", "--sin-bin")
+    book_pitch.flag("--advanced-mark --sin-bin")
     book_pitch.optional_int("--goals-used", default=2)
     book_pitch.optional_int("--balls-used", default=1)
     book_pitch.optional_int(
-        "--bibs-used",
-        "--gloves-used",
-        "--mouthguards-used",
-        "--boots-used",
-        default=0,
+        "--bibs-used --gloves-used --mouthguards-used " "--boots-used", default=0
     )
     booking_leaves(gaelic, "gaelic football")

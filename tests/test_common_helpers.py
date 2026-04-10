@@ -331,3 +331,76 @@ def test_venue_leaves_bind_the_option_helpers() -> None:
     assert args.limit == 500
     with pytest.raises(SystemExit):
         parser.parse_args(["baseball", "add-diamond", "--kind", "sandlot"])
+
+
+def test_space_separated_leaf_declarations_keep_order_and_defaults() -> None:
+    parser, subs = _parser()
+    group, add, book = cli_common.venue_leaves(
+        subs,
+        "bandy",
+        "bandy rinks",
+        unit="rink",
+        label="bandy rink",
+        guests="players",
+        plural="rinks",
+        plural_label="bandy rinks",
+        book_required_ints=("--halves",),
+    )
+    cli_common.required(add.parser, "--code2 --name2")
+    add.required_int("--capacity --length-cm")
+    add.optional("--coach --referee")
+    add.optional_int("--goals --balls", default=2)
+    add.flag("--floodlit --boards")
+    book.match_choices(
+        ("eleven-a-side", "seven-a-side"),
+        ("men", "women", "mixed"),
+        format_default="eleven-a-side",
+        division_default="men",
+    )
+    cli_common.booking_leaves(group, "bandy")
+    args = parser.parse_args(
+        [
+            "bandy",
+            "add-rink",
+            "--code",
+            "R1",
+            "--name",
+            "North",
+            "--code2",
+            "X",
+            "--name2",
+            "Y",
+            "--capacity",
+            "22",
+            "--length-cm",
+            "9500",
+            "--floodlit",
+        ]
+    )
+    assert (args.capacity, args.length_cm, args.goals, args.balls) == (22, 9500, 2, 2)
+    assert (args.coach, args.referee, args.floodlit, args.boards) == ("", "", True, False)
+    args = parser.parse_args(
+        [
+            "bandy",
+            "book",
+            "--rink",
+            "1",
+            "--customer",
+            "2",
+            "--players",
+            "22",
+            "--halves",
+            "2",
+            "--starts",
+            "2027-01-01T10:00",
+            "--ends",
+            "2027-01-01T12:00",
+        ]
+    )
+    assert (args.format, args.purpose, args.division, args.level) == (
+        "eleven-a-side",
+        "match",
+        "men",
+        "all-levels",
+    )
+    assert "bandy rinks" in parser.format_help()

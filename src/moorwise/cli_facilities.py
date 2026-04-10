@@ -25,7 +25,7 @@ from moorwise.cli_common import (
 def add_facilities_commands(commands: Subparsers) -> None:
     rental = actions(subcommand(commands, "rental", "equipment rentals"))
     add_equipment = rental.add_parser("equipment-add", help="add equipment")
-    required(add_equipment, "--code", "--name", "--kind")
+    required(add_equipment, "--code --name --kind")
     required_int(add_equipment, "--daily-cents")
     optional_int(add_equipment, "--deposit-cents")
     list_action(rental, "equipment", "list equipment")
@@ -33,8 +33,8 @@ def add_facilities_commands(commands: Subparsers) -> None:
         rental, "equipment-status", "set equipment status", ["available", "maintenance", "retired"]
     )
     book_rental = rental.add_parser("book", help="book equipment")
-    required_int(book_rental, "--equipment-id", "--customer-id")
-    required(book_rental, "--starts", "--ends")
+    required_int(book_rental, "--equipment-id --customer-id")
+    required(book_rental, "--starts --ends")
     list_action(rental, "list", "list rentals")
     id_leaf(rental, "show", "show one rental")
     for name in ("checkout", "return", "cancel"):
@@ -47,7 +47,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     cleaning = actions(subcommand(commands, "cleaning", "boat cleaning"))
     add_plan = cleaning.add_parser("plan-add", help="add a cleaning plan")
-    required_int(add_plan, "--vessel-id", "--frequency-days", "--price-cents")
+    required_int(add_plan, "--vessel-id --frequency-days --price-cents")
     required(add_plan, "--starts")
     list_action(cleaning, "plans", "list plans")
     generate_jobs = cleaning.add_parser("generate", help="generate jobs")
@@ -64,11 +64,11 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     patrol = actions(subcommand(commands, "patrol", "dock patrols"))
     add_route = patrol.add_parser("route-add", help="add a route")
-    required(add_route, "--code", "--name")
+    required(add_route, "--code --name")
     required_int(add_route, "--checkpoints")
     list_action(patrol, "routes", "list routes")
     start_patrol = patrol.add_parser("start", help="start a patrol")
-    required_int(start_patrol, "--route-id", "--staff-id")
+    required_int(start_patrol, "--route-id --staff-id")
     optional(start_patrol, "--started")
     list_action(patrol, "list", "list patrols")
     id_leaf(patrol, "show", "show one patrol")
@@ -85,9 +85,9 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     shop = actions(subcommand(commands, "shop", "chandlery shop"))
     add_product = shop.add_parser("product-add", help="add a product")
-    required(add_product, "--sku", "--name")
+    required(add_product, "--sku --name")
     required_int(add_product, "--price-cents")
-    optional_int(add_product, "--stock", "--reorder-level")
+    optional_int(add_product, "--stock --reorder-level")
     list_action(shop, "products", "list products")
     restock = id_leaf(shop, "restock", "restock a product")
     required_int(restock, "--quantity")
@@ -102,7 +102,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     ice_bait = actions(subcommand(commands, "ice-bait", "ice and bait sales"))
     add_item = ice_bait.add_parser("item-add", help="add an ice or bait item")
-    required(add_item, "--code", "--name", "--unit")
+    required(add_item, "--code --name --unit")
     required_choice(add_item, "--kind", ["ice", "bait"])
     required_int(add_item, "--price-cents")
     optional_int(add_item, "--reorder-level")
@@ -111,8 +111,8 @@ def add_facilities_commands(commands: Subparsers) -> None:
     item_price = id_leaf(ice_bait, "price", "set item price")
     required_int(item_price, "--price-cents")
     receive = ice_bait.add_parser("receive", help="receive a batch")
-    required_int(receive, "--item-id", "--quantity")
-    required(receive, "--batch-code", "--received", "--expires")
+    required_int(receive, "--item-id --quantity")
+    required(receive, "--batch-code --received --expires")
     optional_int(receive, "--cost-cents")
     list_action(ice_bait, "batches", "list batches")
     expire = ice_bait.add_parser("expire", help="expire stale batches")
@@ -134,13 +134,13 @@ def add_facilities_commands(commands: Subparsers) -> None:
     add_machine = laundry.add_parser("machine-add", help="add a machine")
     required(add_machine, "--code")
     required_choice(add_machine, "--kind", ["washer", "dryer"])
-    required_int(add_machine, "--price-cents", "--cycle-minutes")
+    required_int(add_machine, "--price-cents --cycle-minutes")
     list_action(laundry, "machines", "list machines")
     status_leaf(
         laundry, "machine-status", "set machine status", ["available", "maintenance", "retired"]
     )
     start_cycle = laundry.add_parser("start", help="start a cycle")
-    required_int(start_cycle, "--machine-id", "--customer-id")
+    required_int(start_cycle, "--machine-id --customer-id")
     optional(start_cycle, "--started")
     list_action(laundry, "cycles", "list cycles")
     id_leaf(laundry, "show", "show one cycle")
@@ -178,11 +178,11 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     budget = actions(subcommand(commands, "budget", "operating budgets"))
     set_budget = budget.add_parser("set", help="set a budget")
-    required(set_budget, "--category", "--month")
+    required(set_budget, "--category --month")
     required_int(set_budget, "--budgeted-cents")
     list_action(budget, "list", "list budgets")
     expense = budget.add_parser("expense", help="record an expense")
-    required(expense, "--category", "--date")
+    required(expense, "--category --date")
     required_int(expense, "--amount-cents")
     optional(expense, "--description")
     list_action(budget, "expenses", "list expenses")
@@ -195,8 +195,8 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     asset = actions(subcommand(commands, "asset", "fixed assets"))
     register_asset = asset.add_parser("register", help="register an asset")
-    required(register_asset, "--code", "--name", "--category", "--purchased")
-    required_int(register_asset, "--cost-cents", "--life-months")
+    required(register_asset, "--code --name --category --purchased")
+    required_int(register_asset, "--cost-cents --life-months")
     optional_int(register_asset, "--salvage-cents")
     list_action(asset, "list", "list assets")
     id_leaf(asset, "show", "show one asset")
@@ -209,8 +209,8 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     dredging = actions(subcommand(commands, "dredging", "dredging projects"))
     project_add = dredging.add_parser("project-add", help="add a project")
-    required(project_add, "--name", "--area")
-    required_int(project_add, "--planned-m3", "--budget-cents")
+    required(project_add, "--name --area")
+    required_int(project_add, "--planned-m3 --budget-cents")
     required(project_add, "--starts")
     list_action(dredging, "list", "list projects")
     id_leaf(dredging, "show", "show one project")
@@ -228,8 +228,8 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     water = actions(subcommand(commands, "water", "water quality"))
     record_sample = water.add_parser("record", help="record a sample")
-    required(record_sample, "--at", "--location")
-    required_int(record_sample, "--ph-x100", "--do-x10", "--turbidity-x10", "--ecoli", "--temp-x10")
+    required(record_sample, "--at --location")
+    required_int(record_sample, "--ph-x100 --do-x10 --turbidity-x10 --ecoli --temp-x10")
     list_action(water, "list", "list samples")
     id_leaf(water, "show", "show one sample")
     monthly_water = water.add_parser("monthly", help="monthly report")
@@ -238,40 +238,40 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     buoy = actions(subcommand(commands, "buoy", "navigation buoys"))
     add_buoy = buoy.add_parser("add", help="add a buoy")
-    required(add_buoy, "--code", "--name")
+    required(add_buoy, "--code --name")
     required_choice(
         add_buoy, "--kind", ["channel", "port", "starboard", "cardinal", "special", "wreck"]
     )
-    required_int(add_buoy, "--latitude-e6", "--longitude-e6")
-    optional(add_buoy, "--light", "--installed")
+    required_int(add_buoy, "--latitude-e6 --longitude-e6")
+    optional(add_buoy, "--light --installed")
     optional_int(add_buoy, "--interval-days", default=180)
     list_action(buoy, "list", "list buoys")
     id_leaf(buoy, "show", "show one buoy")
     status_leaf(buoy, "status", "set buoy status", ["active", "maintenance", "removed"])
     inspect_buoy = buoy.add_parser("inspect", help="record an inspection")
     required_int(inspect_buoy, "--buoy")
-    required(inspect_buoy, "--date", "--inspector")
+    required(inspect_buoy, "--date --inspector")
     required_choice(inspect_buoy, "--condition", ["good", "fair", "poor", "critical"])
-    flag(inspect_buoy, "--light-out", "--off-position")
-    optional(inspect_buoy, "--notes", "--defect")
+    flag(inspect_buoy, "--light-out --off-position")
+    optional(inspect_buoy, "--notes --defect")
     inspect_buoy.add_argument(
         "--defect-severity", choices=["low", "medium", "high", "critical"], default=""
     )
     list_action(buoy, "inspections", "list inspections")
     defect = buoy.add_parser("defect", help="report a defect")
     required_int(defect, "--buoy")
-    required(defect, "--date", "--description")
+    required(defect, "--date --description")
     required_choice(defect, "--severity", ["low", "medium", "high", "critical"])
     list_action(buoy, "defects", "list defects")
     resolve = id_leaf(buoy, "resolve", "resolve a defect")
-    optional(resolve, "--date", "--resolution")
+    optional(resolve, "--date --resolution")
     schedule = buoy.add_parser("schedule-work", help="schedule servicing work")
     required_int(schedule, "--buoy")
     required_choice(
         schedule, "--kind", ["inspection", "repair", "replacement", "cleaning", "battery"]
     )
     required(schedule, "--date")
-    optional_int(schedule, "--defect", "--estimated-cents")
+    optional_int(schedule, "--defect --estimated-cents")
     optional(schedule, "--notes")
     list_action(buoy, "work-jobs", "list work jobs")
     id_leaf(buoy, "start-work", "start work")
@@ -288,7 +288,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
     list_action(cart, "list", "list carts")
     id_leaf(cart, "show", "show one cart")
     checkout_cart = cart.add_parser("checkout", help="check out a cart")
-    required_int(checkout_cart, "--cart", "--customer")
+    required_int(checkout_cart, "--cart --customer")
     optional(checkout_cart, "--at")
     list_action(cart, "checkouts", "list checkouts")
     return_cart = id_leaf(cart, "return", "return a cart")
@@ -299,8 +299,8 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     ferry = actions(subcommand(commands, "ferry", "harbour ferry"))
     route_add = ferry.add_parser("route-add", help="add a route")
-    required(route_add, "--code", "--origin", "--destination")
-    required_int(route_add, "--capacity", "--fare-cents")
+    required(route_add, "--code --origin --destination")
+    required_int(route_add, "--capacity --fare-cents")
     list_action(ferry, "routes", "list routes")
     schedule_trip = ferry.add_parser("schedule-trip", help="schedule")
     required_int(schedule_trip, "--route")
@@ -320,7 +320,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     diving = actions(subcommand(commands, "diving", "diving services"))
     schedule_dive = diving.add_parser("schedule-job", help="schedule")
-    required_int(schedule_dive, "--vessel", "--customer")
+    required_int(schedule_dive, "--vessel --customer")
     required_choice(schedule_dive, "--kind", ["hull_clean", "propeller", "anode", "inspection"])
     required(schedule_dive, "--date")
     required_int(schedule_dive, "--price-cents")
@@ -336,7 +336,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
     receive_sail = sail.add_parser("receive", help="receive a sail")
     required_int(receive_sail, "--customer")
     optional_int(receive_sail, "--vessel")
-    required(receive_sail, "--type", "--date")
+    required(receive_sail, "--type --date")
     required_int(receive_sail, "--quote-cents")
     list_action(sail, "list", "list sail jobs")
     id_leaf(sail, "show", "show one job")
@@ -350,8 +350,8 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     transport = actions(subcommand(commands, "transport", "boat transport"))
     book_transport = transport.add_parser("book", help="book transport")
-    required_int(book_transport, "--vessel", "--customer")
-    required(book_transport, "--origin", "--destination")
+    required_int(book_transport, "--vessel --customer")
+    required(book_transport, "--origin --destination")
     required_int(book_transport, "--distance-km")
     required(book_transport, "--date")
     required_int(book_transport, "--rate-cents")
@@ -366,7 +366,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
     wifi = actions(subcommand(commands, "wifi", "wifi vouchers"))
     plan_add = wifi.add_parser("plan-add", help="add a plan")
     required(plan_add, "--code")
-    required_int(plan_add, "--days", "--price-cents", "--data-mb")
+    required_int(plan_add, "--days --price-cents --data-mb")
     list_action(wifi, "plans", "list plans")
     issue_voucher = wifi.add_parser("issue", help="issue a voucher")
     required_int(issue_voucher, "--plan")
@@ -388,19 +388,19 @@ def add_facilities_commands(commands: Subparsers) -> None:
 
     cinema = actions(subcommand(commands, "cinema", "marina cinema"))
     add_room = cinema.add_parser("add-room", help="add a screening room")
-    required(add_room, "--code", "--name")
-    required_int(add_room, "--capacity", "--ticket-cents")
+    required(add_room, "--code --name")
+    required_int(add_room, "--capacity --ticket-cents")
     choice(add_room, "--format", ["standard", "3d", "imax"], default="standard")
     optional_int(add_room, "--accessible-seats", default=0)
     rooms = list_action(cinema, "rooms", "list screening rooms")
-    optional(rooms, "--status", "--format")
+    optional(rooms, "--status --format")
     id_leaf(cinema, "show-room", "show one screening room")
     status_leaf(cinema, "room-status", "set screening room status")
     reprice = id_leaf(cinema, "reprice", "set ticket price")
     required_int(reprice, "--ticket-cents")
     schedule = cinema.add_parser("schedule", help="schedule a screening")
-    required_int(schedule, "--room", "--runtime-minutes")
-    required(schedule, "--film", "--starts")
+    required_int(schedule, "--room --runtime-minutes")
+    required(schedule, "--film --starts")
     screenings = list_action(cinema, "screenings", "list screenings")
     optional_int(screenings, "--room", default=0)
     optional(screenings, "--status")
@@ -409,9 +409,9 @@ def add_facilities_commands(commands: Subparsers) -> None:
     required_int(book, "--screening")
     required(book, "--guest")
     optional_int(book, "--seats", default=1)
-    optional_int(book, "--accessible-seats", "--customer", default=0)
+    optional_int(book, "--accessible-seats --customer", default=0)
     bookings = list_action(cinema, "bookings", "list bookings")
-    optional_int(bookings, "--screening", "--customer", default=0)
+    optional_int(bookings, "--screening --customer", default=0)
     optional(bookings, "--status")
     id_leaf(cinema, "show-booking", "show one booking")
     id_leaf(cinema, "admit", "admit a guest")
@@ -436,12 +436,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
     choice(add_library_room, "--kind", ["silent", "group", "children"], default="silent")
     required_int(
         add_library_room,
-        "--capacity",
-        "--desks",
-        "--outlets",
-        "--collection-items",
-        "--hourly-cents",
-        "--deposit-cents",
+        "--capacity --desks --outlets --collection-items " "--hourly-cents --deposit-cents",
     )
     optional_int(add_library_room, "--printing-cents", default=0)
     choice(
@@ -450,7 +445,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
         ["reading", "study", "research", "meeting"],
         default="reading",
     )
-    optional_int(book_library, "--outlets-used", "--reserved-items", "--printing-pages", default=0)
+    optional_int(book_library, "--outlets-used --reserved-items --printing-pages", default=0)
     booking_leaves(library, "library")
 
     coworking, add_zone, book_zone = venue_group(
@@ -466,15 +461,9 @@ def add_facilities_commands(commands: Subparsers) -> None:
     choice(add_zone, "--kind", ["open", "focus", "team"], default="open")
     required_int(
         add_zone,
-        "--capacity",
-        "--desks",
-        "--monitors",
-        "--phone-booths",
-        "--lockers",
-        "--hourly-cents",
-        "--deposit-cents",
+        "--capacity --desks --monitors --phone-booths --lockers " "--hourly-cents --deposit-cents",
     )
-    optional_int(add_zone, "--monitor-cents", "--locker-cents", default=0)
+    optional_int(add_zone, "--monitor-cents --locker-cents", default=0)
     choice(book_zone, "--purpose", ["solo", "team", "calls"], default="solo")
-    optional_int(book_zone, "--monitors-used", "--booths-used", "--lockers-used", default=0)
+    optional_int(book_zone, "--monitors-used --booths-used --lockers-used", default=0)
     booking_leaves(coworking, "coworking")

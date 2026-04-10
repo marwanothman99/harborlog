@@ -53,14 +53,10 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball bib shoe glove",
     kinds=COURT_KINDS,
-    choices={
-        "court_size": COURT_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "ball_size": BALL_SIZES,
-        "defense": DEFENSES,
-    },
+    choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES, "defense": DEFENSES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 
@@ -128,9 +124,9 @@ def create_court(
             "invalid_handball_goals",
             f"a {clean_size} handball court carries " f"{expected_goals} goal(s), not {goals}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     _VENUE.require_flags_from(locals(), "scoreboard suspension_clock")
     if suspension_clock and not scoreboard:
         raise ValidationError(
@@ -247,8 +243,9 @@ def book_court(
             f"the youngest player is {youngest_age}; under-{SENIOR_BALL_AGE} "
             "play does not use the size-3 ball",
         )
-    _VENUE.require_segments(clean_purpose, periods, "periods", 2, maximum=4)
-    _VENUE.require_segment_minutes(period_minutes, "period", (10, 15, 20, 25, 30))
+    _VENUE.require_segment_shape(
+        clean_purpose, periods, "periods", 2, period_minutes, (10, 15, 20, 25, 30), maximum=4
+    )
     if clean_format == "beach-4v4" and period_minutes != 10:
         raise ValidationError(
             "invalid_handball_period_minutes",
@@ -273,9 +270,9 @@ def book_court(
         locals(),
         clean_purpose,
         periods * period_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{periods}x{period_minutes}-minute handball",
+        match_breaks=MATCH_BREAKS,
+        tournament_breaks=TOURNAMENT_BREAKS,
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
         if clean_format == "beach-4v4" and court["kind"] != "beach":

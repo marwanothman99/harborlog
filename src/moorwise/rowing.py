@@ -51,7 +51,7 @@ _VENUE = venue_bookings.bind_venue(
     2,
     hire="monitor=Heart-rate_monitor_hire seat_pad",
     kinds=STUDIO_KINDS,
-    choices={"format": FORMATS},
+    formats=FORMATS,
 )
 
 

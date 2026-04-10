@@ -85,13 +85,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="bat glove helmet ball=Balls",
     kinds=DIAMOND_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -195,8 +193,7 @@ def book_diamond(
             f"a softball game runs 5 or 7 innings, not {innings}",
         )
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "11-inch":
         raise ValidationError(
             "softball_junior_ball_size",
@@ -219,9 +216,9 @@ def book_diamond(
         locals(),
         clean_purpose,
         innings * INNING_MINUTES,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{innings}-inning softball",
+        match_breaks=MATCH_BREAKS,
+        tournament_breaks=TOURNAMENT_BREAKS,
     )
     with _VENUE.bookable(conn, diamond_id, customer_id, players, "players") as diamond:
         if diamond["kind"] not in FORMAT_KINDS[clean_format]:

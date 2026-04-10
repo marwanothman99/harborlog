@@ -50,7 +50,6 @@ report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -90,8 +89,6 @@ MASTERS_AGE = 35
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"six-a-side": 12, "four-a-side": 8, "goalkeeper-practice": 1}
 GOALS_USED = {"six-a-side": 2, "four-a-side": 2, "goalkeeper-practice": 1}
 HALF_MINUTES = (12, 15, 18, 20)
@@ -103,13 +100,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball broom shoe helmet bib keeper_kit=Goalkeeper_kit_hire",
     kinds=RINK_KINDS,
-    choices={
-        "rink_size": RINK_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"rink_size": RINK_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -173,15 +168,15 @@ def create_rink(
             "invalid_broomball_goals",
             f"a {clean_size} broomball rink carries 2 goals, not {goals}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_capped(
+    _VENUE.require_venue_shell(
         locals(),
+        clean_kind,
+        INDOOR_CEILING_CM,
         spectator_seats=MAX_SPECTATOR_SEATS,
         changing_rooms=MAX_CHANGING_ROOMS,
         balls_available=MAX_BALLS,
         keeper_kits=MAX_KEEPER_KITS,
     )
-    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard goal_nets boards penalty_box resurfacer")
     # The boards keep the ball in play: a full or small sheet
     # is boarded all round, and only a training sheet may be
@@ -254,17 +249,14 @@ def book_rink(
             "broomball_goalkeeper_practice_not_competitive",
             f"goalkeeper practice is not a {clean_purpose}; " "declare six-a-side or four-a-side",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        referee=clean_referee,
+        second_referee=(clean_second, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
-    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
-    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
+    _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
     # The senior six-a-side game plays eighteen-minute
     # halves; the women's and junior games, the small format
     # and goalkeeper practice play shorter ones.
@@ -298,9 +290,9 @@ def book_rink(
             "invalid_broomball_half_minutes",
             f"under-{JUNIOR_AGE} halves are at most 12 minutes, not {half_minutes}",
         )
-    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, EXTRA_TIME_MINUTES)
-    _VENUE.require_flags_from(locals(), "penalty_shootout ice_resurfaced")
-    _VENUE.require_shootout(clean_purpose, penalty_shootout, extra_time_minutes)
+    _VENUE.require_extra_time_shootout(
+        locals(), EXTRA_TIME_MINUTES, flags="penalty_shootout ice_resurfaced"
+    )
     # A competitive game is played on fresh ice: the sheet is
     # resurfaced before the first half, never left cut up.
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced)
@@ -327,8 +319,6 @@ def book_rink(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute broomball",
     )
     with _VENUE.bookable(conn, rink_id, customer_id, players, "players") as rink:

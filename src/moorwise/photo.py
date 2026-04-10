@@ -70,12 +70,7 @@ def _shoot_lines(
 
 
 _VENUE = venue_bookings.bind_venue(
-    "photo",
-    "studio",
-    10,
-    invoice_extra_lines=_shoot_lines,
-    kinds=STUDIO_KINDS,
-    choices={"purpose": PURPOSES},
+    "photo", "studio", 10, invoice_extra_lines=_shoot_lines, kinds=STUDIO_KINDS, purposes=PURPOSES
 )
 
 

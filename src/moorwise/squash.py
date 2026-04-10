@@ -60,13 +60,9 @@ _VENUE = venue_bookings.bind_venue(
     2,
     hire="racket ball=Balls eyewear",
     kinds=COURT_KINDS,
-    choices={
-        "back_wall": BACK_WALLS,
-        "floor": FLOORS,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "scoring": SCORING,
-    },
+    choices={"back_wall": BACK_WALLS, "floor": FLOORS, "scoring": SCORING},
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 

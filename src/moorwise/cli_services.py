@@ -26,13 +26,13 @@ from moorwise.cli_common import (
 def add_services_commands(commands: Subparsers) -> None:
     charter = actions(subcommand(commands, "charter", "charter fleet"))
     add_boat = charter.add_parser("boat-add", help="add a charter boat")
-    required_int(add_boat, "--vessel-id", "--hourly-cents", "--max-guests")
+    required_int(add_boat, "--vessel-id --hourly-cents --max-guests")
     flag(add_boat, "--captain-required")
     list_action(charter, "boats", "list charter boats")
     status_leaf(charter, "boat-status", "set boat status", ["available", "maintenance", "retired"])
     book_charter = charter.add_parser("book", help="book a charter")
-    required_int(book_charter, "--boat-id", "--customer-id")
-    required(book_charter, "--starts", "--ends")
+    required_int(book_charter, "--boat-id --customer-id")
+    required(book_charter, "--starts --ends")
     required_int(book_charter, "--guests")
     optional(book_charter, "--captain")
     list_action(charter, "bookings", "list charter bookings")
@@ -45,8 +45,8 @@ def add_services_commands(commands: Subparsers) -> None:
 
     sublet = actions(subcommand(commands, "sublet", "slip subletting"))
     request = sublet.add_parser("request", help="request a sublet")
-    required_int(request, "--contract-id", "--subtenant-id", "--vessel-id")
-    required(request, "--starts", "--ends")
+    required_int(request, "--contract-id --subtenant-id --vessel-id")
+    required(request, "--starts --ends")
     required_int(request, "--monthly-cents")
     optional_int(request, "--marina-fee-basis-points", default=1000)
     list_action(sublet, "list", "list sublets")
@@ -61,7 +61,7 @@ def add_services_commands(commands: Subparsers) -> None:
 
     storm = actions(subcommand(commands, "storm", "storm preparation"))
     add_storm = storm.add_parser("event", help="create a storm event")
-    required(add_storm, "--name", "--landfall")
+    required(add_storm, "--name --landfall")
     required_int(add_storm, "--category")
     list_action(storm, "events", "list storm events")
     for name in ("warning", "passed", "cancel"):
@@ -79,12 +79,12 @@ def add_services_commands(commands: Subparsers) -> None:
 
     membership = actions(subcommand(commands, "membership", "club memberships"))
     add_tier = membership.add_parser("tier-add", help="add a tier")
-    required(add_tier, "--code", "--name")
+    required(add_tier, "--code --name")
     required_int(add_tier, "--annual-cents")
-    optional_int(add_tier, "--discount-basis-points", "--guest-passes")
+    optional_int(add_tier, "--discount-basis-points --guest-passes")
     list_action(membership, "tiers", "list tiers")
     join = membership.add_parser("join", help="join a membership")
-    required_int(join, "--customer-id", "--tier-id")
+    required_int(join, "--customer-id --tier-id")
     required(join, "--starts")
     list_action(membership, "list", "list memberships")
     for name in ("renew", "cancel", "guest-pass"):
@@ -92,12 +92,12 @@ def add_services_commands(commands: Subparsers) -> None:
         id_argument(item)
     membership.add_parser("expire", help="expire ended memberships")
     discount = membership.add_parser("discount", help="member discount")
-    required_int(discount, "--customer-id", "--amount-cents")
+    required_int(discount, "--customer-id --amount-cents")
     membership.add_parser("report", help="membership report")
 
     bank = actions(subcommand(commands, "bank", "bank reconciliation"))
     add_line = bank.add_parser("add-line", help="add a statement line")
-    required(add_line, "--date", "--description")
+    required(add_line, "--date --description")
     required_int(add_line, "--amount-cents")
     optional(add_line, "--reference")
     list_action(bank, "lines", "list statement lines")
@@ -114,7 +114,7 @@ def add_services_commands(commands: Subparsers) -> None:
     )
     required_choice(report_incident, "--severity", ["low", "medium", "high", "critical"])
     required(report_incident, "--title")
-    optional_int(report_incident, "--berth-id", "--vessel-id")
+    optional_int(report_incident, "--berth-id --vessel-id")
     list_action(incident, "list", "list incidents")
     id_leaf(incident, "show", "show one incident")
     note = id_leaf(incident, "note", "add a note")
@@ -131,14 +131,14 @@ def add_services_commands(commands: Subparsers) -> None:
     tender = actions(subcommand(commands, "tender", "tender dock"))
     add_spot = tender.add_parser("spot-add", help="add a tender spot")
     required(add_spot, "--code")
-    required_int(add_spot, "--max-length-cm", "--monthly-cents")
+    required_int(add_spot, "--max-length-cm --monthly-cents")
     list_action(tender, "spots", "list tender spots")
     status_leaf(tender, "spot-status", "set spot status")
     assign_tender = tender.add_parser("assign", help="assign a tender")
-    required_int(assign_tender, "--spot-id", "--customer-id")
+    required_int(assign_tender, "--spot-id --customer-id")
     required(assign_tender, "--name")
     required_int(assign_tender, "--length-cm")
-    required(assign_tender, "--starts", "--ends")
+    required(assign_tender, "--starts --ends")
     list_action(tender, "assignments", "list assignments")
     for name in ("end", "cancel"):
         item = tender.add_parser(name, help=f"{name} an assignment")
@@ -150,8 +150,8 @@ def add_services_commands(commands: Subparsers) -> None:
 
     visitor = actions(subcommand(commands, "visitor", "visiting vessels"))
     register = visitor.add_parser("register", help="register a visitor")
-    required(register, "--vessel-name", "--registration", "--owner-name")
-    required_int(register, "--length-cm", "--beam-cm", "--draft-cm")
+    required(register, "--vessel-name --registration --owner-name")
+    required_int(register, "--length-cm --beam-cm --draft-cm")
     required(register, "--arrived")
     required_int(register, "--nightly-cents")
     list_action(visitor, "list", "list visitors")
@@ -201,7 +201,7 @@ def add_services_commands(commands: Subparsers) -> None:
     survey = actions(subcommand(commands, "survey", "condition surveys"))
     add_survey = survey.add_parser("add", help="create a survey")
     required_int(add_survey, "--vessel-id")
-    required(add_survey, "--surveyor", "--date")
+    required(add_survey, "--surveyor --date")
     required_int(add_survey, "--rating")
     list_action(survey, "list", "list surveys")
     id_leaf(survey, "show", "show one survey")
@@ -221,12 +221,12 @@ def add_services_commands(commands: Subparsers) -> None:
     parking = actions(subcommand(commands, "parking", "parking permits"))
     add_zone = parking.add_parser("zone-add", help="add a parking zone")
     required(add_zone, "--code")
-    required_int(add_zone, "--capacity", "--daily-cents")
+    required_int(add_zone, "--capacity --daily-cents")
     list_action(parking, "zones", "list parking zones")
     status_leaf(parking, "zone-status", "set zone status", ["open", "closed"])
     issue = parking.add_parser("issue", help="issue a permit")
-    required_int(issue, "--zone-id", "--customer-id")
-    required(issue, "--plate", "--starts", "--ends")
+    required_int(issue, "--zone-id --customer-id")
+    required(issue, "--plate --starts --ends")
     list_action(parking, "permits", "list permits")
     id_leaf(parking, "show", "show one permit")
     for name in ("end", "cancel"):
@@ -242,7 +242,7 @@ def add_services_commands(commands: Subparsers) -> None:
     claim = actions(subcommand(commands, "claim", "insurance claims"))
     file_claim = claim.add_parser("file", help="file a claim")
     required_int(file_claim, "--vessel-id")
-    required(file_claim, "--policy", "--incident-on", "--description")
+    required(file_claim, "--policy --incident-on --description")
     required_int(file_claim, "--claimed-cents")
     optional_int(file_claim, "--deductible-cents")
     optional(file_claim, "--filed-on")
@@ -285,7 +285,7 @@ def add_services_commands(commands: Subparsers) -> None:
     required_int(create_quote, "--berth-id")
     optional_int(create_quote, "--customer-id")
     required_int(create_quote, "--vessel-length-cm")
-    required(create_quote, "--starts", "--ends")
+    required(create_quote, "--starts --ends")
     list_action(quote, "list", "list quotes")
     id_leaf(quote, "show", "show one quote")
     id_leaf(quote, "accept", "accept a quote")
@@ -297,14 +297,14 @@ def add_services_commands(commands: Subparsers) -> None:
     inspection = actions(subcommand(commands, "inspection", "safety inspections"))
     schedule = inspection.add_parser("schedule", help="schedule an inspection")
     required_choice(schedule, "--area", ["dock", "fuel", "yard", "electrical", "fire", "water"])
-    required(schedule, "--inspector", "--date")
+    required(schedule, "--inspector --date")
     required_int(schedule, "--interval-days")
     list_action(inspection, "list", "list inspections")
     id_leaf(inspection, "show", "show one inspection")
     item = id_leaf(inspection, "item", "record an item")
     required(item, "--name")
     required_choice(item, "--result", ["pass", "fail", "na"])
-    optional(item, "--corrective-action", "--due")
+    optional(item, "--corrective-action --due")
     id_leaf(inspection, "complete", "complete an inspection")
     id_leaf(inspection, "resolve-item", "resolve an item")
     inspection.add_parser("overdue", help="overdue corrective actions")
@@ -330,11 +330,11 @@ def add_services_commands(commands: Subparsers) -> None:
 
     loyalty = actions(subcommand(commands, "loyalty", "loyalty points"))
     earn = loyalty.add_parser("earn", help="earn points from an invoice")
-    required_int(earn, "--customer-id", "--invoice-id")
+    required_int(earn, "--customer-id --invoice-id")
     redeem_points = loyalty.add_parser("redeem", help="redeem points")
-    required_int(redeem_points, "--customer-id", "--points")
+    required_int(redeem_points, "--customer-id --points")
     adjust = loyalty.add_parser("adjust", help="adjust points")
-    required_int(adjust, "--customer-id", "--points")
+    required_int(adjust, "--customer-id --points")
     required(adjust, "--reference")
     account = loyalty.add_parser("account", help="show an account")
     required_int(account, "--customer-id")
@@ -351,7 +351,7 @@ def add_services_commands(commands: Subparsers) -> None:
         guests="participants",
     )
     choice(add_yoga_studio, "--kind", ["indoor", "outdoor", "rooftop"], default="indoor")
-    required_int(add_yoga_studio, "--capacity", "--mats", "--hourly-cents", "--deposit-cents")
+    required_int(add_yoga_studio, "--capacity --mats --hourly-cents --deposit-cents")
     optional_int(add_yoga_studio, "--props", default=0)
     flag(add_yoga_studio, "--heated")
     optional_int(add_yoga_studio, "--temperature-c", default=21)
@@ -364,7 +364,7 @@ def add_services_commands(commands: Subparsers) -> None:
     )
     level_choice(book_yoga)
     optional(book_yoga, "--instructor")
-    optional_int(book_yoga, "--mats-used", "--props-used", default=0)
+    optional_int(book_yoga, "--mats-used --props-used", default=0)
     booking_leaves(yoga, "yoga")
 
     pilates, add_pilates_studio, book_pilates = venue_group(
@@ -376,64 +376,53 @@ def add_services_commands(commands: Subparsers) -> None:
         guests="participants",
     )
     choice(add_pilates_studio, "--kind", ["mat", "reformer", "mixed"], default="mat")
-    required_int(add_pilates_studio, "--capacity", "--hourly-cents", "--deposit-cents")
-    optional_int(add_pilates_studio, "--reformers", "--chairs", "--barrels", default=0)
+    required_int(add_pilates_studio, "--capacity --hourly-cents --deposit-cents")
+    optional_int(add_pilates_studio, "--reformers --chairs --barrels", default=0)
     optional_int(add_pilates_studio, "--reformer-cents", default=0)
     choice(book_pilates, "--focus", ["mat", "reformer", "chair", "barrel"], default="mat")
     level_choice(book_pilates)
     optional(book_pilates, "--instructor")
-    optional_int(book_pilates, "--reformers-used", "--chairs-used", "--barrels-used", default=0)
+    optional_int(book_pilates, "--reformers-used --chairs-used --barrels-used", default=0)
     booking_leaves(pilates, "pilates")
 
     battery = actions(subcommand(commands, "battery-locker", "battery charging lockers"))
     add_battery = battery.add_parser("add", help="add a battery charging locker")
-    required(add_battery, "--code", "--location")
+    required(add_battery, "--code --location")
     required_choice(add_battery, "--connector", ["usb_c", "barrel", "xt60", "anderson", "mains"])
     required_int(
         add_battery,
-        "--max-watts",
-        "--max-battery-wh",
-        "--session-cents",
-        "--energy-cents-per-kwh",
-        "--deposit-cents",
+        "--max-watts --max-battery-wh --session-cents " "--energy-cents-per-kwh --deposit-cents",
     )
     battery_list = list_action(battery, "list", "list battery charging lockers")
-    optional(battery_list, "--status", "--connector")
+    optional(battery_list, "--status --connector")
     id_leaf(battery, "show", "show one battery charging locker")
     status_leaf(battery, "status", "set battery charging locker status")
     reprice_battery = id_leaf(battery, "reprice", "reprice a battery charging locker")
-    required_int(reprice_battery, "--session-cents", "--energy-cents-per-kwh", "--deposit-cents")
+    required_int(reprice_battery, "--session-cents --energy-cents-per-kwh --deposit-cents")
     quote_battery = battery.add_parser("quote", help="quote a charging session")
-    required_int(
-        quote_battery, "--locker-id", "--battery-wh", "--start-percent", "--target-percent"
-    )
+    required_int(quote_battery, "--locker-id --battery-wh --start-percent --target-percent")
     required_choice(quote_battery, "--connector", ["usb_c", "barrel", "xt60", "anderson", "mains"])
     book_battery = battery.add_parser("book", help="book a charging session")
     required_int(
-        book_battery,
-        "--locker-id",
-        "--customer-id",
-        "--battery-wh",
-        "--start-percent",
-        "--target-percent",
+        book_battery, "--locker-id --customer-id --battery-wh --start-percent " "--target-percent"
     )
     required(book_battery, "--battery-serial")
     required_choice(book_battery, "--connector", ["usb_c", "barrel", "xt60", "anderson", "mains"])
     book_battery.add_argument("--starts", required=True, help="YYYY-MM-DDTHH:MM")
     book_battery.add_argument("--ends", required=True, help="YYYY-MM-DDTHH:MM")
     battery_sessions = list_action(battery, "sessions", "list charging sessions")
-    optional_int(battery_sessions, "--locker-id", "--customer-id", default=0)
+    optional_int(battery_sessions, "--locker-id --customer-id", default=0)
     optional(battery_sessions, "--status")
     id_leaf(battery, "show-session", "show one charging session")
     for name in ("start", "cancel", "return-deposit", "forfeit-deposit"):
         item = battery.add_parser(name, help=f"{name} a charging session")
         id_argument(item)
     complete_battery = id_leaf(battery, "complete", "complete a charging session")
-    required_int(complete_battery, "--actual-wh", "--final-percent")
+    required_int(complete_battery, "--actual-wh --final-percent")
     bill_battery = id_leaf(battery, "invoice", "invoice a completed charging session")
     required(bill_battery, "--due")
     reading_battery = battery.add_parser("record-reading", help="record a charge reading")
-    required_int(reading_battery, "--session-id", "--percent", "--temperature-c-x10")
+    required_int(reading_battery, "--session-id --percent --temperature-c-x10")
     optional_int(reading_battery, "--voltage-mv", default=0)
     reading_battery.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
     battery_readings = list_action(battery, "readings", "list charge readings")
@@ -447,12 +436,8 @@ def add_services_commands(commands: Subparsers) -> None:
     required(record, "--observed")
     required_int(
         record,
-        "--wind-knots",
-        "--gust-knots",
-        "--direction-deg",
-        "--pressure-x10",
-        "--temperature-x10",
-        "--visibility-m",
+        "--wind-knots --gust-knots --direction-deg --pressure-x10 "
+        "--temperature-x10 --visibility-m",
     )
     list_action(weather, "list", "list readings")
     daily = weather.add_parser("daily", help="daily summary")

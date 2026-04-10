@@ -70,14 +70,10 @@ _VENUE = venue_bookings.bind_venue(
     3,
     hire="paddle ball=Balls shoe",
     kinds=COURT_KINDS,
-    choices={
-        "surface": SURFACES,
-        "net_type": NET_TYPES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "scoring": SCORING,
-        "ball_type": BALL_TYPES,
-    },
+    choices={"net_type": NET_TYPES, "scoring": SCORING, "ball_type": BALL_TYPES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 

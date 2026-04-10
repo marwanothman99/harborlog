@@ -9,54 +9,34 @@ from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 def add_cricket_commands(commands: Subparsers) -> None:
     actions, add_ground, book_ground = sport_leaves(commands, "cricket", "ground")
     add_ground.choice("--kind", cricket.GROUND_KINDS, default="oval")
-    add_ground.required_int("--capacity", "--boundary-m", "--pitch-length-cm")
+    add_ground.required_int("--capacity --boundary-m --pitch-length-cm")
     add_ground.choice(
         "--surface",
         cricket.SURFACES,
         default="grass",
     )
-    add_ground.optional_int("--ceiling-cm", "--spectator-seats", "--changing-rooms", default=0)
-    add_ground.flag("--floodlit", "--scoreboard", "--pitch-covers")
-    add_ground.optional_int("--sightscreens", "--nets", default=0)
+    add_ground.optional_int("--ceiling-cm --spectator-seats --changing-rooms", default=0)
+    add_ground.flag("--floodlit --scoreboard --pitch-covers")
+    add_ground.optional_int("--sightscreens --nets", default=0)
     add_ground.optional_int(
-        "--bat-sets",
-        "--pad-sets",
-        "--glove-pairs",
-        "--helmet-sets",
-        "--stump-sets",
-        "--balls-available",
+        "--bat-sets --pad-sets --glove-pairs --helmet-sets " "--stump-sets --balls-available",
         default=0,
     )
-    add_ground.required_int("--hourly-cents", "--deposit-cents")
+    add_ground.required_int("--hourly-cents --deposit-cents")
     add_ground.optional_int(
-        "--bat-cents",
-        "--pad-cents",
-        "--glove-cents",
-        "--helmet-cents",
-        "--stump-cents",
-        "--ball-cents",
+        "--bat-cents --pad-cents --glove-cents --helmet-cents " "--stump-cents --ball-cents",
         default=0,
     )
-    book_ground.choice(
-        "--format",
-        cricket.FORMATS,
-        default="eleven-a-side",
+    book_ground.match_choices(
+        cricket.FORMATS, cricket.DIVISIONS, format_default="eleven-a-side", division_default="mixed"
     )
-    book_ground.purpose_choice()
-    book_ground.choice("--division", cricket.DIVISIONS, default="mixed")
-    book_ground.level_choice()
-    book_ground.optional("--coach", "--umpire", "--second-umpire", "--scorer")
+    book_ground.optional("--coach --umpire --second-umpire --scorer")
     book_ground.optional_int("--overs", default=20)
     book_ground.optional_int("--innings", default=2)
-    book_ground.optional_int("--youngest-age", "--wind-knots", "--nets-used", default=0)
+    book_ground.optional_int("--youngest-age --wind-knots --nets-used", default=0)
     book_ground.choice("--ball-type", cricket.BALL_TYPES, default="leather")
     book_ground.optional_int(
-        "--bats-used",
-        "--pads-used",
-        "--gloves-used",
-        "--helmets-used",
-        "--stumps-used",
-        default=0,
+        "--bats-used --pads-used --gloves-used --helmets-used " "--stumps-used", default=0
     )
     book_ground.optional_int("--balls-used", default=1)
     booking_leaves(actions, "cricket")

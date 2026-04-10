@@ -69,13 +69,11 @@ _VENUE = venue_bookings.bind_venue(
     label="hurling pitch",
     hire="ball=Sliotar_hire hurley helmet bib boot",
     kinds=PITCH_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "sliotar_type": SLIOTAR_TYPES,
-    },
+    choices={"sliotar_type": SLIOTAR_TYPES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -307,9 +305,9 @@ def book_pitch(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute hurling",
+        match_breaks=MATCH_BREAKS,
+        tournament_breaks=TOURNAMENT_BREAKS,
     )
     with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if pitch["kind"] not in FORMAT_KINDS[clean_format]:

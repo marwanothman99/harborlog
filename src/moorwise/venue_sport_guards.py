@@ -431,17 +431,19 @@ class SportGuards:
         values: Mapping[str, object],
         purpose: str,
         playing_minutes: int,
-        match_breaks: timedelta,
-        tournament_breaks: timedelta,
         description: str,
+        match_breaks: timedelta = timedelta(minutes=20),
+        tournament_breaks: timedelta = timedelta(minutes=30),
     ) -> None:
         """Bound the window, then hold a competitive game to it.
 
         A match-sport leaf checks its window in the usual order:
         the half-open window itself parses and fits the family's
         maximum length, and a match or tournament window holds
-        the playing time plus its breaks. The window rides in
-        the leaf's own locals under ``starts_at``/``ends_at``.
+        the playing time plus its breaks (twenty minutes for a
+        match, thirty for a tournament unless the family
+        declares its own). The window rides in the leaf's own
+        locals under ``starts_at``/``ends_at``.
         """
         starts_at = cast(str, values["starts_at"])
         ends_at = cast(str, values["ends_at"])

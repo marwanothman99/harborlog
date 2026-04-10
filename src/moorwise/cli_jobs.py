@@ -25,9 +25,9 @@ from moorwise.cli_common import (
 def add_jobs_commands(commands: Subparsers) -> None:
     engine = actions(subcommand(commands, "engine", "engine service"))
     schedule_engine = engine.add_parser("schedule-job", help="schedule")
-    required_int(schedule_engine, "--vessel", "--customer")
-    required(schedule_engine, "--kind", "--date")
-    required_int(schedule_engine, "--hours", "--labour-cents", "--parts-cents")
+    required_int(schedule_engine, "--vessel --customer")
+    required(schedule_engine, "--kind --date")
+    required_int(schedule_engine, "--hours --labour-cents --parts-cents")
     list_action(engine, "list", "list jobs")
     id_leaf(engine, "show", "show one job")
     id_leaf(engine, "complete", "complete")
@@ -40,8 +40,8 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     rigging = actions(subcommand(commands, "rigging", "rigging"))
     schedule_rigging = rigging.add_parser("schedule-job", help="schedule")
-    required_int(schedule_rigging, "--vessel", "--customer")
-    required(schedule_rigging, "--kind", "--date")
+    required_int(schedule_rigging, "--vessel --customer")
+    required(schedule_rigging, "--kind --date")
     required_int(schedule_rigging, "--price-cents")
     list_action(rigging, "list", "list jobs")
     id_leaf(rigging, "show", "show one job")
@@ -54,14 +54,14 @@ def add_jobs_commands(commands: Subparsers) -> None:
     add_rigging_item = rigging.add_parser("add-item", help="add item")
     required_int(add_rigging_item, "--job")
     required(add_rigging_item, "--description")
-    required_int(add_rigging_item, "--quantity", "--unit-cents")
+    required_int(add_rigging_item, "--quantity --unit-cents")
     rigging_items = list_action(rigging, "items", "list items")
     id_argument(rigging_items)
 
     electronics = actions(subcommand(commands, "electronics", "marine electronics"))
     schedule_electronics = electronics.add_parser("schedule-job", help="schedule")
-    required_int(schedule_electronics, "--vessel", "--customer")
-    required(schedule_electronics, "--device", "--kind", "--date")
+    required_int(schedule_electronics, "--vessel --customer")
+    required(schedule_electronics, "--device --kind --date")
     required_int(schedule_electronics, "--price-cents")
     list_action(electronics, "list", "list jobs")
     id_leaf(electronics, "show", "show one job")
@@ -75,11 +75,11 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     valeting = actions(subcommand(commands, "valeting", "boat valeting"))
     package_add = valeting.add_parser("package-add", help="add package")
-    required(package_add, "--code", "--name")
-    required_int(package_add, "--price-cents", "--hours-x10")
+    required(package_add, "--code --name")
+    required_int(package_add, "--price-cents --hours-x10")
     list_action(valeting, "packages", "list packages")
     book_valeting = valeting.add_parser("book", help="book valeting")
-    required_int(book_valeting, "--package", "--vessel", "--customer")
+    required_int(book_valeting, "--package --vessel --customer")
     required(book_valeting, "--date")
     list_action(valeting, "list", "list jobs")
     id_leaf(valeting, "show", "show one job")
@@ -91,7 +91,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     pilotage = actions(subcommand(commands, "pilotage", "pilotage"))
     book_pilot = pilotage.add_parser("book", help="book a pilot")
-    required_int(book_pilot, "--vessel", "--customer")
+    required_int(book_pilot, "--vessel --customer")
     required(book_pilot, "--pilot")
     book_pilot.add_argument("--from", dest="from_location", required=True)
     book_pilot.add_argument("--to", dest="to_location", required=True)
@@ -106,8 +106,8 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     towage = actions(subcommand(commands, "towage", "towage"))
     book_tow = towage.add_parser("book", help="book a tow")
-    required_int(book_tow, "--vessel", "--customer")
-    required(book_tow, "--tug", "--origin", "--destination")
+    required_int(book_tow, "--vessel --customer")
+    required(book_tow, "--tug --origin --destination")
     required_int(book_tow, "--distance-km")
     required(book_tow, "--date")
     required_int(book_tow, "--rate-cents")
@@ -126,7 +126,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
     required_int(rate_set, "--cents")
     list_action(dues, "rates", "list rates")
     open_charge = dues.add_parser("open-charge", help="open a charge")
-    required_int(open_charge, "--vessel", "--customer")
+    required_int(open_charge, "--vessel --customer")
     open_charge.add_argument("--class", dest="vessel_class", required=True)
     required_int(open_charge, "--gt")
     required(open_charge, "--arrived")
@@ -141,9 +141,9 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     salvage = actions(subcommand(commands, "salvage", "salvage cases"))
     open_case = salvage.add_parser("open-case", help="open a case")
-    required_int(open_case, "--vessel", "--customer")
-    required(open_case, "--date", "--description")
-    required_int(open_case, "--value-cents", "--award-bp")
+    required_int(open_case, "--vessel --customer")
+    required(open_case, "--date --description")
+    required_int(open_case, "--value-cents --award-bp")
     list_action(salvage, "list", "list cases")
     id_leaf(salvage, "show", "show one case")
     id_leaf(salvage, "award", "case award")
@@ -155,9 +155,9 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     antifouling = actions(subcommand(commands, "antifouling", "antifouling jobs"))
     schedule_antifouling = antifouling.add_parser("schedule-job", help="schedule")
-    required_int(schedule_antifouling, "--vessel", "--customer")
+    required_int(schedule_antifouling, "--vessel --customer")
     required(schedule_antifouling, "--date")
-    required_int(schedule_antifouling, "--coats", "--paint-x10", "--price-cents")
+    required_int(schedule_antifouling, "--coats --paint-x10 --price-cents")
     list_action(antifouling, "list", "list jobs")
     id_leaf(antifouling, "show", "show one job")
     id_leaf(antifouling, "complete", "complete")
@@ -168,8 +168,8 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     carpentry = actions(subcommand(commands, "carpentry", "carpentry jobs"))
     schedule_carpentry = carpentry.add_parser("schedule-job", help="schedule")
-    required_int(schedule_carpentry, "--vessel", "--customer")
-    required(schedule_carpentry, "--description", "--date")
+    required_int(schedule_carpentry, "--vessel --customer")
+    required(schedule_carpentry, "--description --date")
     required_int(schedule_carpentry, "--labour-cents")
     optional_int(schedule_carpentry, "--materials-cents")
     list_action(carpentry, "list", "list jobs")
@@ -182,8 +182,8 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     plumbing = actions(subcommand(commands, "plumbing", "plumbing jobs"))
     schedule_plumbing = plumbing.add_parser("schedule-job", help="schedule")
-    required_int(schedule_plumbing, "--vessel", "--customer")
-    required(schedule_plumbing, "--kind", "--date")
+    required_int(schedule_plumbing, "--vessel --customer")
+    required(schedule_plumbing, "--kind --date")
     required_int(schedule_plumbing, "--price-cents")
     flag(schedule_plumbing, "--urgent")
     list_action(plumbing, "list", "list jobs")
@@ -198,7 +198,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
     receive_upholstery = upholstery.add_parser("receive", help="receive")
     required_int(receive_upholstery, "--customer")
     optional_int(receive_upholstery, "--vessel")
-    required(receive_upholstery, "--item", "--fabric", "--date")
+    required(receive_upholstery, "--item --fabric --date")
     required_int(receive_upholstery, "--quote-cents")
     list_action(upholstery, "list", "list jobs")
     id_leaf(upholstery, "show", "show one job")
@@ -212,14 +212,14 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     crane = actions(subcommand(commands, "crane", "harbour crane lifts"))
     add_crane = crane.add_parser("add", help="add a crane")
-    required(add_crane, "--code", "--name")
-    required_int(add_crane, "--capacity-tonnes", "--base-fee-cents", "--per-tonne-cents")
+    required(add_crane, "--code --name")
+    required_int(add_crane, "--capacity-tonnes --base-fee-cents --per-tonne-cents")
     list_action(crane, "list", "list cranes")
     id_leaf(crane, "show", "show one crane")
     crane_status = id_leaf(crane, "status", "set crane status")
     required_choice(crane_status, "--status", ["available", "maintenance", "retired"])
     book_crane = crane.add_parser("book", help="book a lift")
-    required_int(book_crane, "--crane", "--vessel", "--customer", "--weight-kg")
+    required_int(book_crane, "--crane --vessel --customer --weight-kg")
     required(book_crane, "--at")
     required_int(book_crane, "--duration-minutes")
     list_action(crane, "lifts", "list lifts")
@@ -235,26 +235,26 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     helipad = actions(subcommand(commands, "helipad", "marina helipad bookings"))
     add_pad = helipad.add_parser("add", help="add a helipad")
-    required(add_pad, "--code", "--name")
-    required_int(add_pad, "--max-weight-kg", "--landing-cents", "--hourly-cents")
-    required_int(add_pad, "--max-wind-knots", "--max-gust-knots", "--min-visibility-m")
+    required(add_pad, "--code --name")
+    required_int(add_pad, "--max-weight-kg --landing-cents --hourly-cents")
+    required_int(add_pad, "--max-wind-knots --max-gust-knots --min-visibility-m")
     list_action(helipad, "list", "list helipads")
     id_leaf(helipad, "show", "show one helipad")
     pad_status = id_leaf(helipad, "status", "set helipad status")
     required_choice(pad_status, "--status", ["available", "maintenance", "closed"])
     book_pad = helipad.add_parser("book", help="book a helipad slot")
-    required_int(book_pad, "--pad", "--customer")
+    required_int(book_pad, "--pad --customer")
     required(book_pad, "--registration")
-    required_int(book_pad, "--weight-kg", "--passengers")
+    required_int(book_pad, "--weight-kg --passengers")
     required(book_pad, "--at")
     required_int(book_pad, "--duration-minutes")
     list_action(helipad, "bookings", "list helipad bookings")
     id_leaf(helipad, "show-booking", "show one helipad booking")
     id_leaf(helipad, "quote", "helipad booking quote")
     weather_pad = id_leaf(helipad, "weather-check", "check landing weather")
-    required_int(weather_pad, "--wind-knots", "--gust-knots", "--visibility-m")
+    required_int(weather_pad, "--wind-knots --gust-knots --visibility-m")
     land_pad = id_leaf(helipad, "land", "land a booked aircraft")
-    required_int(land_pad, "--wind-knots", "--gust-knots", "--visibility-m")
+    required_int(land_pad, "--wind-knots --gust-knots --visibility-m")
     optional(land_pad, "--at")
     depart_pad = id_leaf(helipad, "depart", "depart a landed aircraft")
     optional(depart_pad, "--at")
@@ -267,8 +267,8 @@ def add_jobs_commands(commands: Subparsers) -> None:
     outboard = actions(subcommand(commands, "outboard", "outboard motor servicing"))
     add_motor = outboard.add_parser("add-motor", help="register an outboard motor")
     required_int(add_motor, "--customer")
-    required(add_motor, "--serial", "--make", "--model")
-    required_int(add_motor, "--year", "--horsepower-x10", "--shaft-cm")
+    required(add_motor, "--serial --make --model")
+    required_int(add_motor, "--year --horsepower-x10 --shaft-cm")
     required_choice(
         add_motor,
         "--fuel",
@@ -279,7 +279,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
     motor_status = id_leaf(outboard, "motor-status", "set outboard motor status")
     required_choice(motor_status, "--status", ["active", "retired"])
     schedule_outboard = outboard.add_parser("schedule-job", help="schedule a service job")
-    required_int(schedule_outboard, "--motor", "--customer")
+    required_int(schedule_outboard, "--motor --customer")
     required_choice(
         schedule_outboard,
         "--kind",
@@ -293,14 +293,10 @@ def add_jobs_commands(commands: Subparsers) -> None:
             "repair",
         ],
     )
-    required(schedule_outboard, "--date", "--promised")
+    required(schedule_outboard, "--date --promised")
     required_int(
         schedule_outboard,
-        "--hours",
-        "--labour-cents",
-        "--parts-cents",
-        "--consumables-cents",
-        "--disposal-cents",
+        "--hours --labour-cents --parts-cents --consumables-cents " "--disposal-cents",
     )
     list_action(outboard, "list", "list outboard jobs")
     id_leaf(outboard, "show", "show one outboard job")
@@ -321,41 +317,33 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     pressure = actions(subcommand(commands, "pressure-wash", "pressure washing"))
     add_unit = pressure.add_parser("add-unit", help="add a pressure washing unit")
-    required(add_unit, "--code", "--name")
+    required(add_unit, "--code --name")
     required_int(
         add_unit,
-        "--max-pressure-bar",
-        "--flow-litres-per-minute",
-        "--setup-cents",
-        "--detergent-cents-per-litre",
+        "--max-pressure-bar --flow-litres-per-minute --setup-cents " "--detergent-cents-per-litre",
     )
     list_action(pressure, "units", "list pressure washing units")
     id_leaf(pressure, "show-unit", "show one pressure washing unit")
     unit_status = id_leaf(pressure, "unit-status", "set unit status")
     required_choice(unit_status, "--status", ["available", "maintenance", "retired"])
     reprice = id_leaf(pressure, "reprice", "reprice a unit")
-    required_int(reprice, "--setup-cents", "--detergent-cents-per-litre")
+    required_int(reprice, "--setup-cents --detergent-cents-per-litre")
     quote = pressure.add_parser("quote", help="quote a pressure washing job")
-    required_int(quote, "--unit", "--area-m2-x10", "--pressure-bar")
+    required_int(quote, "--unit --area-m2-x10 --pressure-bar")
     required_choice(quote, "--surface", ["hull", "deck", "pontoon", "canopy"])
     optional_int(quote, "--detergent-litres-x10")
     book_pressure = pressure.add_parser("book", help="book a pressure washing job")
     required_int(
         book_pressure,
-        "--unit",
-        "--vessel",
-        "--customer",
-        "--area-m2-x10",
-        "--pressure-bar",
-        "--detergent-litres-x10",
+        "--unit --vessel --customer --area-m2-x10 --pressure-bar " "--detergent-litres-x10",
     )
     required_choice(book_pressure, "--surface", ["hull", "deck", "pontoon", "canopy"])
-    required(book_pressure, "--starts", "--ends")
+    required(book_pressure, "--starts --ends")
     list_action(pressure, "list", "list pressure washing jobs")
     id_leaf(pressure, "show", "show one pressure washing job")
     id_leaf(pressure, "start", "start a pressure washing job")
     complete_pressure = id_leaf(pressure, "complete", "complete a pressure washing job")
-    required_int(complete_pressure, "--water-litres", "--detergent-used-litres-x10")
+    required_int(complete_pressure, "--water-litres --detergent-used-litres-x10")
     id_leaf(pressure, "cancel", "cancel a pressure washing job")
     invoice_pressure = id_leaf(pressure, "invoice", "invoice a pressure washing job")
     required(invoice_pressure, "--due")
@@ -364,41 +352,34 @@ def add_jobs_commands(commands: Subparsers) -> None:
 
     solar = actions(subcommand(commands, "solar-clean", "solar panel cleaning"))
     add_array = solar.add_parser("add-array", help="add a solar array")
-    required(add_array, "--code", "--name", "--location")
+    required(add_array, "--code --name --location")
     required_int(add_array, "--customer")
     optional_int(add_array, "--vessel")
     required_choice(add_array, "--mounting", ["vessel", "roof", "canopy", "ground"])
     required_int(
         add_array,
-        "--panel-count",
-        "--capacity-watts",
-        "--tilt-degrees",
-        "--clean-cents-per-panel",
-        "--setup-cents",
+        "--panel-count --capacity-watts --tilt-degrees " "--clean-cents-per-panel --setup-cents",
     )
     list_action(solar, "arrays", "list solar arrays")
     id_leaf(solar, "show-array", "show one solar array")
     array_status = id_leaf(solar, "array-status", "set array status")
     required_choice(array_status, "--status", ["available", "maintenance", "retired"])
     reprice_solar = id_leaf(solar, "reprice", "reprice an array")
-    required_int(reprice_solar, "--clean-cents-per-panel", "--setup-cents")
+    required_int(reprice_solar, "--clean-cents-per-panel --setup-cents")
     quote_solar = solar.add_parser("quote", help="quote a solar cleaning job")
-    required_int(quote_solar, "--array", "--panels")
+    required_int(quote_solar, "--array --panels")
     required_choice(quote_solar, "--method", ["dry", "wet", "deionised"])
     book_solar = solar.add_parser("book", help="book a solar cleaning job")
-    required_int(book_solar, "--array", "--customer", "--panels")
+    required_int(book_solar, "--array --customer --panels")
     required_choice(book_solar, "--method", ["dry", "wet", "deionised"])
-    required(book_solar, "--starts", "--ends")
+    required(book_solar, "--starts --ends")
     list_action(solar, "list", "list solar cleaning jobs")
     id_leaf(solar, "show", "show one solar cleaning job")
     id_leaf(solar, "start", "start a solar cleaning job")
     complete_solar = id_leaf(solar, "complete", "complete a solar cleaning job")
     required_int(
         complete_solar,
-        "--panels-cleaned",
-        "--water-litres",
-        "--output-before-watts",
-        "--output-after-watts",
+        "--panels-cleaned --water-litres --output-before-watts " "--output-after-watts",
     )
     id_leaf(solar, "cancel", "cancel a solar cleaning job")
     invoice_solar = id_leaf(solar, "invoice", "invoice a solar cleaning job")
@@ -415,11 +396,11 @@ def add_jobs_commands(commands: Subparsers) -> None:
         book_required_ints=("--youngest-age",),
     )
     choice(add_tub, "--kind", ["cedar", "acrylic", "inflatable"], default="acrylic")
-    required_int(add_tub, "--capacity", "--volume-litres", "--hourly-cents", "--deposit-cents")
-    optional_int(add_tub, "--jet-seats", "--jets", "--towel-cents", default=0)
+    required_int(add_tub, "--capacity --volume-litres --hourly-cents --deposit-cents")
+    optional_int(add_tub, "--jet-seats --jets --towel-cents", default=0)
     optional_int(add_tub, "--max-temperature-c", default=38)
     choice(add_tub, "--cover", ["hard", "soft", "none"], default="hard")
-    optional_int(book_tub, "--jets-used", "--towels", default=0)
+    optional_int(book_tub, "--jets-used --towels", default=0)
     optional_int(book_tub, "--temperature-c", default=38)
     booking_leaves(hot_tub, "hot tub")
 
@@ -434,10 +415,10 @@ def add_jobs_commands(commands: Subparsers) -> None:
     choice(
         add_recording_studio, "--kind", ["live", "vocal", "podcast", "production"], default="live"
     )
-    required_int(add_recording_studio, "--capacity", "--input-channels")
-    required_int(add_recording_studio, "--hourly-cents", "--deposit-cents")
-    optional_int(add_recording_studio, "--headphone-mixes", "--isolation-booths", default=0)
-    optional_int(add_recording_studio, "--engineer-hourly-cents", "--mix-cents", default=0)
+    required_int(add_recording_studio, "--capacity --input-channels")
+    required_int(add_recording_studio, "--hourly-cents --deposit-cents")
+    optional_int(add_recording_studio, "--headphone-mixes --isolation-booths", default=0)
+    optional_int(add_recording_studio, "--engineer-hourly-cents --mix-cents", default=0)
     choice(
         book_recording,
         "--purpose",
@@ -445,7 +426,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
         default="tracking",
     )
     optional_int(book_recording, "--channels-used", default=1)
-    optional_int(book_recording, "--mixes-used", "--booths-used", "--tracks", default=0)
+    optional_int(book_recording, "--mixes-used --booths-used --tracks", default=0)
     flag(book_recording, "--engineer")
     booking_leaves(recording, "recording")
 
@@ -464,8 +445,8 @@ def add_jobs_commands(commands: Subparsers) -> None:
         default="ballet",
     )
     choice(add_dance_studio, "--floor", ["sprung", "marley", "parquet"], default="sprung")
-    required_int(add_dance_studio, "--capacity", "--hourly-cents", "--deposit-cents")
-    optional_int(add_dance_studio, "--barre-places", "--mirrors", "--shoe-cents", default=0)
+    required_int(add_dance_studio, "--capacity --hourly-cents --deposit-cents")
+    optional_int(add_dance_studio, "--barre-places --mirrors --shoe-cents", default=0)
     choice(
         book_dance,
         "--style",
@@ -474,5 +455,5 @@ def add_jobs_commands(commands: Subparsers) -> None:
     )
     level_choice(book_dance)
     optional(book_dance, "--instructor")
-    optional_int(book_dance, "--barre-used", "--shoes-used", default=0)
+    optional_int(book_dance, "--barre-used --shoes-used", default=0)
     booking_leaves(dance, "dance")

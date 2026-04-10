@@ -55,14 +55,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball bib shoe glove=Goalkeeper_glove_hire",
     kinds=COURT_KINDS,
-    choices={
-        "court_size": COURT_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -120,9 +117,9 @@ def create_court(
             "invalid_futsal_goals",
             f"a {clean_size} futsal court carries 2 goals, not {goals}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     _VENUE.require_flags_from(locals(), "scoreboard foul_board")
     if foul_board and not scoreboard:
         raise ValidationError(
@@ -221,8 +218,9 @@ def book_court(
     _VENUE.require_junior_coach(
         youngest_age, JUNIOR_COACH_AGE, clean_coach, clean_purpose, ("match", "tournament")
     )
-    _VENUE.require_segments(clean_purpose, halves, "halves", 2, maximum=4)
-    _VENUE.require_segment_minutes(half_minutes, "half", (10, 15, 20))
+    _VENUE.require_segment_shape(
+        clean_purpose, halves, "halves", 2, half_minutes, (10, 15, 20), maximum=4
+    )
     if clean_purpose in {"match", "tournament"} and half_minutes == 10:
         raise ValidationError(
             "invalid_futsal_half_minutes",
@@ -260,9 +258,9 @@ def book_court(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute futsal",
+        match_breaks=MATCH_BREAKS,
+        tournament_breaks=TOURNAMENT_BREAKS,
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
         if clean_purpose == "tournament" and court["court_size"] != "international":

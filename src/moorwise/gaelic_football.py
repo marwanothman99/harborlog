@@ -66,13 +66,11 @@ _VENUE = venue_bookings.bind_venue(
     label="gaelic football pitch",
     hire="ball bib glove mouthguard boot",
     kinds=PITCH_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -286,9 +284,9 @@ def book_pitch(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute gaelic football",
+        match_breaks=MATCH_BREAKS,
+        tournament_breaks=TOURNAMENT_BREAKS,
     )
     with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if pitch["kind"] not in FORMAT_KINDS[clean_format]:

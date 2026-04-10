@@ -59,7 +59,8 @@ _VENUE = venue_bookings.bind_venue(
     3,
     hire="bow arm_guard face=Target_faces",
     kinds=RANGE_KINDS,
-    choices={"discipline": DISCIPLINES, "purpose": PURPOSES},
+    choices={"discipline": DISCIPLINES},
+    purposes=PURPOSES,
 )
 
 

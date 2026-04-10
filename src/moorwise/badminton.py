@@ -61,13 +61,10 @@ _VENUE = venue_bookings.bind_venue(
     3,
     hire="racket shuttle=Shuttles shoe",
     kinds=COURT_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "scoring": SCORING,
-        "shuttle_type": SHUTTLE_TYPES,
-    },
+    choices={"scoring": SCORING, "shuttle_type": SHUTTLE_TYPES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 

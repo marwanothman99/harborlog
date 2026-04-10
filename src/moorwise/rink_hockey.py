@@ -46,7 +46,6 @@ rink-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -85,8 +84,6 @@ MASTERS_AGE = 35
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {
     "five-a-side": 10,
     "four-a-side": 8,
@@ -102,13 +99,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball stick skate helmet glove keeper_kit=Goalkeeper_kit_hire",
     kinds=RINK_KINDS,
-    choices={
-        "rink_size": RINK_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"rink_size": RINK_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -176,15 +171,15 @@ def create_rink(
             "invalid_rink_hockey_goals",
             f"a {clean_size} rink hockey rink carries 2 goals, not {goals}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_capped(
+    _VENUE.require_venue_shell(
         locals(),
+        clean_kind,
+        INDOOR_CEILING_CM,
         spectator_seats=MAX_SPECTATOR_SEATS,
         changing_rooms=MAX_CHANGING_ROOMS,
         balls_available=MAX_BALLS,
         keeper_kits=MAX_KEEPER_KITS,
     )
-    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard goal_nets boards penalty_box")
     # The boards keep the ball in play: a championship or
     # standard rink is boarded all round, and only a training
@@ -257,17 +252,14 @@ def book_rink(
             f"goalkeeper practice is not a {clean_purpose}; "
             "declare five-a-side, four-a-side or three-a-side",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        referee=clean_referee,
+        second_referee=(clean_second, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
-    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
-    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
+    _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
     # The senior five-a-side game plays twenty-five minute
     # halves, the women's game twenty, the small formats and
     # juniors shorter still.
@@ -306,9 +298,7 @@ def book_rink(
             "invalid_rink_hockey_half_minutes",
             f"a junior half is at most 20 minutes, not {half_minutes}",
         )
-    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 5, 10))
-    _VENUE.require_flags_from(locals(), "penalty_shootout")
-    _VENUE.require_shootout(clean_purpose, penalty_shootout, extra_time_minutes)
+    _VENUE.require_extra_time_shootout(locals(), (0, 5, 10))
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
@@ -326,8 +316,6 @@ def book_rink(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute rink hockey",
     )
     with _VENUE.bookable(conn, rink_id, customer_id, players, "players") as rink:

@@ -9,10 +9,10 @@ from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 def add_boxing_commands(commands: Subparsers) -> None:
     actions, add_ring, book_ring = sport_leaves(commands, "boxing", "ring", guests="boxers")
     add_ring.choice("--kind", boxing.RING_KINDS, default="training")
-    add_ring.required_int("--capacity", "--size-cm", "--hourly-cents", "--deposit-cents")
+    add_ring.required_int("--capacity --size-cm --hourly-cents --deposit-cents")
     add_ring.optional_int("--ropes", default=4)
-    add_ring.optional_int("--glove-pairs", "--headgear-sets", default=0)
-    add_ring.optional_int("--glove-cents", "--headgear-cents", default=0)
+    add_ring.optional_int("--glove-pairs --headgear-sets", default=0)
+    add_ring.optional_int("--glove-cents --headgear-cents", default=0)
     book_ring.choice(
         "--format",
         boxing.FORMATS,
@@ -22,5 +22,5 @@ def add_boxing_commands(commands: Subparsers) -> None:
     book_ring.optional("--coach")
     book_ring.optional_int("--youngest-age", default=0)
     book_ring.optional_int("--rounds", default=1)
-    book_ring.optional_int("--gloves-used", "--headgear-used", default=0)
+    book_ring.optional_int("--gloves-used --headgear-used", default=0)
     booking_leaves(actions, "boxing")

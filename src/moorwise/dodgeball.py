@@ -84,7 +84,10 @@ _VENUE = venue_bookings.bind_venue(
     3,
     hire="ball knee_pad bib shoe",
     kinds=COURT_KINDS,
-    choices={"surface": SURFACES, "format": FORMATS, "purpose": PURPOSES, "ball_type": BALL_TYPES},
+    choices={"ball_type": BALL_TYPES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 
@@ -116,9 +119,9 @@ def create_court(
             "dodgeball_surface_needs_kind",
             f"a {clean_surface} dodgeball court is an {SURFACE_KINDS[clean_surface]} court",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "knee_pads bib_sets shoe_pairs")
     return _VENUE.create_from(
