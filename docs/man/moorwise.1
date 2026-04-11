@@ -23963,6 +23963,1199 @@ Required.
 \fBmoorwise speed-skating report\fR
 speed-skating report.
 .TP
+\fBmoorwise short-track add-rink\fR
+add a short track rink.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor.
+.RE
+.RS
+.TP
+\fB--rink-size\fR \fIRINK_SIZE\fR
+One of: championship, standard, training.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: artificial-ice, natural-ice, synthetic-ice.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--track-m\fR \fITRACK_M\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--timing-system\fR
+.RE
+.RS
+.TP
+\fB--photo-finish\fR
+.RE
+.RS
+.TP
+\fB--safety-mats\fR
+.RE
+.RS
+.TP
+\fB--resurfacer\fR
+.RE
+.RS
+.TP
+\fB--skate-pairs\fR \fISKATE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--helmet-sets\fR \fIHELMET_SETS\fR
+.RE
+.RS
+.TP
+\fB--glove-sets\fR \fIGLOVE_SETS\fR
+.RE
+.RS
+.TP
+\fB--suit-sets\fR \fISUIT_SETS\fR
+.RE
+.RS
+.TP
+\fB--neck-guard-sets\fR \fINECK_GUARD_SETS\fR
+.RE
+.RS
+.TP
+\fB--timing-chips\fR \fITIMING_CHIPS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--skate-cents\fR \fISKATE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--helmet-cents\fR \fIHELMET_CENTS\fR
+.RE
+.RS
+.TP
+\fB--glove-cents\fR \fIGLOVE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--suit-cents\fR \fISUIT_CENTS\fR
+.RE
+.RS
+.TP
+\fB--neck-guard-cents\fR \fINECK_GUARD_CENTS\fR
+.RE
+.RS
+.TP
+\fB--chip-cents\fR \fICHIP_CENTS\fR
+.RE
+.TP
+\fBmoorwise short-track rinks\fR
+list short track rinks.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise short-track show-rink\fR
+show one short track rink.
+Argument \fIid\fR.
+.TP
+\fBmoorwise short-track rink-status\fR
+set short track rink status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise short-track book\fR
+book a short track rink.
+.RS
+.TP
+\fB--rink\fR \fIRINK\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--skaters\fR \fISKATERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: individual, relay, mixed-relay, technique-practice.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: race, practice, coaching, championship.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: men, women, mixed, junior, masters.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--starter\fR \fISTARTER\fR
+.RE
+.RS
+.TP
+\fB--timekeeper\fR \fITIMEKEEPER\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--distance-m\fR \fIDISTANCE_M\fR
+.RE
+.RS
+.TP
+\fB--heats\fR \fIHEATS\fR
+.RE
+.RS
+.TP
+\fB--ice-resurfaced\fR
+.RE
+.RS
+.TP
+\fB--skates-used\fR \fISKATES_USED\fR
+.RE
+.RS
+.TP
+\fB--helmets-used\fR \fIHELMETS_USED\fR
+.RE
+.RS
+.TP
+\fB--gloves-used\fR \fIGLOVES_USED\fR
+.RE
+.RS
+.TP
+\fB--suits-used\fR \fISUITS_USED\fR
+.RE
+.RS
+.TP
+\fB--neck-guards-used\fR \fINECK_GUARDS_USED\fR
+.RE
+.RS
+.TP
+\fB--chips-used\fR \fICHIPS_USED\fR
+.RE
+.TP
+\fBmoorwise short-track list\fR
+list short-track bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise short-track show\fR
+show one short-track booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise short-track cancel\fR
+cancel a short-track booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise short-track complete\fR
+complete a short-track booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise short-track return-deposit\fR
+return a short-track deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise short-track forfeit-deposit\fR
+forfeit a short-track deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise short-track invoice\fR
+invoice a short-track booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise short-track report\fR
+short-track report.
+.TP
+\fBmoorwise ice-dance add-rink\fR
+add an ice dance rink.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor.
+.RE
+.RS
+.TP
+\fB--rink-size\fR \fIRINK_SIZE\fR
+One of: championship, standard, training.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: artificial-ice, natural-ice, synthetic-ice.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--sound-system\fR
+.RE
+.RS
+.TP
+\fB--judges-stand\fR
+.RE
+.RS
+.TP
+\fB--kiss-and-cry\fR
+.RE
+.RS
+.TP
+\fB--boards\fR
+.RE
+.RS
+.TP
+\fB--resurfacer\fR
+.RE
+.RS
+.TP
+\fB--skate-pairs\fR \fISKATE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--costume-sets\fR \fICOSTUME_SETS\fR
+.RE
+.RS
+.TP
+\fB--glove-sets\fR \fIGLOVE_SETS\fR
+.RE
+.RS
+.TP
+\fB--helmet-sets\fR \fIHELMET_SETS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--skate-cents\fR \fISKATE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--costume-cents\fR \fICOSTUME_CENTS\fR
+.RE
+.RS
+.TP
+\fB--glove-cents\fR \fIGLOVE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--helmet-cents\fR \fIHELMET_CENTS\fR
+.RE
+.TP
+\fBmoorwise ice-dance rinks\fR
+list ice dance rinks.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise ice-dance show-rink\fR
+show one ice dance rink.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-dance rink-status\fR
+set ice dance rink status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise ice-dance book\fR
+book an ice dance rink.
+.RS
+.TP
+\fB--rink\fR \fIRINK\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--dancers\fR \fIDANCERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: rhythm-dance, free-dance, pattern-dance, solo-dance, technique-practice.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: competition, practice, coaching, championship.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: mixed, women, men, junior, masters.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--technical-controller\fR \fITECHNICAL_CONTROLLER\fR
+.RE
+.RS
+.TP
+\fB--technical-specialist\fR \fITECHNICAL_SPECIALIST\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--lifts\fR \fILIFTS\fR
+.RE
+.RS
+.TP
+\fB--program-minutes\fR \fIPROGRAM_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--performances\fR \fIPERFORMANCES\fR
+.RE
+.RS
+.TP
+\fB--music-declared\fR
+.RE
+.RS
+.TP
+\fB--ice-resurfaced\fR
+.RE
+.RS
+.TP
+\fB--skates-used\fR \fISKATES_USED\fR
+.RE
+.RS
+.TP
+\fB--costumes-used\fR \fICOSTUMES_USED\fR
+.RE
+.RS
+.TP
+\fB--gloves-used\fR \fIGLOVES_USED\fR
+.RE
+.RS
+.TP
+\fB--helmets-used\fR \fIHELMETS_USED\fR
+.RE
+.TP
+\fBmoorwise ice-dance list\fR
+list ice-dance bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise ice-dance show\fR
+show one ice-dance booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-dance cancel\fR
+cancel a ice-dance booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-dance complete\fR
+complete a ice-dance booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-dance return-deposit\fR
+return a ice-dance deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-dance forfeit-deposit\fR
+forfeit a ice-dance deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise ice-dance invoice\fR
+invoice a ice-dance booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise ice-dance report\fR
+ice-dance report.
+.TP
+\fBmoorwise synchronized-skating add-rink\fR
+add a synchronized skating rink.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor.
+.RE
+.RS
+.TP
+\fB--rink-size\fR \fIRINK_SIZE\fR
+One of: championship, standard, training.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: artificial-ice, natural-ice, synthetic-ice.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--music-system\fR
+.RE
+.RS
+.TP
+\fB--judges-stand\fR
+.RE
+.RS
+.TP
+\fB--boards\fR
+.RE
+.RS
+.TP
+\fB--resurfacer\fR
+.RE
+.RS
+.TP
+\fB--skate-pairs\fR \fISKATE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--costume-sets\fR \fICOSTUME_SETS\fR
+.RE
+.RS
+.TP
+\fB--glove-sets\fR \fIGLOVE_SETS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--skate-cents\fR \fISKATE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--costume-cents\fR \fICOSTUME_CENTS\fR
+.RE
+.RS
+.TP
+\fB--glove-cents\fR \fIGLOVE_CENTS\fR
+.RE
+.TP
+\fBmoorwise synchronized-skating rinks\fR
+list synchronized skating rinks.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise synchronized-skating show-rink\fR
+show one synchronized skating rink.
+Argument \fIid\fR.
+.TP
+\fBmoorwise synchronized-skating rink-status\fR
+set synchronized skating rink status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise synchronized-skating book\fR
+book a synchronized skating rink.
+.RS
+.TP
+\fB--rink\fR \fIRINK\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--skaters\fR \fISKATERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: free-skate, short-program, exhibition, elements-practice.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: competition, practice, coaching, championship.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: senior, junior, novice, masters.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--technical-controller\fR \fITECHNICAL_CONTROLLER\fR
+.RE
+.RS
+.TP
+\fB--music-operator\fR \fIMUSIC_OPERATOR\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--lifts\fR \fILIFTS\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--elements\fR \fIELEMENTS\fR
+.RE
+.RS
+.TP
+\fB--program-minutes\fR \fIPROGRAM_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--program-runs\fR \fIPROGRAM_RUNS\fR
+.RE
+.RS
+.TP
+\fB--music-declared\fR
+.RE
+.RS
+.TP
+\fB--ice-resurfaced\fR
+.RE
+.RS
+.TP
+\fB--skates-used\fR \fISKATES_USED\fR
+.RE
+.RS
+.TP
+\fB--costumes-used\fR \fICOSTUMES_USED\fR
+.RE
+.RS
+.TP
+\fB--gloves-used\fR \fIGLOVES_USED\fR
+.RE
+.TP
+\fBmoorwise synchronized-skating list\fR
+list synchronized-skating bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise synchronized-skating show\fR
+show one synchronized-skating booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise synchronized-skating cancel\fR
+cancel a synchronized-skating booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise synchronized-skating complete\fR
+complete a synchronized-skating booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise synchronized-skating return-deposit\fR
+return a synchronized-skating deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise synchronized-skating forfeit-deposit\fR
+forfeit a synchronized-skating deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise synchronized-skating invoice\fR
+invoice a synchronized-skating booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise synchronized-skating report\fR
+synchronized-skating report.
+.TP
+\fBmoorwise figure-skating add-rink\fR
+add a figure skating rink.
+.RS
+.TP
+\fB--code\fR \fICODE\fR
+Required.
+.RE
+.RS
+.TP
+\fB--name\fR \fINAME\fR
+Required.
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+One of: indoor, outdoor.
+.RE
+.RS
+.TP
+\fB--rink-size\fR \fIRINK_SIZE\fR
+One of: championship, standard, training.
+.RE
+.RS
+.TP
+\fB--surface\fR \fISURFACE\fR
+One of: artificial-ice, natural-ice, synthetic-ice.
+.RE
+.RS
+.TP
+\fB--capacity\fR \fICAPACITY\fR
+Required.
+.RE
+.RS
+.TP
+\fB--length-cm\fR \fILENGTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--width-cm\fR \fIWIDTH_CM\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ceiling-cm\fR \fICEILING_CM\fR
+.RE
+.RS
+.TP
+\fB--spectator-seats\fR \fISPECTATOR_SEATS\fR
+.RE
+.RS
+.TP
+\fB--changing-rooms\fR \fICHANGING_ROOMS\fR
+.RE
+.RS
+.TP
+\fB--floodlit\fR
+.RE
+.RS
+.TP
+\fB--boards\fR
+.RE
+.RS
+.TP
+\fB--scoreboard\fR
+.RE
+.RS
+.TP
+\fB--music-system\fR
+.RE
+.RS
+.TP
+\fB--judging-stand\fR
+.RE
+.RS
+.TP
+\fB--resurfacer\fR
+.RE
+.RS
+.TP
+\fB--skate-pairs\fR \fISKATE_PAIRS\fR
+.RE
+.RS
+.TP
+\fB--helmet-sets\fR \fIHELMET_SETS\fR
+.RE
+.RS
+.TP
+\fB--glove-sets\fR \fIGLOVE_SETS\fR
+.RE
+.RS
+.TP
+\fB--costume-sets\fR \fICOSTUME_SETS\fR
+.RE
+.RS
+.TP
+\fB--hourly-cents\fR \fIHOURLY_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--deposit-cents\fR \fIDEPOSIT_CENTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--skate-cents\fR \fISKATE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--helmet-cents\fR \fIHELMET_CENTS\fR
+.RE
+.RS
+.TP
+\fB--glove-cents\fR \fIGLOVE_CENTS\fR
+.RE
+.RS
+.TP
+\fB--costume-cents\fR \fICOSTUME_CENTS\fR
+.RE
+.TP
+\fBmoorwise figure-skating rinks\fR
+list figure skating rinks.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.RS
+.TP
+\fB--status\fR \fISTATUS\fR
+.RE
+.RS
+.TP
+\fB--kind\fR \fIKIND\fR
+.RE
+.TP
+\fBmoorwise figure-skating show-rink\fR
+show one figure skating rink.
+Argument \fIid\fR.
+.TP
+\fBmoorwise figure-skating rink-status\fR
+set figure skating rink status.
+Argument \fIid\fR.
+Argument \fIstatus\fR: one of available, maintenance, closed.
+.TP
+\fBmoorwise figure-skating book\fR
+book a figure skating rink.
+.RS
+.TP
+\fB--rink\fR \fIRINK\fR
+Required.
+.RE
+.RS
+.TP
+\fB--customer\fR \fICUSTOMER\fR
+Required.
+.RE
+.RS
+.TP
+\fB--skaters\fR \fISKATERS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--starts\fR \fISTARTS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--ends\fR \fIENDS\fR
+Required.
+.RE
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: singles, pairs, ice-dance, synchronized, technique-practice.
+.RE
+.RS
+.TP
+\fB--purpose\fR \fIPURPOSE\fR
+One of: competition, practice, coaching, championship.
+.RE
+.RS
+.TP
+\fB--division\fR \fIDIVISION\fR
+One of: men, women, mixed, junior, masters.
+.RE
+.RS
+.TP
+\fB--level\fR \fILEVEL\fR
+One of: beginner, intermediate, advanced, all-levels.
+.RE
+.RS
+.TP
+\fB--coach\fR \fICOACH\fR
+.RE
+.RS
+.TP
+\fB--referee\fR \fIREFEREE\fR
+.RE
+.RS
+.TP
+\fB--judge\fR \fIJUDGE\fR
+.RE
+.RS
+.TP
+\fB--technical-specialist\fR \fITECHNICAL_SPECIALIST\fR
+.RE
+.RS
+.TP
+\fB--youngest-age\fR \fIYOUNGEST_AGE\fR
+.RE
+.RS
+.TP
+\fB--wind-knots\fR \fIWIND_KNOTS\fR
+.RE
+.RS
+.TP
+\fB--segment\fR \fISEGMENT\fR
+One of: short-program, free-skate, rhythm-dance, free-dance, exhibition.
+.RE
+.RS
+.TP
+\fB--routines\fR \fIROUTINES\fR
+.RE
+.RS
+.TP
+\fB--program-minutes\fR \fIPROGRAM_MINUTES\fR
+.RE
+.RS
+.TP
+\fB--ice-resurfaced\fR
+.RE
+.RS
+.TP
+\fB--music-cleared\fR
+.RE
+.RS
+.TP
+\fB--skates-used\fR \fISKATES_USED\fR
+.RE
+.RS
+.TP
+\fB--helmets-used\fR \fIHELMETS_USED\fR
+.RE
+.RS
+.TP
+\fB--gloves-used\fR \fIGLOVES_USED\fR
+.RE
+.RS
+.TP
+\fB--costumes-used\fR \fICOSTUMES_USED\fR
+.RE
+.TP
+\fBmoorwise figure-skating list\fR
+list figure-skating bookings.
+.RS
+.TP
+\fB--limit\fR \fILIMIT\fR
+maximum rows to return (default 500)
+.RE
+.TP
+\fBmoorwise figure-skating show\fR
+show one figure-skating booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise figure-skating cancel\fR
+cancel a figure-skating booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise figure-skating complete\fR
+complete a figure-skating booking.
+Argument \fIid\fR.
+.TP
+\fBmoorwise figure-skating return-deposit\fR
+return a figure-skating deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise figure-skating forfeit-deposit\fR
+forfeit a figure-skating deposit.
+Argument \fIid\fR.
+.TP
+\fBmoorwise figure-skating invoice\fR
+invoice a figure-skating booking.
+Argument \fIid\fR.
+.RS
+.TP
+\fB--due\fR \fIDUE\fR
+Required.
+.RE
+.TP
+\fBmoorwise figure-skating report\fR
+figure-skating report.
+.TP
 \fBmoorwise report occupancy\fR
 berth occupancy for a window.
 .RS

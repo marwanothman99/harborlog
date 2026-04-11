@@ -76,6 +76,10 @@ VENUE_TABLES = {
     "curling_sheets",
     "ice_stock_lanes",
     "speed_skating_ovals",
+    "short_track_rinks",
+    "synchronized_skating_rinks",
+    "ice_dance_rinks",
+    "figure_skating_rinks",
 }
 
 # Venue columns a filtered list may match on.

@@ -67,7 +67,11 @@ from moorwise.cli_services import add_services_commands
 from moorwise.cli_shinty import add_shinty_commands
 from moorwise.cli_sledge_hockey import add_sledge_hockey_commands
 from moorwise.cli_softball import add_softball_commands
+from moorwise.cli_ice_dance import add_ice_dance_commands
+from moorwise.cli_short_track import add_short_track_commands
 from moorwise.cli_speed_skating import add_speed_skating_commands
+from moorwise.cli_synchronized_skating import add_synchronized_skating_commands
+from moorwise.cli_figure_skating import add_figure_skating_commands
 from moorwise.cli_spinning import add_spinning_commands
 from moorwise.cli_squash import add_squash_commands
 from moorwise.cli_table_tennis import add_table_tennis_commands
@@ -189,6 +193,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_curling_commands(commands)
     add_ice_stock_commands(commands)
     add_speed_skating_commands(commands)
+    add_short_track_commands(commands)
+    add_ice_dance_commands(commands)
+    add_synchronized_skating_commands(commands)
+    add_figure_skating_commands(commands)
     add_admin_commands(commands)
     return parser
 

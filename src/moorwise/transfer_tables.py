@@ -322,4 +322,12 @@ TABLES = (
     "sledge_hockey_bookings",
     "speed_skating_ovals",
     "speed_skating_bookings",
+    "short_track_rinks",
+    "short_track_bookings",
+    "synchronized_skating_rinks",
+    "synchronized_skating_bookings",
+    "ice_dance_rinks",
+    "ice_dance_bookings",
+    "figure_skating_rinks",
+    "figure_skating_bookings",
 )
