@@ -17,7 +17,7 @@ from moorwise.cli_common import (
 def add_admin_commands(commands: Subparsers) -> None:
     report = actions(subcommand(commands, "report", "reports"))
     occupancy = report.add_parser("occupancy", help="berth occupancy for a window")
-    required(occupancy, "--start", "--end")
+    required(occupancy, "--start --end")
     report.add_parser("arrears", help="unpaid balances by age")
     report.add_parser("revenue", help="paid revenue by month")
     customers = report.add_parser("customers", help="top customers and collection rate")

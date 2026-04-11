@@ -15,17 +15,13 @@ def add_handball_commands(commands: Subparsers) -> None:
         handball.SURFACES,
         default="synthetic",
     )
-    add_court.required_int("--capacity", "--length-cm")
-    add_court.optional_int("--ceiling-cm", "--spectator-seats", default=0)
+    add_court.required_int("--capacity --length-cm")
+    add_court.optional_int("--ceiling-cm --spectator-seats", default=0)
     add_court.optional_int("--goals", default=2)
-    add_court.flag("--floodlit", "--scoreboard", "--suspension-clock", "--resin-allowed")
-    add_court.optional_int(
-        "--balls-available", "--bib-sets", "--shoe-pairs", "--glove-pairs", default=0
-    )
-    add_court.required_int("--hourly-cents", "--deposit-cents")
-    add_court.optional_int(
-        "--ball-cents", "--bib-cents", "--shoe-cents", "--glove-cents", default=0
-    )
+    add_court.flag("--floodlit --scoreboard --suspension-clock --resin-allowed")
+    add_court.optional_int("--balls-available --bib-sets --shoe-pairs --glove-pairs", default=0)
+    add_court.required_int("--hourly-cents --deposit-cents")
+    add_court.optional_int("--ball-cents --bib-cents --shoe-cents --glove-cents", default=0)
     book_court.choice(
         "--format",
         handball.FORMATS,
@@ -33,8 +29,8 @@ def add_handball_commands(commands: Subparsers) -> None:
     )
     book_court.purpose_choice()
     book_court.level_choice()
-    book_court.optional("--coach", "--referee", "--timekeeper")
-    book_court.optional_int("--youngest-age", "--wind-knots", default=0)
+    book_court.optional("--coach --referee --timekeeper")
+    book_court.optional_int("--youngest-age --wind-knots", default=0)
     book_court.choice(
         "--ball-size",
         handball.BALL_SIZES,
@@ -50,5 +46,5 @@ def add_handball_commands(commands: Subparsers) -> None:
     )
     book_court.flag("--resin-used")
     book_court.optional_int("--balls-used", default=1)
-    book_court.optional_int("--bibs-used", "--shoes-used", "--gloves-used", default=0)
+    book_court.optional_int("--bibs-used --shoes-used --gloves-used", default=0)
     booking_leaves(actions, "handball")

@@ -41,7 +41,6 @@ the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -77,8 +76,6 @@ HELMET_AGE = 18
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"twelve-a-side": 24, "six-a-side": 12, "skills-practice": 1}
 HALF_MINUTES = (20, 25, 30, 35, 40, 45)
 
@@ -89,7 +86,10 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball caman helmet bib boot keeper_kit=Goalkeeper_kit_hire",
     kinds=PITCH_KINDS,
     venue_table="shinty_pitches",
-    choices={"surface": SURFACES, "format": FORMATS, "purpose": PURPOSES, "division": DIVISIONS},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -150,15 +150,15 @@ def create_pitch(
             "invalid_shinty_goals",
             f"a {clean_kind} shinty pitch carries 2 hails, not {goals}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_capped(
+    _VENUE.require_venue_shell(
         locals(),
+        clean_kind,
+        INDOOR_CEILING_CM,
         spectator_seats=MAX_SPECTATOR_SEATS,
         changing_rooms=MAX_CHANGING_ROOMS,
         balls_available=MAX_BALLS,
         keeper_kits=MAX_KEEPER_KITS,
     )
-    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard goal_nets boards")
     # Boards keep the ball in play in the hall; an outdoor
     # pitch is bounded by its lines, not by boards.
@@ -222,16 +222,11 @@ def book_pitch(
             "shinty_skills_practice_not_competitive",
             f"skills practice is not a {clean_purpose}; " "declare twelve-a-side or six-a-side",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, goal_judge=(clean_judge, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(), MINIMUM_PLAYERS, referee=clean_referee, goal_judge=(clean_judge, ("tournament",))
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
-    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE)
+    _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
     # The senior twelve-a-side game plays long halves, the
     # women's game forty, six-a-side and juniors shorter.
     if (
@@ -281,8 +276,6 @@ def book_pitch(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute shinty",
     )
     with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:

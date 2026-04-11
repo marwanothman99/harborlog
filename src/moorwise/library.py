@@ -38,7 +38,7 @@ _VENUE = venue_bookings.bind_venue(
     8,
     priced_lines=(("Printing", "printing_pages", "printing_cents"),),
     kinds=ROOM_KINDS,
-    choices={"purpose": PURPOSES},
+    purposes=PURPOSES,
 )
 
 

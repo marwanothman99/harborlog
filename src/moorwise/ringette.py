@@ -10,7 +10,6 @@ codes, rink-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -38,8 +37,6 @@ MINIMUM_AGE = 6
 JUNIOR_AGE = 12
 HELMET_AGE = 18
 MASTERS_AGE = 35
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"six-a-side": 12, "four-a-side": 8, "goalkeeper-practice": 1}
 GOALS_USED = {"six-a-side": 2, "four-a-side": 2, "goalkeeper-practice": 1}
 HALF_MINUTES = (15, 18, 20, 25)
@@ -52,13 +49,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ring stick skate helmet glove bib keeper_kit=Goalkeeper_kit_hire",
     kinds=RINK_KINDS,
-    choices={
-        "rink_size": RINK_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"rink_size": RINK_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -121,16 +116,16 @@ def create_rink(
         width_cm=width_range,
         goals=goal_range,
     )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_capped(
+    _VENUE.require_venue_shell(
         locals(),
+        clean_kind,
+        INDOOR_CEILING_CM,
         spectator_seats=MAX_SPECTATOR_SEATS,
         changing_rooms=MAX_CHANGING_ROOMS,
         penalty_boxes=MAX_PENALTY_BOXES,
         rings_available=MAX_RINGS,
         keeper_kits=MAX_KEEPER_KITS,
     )
-    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(
         locals(), "scoreboard shot_clock goal_nets boards free_play_lines resurfacer"
     )
@@ -216,17 +211,14 @@ def book_rink(
             "ringette_goalkeeper_practice_not_competitive",
             f"goalkeeper practice is not a {clean_purpose}; " "declare six-a-side or four-a-side",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        referee=clean_referee,
+        second_referee=(clean_second, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
-    _VENUE.require_segments(clean_purpose, halves, "halves", 2)
-    _VENUE.require_segment_minutes(half_minutes, "half", HALF_MINUTES)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
+    _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
     competitive = clean_purpose in {"match", "tournament"}
     for bad, message in (
         (
@@ -252,8 +244,7 @@ def book_rink(
     ):
         if bad:
             raise ValidationError("invalid_ringette_half_minutes", f"{message}, not {half_minutes}")
-    _VENUE.require_extra_time(clean_purpose, extra_time_minutes, EXTRA_TIME_MINUTES)
-    _VENUE.require_shootout(clean_purpose, penalty_shootout, extra_time_minutes)
+    _VENUE.require_extra_time_shootout(locals(), EXTRA_TIME_MINUTES, flags="")
     _VENUE.require_range(shot_clock_seconds, 0, SHOT_CLOCK_SECONDS, "shot_clock_seconds")
     if shot_clock_seconds not in {0, SHOT_CLOCK_SECONDS}:
         raise ValidationError(
@@ -310,8 +301,6 @@ def book_rink(
         locals(),
         clean_purpose,
         halves * half_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{halves}x{half_minutes}-minute ringette",
     )
     with _VENUE.bookable(conn, rink_id, customer_id) as rink:

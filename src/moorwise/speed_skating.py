@@ -126,13 +126,11 @@ _VENUE = venue_bookings.bind_venue(
     5,
     hire="skate helmet glove suit chip=Timing_chip_hire",
     kinds=OVAL_KINDS,
-    choices={
-        "oval_size": OVAL_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"oval_size": OVAL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -193,14 +191,14 @@ def create_oval(
         width_cm=WIDTH_CM,
         lanes=LANES,
     )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_capped(
+    _VENUE.require_venue_shell(
         locals(),
+        clean_kind,
+        INDOOR_CEILING_CM,
         spectator_seats=MAX_SPECTATOR_SEATS,
         changing_rooms=MAX_CHANGING_ROOMS,
         timing_chips=MAX_TIMING_CHIPS,
     )
-    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(
         locals(), "scoreboard timing_system photo_finish safety_padding resurfacer"
     )
@@ -281,9 +279,7 @@ def book_oval(
             "a speed skating championship is not beginner skating",
         )
     _VENUE.require_players(skaters, clean_format, minimum=MINIMUM_SKATERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(distance_m, 500, 10000, "distance_m")
     if distance_m not in DISTANCES_M[clean_format]:
         allowed = ", ".join(str(distance) for distance in DISTANCES_M[clean_format])

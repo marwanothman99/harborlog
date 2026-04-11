@@ -33,7 +33,6 @@ and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -72,8 +71,6 @@ YOUTH_BALL_AGE = 14
 # marina's closing time for one.
 # A game window holds the game clock plus breaks and warm-up:
 # twenty minutes around a match, thirty around a tournament.
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"3x3": 6, "5v5": 10, "shootaround": 1}
 HOOPS_USED = {"3x3": 1, "5v5": 2}
 
@@ -84,13 +81,10 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball bib shoe",
     kinds=COURT_KINDS,
-    choices={
-        "court_size": COURT_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 
@@ -146,9 +140,9 @@ def create_court(
             f"a {clean_size}-court basketball court carries "
             f"{expected_hoops} hoop(s), not {hoops}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     _VENUE.require_flags_from(locals(), "scoreboard shot_clock")
     if shot_clock and not scoreboard:
         raise ValidationError(
@@ -224,8 +218,7 @@ def book_court(
             f"the youngest player is {youngest_age}; under-{YOUTH_BALL_AGE} "
             "play does not use the men's ball",
         )
-    _VENUE.require_segments(clean_purpose, periods, "periods", 4)
-    _VENUE.require_segment_minutes(period_minutes, "period", (8, 10, 12))
+    _VENUE.require_segment_shape(clean_purpose, periods, "periods", 4, period_minutes, (8, 10, 12))
     _VENUE.require_range(hoops_used, 1, 2, "hoops_used")
     expected_hoops = HOOPS_USED.get(clean_format)
     if expected_hoops is not None and hoops_used != expected_hoops:
@@ -239,8 +232,6 @@ def book_court(
         locals(),
         clean_purpose,
         periods * period_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{periods}x{period_minutes}-minute basketball",
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:

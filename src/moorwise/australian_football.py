@@ -25,7 +25,6 @@ outside the invoice and settled explicitly. Shared venue mechanics live in
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -47,7 +46,6 @@ WIDTH_CM = {"full": (11000, 15500), "reduced": (8500, 10900), "training": (6000,
 CAPACITY = {"full": (36, 48), "reduced": (28, 40), "training": (18, 30)}
 MAX_WIND_KNOTS = 30
 MINIMUM_AGE, YOUTH_BALL_AGE, JUNIOR_BALL_AGE, SENIOR_BALL_AGE = 6, 9, 12, 16
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=20), timedelta(minutes=30)
 MINIMUM_PLAYERS = {"18-a-side": 36, "16-a-side": 32, "12-a-side": 24, "9-a-side": 18}
 FORMAT_KINDS = {
     "18-a-side": {"full"},
@@ -70,15 +68,11 @@ _VENUE = venue_bookings.bind_venue(
     label="australian football oval",
     hire="ball bib mouthguard boot headgear",
     kinds=OVAL_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "contact": CONTACTS,
-        "restart": RESTARTS,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"contact": CONTACTS, "restart": RESTARTS, "ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -353,8 +347,6 @@ def book_oval(
         locals(),
         clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{quarters}x{quarter_minutes}-minute australian football",
     )
     with _VENUE.bookable(conn, oval_id, customer_id, players, "players") as oval:

@@ -12,6 +12,11 @@ short table, in the order the options are declared:
   different ``default`` is passed.
 - ``flag``: boolean ``store_true`` switches.
 - ``choice`` / ``required_choice``: options restricted to a value list.
+
+Several names may also ride in one space-separated string
+(``"--brooms-used --shoes-used"``), so a leaf with many options
+of one shape declares them as one table row instead of a quoted
+list; the options are added in the order declared either way.
 """
 
 from __future__ import annotations
@@ -69,28 +74,33 @@ def id_leaf(
     return parser
 
 
+def _names(names: tuple[str, ...]) -> list[str]:
+    """Option names declared singly or space-separated in one string."""
+    return [name for declared in names for name in declared.split()]
+
+
 def required(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
+    for name in _names(names):
         parser.add_argument(name, required=True)
 
 
 def required_int(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
+    for name in _names(names):
         parser.add_argument(name, type=int, required=True)
 
 
 def optional(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
+    for name in _names(names):
         parser.add_argument(name, default="")
 
 
 def optional_int(parser: argparse.ArgumentParser, *names: str, default: int = 0) -> None:
-    for name in names:
+    for name in _names(names):
         parser.add_argument(name, type=int, default=default)
 
 
 def flag(parser: argparse.ArgumentParser, *names: str) -> None:
-    for name in names:
+    for name in _names(names):
         parser.add_argument(name, action="store_true")
 
 
@@ -244,6 +254,21 @@ class Leaf:
 
     def flag(self, *names: str) -> None:
         flag(self.parser, *names)
+
+    def match_choices(
+        self,
+        formats: Sequence[str],
+        divisions: Sequence[str],
+        *,
+        format_default: str,
+        division_default: str,
+    ) -> None:
+        """The match-sport booking choices together, in order:
+        format, purpose, division and level."""
+        self.choice("--format", formats, default=format_default)
+        self.purpose_choice()
+        self.choice("--division", divisions, default=division_default)
+        self.level_choice()
 
     def level_choice(self) -> None:
         level_choice(self.parser)

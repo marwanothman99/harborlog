@@ -56,12 +56,7 @@ REST_MINUTES = 1
 
 
 _VENUE = venue_bookings.bind_venue(
-    "boxing",
-    "ring",
-    3,
-    hire="glove headgear",
-    kinds=RING_KINDS,
-    choices={"format": FORMATS},
+    "boxing", "ring", 3, hire="glove headgear", kinds=RING_KINDS, formats=FORMATS
 )
 
 

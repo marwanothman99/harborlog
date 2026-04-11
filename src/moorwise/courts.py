@@ -52,7 +52,7 @@ _VENUE = venue_bookings.bind_venue(
     venue_table="courts",
     booking_table="court_bookings",
     label="court",
-    choices={"surface": SURFACES},
+    surfaces=SURFACES,
 )
 
 

@@ -981,14 +981,21 @@ def test_game_window_bookable_and_report_count_derivation(
     starts_at = "2027-01-01T10:00"
     ends_at = "2027-01-01T12:20"
     breaks = timedelta(minutes=20)
-    venue.require_game_window(locals(), "match", 120, breaks, breaks, "2x60-minute bandy")
+    venue.require_game_window(locals(), "match", 120, "2x60-minute bandy")
     ends_at = "2027-01-01T12:19"
     with pytest.raises(MoorwiseError) as exc:
-        venue.require_game_window(locals(), "match", 120, breaks, breaks, "2x60-minute bandy")
+        venue.require_game_window(locals(), "match", 120, "2x60-minute bandy")
     assert exc.value.code == "bandy_window_too_short"
     ends_at = "2027-01-01T16:00"
     with pytest.raises(MoorwiseError) as exc:
-        venue.require_game_window(locals(), "practice", 120, breaks, breaks, "2x60-minute bandy")
+        venue.require_game_window(
+            locals(),
+            "practice",
+            120,
+            "2x60-minute bandy",
+            match_breaks=breaks,
+            tournament_breaks=breaks,
+        )
     assert exc.value.code == "bandy_booking_too_long"
     created = bandy.create_rink(
         seeded,
@@ -1186,3 +1193,155 @@ def test_match_guard_programming_errors_are_loud() -> None:
     with pytest.raises(MoorwiseError) as exc:
         venue.require_segment_minutes(12, "period", (15,), low=10, high=20)
     assert "is 15 minutes, not 12" in exc.value.message
+
+
+def test_bind_venue_standard_choice_kwargs_merge_with_choices() -> None:
+    venue = venue_bookings.bind_venue(
+        "bandy",
+        "rink",
+        4,
+        kinds=("outdoor", "indoor"),
+        choices={"rink_size": ("full", "small")},
+        surfaces=("natural-ice", "artificial-ice"),
+        formats=("eleven-a-side",),
+        purposes=("match", "practice"),
+        divisions=("men", "women"),
+    )
+    assert venue._choices == {
+        "kind": ("outdoor", "indoor"),
+        "rink_size": ("full", "small"),
+        "surface": ("natural-ice", "artificial-ice"),
+        "format": ("eleven-a-side",),
+        "purpose": ("match", "practice"),
+        "division": ("men", "women"),
+    }
+    bare = venue_bookings.bind_venue("bandy", "rink", 4)
+    assert bare._choices == {}
+
+
+def test_age_divisions_bundle_order_and_masters_gate() -> None:
+    from moorwise import bandy
+
+    venue = bandy._VENUE
+    venue.require_age_divisions(
+        {"youngest_age": 20, "clean_division": "masters", "clean_coach": ""}, 5
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_age_divisions(
+            {"youngest_age": 20, "clean_division": "masters", "clean_coach": ""},
+            5,
+            masters_age=35,
+        )
+    assert exc.value.code == "bandy_masters_division_age"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_age_divisions(
+            {"youngest_age": 3, "clean_division": "junior", "clean_coach": ""}, 5
+        )
+    assert exc.value.code == "bandy_too_young"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_age_divisions(
+            {"youngest_age": 0, "clean_division": "junior", "clean_coach": ""}, 5
+        )
+    assert exc.value.code == "bandy_junior_division_age"
+    with pytest.raises(TypeError):
+        venue.require_age_divisions({}, 5)
+
+
+def test_venue_shell_bundle_order() -> None:
+    from moorwise import bandy
+
+    venue = bandy._VENUE
+    venue.require_venue_shell(
+        {"ceiling_cm": 0, "floodlit": True, "spectator_seats": 10},
+        "outdoor",
+        (500, 1500),
+        spectator_seats=100,
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_venue_shell(
+            {"ceiling_cm": 100, "floodlit": False, "spectator_seats": 101},
+            "indoor",
+            (500, 1500),
+            spectator_seats=100,
+        )
+    assert exc.value.code == "invalid_bandy_ceiling_cm"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_venue_shell(
+            {"ceiling_cm": 800, "floodlit": False, "spectator_seats": 101},
+            "indoor",
+            (500, 1500),
+            spectator_seats=100,
+        )
+    assert exc.value.code == "invalid_bandy_spectator_seats"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_venue_shell(
+            {"ceiling_cm": 800, "floodlit": True, "spectator_seats": 0},
+            "indoor",
+            (500, 1500),
+            spectator_seats=100,
+        )
+    assert exc.value.code == "bandy_indoor_not_floodlit"
+
+
+def test_match_opening_bundle_order_and_player_bounds() -> None:
+    from moorwise import bandy
+
+    venue = bandy._VENUE
+    base = {
+        "clean_purpose": "match",
+        "clean_level": "club",
+        "clean_coach": "",
+        "players": 22,
+        "clean_format": "eleven-a-side",
+    }
+    venue.require_match_opening(base, {"eleven-a-side": 22}, {"eleven-a-side": 26}, referee="R")
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_match_opening(base, {"eleven-a-side": 22}, referee="")
+    assert exc.value.code == "bandy_match_needs_referee"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_match_opening({**base, "clean_purpose": "coaching"}, {"eleven-a-side": 22})
+    assert exc.value.code == "bandy_coaching_needs_coach"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_match_opening(
+            {**base, "clean_purpose": "tournament", "clean_level": "beginner"},
+            {"eleven-a-side": 22},
+            referee="R",
+        )
+    assert exc.value.code == "bandy_beginner_tournament"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_match_opening(
+            {**base, "players": 30}, {"eleven-a-side": 22}, {"eleven-a-side": 26}, referee="R"
+        )
+    assert exc.value.code == "invalid_bandy_players"
+
+
+def test_segment_shape_and_extra_time_shootout_bundles() -> None:
+    from moorwise import bandy
+
+    venue = bandy._VENUE
+    venue.require_segment_shape("practice", 1, "halves", 2, 45, (45,), maximum=4)
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_segment_shape("match", 1, "halves", 2, 45, (45,))
+    assert exc.value.code == "invalid_bandy_halves"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_segment_shape("match", 2, "game_ends", 2, 12, (15,))
+    assert exc.value.code == "invalid_bandy_end_minutes"
+    venue.require_extra_time_shootout(
+        {"clean_purpose": "tournament", "penalty_shootout": True, "extra_time_minutes": 10},
+        (0, 10),
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_extra_time_shootout(
+            {"clean_purpose": "tournament", "penalty_shootout": True, "extra_time_minutes": 0},
+            (0, 10),
+        )
+    assert exc.value.code == "bandy_shootout_needs_extra_time"
+    with pytest.raises(MoorwiseError) as exc:
+        venue.require_extra_time_shootout(
+            {"clean_purpose": "match", "penalty_shootout": False, "overtime_minutes": 5},
+            (0, 5, 10),
+            minutes="overtime_minutes",
+            kind="overtime",
+            flags="",
+        )
+    assert exc.value.code == "bandy_overtime_needs_tournament"

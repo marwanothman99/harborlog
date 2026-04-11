@@ -32,12 +32,7 @@ PURPOSES = ("solo", "team", "calls")
 
 
 _VENUE = venue_bookings.bind_venue(
-    "coworking",
-    "zone",
-    12,
-    hire="monitor locker",
-    kinds=ZONE_KINDS,
-    choices={"purpose": PURPOSES},
+    "coworking", "zone", 12, hire="monitor locker", kinds=ZONE_KINDS, purposes=PURPOSES
 )
 
 

@@ -9,11 +9,11 @@ from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
 def add_archery_commands(commands: Subparsers) -> None:
     actions, add_range, book_range = sport_leaves(commands, "archery", "range", guests="archers")
     add_range.choice("--kind", archery.RANGE_KINDS, default="outdoor")
-    add_range.required_int("--capacity", "--lanes", "--max-distance-m")
-    add_range.optional_int("--target-faces", "--bow-sets", "--arm-guard-sets", default=0)
+    add_range.required_int("--capacity --lanes --max-distance-m")
+    add_range.optional_int("--target-faces --bow-sets --arm-guard-sets", default=0)
     add_range.flag("--floodlit")
-    add_range.required_int("--hourly-cents", "--deposit-cents")
-    add_range.optional_int("--bow-cents", "--arm-guard-cents", "--face-cents", default=0)
+    add_range.required_int("--hourly-cents --deposit-cents")
+    add_range.optional_int("--bow-cents --arm-guard-cents --face-cents", default=0)
     book_range.choice(
         "--discipline",
         archery.DISCIPLINES,
@@ -23,6 +23,6 @@ def add_archery_commands(commands: Subparsers) -> None:
     book_range.level_choice()
     book_range.optional("--instructor")
     book_range.optional_int("--distance-m", default=18)
-    book_range.optional_int("--lanes-used", "--faces-used", default=1)
-    book_range.optional_int("--bows-used", "--arm-guards-used", "--youngest-age", default=0)
+    book_range.optional_int("--lanes-used --faces-used", default=1)
+    book_range.optional_int("--bows-used --arm-guards-used --youngest-age", default=0)
     booking_leaves(actions, "archery", article="an")

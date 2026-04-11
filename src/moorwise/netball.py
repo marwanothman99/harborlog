@@ -40,7 +40,6 @@ the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -84,8 +83,6 @@ JUNIOR_AGE = 12
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"seven-a-side": 14, "fast5": 10, "shooting-practice": 1}
 POSTS_USED = {"seven-a-side": 2, "fast5": 2, "shooting-practice": 1}
 QUARTER_MINUTES = (6, 10, 12, 15)
@@ -97,14 +94,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball bib shoe",
     kinds=COURT_KINDS,
-    choices={
-        "court_size": COURT_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -168,9 +162,9 @@ def create_court(
             "invalid_netball_ring_height_cm",
             f"a netball ring sits at 260 or 305 cm, not {ring_height_cm}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     _VENUE.require_flags_from(locals(), "scoreboard post_padding")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
@@ -224,14 +218,13 @@ def book_court(
             "netball_shooting_practice_not_competitive",
             f"shooting practice is not a {clean_purpose}; declare seven-a-side or fast5",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, umpire=clean_umpire, second_umpire=(clean_second, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        umpire=clean_umpire,
+        second_umpire=(clean_second, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "size-4":
         raise ValidationError(
             "netball_junior_ball_size",
@@ -248,8 +241,9 @@ def book_court(
             "a competitive game with no youngest player declared "
             f"plays with the size-5 ball, not {clean_ball}",
         )
-    _VENUE.require_segments(clean_purpose, quarters, "quarters", 4)
-    _VENUE.require_segment_minutes(quarter_minutes, "quarter", QUARTER_MINUTES)
+    _VENUE.require_segment_shape(
+        clean_purpose, quarters, "quarters", 4, quarter_minutes, QUARTER_MINUTES
+    )
     # Fast5 quarters are six minutes; the seven-a-side game
     # never plays them, and under-twelves play shorter
     # quarters than the senior fifteen.
@@ -280,8 +274,6 @@ def book_court(
         locals(),
         clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{quarters}x{quarter_minutes}-minute netball",
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:

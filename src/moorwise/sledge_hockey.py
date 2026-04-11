@@ -10,7 +10,6 @@ booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -36,8 +35,6 @@ MINIMUM_AGE = 6
 JUNIOR_AGE = 12
 HELMET_AGE = 18
 MASTERS_AGE = 35
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"six-a-side": 12, "three-on-three": 6, "goalie-practice": 1}
 MAXIMUM_PLAYERS = {"three-on-three": 18}
 PERIOD_MINUTES = (10, 12, 15)
@@ -50,13 +47,11 @@ _VENUE = venue_bookings.bind_venue(
     "keeper_kit=Goalkeeper_kit_hire",
     kinds=RINK_KINDS,
     venue_table="sledge_hockey_rinks",
-    choices={
-        "rink_size": RINK_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"rink_size": RINK_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -213,22 +208,17 @@ def book_rink(
             "sledge_hockey_goalie_practice_not_competitive",
             f"goalie practice is not a {clean_purpose}; " "declare six-a-side or three-on-three",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, linesman=(clean_linesman, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        MAXIMUM_PLAYERS,
+        referee=clean_referee,
+        linesman=(clean_linesman, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(
-        players,
-        clean_format,
-        minimum=MINIMUM_PLAYERS[clean_format],
-        maximum=MAXIMUM_PLAYERS.get(clean_format),
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
+    _VENUE.require_segment_shape(
+        clean_purpose, periods, "periods", 3, period_minutes, PERIOD_MINUTES
     )
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
-    _VENUE.require_segments(clean_purpose, periods, "periods", 3)
-    _VENUE.require_segment_minutes(period_minutes, "period", PERIOD_MINUTES)
     if (
         clean_format == "six-a-side"
         and clean_purpose in {"match", "tournament"}
@@ -254,8 +244,9 @@ def book_rink(
             "invalid_sledge_hockey_period_minutes",
             f"under-{JUNIOR_AGE} periods are at most 10 minutes, not {period_minutes}",
         )
-    _VENUE.require_extra_time(clean_purpose, overtime_minutes, (0, 5, 10), kind="overtime")
-    _VENUE.require_shootout(clean_purpose, penalty_shootout, overtime_minutes, kind="overtime")
+    _VENUE.require_extra_time_shootout(
+        locals(), (0, 5, 10), minutes="overtime_minutes", kind="overtime", flags=""
+    )
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced)
     _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(
@@ -281,8 +272,6 @@ def book_rink(
         locals(),
         clean_purpose,
         periods * period_minutes + overtime_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{periods}x{period_minutes}-minute sledge hockey",
     )
     with _VENUE.bookable(conn, rink_id, customer_id) as rink:

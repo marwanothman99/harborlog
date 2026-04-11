@@ -9,7 +9,6 @@ sheet-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -29,8 +28,6 @@ MINIMUM_AGE = 6
 JUNIOR_AGE = 12
 HELMET_AGE = 12
 MASTERS_AGE = 35
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"four-a-side": 8, "mixed-doubles": 4, "delivery-practice": 1}
 MAXIMUM_PLAYERS = {"mixed-doubles": 4}
 END_MINUTES = (12, 15, 18)
@@ -46,13 +43,11 @@ _VENUE = venue_bookings.bind_venue(
     hire="stone broom shoe slider gripper stabilizer helmet",
     kinds=SHEET_KINDS,
     venue_table="curling_sheets",
-    choices={
-        "sheet_size": SHEET_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"sheet_size": SHEET_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -115,14 +110,14 @@ def create_sheet(
             "invalid_curling_houses",
             f"a {clean_size} curling sheet carries 2 houses, not {houses}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_capped(
+    _VENUE.require_venue_shell(
         locals(),
+        clean_kind,
+        INDOOR_CEILING_CM,
         spectator_seats=MAX_SPECTATOR_SEATS,
         changing_rooms=MAX_CHANGING_ROOMS,
         stones_available=MAX_STONES,
     )
-    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard pebbler hacks")
     if clean_size != "training" and not hacks:
         raise ValidationError(
@@ -195,20 +190,14 @@ def book_sheet(
             "curling_mixed_doubles_division",
             f"mixed doubles is not played in the {clean_division} division",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, umpire=(clean_umpire, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        MAXIMUM_PLAYERS,
+        referee=clean_referee,
+        umpire=(clean_umpire, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(
-        players,
-        clean_format,
-        minimum=MINIMUM_PLAYERS[clean_format],
-        maximum=MAXIMUM_PLAYERS.get(clean_format),
-    )
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(game_ends, 1, 10, "ends")
     if clean_purpose in {"match", "tournament"} and game_ends not in {8, 10}:
         raise ValidationError(
@@ -304,12 +293,7 @@ def book_sheet(
     )
     _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
     _VENUE.require_game_window(
-        locals(),
-        clean_purpose,
-        (game_ends + extra_ends) * end_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
-        f"{game_ends}-end curling",
+        locals(), clean_purpose, (game_ends + extra_ends) * end_minutes, f"{game_ends}-end curling"
     )
     with _VENUE.bookable(conn, sheet_id, customer_id) as sheet:
         size = str(sheet["sheet_size"])

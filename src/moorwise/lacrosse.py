@@ -93,13 +93,11 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball stick helmet glove",
     priced_lines=(("Goalie set hire", "goalie_sets_used", "goalie_cents"),),
     kinds=FIELD_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "contact": CONTACTS,
-    },
+    choices={"contact": CONTACTS},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 

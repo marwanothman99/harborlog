@@ -89,13 +89,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball knee_pad shoe",
     kinds=COURT_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "scoring": SCORING,
-        "division": DIVISIONS,
-    },
+    choices={"scoring": SCORING},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -132,9 +130,9 @@ def create_court(
             "invalid_volleyball_net_height_cm",
             "a volleyball net is set for a division: 210, 224, 235 or 243 cm",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "knee_pads shoe_pairs")
     if clean_kind == "beach" and shoe_pairs:

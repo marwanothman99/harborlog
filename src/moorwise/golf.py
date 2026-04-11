@@ -70,7 +70,9 @@ _VENUE = venue_bookings.bind_venue(
     ),
     kinds=BAY_KINDS,
     label="golf simulator bay",
-    choices={"format": FORMATS, "purpose": PURPOSES, "tee": TEES},
+    choices={"tee": TEES},
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 

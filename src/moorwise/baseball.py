@@ -41,7 +41,6 @@ report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -86,7 +85,6 @@ MERCY_RULE_RUNS = (0, 8, 10, 12, 15)
 # breaks between them; a tournament allows longer
 # changeovers than a match.
 INNING_MINUTES = 20
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=20), timedelta(minutes=30)
 
 
 _VENUE = venue_bookings.bind_venue(
@@ -100,13 +98,11 @@ _VENUE = venue_bookings.bind_venue(
         ("Pitching machine hire", "machines_used", "machine_cents"),
     ),
     kinds=DIAMOND_KINDS,
-    choices={
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "bat_material": BAT_MATERIALS,
-    },
+    choices={"bat_material": BAT_MATERIALS},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -233,8 +229,7 @@ def book_diamond(
             f"a baseball game runs 6, 7 or 9 innings, not {innings}",
         )
     _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE)
     _VENUE.require_range(pitch_limit, 0, MAX_PITCH_LIMIT, "pitch_limit")
     for age_cap, limit_cap in PITCH_LIMITS:
         if 0 < youngest_age < age_cap and not 1 <= pitch_limit <= limit_cap:
@@ -291,12 +286,7 @@ def book_diamond(
         )
     _VENUE.require_used_from(players, "players", locals(), "bats gloves helmets catcher_kits")
     _VENUE.require_game_window(
-        locals(),
-        clean_purpose,
-        innings * INNING_MINUTES,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
-        f"{innings}-inning baseball",
+        locals(), clean_purpose, innings * INNING_MINUTES, f"{innings}-inning baseball"
     )
     with _VENUE.bookable(conn, diamond_id, customer_id, players, "players") as diamond:
         kind = str(diamond["kind"])

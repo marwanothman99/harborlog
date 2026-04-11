@@ -1,15 +1,7 @@
 """Bound venue mechanics: one family's spec, its public operations.
 
-Each venue module binds its :class:`~moorwise.venue_common.VenueSpec`
-once in a :class:`VenueBookings` and re-exports the bound methods
-under its own public names (``get_lane``, ``book_room`` and so on),
-so the forwarding wrappers live here exactly once instead of being
-copied per family. Family-specific shape hooks in explicitly:
-``decorate_booking`` enriches a fetched booking (catering lines,
-reserved equipment), ``list_extra_select`` adds a computed column
-to booking lists, and ``invoice_extra_lines`` appends invoice lines
-after the hourly hire line. The unbound mechanics stay in
-``venue_common``.
+The unbound mechanics stay in ``venue_common``; ``bind_venue``
+below is how each family binds its spec once.
 """
 
 from __future__ import annotations
@@ -447,6 +439,10 @@ def bind_venue(
     *,
     kinds: tuple[str, ...] = (),
     choices: dict[str, tuple[str, ...]] | None = None,
+    surfaces: tuple[str, ...] = (),
+    formats: tuple[str, ...] = (),
+    purposes: tuple[str, ...] = (),
+    divisions: tuple[str, ...] = (),
     extra_filters: tuple[tuple[str, tuple[str, ...]], ...] = (),
     priced_lines: tuple[tuple[str, str, str], ...] = (),
     hire: str = "",
@@ -466,13 +462,18 @@ def bind_venue(
     :func:`~moorwise.venue_spec.venue_spec`); ``kinds`` is the
     family's kind choices for the venue list filter and its
     ``kind`` report grouping, ``choices`` its other choice
-    columns for report groupings by name, ``hire`` its
+    columns for report groupings by name (the standard sport
+    columns ride as their own keywords), ``hire`` its
     snapshotted quantity invoice lines by item stem (see
     :func:`~moorwise.venue_spec.hire_lines`), ``priced_lines`` any
     further such lines whose columns break the stem convention,
     and the remaining keywords carry the genuine exceptions.
     """
     filters = ((("kind", kinds),) if kinds else ()) + extra_filters
+    columns = ("surface", "format", "purpose", "division")
+    values = (surfaces, formats, purposes, divisions)
+    standard = {c: v for c, v in zip(columns, values, strict=True) if v}
+    bound_choices = {**(choices or {}), **standard}
     return VenueBookings(
         venue_spec(
             family,
@@ -493,5 +494,5 @@ def bind_venue(
             else invoice_extra_lines
         ),
         venue_filters=filters,
-        choices={"kind": kinds, **(choices or {})} if kinds else choices,
+        choices={"kind": kinds, **bound_choices} if kinds else bound_choices or None,
     )

@@ -74,7 +74,7 @@ _VENUE = venue_bookings.bind_venue(
     12,
     invoice_extra_lines=_session_lines,
     kinds=STUDIO_KINDS,
-    choices={"purpose": PURPOSES},
+    purposes=PURPOSES,
 )
 
 

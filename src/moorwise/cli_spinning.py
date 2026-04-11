@@ -15,9 +15,9 @@ def add_spinning_commands(commands: Subparsers) -> None:
         book_required_ints=("--bikes-used",),
     )
     add_studio.choice("--kind", spinning.STUDIO_KINDS, default="mixed")
-    add_studio.required_int("--capacity", "--bikes", "--hourly-cents", "--deposit-cents")
-    add_studio.optional_int("--screens", "--fans", "--heart-monitors", "--shoe-pairs", default=0)
-    add_studio.optional_int("--monitor-cents", "--shoe-cents", default=0)
+    add_studio.required_int("--capacity --bikes --hourly-cents --deposit-cents")
+    add_studio.optional_int("--screens --fans --heart-monitors --shoe-pairs", default=0)
+    add_studio.optional_int("--monitor-cents --shoe-cents", default=0)
     book_studio.choice(
         "--style",
         spinning.STYLES,
@@ -25,5 +25,5 @@ def add_spinning_commands(commands: Subparsers) -> None:
     )
     book_studio.level_choice()
     book_studio.optional("--instructor")
-    book_studio.optional_int("--monitors-used", "--shoes-used", default=0)
+    book_studio.optional_int("--monitors-used --shoes-used", default=0)
     booking_leaves(actions, "spinning")

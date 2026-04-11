@@ -52,7 +52,8 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="mask jacket weapon",
     kinds=HALL_KINDS,
-    choices={"floor": FLOORS, "weapon": WEAPONS, "format": FORMATS},
+    choices={"floor": FLOORS, "weapon": WEAPONS},
+    formats=FORMATS,
 )
 
 

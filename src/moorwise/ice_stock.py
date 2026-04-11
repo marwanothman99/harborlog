@@ -10,7 +10,6 @@ codes, lane-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -35,8 +34,6 @@ MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 8
 SUPERVISED_AGE = 14
 MASTERS_AGE = 35
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"team-game": 8, "duo-game": 4, "target-practice": 1}
 TARGETS_USED = {"team-game": 2, "duo-game": 2, "target-practice": 1}
 END_MINUTES = (8, 10, 12, 15)
@@ -49,13 +46,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="stock shoe glove bib measuring_kit=Measuring_kit_hire",
     kinds=LANE_KINDS,
-    choices={
-        "lane_size": LANE_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"lane_size": LANE_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -111,15 +106,15 @@ def create_lane(
         width_cm=width_range,
         targets=target_range,
     )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_capped(
+    _VENUE.require_venue_shell(
         locals(),
+        clean_kind,
+        INDOOR_CEILING_CM,
         spectator_seats=MAX_SPECTATOR_SEATS,
         changing_rooms=MAX_CHANGING_ROOMS,
         stocks_available=MAX_STOCKS,
         measuring_kits=MAX_MEASURING_KITS,
     )
-    _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard target_markings boards resurfacer")
     if clean_size != "training" and not boards:
         raise ValidationError(
@@ -187,17 +182,14 @@ def book_lane(
             "ice_stock_target_practice_not_competitive",
             f"target practice is not a {clean_purpose}; declare team-game or duo-game",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        referee=clean_referee,
+        second_referee=(clean_second, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=SUPERVISED_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
-    _VENUE.require_segments(clean_purpose, game_ends, "game_ends", 6)
-    _VENUE.require_segment_minutes(end_minutes, "end", END_MINUTES)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, SUPERVISED_AGE, MASTERS_AGE)
+    _VENUE.require_segment_shape(clean_purpose, game_ends, "game_ends", 6, end_minutes, END_MINUTES)
     competitive = clean_purpose in {"match", "tournament"}
     for bad, message in (
         (
@@ -292,8 +284,6 @@ def book_lane(
         locals(),
         clean_purpose,
         game_ends * end_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{game_ends}x{end_minutes}-minute ice stock",
     )
     with _VENUE.bookable(conn, lane_id, customer_id) as lane:

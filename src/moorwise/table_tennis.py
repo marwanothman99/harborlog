@@ -59,13 +59,9 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="bat ball=Balls shoe robot=Ball_robot_hire",
     kinds=HALL_KINDS,
-    choices={
-        "floor": FLOORS,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "scoring": SCORING,
-        "ball_type": BALL_TYPES,
-    },
+    choices={"floor": FLOORS, "scoring": SCORING, "ball_type": BALL_TYPES},
+    formats=FORMATS,
+    purposes=PURPOSES,
 )
 
 

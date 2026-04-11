@@ -55,13 +55,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=PITCH_KINDS,
     venue_table="field_hockey_pitches",
     label="field hockey pitch",
-    choices={
-        "pitch_size": PITCH_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-    },
+    choices={"pitch_size": PITCH_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -120,9 +118,9 @@ def create_pitch(
             "invalid_field_hockey_goals",
             f"a {clean_size} field hockey pitch carries two goals, not {goals}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     _VENUE.require_flags_from(locals(), "scoreboard video_umpire")
     if video_umpire and not scoreboard:
         raise ValidationError(
@@ -219,8 +217,9 @@ def book_pitch(
     _VENUE.require_junior_coach(
         youngest_age, JUNIOR_AGE, clean_coach, clean_purpose, ("match", "tournament")
     )
-    _VENUE.require_segments(clean_purpose, quarters, "quarters", 4)
-    _VENUE.require_segment_minutes(quarter_minutes, "quarter", (10, 12, 15))
+    _VENUE.require_segment_shape(
+        clean_purpose, quarters, "quarters", 4, quarter_minutes, (10, 12, 15)
+    )
     if (
         clean_purpose in {"match", "tournament"}
         and clean_format == "11v11"
@@ -253,9 +252,9 @@ def book_pitch(
         locals(),
         clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{quarters}x{quarter_minutes}-minute field hockey",
+        match_breaks=MATCH_BREAKS,
+        tournament_breaks=TOURNAMENT_BREAKS,
     )
     with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if clean_format == "11v11" and pitch["pitch_size"] != "full":

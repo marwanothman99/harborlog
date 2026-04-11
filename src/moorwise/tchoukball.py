@@ -49,7 +49,6 @@ report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -96,8 +95,6 @@ MASTERS_AGE = 35
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.
-MATCH_BREAKS = timedelta(minutes=20)
-TOURNAMENT_BREAKS = timedelta(minutes=30)
 MINIMUM_PLAYERS = {"seven-a-side": 14, "five-a-side": 10, "frame-practice": 1}
 FRAMES_USED = {"seven-a-side": 2, "five-a-side": 2, "frame-practice": 1}
 PERIOD_MINUTES = (10, 12, 15)
@@ -112,14 +109,11 @@ _VENUE = venue_bookings.bind_venue(
     4,
     hire="ball bib knee_pad shoe",
     kinds=COURT_KINDS,
-    choices={
-        "court_size": COURT_SIZES,
-        "surface": SURFACES,
-        "format": FORMATS,
-        "purpose": PURPOSES,
-        "division": DIVISIONS,
-        "ball_size": BALL_SIZES,
-    },
+    choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
+    surfaces=SURFACES,
+    formats=FORMATS,
+    purposes=PURPOSES,
+    divisions=DIVISIONS,
 )
 
 
@@ -201,9 +195,9 @@ def create_court(
             "invalid_tchoukball_forbidden_zone_cm",
             f"a tchoukball forbidden zone is 200, 250 or 300 cm, not {forbidden_zone_cm}",
         )
-    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
-    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
-    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_venue_shell(
+        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
+    )
     if floodlit and clean_kind == "beach":
         raise ValidationError(
             "tchoukball_beach_not_floodlit",
@@ -264,15 +258,13 @@ def book_court(
             "tchoukball_frame_practice_not_competitive",
             f"frame practice is not a {clean_purpose}; declare seven-a-side or five-a-side",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, second_referee=(clean_second, ("tournament",))
+    _VENUE.require_match_opening(
+        locals(),
+        MINIMUM_PLAYERS,
+        referee=clean_referee,
+        second_referee=(clean_second, ("tournament",)),
     )
-    _VENUE.require_tournament_level(clean_purpose, clean_level)
-    _VENUE.require_players(players, clean_format, minimum=MINIMUM_PLAYERS[clean_format])
-    _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=JUNIOR_AGE, coach=clean_coach)
-    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
-    _VENUE.require_masters_division(clean_division, youngest_age, MASTERS_AGE)
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     if 0 < youngest_age < SMALLEST_ZONE_AGE and clean_ball != "size-0":
         raise ValidationError(
             "tchoukball_junior_ball_size",
@@ -294,8 +286,9 @@ def book_court(
             "a competitive game with no youngest player declared "
             f"plays with the size-2 ball, not {clean_ball}",
         )
-    _VENUE.require_segments(clean_purpose, periods, "periods", 3)
-    _VENUE.require_segment_minutes(period_minutes, "period", PERIOD_MINUTES)
+    _VENUE.require_segment_shape(
+        clean_purpose, periods, "periods", 3, period_minutes, PERIOD_MINUTES
+    )
     # The seven-a-side game plays senior periods; the
     # five-a-side game and juniors play shorter ones.
     if (
@@ -339,8 +332,6 @@ def book_court(
         locals(),
         clean_purpose,
         periods * period_minutes + extra_time_minutes,
-        MATCH_BREAKS,
-        TOURNAMENT_BREAKS,
         f"{periods}x{period_minutes}-minute tchoukball",
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
