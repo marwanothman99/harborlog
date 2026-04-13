@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-23
+
+### Added
+
+- Synchronized skating, ice dance, short track and figure skating.
+
 ## [0.71.0] - 2026-12-23
 
 ### Changed
