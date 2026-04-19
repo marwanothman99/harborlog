@@ -45,7 +45,9 @@ COUNT_TABLES = frozenset(
     "shinty_bookings bandy_bookings floorball_bookings tchoukball_bookings "
     "rink_hockey_bookings ice_hockey_bookings broomball_bookings "
     "roller_hockey_bookings ringette_bookings curling_bookings ice_stock_bookings "
-    "sledge_hockey_bookings speed_skating_bookings".split()
+    "sledge_hockey_bookings speed_skating_bookings "
+    "synchronized_skating_bookings ice_dance_bookings short_track_bookings "
+    "figure_skating_bookings".split()
 )
 
 PRICE_COLUMNS = {
@@ -120,6 +122,10 @@ WINDOW_TABLES = {
     ("ice_stock_bookings", "lane_id"),
     ("sledge_hockey_bookings", "rink_id"),
     ("speed_skating_bookings", "oval_id"),
+    ("synchronized_skating_bookings", "rink_id"),
+    ("ice_dance_bookings", "rink_id"),
+    ("short_track_bookings", "rink_id"),
+    ("figure_skating_bookings", "rink_id"),
 }
 
 REVENUE_TABLES = frozenset(
@@ -137,5 +143,7 @@ REVENUE_TABLES = frozenset(
     "shinty_bookings bandy_bookings floorball_bookings rink_hockey_bookings "
     "tchoukball_bookings ice_hockey_bookings broomball_bookings "
     "roller_hockey_bookings ringette_bookings curling_bookings ice_stock_bookings "
-    "sledge_hockey_bookings speed_skating_bookings".split()
+    "sledge_hockey_bookings speed_skating_bookings "
+    "synchronized_skating_bookings ice_dance_bookings short_track_bookings "
+    "figure_skating_bookings".split()
 )
