@@ -34,12 +34,14 @@ from moorwise.cli_dodgeball import add_dodgeball_commands
 from moorwise.cli_facilities import add_facilities_commands
 from moorwise.cli_fencing import add_fencing_commands
 from moorwise.cli_field_hockey import add_field_hockey_commands
+from moorwise.cli_figure_skating import add_figure_skating_commands
 from moorwise.cli_floorball import add_floorball_commands
 from moorwise.cli_futsal import add_futsal_commands
 from moorwise.cli_gaelic_football import add_gaelic_football_commands
 from moorwise.cli_golf import add_golf_commands
 from moorwise.cli_handball import add_handball_commands
 from moorwise.cli_hurling import add_hurling_commands
+from moorwise.cli_ice_dance import add_ice_dance_commands
 from moorwise.cli_ice_hockey import add_ice_hockey_commands
 from moorwise.cli_ice_stock import add_ice_stock_commands
 from moorwise.cli_jobs import add_jobs_commands
@@ -65,15 +67,13 @@ from moorwise.cli_runtime import (
 )
 from moorwise.cli_services import add_services_commands
 from moorwise.cli_shinty import add_shinty_commands
+from moorwise.cli_short_track import add_short_track_commands
 from moorwise.cli_sledge_hockey import add_sledge_hockey_commands
 from moorwise.cli_softball import add_softball_commands
-from moorwise.cli_ice_dance import add_ice_dance_commands
-from moorwise.cli_short_track import add_short_track_commands
 from moorwise.cli_speed_skating import add_speed_skating_commands
-from moorwise.cli_synchronized_skating import add_synchronized_skating_commands
-from moorwise.cli_figure_skating import add_figure_skating_commands
 from moorwise.cli_spinning import add_spinning_commands
 from moorwise.cli_squash import add_squash_commands
+from moorwise.cli_synchronized_skating import add_synchronized_skating_commands
 from moorwise.cli_table_tennis import add_table_tennis_commands
 from moorwise.cli_tchoukball import add_tchoukball_commands
 from moorwise.cli_volleyball import add_volleyball_commands

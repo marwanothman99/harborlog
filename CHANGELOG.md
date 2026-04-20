@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.72.1] - 2026-12-23
+
+### Fixed
+
+- Import order.
+
 ## [0.72.0] - 2026-12-23
 
 ### Added
