@@ -21,7 +21,6 @@ is held outside the invoice and settled explicitly. Shared venue mechanics live 
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
@@ -41,7 +40,6 @@ CAPACITY = {"full": (22, 40), "half": (14, 28), "training": (10, 24)}
 INDOOR_CEILING_CM = (500, 1200)
 MAX_WIND_KNOTS = 25
 MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE = 6, 12, 35
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=15), timedelta(minutes=25)
 MINIMUM_PLAYERS = {"11v11": 22, "7v7": 14, "5v5": 10, "goalkeeper-practice": 2}
 GOALS_USED = {"11v11": 2, "7v7": 2, "goalkeeper-practice": 1}
 WATERED_SURFACES = {"water-based", "hybrid"}
@@ -56,10 +54,7 @@ _VENUE = venue_bookings.bind_venue(
     venue_table="field_hockey_pitches",
     label="field hockey pitch",
     choices={"pitch_size": PITCH_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -109,18 +104,9 @@ def create_pitch(
             "field_hockey_indoor_needs_synthetic",
             "an indoor field hockey pitch is synthetic",
         )
-    _VENUE.require_kind_ranges(
-        clean_size, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
-    )
-    _VENUE.require_range(goals, 1, 2, "goals")
-    if clean_size in {"full", "half"} and goals != 2:
-        raise ValidationError(
-            "invalid_field_hockey_goals",
-            f"a {clean_size} field hockey pitch carries two goals, not {goals}",
-        )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_size, "goals", "full half")
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_flags_from(locals(), "scoreboard video_umpire")
     if video_umpire and not scoreboard:
         raise ValidationError(
@@ -137,13 +123,7 @@ def create_pitch(
     _VENUE.require_ranges_from(locals(), dugouts=(0, MAX_DUGOUTS), balls_available=(0, MAX_BALLS))
     _VENUE.require_inventories_from(capacity, locals(), "stick_sets shin_guard_sets bib_sets")
     _VENUE.require_range(keeper_kits, 0, MAX_KEEPER_KITS, "keeper_kits")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind pitch_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm goals spectator_seats floodlit "
-        "scoreboard video_umpire watering_system dugouts balls_available "
-        "stick_sets shin_guard_sets bib_sets keeper_kits",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
@@ -196,11 +176,8 @@ def book_pitch(
             "a field hockey tournament is 11v11",
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose,
-        distinct_code="umpires_must_differ",
-        umpire=clean_umpire,
-        second_umpire=(clean_second, ("tournament",)),
+    _VENUE.require_officials_from(
+        locals(), "umpire second_umpire:tournament", distinct_code="umpires_must_differ"
     )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     _VENUE.require_advanced_coach(clean_level, clean_coach)
@@ -248,13 +225,11 @@ def book_pitch(
             "invalid_field_hockey_keeper_kits_used",
             f"a field hockey game fields two goalkeepers, not {keeper_kits_used} kits",
         )
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
         f"{quarters}x{quarter_minutes}-minute field hockey",
-        match_breaks=MATCH_BREAKS,
-        tournament_breaks=TOURNAMENT_BREAKS,
+        breaks=(15, 25),
     )
     with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if clean_format == "11v11" and pitch["pitch_size"] != "full":
@@ -286,24 +261,14 @@ def book_pitch(
                 f"pitch {pitch['code']} is water-based; a {clean_purpose} "
                 "is played on a watered pitch",
             )
-        _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             pitch,
             locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available sticks:stick_sets shin_guards:shin_guard_sets bibs:bib_sets "
             "keeper_kits:keeper_kits",
         )
-        return _VENUE.book_from(
-            locals(),
-            pitch,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "umpire:clean_umpire second_umpire:clean_second youngest_age "
-            "quarters quarter_minutes goals_used extra_time_minutes "
-            "pitch_watered wind_knots balls_used sticks_used shin_guards_used "
-            "bibs_used keeper_kits_used",
-        )
+        return _VENUE.book_from(locals(), pitch, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

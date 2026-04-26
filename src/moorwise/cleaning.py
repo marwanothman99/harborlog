@@ -59,8 +59,7 @@ def create_plan(
     price_cents: int,
     starts_on: str,
 ) -> dict[str, object]:
-    validate.require_positive(frequency_days, "frequency_days")
-    validate.require_non_negative(price_cents, "price_cents")
+    validate.require_amounts(locals(), "+frequency_days price_cents")
     start = validate.parse_date(starts_on, "starts_on")
     with store.write_transaction(conn):
         _require_active_vessel(conn, vessel_id)

@@ -48,8 +48,7 @@ def add_room(
     """Add one screening room; codes are unique case-insensitively."""
     clean_code = validate.require_code(code, "code").upper()
     clean_name = validate.require_text(name, "name")
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(ticket_cents, "ticket_cents")
+    validate.require_amounts(locals(), "+capacity ticket_cents")
     validate.require_choice(format, "format", ROOM_FORMATS)
     validate.require_non_negative(accessible_seats, "accessible_seats")
     if accessible_seats > capacity:
@@ -276,8 +275,7 @@ def book_seats(
     step-free subset of ``seats``, counted against both capacities.
     """
     clean_name = validate.require_text(guest_name, "guest_name")
-    validate.require_positive(seats, "seats")
-    validate.require_non_negative(accessible_seats, "accessible_seats")
+    validate.require_amounts(locals(), "+seats accessible_seats")
     if accessible_seats > seats:
         raise ValidationError(
             "accessible_seats_exceed_seats",

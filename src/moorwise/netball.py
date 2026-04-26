@@ -95,10 +95,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball bib shoe",
     kinds=COURT_KINDS,
     choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -162,19 +159,11 @@ def create_court(
             "invalid_netball_ring_height_cm",
             f"a netball ring sits at 260 or 305 cm, not {ring_height_cm}",
         )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_flags_from(locals(), "scoreboard post_padding")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind court_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm goal_posts ring_height_cm "
-        "spectator_seats floodlit scoreboard post_padding balls_available "
-        "bib_sets shoe_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -218,12 +207,7 @@ def book_court(
             "netball_shooting_practice_not_competitive",
             f"shooting practice is not a {clean_purpose}; declare seven-a-side or fast5",
         )
-    _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        umpire=clean_umpire,
-        second_umpire=(clean_second, ("tournament",)),
-    )
+    _VENUE.require_match_opening(locals(), MINIMUM_PLAYERS, None, "umpire second_umpire:tournament")
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "size-4":
         raise ValidationError(
@@ -270,9 +254,8 @@ def book_court(
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
     _VENUE.require_match_balls(clean_purpose, balls_used)
     _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
         f"{quarters}x{quarter_minutes}-minute netball",
     )
@@ -302,20 +285,10 @@ def book_court(
                 f"a competitive netball game is played at a 305 cm ring, not {ring} cm",
             )
         _VENUE.require_fittings(court, clean_purpose, "scoreboard post_padding")
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
-            court, locals(), "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
+        _VENUE.require_outdoor(
+            court, locals(), MAX_WIND_KNOTS, "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "umpire:clean_umpire second_umpire:clean_second youngest_age "
-            "ball_size:clean_ball quarters quarter_minutes extra_time_minutes "
-            "goals_used wind_knots balls_used bibs_used shoes_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

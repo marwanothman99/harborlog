@@ -15,28 +15,22 @@ def add_shinty_commands(commands: Subparsers) -> None:
         default="grass",
     )
     add_pitch.required_int("--capacity --length-cm --width-cm")
-    add_pitch.optional_int("--ceiling-cm --spectator-seats --changing-rooms", default=0)
-    add_pitch.optional_int("--goals", default=2)
+    add_pitch.optional_int("--ceiling-cm --spectator-seats --changing-rooms --goals=2")
     add_pitch.flag("--floodlit --scoreboard --goal-nets --boards")
     add_pitch.optional_int(
         "--balls-available --caman-sets --helmet-sets --bib-sets " "--boot-pairs --keeper-kits",
-        default=0,
     )
     add_pitch.required_int("--hourly-cents --deposit-cents")
     add_pitch.optional_int(
         "--ball-cents --caman-cents --helmet-cents --bib-cents " "--boot-cents --keeper-kit-cents",
-        default=0,
     )
     book_pitch.match_choices(
         shinty.FORMATS, shinty.DIVISIONS, format_default="twelve-a-side", division_default="men"
     )
     book_pitch.optional("--coach --referee --goal-judge")
-    book_pitch.optional_int("--youngest-age --extra-time-minutes --wind-knots", default=0)
-    book_pitch.optional_int("--halves", default=2)
-    book_pitch.optional_int("--half-minutes", default=45)
-    book_pitch.optional_int("--goals-used", default=2)
-    book_pitch.optional_int("--balls-used", default=1)
     book_pitch.optional_int(
-        "--camans-used --helmets-used --bibs-used --boots-used " "--keeper-kits-used", default=0
+        "--youngest-age --extra-time-minutes --wind-knots --halves=2",
+        "--half-minutes=45 --goals-used=2 --balls-used=1 --camans-used --helmets-used",
+        "--bibs-used --boots-used --keeper-kits-used",
     )
     booking_leaves(actions, "shinty")

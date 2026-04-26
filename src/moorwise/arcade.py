@@ -56,10 +56,7 @@ def create_room(
     _VENUE.require_ranges_from(
         locals(), machines=(1, MAX_MACHINES), minimum_age=(0, MAX_MINIMUM_AGE)
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind machines minimum_age",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_room, list_rooms, set_room_status = _VENUE.venues()
@@ -88,12 +85,7 @@ def book_room(
                 f"youngest player is {youngest_age}, arcade room {room['code']} "
                 f"is for ages {room['minimum_age']} and over",
             )
-        return _VENUE.book_from(
-            locals(),
-            room,
-            players,
-            "youngest_age token_packs",
-        )
+        return _VENUE.book_from(locals(), room, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

@@ -79,8 +79,7 @@ def set_credit_limit(
 ) -> dict[str, object]:
     """Set (or replace) the limit, preserving any hold already placed."""
     clean_actor = validate.require_actor(actor)
-    validate.require_positive(customer_id, "customer_id")
-    validate.require_non_negative(limit_cents, "limit_cents")
+    validate.require_amounts(locals(), "+customer_id limit_cents")
     with store.write_transaction(conn):
         get_customer(conn, customer_id)
         conn.execute(
@@ -168,8 +167,7 @@ def check_credit(
     ``over_limit``), never just the first. Exactly at the limit is
     allowed. ``headroom_cents`` is None when no limit is configured.
     """
-    validate.require_positive(customer_id, "customer_id")
-    validate.require_non_negative(additional_cents, "additional_cents")
+    validate.require_amounts(locals(), "+customer_id additional_cents")
     credit = get_credit_limit(conn, customer_id)
     exposure = customer_exposure(conn, customer_id)
     limit = credit["limit_cents"]

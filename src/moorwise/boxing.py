@@ -87,10 +87,7 @@ def create_ring(
             "a competition boxing ring carries four ropes",
         )
     _VENUE.require_inventories_from(capacity, locals(), "glove_pairs headgear_sets")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind size_cm ropes glove_pairs headgear_sets",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_ring, list_rings, set_ring_status = _VENUE.venues()
@@ -184,13 +181,7 @@ def book_ring(
                 "a fitness boxing ring does not take sparring",
             )
         _VENUE.require_held_from(ring, locals(), "gloves:glove_pairs headgear:headgear_sets")
-        return _VENUE.book_from(
-            locals(),
-            ring,
-            boxers,
-            "format:clean_format level:clean_level coach:clean_coach "
-            "youngest_age rounds gloves_used headgear_used",
-        )
+        return _VENUE.book_from(locals(), ring, boxers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

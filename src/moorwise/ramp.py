@@ -56,8 +56,7 @@ def create_lane(
     """Add one ramp lane; codes are unique, stored upper-case."""
     clean_code = validate.require_code(code, "code").upper()
     clean_name = validate.require_text(name, "name")
-    validate.require_positive(max_length_cm, "max_length_cm")
-    validate.require_non_negative(fee_cents, "fee_cents")
+    validate.require_amounts(locals(), "+max_length_cm fee_cents")
     with store.write_transaction(conn):
         window_common.require_code_free(
             conn,

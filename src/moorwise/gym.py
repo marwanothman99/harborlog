@@ -60,10 +60,7 @@ def create_room(
     hourly_cents: int,
     members_only: bool = False,
 ) -> dict[str, object]:
-    return _VENUE.create_from(
-        locals(),
-        "members_only",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_room, list_rooms, set_room_status = _VENUE.venues()

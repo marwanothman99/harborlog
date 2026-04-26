@@ -13,25 +13,21 @@ def add_sledge_hockey_commands(commands: Subparsers) -> None:
     add_rink.choice("--surface", sledge_hockey.SURFACES, default="artificial-ice")
     add_rink.required_int("--capacity --length-cm --width-cm")
     add_rink.optional_int(
-        "--ceiling-cm --spectator-seats --changing-rooms "
-        "--accessible-changing-rooms --penalty-boxes",
-        default=0,
+        "--ceiling-cm --spectator-seats --changing-rooms --accessible-changing-rooms",
+        "--penalty-boxes --goals=2",
     )
-    add_rink.optional_int("--goals", default=2)
     add_rink.flag(
         "--floodlit --scoreboard --goal-nets --boards --glass --accessible-benches " "--resurfacer"
     )
     add_rink.optional_int(
         "--pucks-available --sledge-sets --stick-pair-sets "
         "--helmet-sets --glove-sets --pad-sets --keeper-kits",
-        default=0,
     )
     add_rink.required_int("--hourly-cents --deposit-cents")
     add_rink.optional_int(
         "--puck-cents --sledge-cents --stick-pair-cents "
         "--helmet-cents --glove-cents --pad-cents "
         "--keeper-kit-cents",
-        default=0,
     )
     book_rink.match_choices(
         sledge_hockey.FORMATS,
@@ -40,15 +36,11 @@ def add_sledge_hockey_commands(commands: Subparsers) -> None:
         division_default="open",
     )
     book_rink.optional("--coach --referee --linesman")
-    book_rink.optional_int("--youngest-age --overtime-minutes --wind-knots", default=0)
+    book_rink.optional_int("--youngest-age --overtime-minutes --wind-knots")
     book_rink.flag("--penalty-shootout --ice-resurfaced")
-    book_rink.optional_int("--periods", default=3)
-    book_rink.optional_int("--period-minutes", default=15)
-    book_rink.optional_int("--goals-used", default=2)
-    book_rink.optional_int("--pucks-used", default=1)
     book_rink.optional_int(
-        "--sledges-used --stick-pairs-used --helmets-used "
-        "--gloves-used --pads-used --keeper-kits-used",
-        default=0,
+        "--periods=3 --period-minutes=15 --goals-used=2 --pucks-used=1 --sledges-used",
+        "--stick-pairs-used --helmets-used --gloves-used --pads-used",
+        "--keeper-kits-used",
     )
     booking_leaves(actions, "sledge-hockey")

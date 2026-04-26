@@ -352,10 +352,9 @@ def add_services_commands(commands: Subparsers) -> None:
     )
     choice(add_yoga_studio, "--kind", ["indoor", "outdoor", "rooftop"], default="indoor")
     required_int(add_yoga_studio, "--capacity --mats --hourly-cents --deposit-cents")
-    optional_int(add_yoga_studio, "--props", default=0)
+    optional_int(add_yoga_studio, "--props")
     flag(add_yoga_studio, "--heated")
-    optional_int(add_yoga_studio, "--temperature-c", default=21)
-    optional_int(add_yoga_studio, "--mat-cents", default=0)
+    optional_int(add_yoga_studio, "--temperature-c=21 --mat-cents")
     choice(
         book_yoga,
         "--style",
@@ -364,7 +363,7 @@ def add_services_commands(commands: Subparsers) -> None:
     )
     level_choice(book_yoga)
     optional(book_yoga, "--instructor")
-    optional_int(book_yoga, "--mats-used --props-used", default=0)
+    optional_int(book_yoga, "--mats-used --props-used")
     booking_leaves(yoga, "yoga")
 
     pilates, add_pilates_studio, book_pilates = venue_group(
@@ -377,12 +376,11 @@ def add_services_commands(commands: Subparsers) -> None:
     )
     choice(add_pilates_studio, "--kind", ["mat", "reformer", "mixed"], default="mat")
     required_int(add_pilates_studio, "--capacity --hourly-cents --deposit-cents")
-    optional_int(add_pilates_studio, "--reformers --chairs --barrels", default=0)
-    optional_int(add_pilates_studio, "--reformer-cents", default=0)
+    optional_int(add_pilates_studio, "--reformers --chairs --barrels --reformer-cents")
     choice(book_pilates, "--focus", ["mat", "reformer", "chair", "barrel"], default="mat")
     level_choice(book_pilates)
     optional(book_pilates, "--instructor")
-    optional_int(book_pilates, "--reformers-used --chairs-used --barrels-used", default=0)
+    optional_int(book_pilates, "--reformers-used --chairs-used --barrels-used")
     booking_leaves(pilates, "pilates")
 
     battery = actions(subcommand(commands, "battery-locker", "battery charging lockers"))
@@ -411,7 +409,7 @@ def add_services_commands(commands: Subparsers) -> None:
     book_battery.add_argument("--starts", required=True, help="YYYY-MM-DDTHH:MM")
     book_battery.add_argument("--ends", required=True, help="YYYY-MM-DDTHH:MM")
     battery_sessions = list_action(battery, "sessions", "list charging sessions")
-    optional_int(battery_sessions, "--locker-id --customer-id", default=0)
+    optional_int(battery_sessions, "--locker-id --customer-id")
     optional(battery_sessions, "--status")
     id_leaf(battery, "show-session", "show one charging session")
     for name in ("start", "cancel", "return-deposit", "forfeit-deposit"):
@@ -423,10 +421,10 @@ def add_services_commands(commands: Subparsers) -> None:
     required(bill_battery, "--due")
     reading_battery = battery.add_parser("record-reading", help="record a charge reading")
     required_int(reading_battery, "--session-id --percent --temperature-c-x10")
-    optional_int(reading_battery, "--voltage-mv", default=0)
+    optional_int(reading_battery, "--voltage-mv")
     reading_battery.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
     battery_readings = list_action(battery, "readings", "list charge readings")
-    optional_int(battery_readings, "--session-id", default=0)
+    optional_int(battery_readings, "--session-id")
     flag(battery_readings, "--alerts-only")
     list_action(battery, "overdue", "list overdue charging sessions")
     battery.add_parser("report", help="battery locker counts, energy and alerts")

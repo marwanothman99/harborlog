@@ -62,8 +62,7 @@ def create_machine(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     validate.require_choice(kind, "kind", MACHINE_KINDS)
-    validate.require_non_negative(price_cents, "price_cents")
-    validate.require_positive(cycle_minutes, "cycle_minutes")
+    validate.require_amounts(locals(), "price_cents +cycle_minutes")
     machine_id = hire_common.create_item(
         conn,
         actor,

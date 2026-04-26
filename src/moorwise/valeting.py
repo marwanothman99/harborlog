@@ -80,8 +80,7 @@ def create_package(
     """Add a valeting package to the menu; codes are unique."""
     checked_code = validate.require_code(code, "code")
     checked_name = validate.require_text(name, "name")
-    validate.require_non_negative(price_cents, "price_cents")
-    validate.require_positive(hours_x10, "hours_x10")
+    validate.require_amounts(locals(), "price_cents +hours_x10")
     with store.write_transaction(conn):
         # store.require_unique's allowlist does not cover this table yet.
         clash = store.fetch_first(

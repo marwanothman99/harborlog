@@ -52,8 +52,7 @@ def add_core_commands(commands: Subparsers) -> None:
     required_int(add, "--length-cm --beam-cm --draft-cm")
     optional(add, "--insurance-expiry")
     listing = vessel.add_parser("list", help="list vessels")
-    optional_int(listing, "--customer-id")
-    optional_int(listing, "--limit", default=500)
+    optional_int(listing, "--customer-id --limit=500")
     id_leaf(vessel, "show", "show one vessel")
 
     berth = actions(subcommand(commands, "berth", "berths"))
@@ -130,8 +129,7 @@ def add_core_commands(commands: Subparsers) -> None:
     optional(pay, "--reference")
 
     late = id_leaf(invoice, "late-fee", "invoice the late fee on an overdue invoice")
-    optional_int(late, "--monthly-basis-points", default=150)
-    optional_int(late, "--grace-days", default=5)
+    optional_int(late, "--monthly-basis-points=150 --grace-days=5")
     split = id_leaf(invoice, "split", "split a draft invoice across customers")
     split.add_argument("--customer-id", type=int, action="append", required=True)
     split.add_argument("--weight", type=int, action="append", required=True)

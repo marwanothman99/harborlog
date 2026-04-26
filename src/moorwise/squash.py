@@ -105,13 +105,7 @@ def create_court(
     _VENUE.require_capped(
         locals(), racket_sets=MAX_PLAYERS, eyewear_sets=MAX_PLAYERS, balls_available=MAX_BALLS
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind width_cm back_wall:clean_back_wall "
-        "floor:clean_floor spectator_seats air_conditioned racket_sets "
-        "eyewear_sets balls_available",
-        capacity=MAX_PLAYERS,
-    )
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -166,14 +160,7 @@ def book_court(
         _VENUE.require_held_from(
             court, locals(), "rackets:racket_sets eyewear:eyewear_sets balls:balls_available"
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose scoring:clean_scoring "
-            "best_of coach:clean_coach youngest_age rackets_used balls_used "
-            "eyewear_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

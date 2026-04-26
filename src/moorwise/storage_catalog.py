@@ -6,7 +6,7 @@ Split from storage_common for size; specs and allowlists are shared.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 
 from moorwise import store, validate
@@ -22,7 +22,13 @@ from moorwise.storage_common import (
     require_name,
 )
 
-__all__ = ["create_resource", "get_resource", "list_resources", "set_resource_status"]
+__all__ = [
+    "create_resource",
+    "create_resource_from",
+    "get_resource",
+    "list_resources",
+    "set_resource_status",
+]
 
 
 def set_resource_status(
@@ -144,6 +150,70 @@ def create_resource(
             code if audit_detail is None else audit_detail,
         )
     return get(conn, resource_id)
+
+
+# Columns whose cleaned local breaks the ``clean_<column>``
+# convention in a storage create leaf.
+_FIELD_ALIASES = {"size_label": "clean_size", "last_inspected_on": "inspected"}
+
+
+def create_resource_from(
+    values: Mapping[str, object],
+    resource: Resource,
+    duplicate_code: str,
+    get: Getter,
+    *,
+    supplied: Mapping[str, object] | None = None,
+    status: str = "available",
+    audit_detail: str | None = None,
+    before_unique: Callable[[], object] | None = None,
+) -> Record:
+    """Create a resource from its create leaf's own locals.
+
+    The table's schema is the declaration, as in the venue
+    facade: every column beyond ``id``/``status``/``created_at``
+    rides in the leaf's locals under its own name or
+    ``clean_<column>`` (the two shortened spellings are
+    ``_FIELD_ALIASES``), booleans stored as 0/1, and any column
+    the caller supplies separately rides in ``supplied``. A
+    column the leaf does not hold is a programming error,
+    refused loudly rather than stored as a default.
+    """
+    conn = values["conn"]
+    if not isinstance(conn, sqlite3.Connection):
+        raise TypeError("create_resource_from() got no connection local")
+    table = require_name(resource.table, RESOURCE_TABLES, "creator")
+    columns: list[str] = []
+    picked: list[object] = []
+    for row in conn.execute(f"PRAGMA table_info({table})"):
+        column = str(row[1])
+        if column in ("id", "status", "created_at"):
+            continue
+        if supplied is not None and column in supplied:
+            value = supplied[column]
+        else:
+            source = _FIELD_ALIASES.get(column, f"clean_{column}")
+            if source in values:
+                value = values[source]
+            elif column in values:
+                value = values[column]
+            else:
+                raise TypeError(f"create_resource_from() got no local value for {column!r}")
+        columns.append(column)
+        picked.append(int(value) if isinstance(value, bool) else value)
+    return create_resource(
+        conn,
+        str(values["actor"]),
+        resource,
+        str(values["clean_code"]),
+        duplicate_code,
+        columns,
+        picked,
+        get,
+        status=status,
+        audit_detail=audit_detail,
+        before_unique=before_unique,
+    )
 
 
 def _entity(table: str) -> str:

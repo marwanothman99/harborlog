@@ -89,10 +89,7 @@ def create_wall(
             f"a {clean_kind} climbing wall carries at least one auto belay",
         )
     _VENUE.require_inventories_from(capacity, locals(), "harness_sets shoe_pairs")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind height_cm routes auto_belays harness_sets shoe_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_wall, list_walls, set_wall_status = _VENUE.venues()
@@ -155,14 +152,7 @@ def book_wall(
             "routes:routes auto_belays:auto_belays=auto_belays harnesses:harness_sets "
             "shoes:shoe_pairs",
         )
-        return _VENUE.book_from(
-            locals(),
-            wall,
-            climbers,
-            "discipline:clean_discipline level:clean_level "
-            "instructor:clean_instructor youngest_age routes_used "
-            "auto_belays_used harnesses_used shoes_used",
-        )
+        return _VENUE.book_from(locals(), wall, climbers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

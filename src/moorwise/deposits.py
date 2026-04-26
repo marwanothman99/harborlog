@@ -104,8 +104,7 @@ def hold_deposit(
 ) -> dict[str, object]:
     """Hold a new deposit. ``source_id`` names the contract/reservation row."""
     clean_source = validate.require_choice(source, "source", DEPOSIT_SOURCES)
-    validate.require_positive(amount_cents, "amount_cents")
-    validate.require_non_negative(source_id, "source_id")
+    validate.require_amounts(locals(), "+amount_cents source_id")
     if clean_source != "other" and source_id == 0:
         raise ValidationError("source_id_required", f"a {clean_source} deposit needs its source_id")
     with store.write_transaction(conn):

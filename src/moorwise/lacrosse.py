@@ -94,10 +94,7 @@ _VENUE = venue_bookings.bind_venue(
     priced_lines=(("Goalie set hire", "goalie_sets_used", "goalie_cents"),),
     kinds=FIELD_KINDS,
     choices={"contact": CONTACTS},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -173,13 +170,7 @@ def create_field(
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(capacity, locals(), "stick_sets helmet_sets glove_pairs")
     _VENUE.require_range(goalie_sets, 0, 2, "goalie_sets")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface length_cm width_cm "
-        "ceiling_cm goals spectator_seats floodlit scoreboard shot_clock "
-        "boards balls_available stick_sets helmet_sets glove_pairs "
-        "goalie_sets",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_field, list_fields, set_field_status = _VENUE.venues()
@@ -314,16 +305,7 @@ def book_field(
             "balls:balls_available sticks:stick_sets helmets:helmet_sets gloves:glove_pairs "
             "goalie_sets:goalie_sets=goalie_sets",
         )
-        return _VENUE.book_from(
-            locals(),
-            field,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division contact:clean_contact level:clean_level "
-            "coach:clean_coach referee:clean_referee youngest_age periods "
-            "period_minutes goals_used wind_knots balls_used sticks_used "
-            "helmets_used gloves_used goalie_sets_used",
-        )
+        return _VENUE.book_from(locals(), field, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

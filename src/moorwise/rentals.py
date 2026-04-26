@@ -59,8 +59,7 @@ def create_equipment(
     clean_code = validate.require_code(code, "code")
     clean_name = validate.require_text(name, "name")
     clean_kind = validate.require_text(kind, "kind", max_length=64)
-    validate.require_non_negative(daily_cents, "daily_cents")
-    validate.require_non_negative(deposit_cents, "deposit_cents")
+    validate.require_amounts(locals(), "daily_cents deposit_cents")
     equipment_id = hire_common.create_item(
         conn,
         actor,

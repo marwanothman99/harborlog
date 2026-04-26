@@ -161,8 +161,7 @@ def book_lift(
     duration_minutes: int,
 ) -> dict[str, object]:
     """Book a lift slot; the returned row carries the frozen quote."""
-    validate.require_positive(vessel_weight_kg, "vessel_weight_kg")
-    validate.require_positive(duration_minutes, "duration_minutes")
+    validate.require_amounts(locals(), "+vessel_weight_kg +duration_minutes")
     if duration_minutes > MAX_DURATION_MINUTES:
         raise ValidationError(
             "lift_too_long",

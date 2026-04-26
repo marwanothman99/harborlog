@@ -9,7 +9,8 @@ short table, in the order the options are declared:
 - ``required`` / ``required_int``: ``--name`` options that must be given.
 - ``optional``: text options defaulting to ``""`` (absent means unset).
 - ``optional_int``: integer options defaulting to ``0`` unless a
-  different ``default`` is passed.
+  different ``default`` is passed, or a name carries its own
+  (``"--halves=2 --half-minutes=45"``).
 - ``flag``: boolean ``store_true`` switches.
 - ``choice`` / ``required_choice``: options restricted to a value list.
 
@@ -95,8 +96,9 @@ def optional(parser: argparse.ArgumentParser, *names: str) -> None:
 
 
 def optional_int(parser: argparse.ArgumentParser, *names: str, default: int = 0) -> None:
-    for name in _names(names):
-        parser.add_argument(name, type=int, default=default)
+    for declared in _names(names):
+        name, equals, value = declared.partition("=")
+        parser.add_argument(name, type=int, default=int(value) if equals else default)
 
 
 def flag(parser: argparse.ArgumentParser, *names: str) -> None:

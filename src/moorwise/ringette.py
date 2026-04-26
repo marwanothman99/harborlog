@@ -50,10 +50,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ring stick skate helmet glove bib keeper_kit=Goalkeeper_kit_hire",
     kinds=RINK_KINDS,
     choices={"rink_size": RINK_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -99,15 +96,7 @@ def create_rink(
     keeper_kit_cents: int = 0,
 ) -> dict[str, object]:
     clean_kind, clean_size, clean_surface = _VENUE.clean_choices(locals(), "kind rink_size surface")
-    if clean_surface == "natural-ice" and clean_kind == "indoor":
-        raise ValidationError(
-            "ringette_natural_ice_needs_outdoor", "a natural-ice ringette rink is an outdoor rink"
-        )
-    if clean_surface == "synthetic-ice" and clean_size == "championship":
-        raise ValidationError(
-            "ringette_synthetic_ice_needs_small_rink",
-            "a synthetic-ice ringette rink is a standard or training rink",
-        )
+    _VENUE.require_ice_surface(locals())
     capacity_range, length_range, width_range, goal_range = SHAPES[clean_size]
     _VENUE.require_ranges_from(
         locals(),
@@ -118,10 +107,9 @@ def create_rink(
     )
     _VENUE.require_venue_shell(
         locals(),
-        clean_kind,
         INDOOR_CEILING_CM,
-        spectator_seats=MAX_SPECTATOR_SEATS,
-        changing_rooms=MAX_CHANGING_ROOMS,
+        MAX_SPECTATOR_SEATS,
+        MAX_CHANGING_ROOMS,
         penalty_boxes=MAX_PENALTY_BOXES,
         rings_available=MAX_RINGS,
         keeper_kits=MAX_KEEPER_KITS,
@@ -151,14 +139,7 @@ def create_rink(
     _VENUE.require_inventories_from(
         capacity, locals(), "stick_sets skate_pairs helmet_sets glove_sets bib_sets"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind rink_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm goals spectator_seats "
-        "changing_rooms penalty_boxes floodlit scoreboard shot_clock "
-        "goal_nets boards free_play_lines resurfacer rings_available "
-        "stick_sets skate_pairs helmet_sets glove_sets bib_sets keeper_kits",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -212,10 +193,7 @@ def book_rink(
             f"goalkeeper practice is not a {clean_purpose}; " "declare six-a-side or four-a-side",
         )
     _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        referee=clean_referee,
-        second_referee=(clean_second, ("tournament",)),
+        locals(), MINIMUM_PLAYERS, None, "referee second_referee:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
@@ -284,22 +262,17 @@ def book_rink(
     _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
     _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalkeeper-practice")
     _VENUE.require_used_from(players, "players", locals(), "sticks skates helmets gloves bibs")
-    if clean_purpose in {"match", "tournament"}:
-        for used, error_code, verb in (
-            (sticks_used, "ringette_match_needs_sticks", "carries a stick"),
-            (skates_used, "ringette_match_needs_skates", "skates"),
-            (helmets_used, "ringette_match_needs_helmets", "wears a helmet"),
-        ):
-            if used < players:
-                raise ValidationError(
-                    error_code,
-                    f"every player in a ringette {clean_purpose} {verb}: "
-                    f"{used} for {players} players",
-                )
-    _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
-    _VENUE.require_game_window(
-        locals(),
+    _VENUE.require_player_equipment(
         clean_purpose,
+        players,
+        locals(),
+        sticks="carries a stick",
+        skates="skates",
+        helmets="wears a helmet",
+    )
+    _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
+    _VENUE.require_window(
+        locals(),
         halves * half_minutes + extra_time_minutes,
         f"{halves}x{half_minutes}-minute ringette",
     )
@@ -327,11 +300,7 @@ def book_rink(
                 wrong_ice[1], f"rink {rink['code']} is a {size} rink; {wrong_ice[2]}"
             )
         _VENUE.require_room_for(rink, players, "players")
-        if goals_used > store.as_int(rink["goals"]):
-            raise ValidationError(
-                "ringette_goals_beyond_rink",
-                f"rink {rink['code']} carries {rink['goals']} goal(s), not {goals_used}",
-            )
+        _VENUE.require_carried(rink, locals(), "goals")
         _VENUE.require_fittings(rink, clean_purpose, "scoreboard goal_nets")
         for asked, column, error_code, message in (
             (
@@ -361,25 +330,14 @@ def book_rink(
         ):
             if asked and not store.as_int(rink[column]):
                 raise ValidationError(error_code, f"rink {rink['code']} {message}")
-        _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             rink,
             locals(),
+            MAX_WIND_KNOTS,
             "rings:rings_available sticks:stick_sets skates:skate_pairs helmets:helmet_sets "
             "gloves:glove_sets bibs:bib_sets keeper_kits:keeper_kits",
         )
-        return _VENUE.book_from(
-            locals(),
-            rink,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee second_referee:clean_second youngest_age "
-            "halves half_minutes extra_time_minutes penalty_shootout "
-            "shot_clock_seconds free_play_lines sin_bin ice_resurfaced "
-            "goals_used wind_knots rings_used sticks_used skates_used "
-            "helmets_used gloves_used bibs_used keeper_kits_used",
-        )
+        return _VENUE.book_from(locals(), rink, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

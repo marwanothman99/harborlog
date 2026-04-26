@@ -68,32 +68,10 @@ def create_locker(
         "setpoint_c_x10 must be a whole number of tenths of a degree",
         f"setpoint_c_x10 must be between {MIN_SETPOINT_X10} and {MAX_SETPOINT_X10}",
     )
-    validate.require_non_negative(monthly_cents, "monthly_cents")
-    validate.require_non_negative(deposit_cents, "deposit_cents")
+    validate.require_amounts(locals(), "monthly_cents deposit_cents")
     return _decorate(
-        storage_catalog.create_resource(
-            conn,
-            actor,
-            storage_common.BAIT_FREEZERS,
-            clean_code,
-            "duplicate_bait_freezer_code",
-            (
-                "code",
-                "location",
-                "capacity_kg",
-                "setpoint_c_x10",
-                "monthly_cents",
-                "deposit_cents",
-            ),
-            (
-                clean_code,
-                clean_location,
-                capacity_kg,
-                setpoint_c_x10,
-                monthly_cents,
-                deposit_cents,
-            ),
-            get_locker,
+        storage_catalog.create_resource_from(
+            locals(), storage_common.BAIT_FREEZERS, "duplicate_bait_freezer_code", get_locker
         )
     )
 

@@ -98,8 +98,7 @@ def schedule_job(
     """
     device = validate.require_text(device, "device")
     validate.require_choice(kind, "kind", JOB_KINDS)
-    validate.require_non_negative(price_cents, "price_cents")
-    validate.require_non_negative(warranty_months, "warranty_months")
+    validate.require_amounts(locals(), "price_cents warranty_months")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
         vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)

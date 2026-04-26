@@ -58,8 +58,7 @@ def create_regatta(
 ) -> dict[str, object]:
     clean_name = validate.require_text(name, "name")
     day = validate.parse_date(race_date, "race_date")
-    validate.require_non_negative(entry_fee_cents, "entry_fee_cents")
-    validate.require_positive(max_entries, "max_entries")
+    validate.require_amounts(locals(), "entry_fee_cents +max_entries")
     with store.write_transaction(conn):
         regatta_id = store.insert_row(
             conn,

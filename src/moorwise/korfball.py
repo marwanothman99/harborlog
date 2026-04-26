@@ -114,10 +114,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball bib shoe",
     kinds=COURT_KINDS,
     choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -198,9 +195,7 @@ def create_court(
             "invalid_korfball_korf_height_cm",
             f"a korfball korf sits at 250, 300 or 350 cm, not {korf_height_cm}",
         )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     if floodlit and clean_kind == "beach":
         raise ValidationError(
             "korfball_beach_not_floodlit",
@@ -214,13 +209,7 @@ def create_court(
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind court_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm korfs korf_height_cm "
-        "spectator_seats floodlit scoreboard shot_clock post_padding "
-        "balls_available bib_sets shoe_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -267,10 +256,7 @@ def book_court(
             "declare eight-a-side, four-a-side or mono-korfball",
         )
     _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        referee=clean_referee,
-        second_referee=(clean_second, ("tournament",)),
+        locals(), MINIMUM_PLAYERS, None, "referee second_referee:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "size-4":
@@ -330,9 +316,8 @@ def book_court(
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
     _VENUE.require_match_balls(clean_purpose, balls_used)
     _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         halves * half_minutes + extra_time_minutes,
         f"{halves}x{half_minutes}-minute korfball",
     )
@@ -394,21 +379,10 @@ def book_court(
                 f"court {court['code']} is a beach court; beach korfball "
                 "is played barefoot, not in hired shoes",
             )
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
-            court, locals(), "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
+        _VENUE.require_outdoor(
+            court, locals(), MAX_WIND_KNOTS, "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee second_referee:clean_second youngest_age "
-            "ball_size:clean_ball halves half_minutes extra_time_minutes "
-            "korfs_used shot_clock_seconds wind_knots balls_used bibs_used "
-            "shoes_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

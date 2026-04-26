@@ -79,36 +79,13 @@ def create_bay(
     clean_code = validate.require_code(code, "code")
     validate.require_positive(max_length_cm, "max_length_cm")
     _require_axles(max_axles)
-    validate.require_non_negative(base_monthly_cents, "base_monthly_cents")
-    validate.require_non_negative(per_axle_monthly_cents, "per_axle_monthly_cents")
-    validate.require_non_negative(per_metre_monthly_cents, "per_metre_monthly_cents")
+    validate.require_amounts(
+        locals(), "base_monthly_cents per_axle_monthly_cents per_metre_monthly_cents"
+    )
     if not isinstance(covered, bool):
         raise ValidationError("invalid_covered", "covered must be a boolean")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
-        storage_common.TRAILER_BAYS,
-        clean_code,
-        "duplicate_trailer_bay_code",
-        (
-            "code",
-            "max_length_cm",
-            "max_axles",
-            "base_monthly_cents",
-            "per_axle_monthly_cents",
-            "per_metre_monthly_cents",
-            "covered",
-        ),
-        (
-            clean_code,
-            max_length_cm,
-            max_axles,
-            base_monthly_cents,
-            per_axle_monthly_cents,
-            per_metre_monthly_cents,
-            1 if covered else 0,
-        ),
-        get_bay,
+    return storage_catalog.create_resource_from(
+        locals(), storage_common.TRAILER_BAYS, "duplicate_trailer_bay_code", get_bay
     )
 
 

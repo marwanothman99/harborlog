@@ -42,8 +42,7 @@ def create_container(
 ) -> dict[str, object]:
     code = validate.require_code(code, "code")
     validate.require_choice(waste_kind, "waste_kind", WASTE_KINDS)
-    validate.require_positive(capacity_litres, "capacity_litres")
-    validate.require_non_negative(initial_litres, "initial_litres")
+    validate.require_amounts(locals(), "+capacity_litres initial_litres")
     if initial_litres > capacity_litres:
         raise ConflictError(
             "container_capacity_exceeded",

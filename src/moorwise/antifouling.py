@@ -68,9 +68,7 @@ def schedule_job(
     is a double booking and is refused; a cancelled or completed one
     does not block a replacement.
     """
-    validate.require_positive(coats, "coats")
-    validate.require_positive(paint_litres_x10, "paint_litres_x10")
-    validate.require_non_negative(price_cents, "price_cents")
+    validate.require_amounts(locals(), "+coats +paint_litres_x10 price_cents")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
         vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)

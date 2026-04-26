@@ -54,8 +54,7 @@ def create_plan(
     starts_on: str,
 ) -> dict[str, object]:
     clean_name = validate.require_text(name, "name")
-    validate.require_positive(interval_days, "interval_days")
-    validate.require_non_negative(price_cents, "price_cents")
+    validate.require_amounts(locals(), "+interval_days price_cents")
     start = validate.parse_date(starts_on, "starts_on")
     next_due = start + timedelta(days=interval_days)
     with store.write_transaction(conn):

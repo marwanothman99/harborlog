@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 SHEET_KINDS = ("indoor", "outdoor")
@@ -44,10 +44,7 @@ _VENUE = venue_bookings.bind_venue(
     kinds=SHEET_KINDS,
     venue_table="curling_sheets",
     choices={"sheet_size": SHEET_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -91,31 +88,14 @@ def create_sheet(
     clean_kind, clean_size, clean_surface = _VENUE.clean_choices(
         locals(), "kind sheet_size surface"
     )
-    if clean_surface == "natural-ice" and clean_kind == "indoor":
-        raise ValidationError(
-            "curling_natural_ice_needs_outdoor",
-            "a natural-ice curling sheet is an outdoor sheet",
-        )
-    if clean_surface == "synthetic-ice" and clean_size == "championship":
-        raise ValidationError(
-            "curling_synthetic_ice_needs_small_sheet",
-            "a synthetic-ice curling sheet is a standard or training sheet",
-        )
-    _VENUE.require_kind_ranges(
-        clean_size, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
-    )
-    _VENUE.require_range(houses, 1, 2, "houses")
-    if clean_size != "training" and houses != 2:
-        raise ValidationError(
-            "invalid_curling_houses",
-            f"a {clean_size} curling sheet carries 2 houses, not {houses}",
-        )
+    _VENUE.require_ice_surface(locals())
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_size, "houses", "championship standard")
     _VENUE.require_venue_shell(
         locals(),
-        clean_kind,
         INDOOR_CEILING_CM,
-        spectator_seats=MAX_SPECTATOR_SEATS,
-        changing_rooms=MAX_CHANGING_ROOMS,
+        MAX_SPECTATOR_SEATS,
+        MAX_CHANGING_ROOMS,
         stones_available=MAX_STONES,
     )
     _VENUE.require_flags_from(locals(), "scoreboard pebbler hacks")
@@ -129,13 +109,7 @@ def create_sheet(
         locals(),
         "broom_sets shoe_pairs slider_sets gripper_sets stabilizer_sets helmet_sets",
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind sheet_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm houses spectator_seats "
-        "changing_rooms floodlit scoreboard pebbler hacks stones_available "
-        "broom_sets shoe_pairs slider_sets gripper_sets stabilizer_sets helmet_sets",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_sheet, list_sheets, set_sheet_status = _VENUE.venues()
@@ -191,11 +165,7 @@ def book_sheet(
             f"mixed doubles is not played in the {clean_division} division",
         )
     _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        MAXIMUM_PLAYERS,
-        referee=clean_referee,
-        umpire=(clean_umpire, ("tournament",)),
+        locals(), MINIMUM_PLAYERS, MAXIMUM_PLAYERS, "referee umpire:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(game_ends, 1, 10, "ends")
@@ -292,52 +262,33 @@ def book_sheet(
         shoes="wears curling shoes",
     )
     _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
-    _VENUE.require_game_window(
-        locals(), clean_purpose, (game_ends + extra_ends) * end_minutes, f"{game_ends}-end curling"
+    _VENUE.require_window(
+        locals(), (game_ends + extra_ends) * end_minutes, f"{game_ends}-end curling"
     )
     with _VENUE.bookable(conn, sheet_id, customer_id) as sheet:
-        size = str(sheet["sheet_size"])
-        if clean_format == "four-a-side" and size == "training":
-            raise ValidationError(
-                "curling_format_needs_full_sheet",
-                f"sheet {sheet['code']} is a training sheet; "
-                "four-a-side needs championship or standard ice",
-            )
-        if clean_format == "delivery-practice" and size == "championship":
-            raise ValidationError(
-                "curling_delivery_practice_needs_small_sheet",
-                f"sheet {sheet['code']} is a championship sheet; "
-                "delivery practice is played on standard or training ice",
-            )
+        _VENUE.require_format_size(
+            sheet,
+            locals(),
+            "four-a-side:training:format_needs_full_sheet:"
+            "four-a-side needs championship or standard ice",
+            "delivery-practice:championship:delivery_practice_needs_small_sheet:"
+            "delivery practice is played on standard or training ice",
+        )
         _VENUE.require_room_for(sheet, players, "players")
-        if houses_used > store.as_int(sheet["houses"]):
-            raise ValidationError(
-                "curling_houses_beyond_sheet",
-                f"sheet {sheet['code']} carries {sheet['houses']} house(s), not {houses_used}",
-            )
+        _VENUE.require_carried(sheet, locals(), "houses")
         _VENUE.require_fittings(sheet, clean_purpose, "scoreboard hacks")
         _VENUE.require_declared_fitting(
             sheet, ice_prepared, "pebbler", "prepared_ice_needs_pebbler", "pebbler"
         )
-        _VENUE.require_outdoor(sheet, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             sheet,
             locals(),
+            MAX_WIND_KNOTS,
             "stones:stones_available brooms:broom_sets shoes:shoe_pairs "
             "sliders:slider_sets grippers:gripper_sets "
             "stabilizers:stabilizer_sets helmets:helmet_sets",
         )
-        return _VENUE.book_from(
-            locals(),
-            sheet,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee umpire:clean_umpire youngest_age "
-            "ends:game_ends end_minutes extra_ends draw_shot ice_prepared houses_used "
-            "wind_knots stones_used brooms_used shoes_used sliders_used "
-            "grippers_used stabilizers_used helmets_used",
-        )
+        return _VENUE.book_from(locals(), sheet, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

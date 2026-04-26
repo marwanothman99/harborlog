@@ -20,7 +20,6 @@ explicitly. Shared venue mechanics live in ``venue_common``; this module carries
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -41,7 +40,6 @@ INDOOR_CEILING_CM = (700, 1500)
 MAX_WIND_KNOTS = 20
 MINIMUM_AGE, JUNIOR_AGE, SENIOR_BALL_AGE = 6, 12, 16
 # Unlit beach/outdoor courts close at dusk, 19:00.
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=15), timedelta(minutes=25)
 MINIMUM_PLAYERS = {"7v7": 14, "6v6": 12, "beach-4v4": 8, "goalkeeper-practice": 2}
 # 6v6 trains at one goal or plays at two; the rest are fixed.
 GOALS_USED = {"7v7": 2, "beach-4v4": 2, "goalkeeper-practice": 1}
@@ -54,9 +52,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball bib shoe glove",
     kinds=COURT_KINDS,
     choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES, "defense": DEFENSES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
 )
 
 
@@ -117,16 +113,14 @@ def create_court(
             "handball_asphalt_needs_outdoor",
             "an asphalt handball court is an outdoor court",
         )
-    _VENUE.require_kind_ranges(clean_size, locals(), capacity=CAPACITY, length_cm=LENGTH_CM)
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM)
     expected_goals = GOALS[clean_size]
     if goals != expected_goals:
         raise ValidationError(
             "invalid_handball_goals",
             f"a {clean_size} handball court carries " f"{expected_goals} goal(s), not {goals}",
         )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_flags_from(locals(), "scoreboard suspension_clock")
     if suspension_clock and not scoreboard:
         raise ValidationError(
@@ -147,13 +141,7 @@ def create_court(
             "a beach handball court lends no shoes; the game is barefoot",
         )
     _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind court_size:clean_size surface:clean_surface "
-        "length_cm ceiling_cm goals spectator_seats floodlit scoreboard "
-        "suspension_clock resin_allowed balls_available bib_sets "
-        "shoe_pairs glove_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -200,11 +188,8 @@ def book_court(
             f"goalkeeper practice is not a {clean_purpose}; declare 7v7 or 6v6",
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose,
-        distinct=False,
-        referee=(clean_referee, ("tournament",)),
-        timekeeper=(clean_timekeeper, ("tournament",)),
+    _VENUE.require_officials_from(
+        locals(), "referee:tournament timekeeper:tournament", distinct=False
     )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     _VENUE.require_advanced_coach(clean_level, clean_coach)
@@ -266,13 +251,11 @@ def book_court(
             "invalid_handball_gloves_used",
             f"a handball game fields two goalkeepers, not {gloves_used} glove pairs",
         )
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         periods * period_minutes,
         f"{periods}x{period_minutes}-minute handball",
-        match_breaks=MATCH_BREAKS,
-        tournament_breaks=TOURNAMENT_BREAKS,
+        breaks=(15, 25),
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
         if clean_format == "beach-4v4" and court["kind"] != "beach":
@@ -297,23 +280,13 @@ def book_court(
                 "handball_resin_not_allowed",
                 f"court {court['code']} does not allow resin",
             )
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             court,
             locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available bibs:bib_sets shoes:shoe_pairs gloves:glove_pairs",
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose level:clean_level "
-            "coach:clean_coach referee:clean_referee "
-            "timekeeper:clean_timekeeper youngest_age ball_size:clean_ball "
-            "periods period_minutes goals_used defense:clean_defense "
-            "resin_used wind_knots balls_used bibs_used shoes_used "
-            "gloves_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

@@ -397,11 +397,9 @@ def add_jobs_commands(commands: Subparsers) -> None:
     )
     choice(add_tub, "--kind", ["cedar", "acrylic", "inflatable"], default="acrylic")
     required_int(add_tub, "--capacity --volume-litres --hourly-cents --deposit-cents")
-    optional_int(add_tub, "--jet-seats --jets --towel-cents", default=0)
-    optional_int(add_tub, "--max-temperature-c", default=38)
+    optional_int(add_tub, "--jet-seats --jets --towel-cents --max-temperature-c=38")
     choice(add_tub, "--cover", ["hard", "soft", "none"], default="hard")
-    optional_int(book_tub, "--jets-used --towels", default=0)
-    optional_int(book_tub, "--temperature-c", default=38)
+    optional_int(book_tub, "--jets-used --towels --temperature-c=38")
     booking_leaves(hot_tub, "hot tub")
 
     recording, add_recording_studio, book_recording = venue_group(
@@ -417,16 +415,17 @@ def add_jobs_commands(commands: Subparsers) -> None:
     )
     required_int(add_recording_studio, "--capacity --input-channels")
     required_int(add_recording_studio, "--hourly-cents --deposit-cents")
-    optional_int(add_recording_studio, "--headphone-mixes --isolation-booths", default=0)
-    optional_int(add_recording_studio, "--engineer-hourly-cents --mix-cents", default=0)
+    optional_int(
+        add_recording_studio,
+        "--headphone-mixes --isolation-booths --engineer-hourly-cents --mix-cents",
+    )
     choice(
         book_recording,
         "--purpose",
         ["tracking", "overdub", "mixing", "mastering", "podcast"],
         default="tracking",
     )
-    optional_int(book_recording, "--channels-used", default=1)
-    optional_int(book_recording, "--mixes-used --booths-used --tracks", default=0)
+    optional_int(book_recording, "--channels-used=1 --mixes-used --booths-used --tracks")
     flag(book_recording, "--engineer")
     booking_leaves(recording, "recording")
 
@@ -446,7 +445,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
     )
     choice(add_dance_studio, "--floor", ["sprung", "marley", "parquet"], default="sprung")
     required_int(add_dance_studio, "--capacity --hourly-cents --deposit-cents")
-    optional_int(add_dance_studio, "--barre-places --mirrors --shoe-cents", default=0)
+    optional_int(add_dance_studio, "--barre-places --mirrors --shoe-cents")
     choice(
         book_dance,
         "--style",
@@ -455,5 +454,5 @@ def add_jobs_commands(commands: Subparsers) -> None:
     )
     level_choice(book_dance)
     optional(book_dance, "--instructor")
-    optional_int(book_dance, "--barre-used --shoes-used", default=0)
+    optional_int(book_dance, "--barre-used --shoes-used")
     booking_leaves(dance, "dance")

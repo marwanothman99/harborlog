@@ -34,10 +34,8 @@ codes, the rink-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import venue_bookings
-from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 
 RINK_KINDS = ("indoor", "outdoor")
@@ -76,8 +74,6 @@ LIFT_AGE = 12
 # A session window holds every program plus its changeover,
 # warm-up and presentations: twenty minutes around a
 # competition, thirty around a championship.
-COMPETITION_BREAKS = timedelta(minutes=20)
-CHAMPIONSHIP_BREAKS = timedelta(minutes=30)
 CHANGEOVER_MINUTES = 2
 MINIMUM_DANCERS = {
     "rhythm-dance": 2,
@@ -114,10 +110,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="skate costume glove helmet",
     kinds=RINK_KINDS,
     choices={"rink_size": RINK_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -157,30 +150,9 @@ def create_rink(
     clean_kind, clean_size, clean_surface = _VENUE.clean_choices(locals(), "kind rink_size surface")
     # Natural ice is frozen outdoors; a championship is never
     # decided on synthetic ice.
-    if clean_surface == "natural-ice" and clean_kind != "outdoor":
-        raise ValidationError(
-            "ice_dance_natural_ice_needs_outdoor",
-            "a natural-ice ice dance rink is an outdoor rink",
-        )
-    if clean_size == "championship" and clean_surface == "synthetic-ice":
-        raise ValidationError(
-            "ice_dance_championship_surface",
-            "a championship ice dance rink is artificial-ice or " "natural-ice, not synthetic-ice",
-        )
-    _VENUE.require_kind_ranges(
-        clean_size,
-        locals(),
-        capacity=CAPACITY,
-        length_cm=LENGTH_CM,
-        width_cm=WIDTH_CM,
-    )
-    _VENUE.require_venue_shell(
-        locals(),
-        clean_kind,
-        INDOOR_CEILING_CM,
-        spectator_seats=MAX_SPECTATOR_SEATS,
-        changing_rooms=MAX_CHANGING_ROOMS,
-    )
+    _VENUE.require_ice_surface(locals(), synthetic_code="championship_surface")
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS, MAX_CHANGING_ROOMS)
     _VENUE.require_flags_from(
         locals(), "scoreboard sound_system judges_stand kiss_and_cry boards resurfacer"
     )
@@ -199,13 +171,7 @@ def create_rink(
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs costume_sets glove_sets helmet_sets"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind rink_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm spectator_seats changing_rooms "
-        "floodlit scoreboard sound_system judges_stand kiss_and_cry "
-        "boards resurfacer skate_pairs costume_sets glove_sets helmet_sets",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -253,17 +219,14 @@ def book_rink(
             "free-dance, pattern-dance or solo-dance",
         )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose,
-        referee=(clean_referee, COMPETITIVE),
-        technical_specialist=(clean_specialist, COMPETITIVE),
-        technical_controller=(clean_controller, ("championship",)),
+    _VENUE.require_officials_from(
+        locals(),
+        "referee technical_specialist technical_controller:championship",
+        purposes=COMPETITIVE,
     )
-    if clean_purpose == "championship" and clean_level == "beginner":
-        raise ValidationError(
-            "ice_dance_beginner_championship",
-            "an ice dance championship is not beginner dancing",
-        )
+    _VENUE.require_tournament_level(
+        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="dancing"
+    )
     _VENUE.require_players(dancers, clean_format, minimum=MINIMUM_DANCERS[clean_format])
     # Couple formats field couples: an even party in the
     # mixed, junior or masters division, never a men's or
@@ -340,98 +303,60 @@ def book_rink(
             f"under-{LIFT_AGE} ice dancers are not lifted: {lifts} lift(s) declared",
         )
     _VENUE.require_flags_from(locals(), "music_declared ice_resurfaced")
-    if clean_purpose in COMPETITIVE and not music_declared:
-        raise ValidationError(
-            "ice_dance_competition_needs_music",
-            f"an ice dance {clean_purpose} skates to declared music",
-        )
-    if clean_purpose in COMPETITIVE and not ice_resurfaced:
-        raise ValidationError(
-            "ice_dance_competition_needs_resurfaced_ice",
-            f"an ice dance {clean_purpose} is skated on resurfaced ice",
-        )
+    _VENUE.require_music(clean_purpose, music_declared, COMPETITIVE, "skates to declared music")
+    _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60))
     _VENUE.require_used_from(dancers, "dancers", locals(), "skates costumes gloves helmets")
     # Every competitive dancer wears skates and a costume; a
     # championship field wears gloves besides.
-    if clean_purpose in COMPETITIVE:
-        for item, phrase, used in (
-            ("skates", "wears skates", skates_used),
-            ("costumes", "wears a costume", costumes_used),
-        ):
-            if used < dancers:
-                raise ValidationError(
-                    f"ice_dance_competition_needs_{item}",
-                    f"every dancer in an ice dance {clean_purpose} {phrase}: "
-                    f"{used} for {dancers} dancers",
-                )
-    if clean_purpose == "championship" and gloves_used < dancers:
-        raise ValidationError(
-            "ice_dance_championship_needs_gloves",
-            f"every dancer in an ice dance championship wears gloves: "
-            f"{gloves_used} for {dancers} dancers",
-        )
+    _VENUE.require_player_equipment(
+        clean_purpose,
+        dancers,
+        locals(),
+        purposes=COMPETITIVE,
+        noun="dancer",
+        skates="wears skates",
+        costumes="wears a costume",
+    )
+    _VENUE.require_player_equipment(
+        clean_purpose,
+        dancers,
+        locals(),
+        purposes=("championship",),
+        noun="dancer",
+        gloves="wears gloves",
+    )
     _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, dancers)
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    if clean_purpose in COMPETITIVE:
-        breaks = COMPETITION_BREAKS if clean_purpose == "competition" else CHAMPIONSHIP_BREAKS
-        needed = timedelta(minutes=performances * (program_minutes + CHANGEOVER_MINUTES)) + breaks
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < needed:
-            raise ValidationError(
-                "ice_dance_window_too_short",
-                f"a {performances}-performance {program_minutes}-minute "
-                f"{clean_format} ice dance {clean_purpose} needs at least "
-                f"{int(needed.total_seconds() // 60)} minutes on rink",
-            )
+    _VENUE.require_window(
+        locals(),
+        performances * (program_minutes + CHANGEOVER_MINUTES),
+        f"{performances}-performance {program_minutes}-minute {clean_format} ice dance",
+        COMPETITIVE,
+    )
     with _VENUE.bookable(conn, rink_id, customer_id, dancers, "dancers") as rink:
         size = str(rink["rink_size"])
-        if clean_format in {"rhythm-dance", "free-dance"} and size == "training":
-            raise ValidationError(
-                "ice_dance_format_needs_full_rink",
-                f"rink {rink['code']} is a training rink; {clean_format} needs a "
-                "championship or standard rink",
-            )
-        if clean_purpose == "championship" and size != "championship":
-            raise ValidationError(
-                "ice_dance_championship_needs_championship_rink",
-                f"rink {rink['code']} is a {size} rink; an ice dance championship "
-                "is danced on a championship rink",
-            )
-        for column in ("sound_system", "judges_stand", "resurfacer"):
-            _VENUE.require_declared_fitting(
-                rink,
-                clean_purpose in COMPETITIVE,
-                column,
-                f"competition_needs_{column}",
-                f"{column.replace('_', ' ')} for a {clean_purpose}",
-            )
-        for column in ("scoreboard", "kiss_and_cry"):
-            _VENUE.require_declared_fitting(
-                rink,
-                clean_purpose == "championship",
-                column,
-                f"championship_needs_{column}",
-                f"{column.replace('_', ' ')} for a championship",
-            )
-        _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_format_size(
             rink,
             locals(),
+            "rhythm-dance free-dance:training:format_needs_full_rink:"
+            "{format} needs a championship or standard rink",
+        )
+        _VENUE.require_championship_venue(rink, clean_purpose, size, "danced")
+        _VENUE.require_fittings(
+            rink,
+            clean_purpose,
+            "sound_system judges_stand resurfacer",
+            tournament="scoreboard kiss_and_cry",
+            purposes=COMPETITIVE,
+            top_purpose="championship",
+        )
+        _VENUE.require_outdoor(
+            rink,
+            locals(),
+            MAX_WIND_KNOTS,
             "skates:skate_pairs costumes:costume_sets gloves:glove_sets " "helmets:helmet_sets",
         )
-        return _VENUE.book_from(
-            locals(),
-            rink,
-            dancers,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee technical_controller:clean_controller "
-            "technical_specialist:clean_specialist youngest_age "
-            "program_minutes performances lifts music_declared "
-            "ice_resurfaced wind_knots skates_used costumes_used "
-            "gloves_used helmets_used",
-        )
+        return _VENUE.book_from(locals(), rink, dancers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

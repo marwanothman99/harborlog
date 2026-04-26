@@ -16,7 +16,6 @@ deposit is held outside the invoice and settled explicitly.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
@@ -44,7 +43,6 @@ MINIMUM_AGE, JUNIOR_BALL_AGE = 6, 12
 JUNIOR_COACH_AGE, JUNIOR_DIVISION_AGE = 14, 18
 # Unlit outdoor courts close at dusk.
 # Stopped-clock breaks around a match / a tournament.
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=15), timedelta(minutes=25)
 MINIMUM_PLAYERS = {"5v5": 10, "4v4": 8, "3v3": 6, "shooting": 1}
 GOALS_USED = {"5v5": 2, "4v4": 2, "3v3": 2, "shooting": 1}
 
@@ -56,10 +54,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball bib shoe glove=Goalkeeper_glove_hire",
     kinds=COURT_KINDS,
     choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -110,16 +105,8 @@ def create_court(
     _VENUE.require_ranges_from(
         locals(), capacity=capacity_range, length_cm=length_range, width_cm=width_range
     )
-    if clean_size == "training":
-        _VENUE.require_range(goals, 1, 2, "goals")
-    elif goals != 2:
-        raise ValidationError(
-            "invalid_futsal_goals",
-            f"a {clean_size} futsal court carries 2 goals, not {goals}",
-        )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_pair(locals(), clean_size, "goals", "international standard")
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_flags_from(locals(), "scoreboard foul_board")
     if foul_board and not scoreboard:
         raise ValidationError(
@@ -130,13 +117,7 @@ def create_court(
     _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
     _VENUE.require_range(glove_pairs, 0, MAX_GLOVE_PAIRS, "glove_pairs")
     _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind court_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm goals spectator_seats floodlit "
-        "scoreboard foul_board balls_available bib_sets shoe_pairs "
-        "glove_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -188,11 +169,8 @@ def book_court(
             f"a futsal tournament is 5v5, not {clean_format}",
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose,
-        distinct_code="referees_must_differ",
-        referee=clean_referee,
-        second_referee=(clean_second, ("tournament",)),
+    _VENUE.require_officials_from(
+        locals(), "referee second_referee:tournament", distinct_code="referees_must_differ"
     )
     _VENUE.require_advanced_coach(clean_level, clean_coach)
     _VENUE.require_players(
@@ -254,13 +232,11 @@ def book_court(
             "invalid_futsal_gloves_used",
             f"at most {MAX_GLOVES_USED} goalkeeper glove pairs are hired, " f"not {gloves_used}",
         )
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         halves * half_minutes + extra_time_minutes,
         f"{halves}x{half_minutes}-minute futsal",
-        match_breaks=MATCH_BREAKS,
-        tournament_breaks=TOURNAMENT_BREAKS,
+        breaks=(15, 25),
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
         if clean_purpose == "tournament" and court["court_size"] != "international":
@@ -283,23 +259,13 @@ def book_court(
             )
         _VENUE.require_held_from(court, locals(), "goals:goals")
         _VENUE.require_fittings(court, clean_purpose, "scoreboard", tournament="foul_board")
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             court,
             locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available bibs:bib_sets shoes:shoe_pairs gloves:glove_pairs",
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee second_referee:clean_second youngest_age "
-            "ball_size:clean_ball halves half_minutes goals_used foul_limit "
-            "extra_time_minutes wind_knots balls_used bibs_used shoes_used "
-            "gloves_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

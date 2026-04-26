@@ -62,9 +62,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="racket shuttle=Shuttles shoe",
     kinds=COURT_KINDS,
     choices={"scoring": SCORING, "shuttle_type": SHUTTLE_TYPES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
 )
 
 
@@ -105,12 +103,7 @@ def create_court(
         )
     _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "racket_sets shoe_pairs")
     _VENUE.require_range(shuttles_available, 0, MAX_SHUTTLES, "shuttles_available")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface ceiling_cm spectator_seats "
-        "air_conditioned racket_sets shoe_pairs shuttles_available",
-        capacity=MAX_PLAYERS,
-    )
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -172,14 +165,7 @@ def book_court(
         _VENUE.require_held_from(
             court, locals(), "rackets:racket_sets shoes:shoe_pairs shuttles:shuttles_available"
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose scoring:clean_scoring "
-            "best_of coach:clean_coach shuttle_type:clean_shuttle wind_knots "
-            "rackets_used shuttles_used shoes_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

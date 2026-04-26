@@ -41,15 +41,12 @@ def create_pedestal(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     _require_amps(amps, "amps")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
+    return storage_catalog.create_resource_from(
+        locals(),
         storage_common.PEDESTALS,
-        clean_code,
         "duplicate_pedestal_code",
-        ("code", "berth_id", "amps"),
-        (clean_code, berth_id or None, amps),
         get_pedestal,
+        supplied={"berth_id": berth_id or None},
         audit_detail=f"{clean_code} {amps}A",
         before_unique=(lambda: get_berth(conn, berth_id)) if berth_id else None,
     )
@@ -104,8 +101,7 @@ def assign_pedestal(
     daily_cents: int,
 ) -> dict[str, object]:
     start, end = storage_common.parse_window(starts_on, ends_on)
-    validate.require_positive(vessel_amps, "vessel_amps")
-    validate.require_non_negative(daily_cents, "daily_cents")
+    validate.require_amounts(locals(), "+vessel_amps daily_cents")
     with store.write_transaction(conn):
         pedestal = get_pedestal(conn, pedestal_id)
         vessel = get_vessel(conn, vessel_id)

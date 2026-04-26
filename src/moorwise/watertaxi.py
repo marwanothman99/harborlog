@@ -44,8 +44,7 @@ def add_boat(
     """Add one taxi boat; codes are unique case-insensitively."""
     clean_code = validate.require_code(code, "code").upper()
     clean_name = validate.require_text(name, "name")
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(fare_cents, "fare_cents")
+    validate.require_amounts(locals(), "+capacity fare_cents")
     with store.write_transaction(conn):
         clash = store.fetch_first(
             conn, "SELECT id FROM taxi_boats WHERE code = ? COLLATE NOCASE", (clean_code,)

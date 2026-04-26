@@ -8,7 +8,9 @@ than a wrong invoice at the end of the month.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from datetime import date
+from typing import cast
 
 from moorwise.errors import ValidationError
 
@@ -81,6 +83,21 @@ def require_non_negative(value: int, field: str) -> int:
     if isinstance(value, bool) or value < 0:
         raise ValidationError("negative_value", f"{field} must not be negative")
     return value
+
+
+def require_amounts(values: Mapping[str, object], declared: str) -> None:
+    """Declared amounts held in order: ``+field`` must be positive,
+    a bare field merely non-negative, each refused whole."""
+    for token in declared.split():
+        positive = token.startswith("+")
+        field = token[1:] if positive else token
+        if field not in values:
+            raise TypeError(f"require_amounts() got no local value for {field!r}")
+        value = values[field]
+        if positive:
+            require_positive(cast(int, value), field)
+        else:
+            require_non_negative(cast(int, value), field)
 
 
 def require_choice(value: str, field: str, choices: tuple[str, ...]) -> str:

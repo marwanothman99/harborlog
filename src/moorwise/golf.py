@@ -129,12 +129,7 @@ def create_bay(
         capacity, locals(), "left_handed_sets right_handed_sets shoe_pairs"
     )
     _VENUE.require_range(ball_packs_available, 0, MAX_BALL_PACKS, "ball_packs_available")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind screen_width_cm launch_monitors spectator_seats "
-        "auto_tee putting_green left_handed_sets right_handed_sets "
-        "shoe_pairs ball_packs_available",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_bay, list_bays, set_bay_status = _VENUE.venues()
@@ -254,15 +249,7 @@ def book_bay(
             "right_club_sets:right_handed_sets=right-handed_club_sets shoes:shoe_pairs "
             "ball_packs:ball_packs_available",
         )
-        return _VENUE.book_from(
-            locals(),
-            bay,
-            golfers,
-            "format:clean_format purpose:clean_purpose level:clean_level "
-            "coach:clean_coach holes tee:clean_tee slope_rating youngest_age "
-            "left_handed_golfers left_club_sets_used right_club_sets_used "
-            "shoes_used ball_packs_used auto_tee_used putting_green_used",
-        )
+        return _VENUE.book_from(locals(), bay, golfers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

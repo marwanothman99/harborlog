@@ -11,30 +11,26 @@ def add_hurling_commands(commands: Subparsers) -> None:
     add_pitch.choice("--kind", hurling.PITCH_KINDS, default="full")
     add_pitch.choice("--surface", hurling.SURFACES, default="grass")
     add_pitch.required_int("--capacity --length-cm --width-cm")
-    add_pitch.optional_int("--goals", default=2)
-    add_pitch.optional_int("--changing-rooms --spectator-seats --dugouts", default=0)
+    add_pitch.optional_int("--goals=2 --changing-rooms --spectator-seats --dugouts")
     add_pitch.flag("--floodlit --scoreboard --goal-nets")
     add_pitch.optional_int(
-        "--balls-available --hurley-sets --helmet-sets --bib-sets " "--boot-pairs", default=0
+        "--balls-available --hurley-sets --helmet-sets --bib-sets " "--boot-pairs"
     )
     add_pitch.required_int("--hourly-cents --deposit-cents")
-    add_pitch.optional_int(
-        "--ball-cents --hurley-cents --helmet-cents --bib-cents " "--boot-cents", default=0
-    )
+    add_pitch.optional_int("--ball-cents --hurley-cents --helmet-cents --bib-cents " "--boot-cents")
     book_pitch.match_choices(
         hurling.FORMATS, hurling.DIVISIONS, format_default="15-a-side", division_default="mixed"
     )
     book_pitch.optional("--coach --referee --linesman --umpire --timekeeper")
-    book_pitch.optional_int("--youngest-age --wind-knots --extra-time-minutes", default=0)
+    book_pitch.optional_int("--youngest-age --wind-knots --extra-time-minutes")
     book_pitch.choice(
         "--sliotar-type",
         hurling.SLIOTAR_TYPES,
         default="size-5",
     )
-    book_pitch.optional_int("--halves", default=2)
-    book_pitch.optional_int("--half-minutes", default=30)
+    book_pitch.optional_int("--halves=2 --half-minutes=30")
     book_pitch.flag("--sin-bin --penalty-competition")
-    book_pitch.optional_int("--goals-used", default=2)
-    book_pitch.optional_int("--balls-used", default=6)
-    book_pitch.optional_int("--hurleys-used --helmets-used --bibs-used --boots-used", default=0)
+    book_pitch.optional_int(
+        "--goals-used=2 --balls-used=6 --hurleys-used --helmets-used --bibs-used", "--boots-used"
+    )
     booking_leaves(actions, "hurling")

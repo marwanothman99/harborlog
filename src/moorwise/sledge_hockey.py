@@ -48,10 +48,7 @@ _VENUE = venue_bookings.bind_venue(
     kinds=RINK_KINDS,
     venue_table="sledge_hockey_rinks",
     choices={"rink_size": RINK_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -98,25 +95,9 @@ def create_rink(
     keeper_kit_cents: int = 0,
 ) -> dict[str, object]:
     clean_kind, clean_size, clean_surface = _VENUE.clean_choices(locals(), "kind rink_size surface")
-    if clean_surface == "natural-ice" and clean_kind == "indoor":
-        raise ValidationError(
-            "sledge_hockey_natural_ice_needs_outdoor",
-            "a natural-ice sledge hockey rink is an outdoor sheet",
-        )
-    if clean_surface == "synthetic-ice" and clean_size == "championship":
-        raise ValidationError(
-            "sledge_hockey_synthetic_ice_needs_small_rink",
-            "a synthetic-ice sledge hockey rink is a standard or training sheet",
-        )
-    _VENUE.require_kind_ranges(
-        clean_size, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
-    )
-    _VENUE.require_range(goals, 1, 2, "goals")
-    if clean_size != "training" and goals != 2:
-        raise ValidationError(
-            "invalid_sledge_hockey_goals",
-            f"a {clean_size} sledge hockey rink carries 2 goals, not {goals}",
-        )
+    _VENUE.require_ice_surface(locals())
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_size, "goals", "championship standard")
     _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
     _VENUE.require_capped(
         locals(),
@@ -150,15 +131,7 @@ def create_rink(
     _VENUE.require_inventories_from(
         capacity, locals(), "sledge_sets stick_pair_sets helmet_sets glove_sets pad_sets"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind rink_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm goals spectator_seats "
-        "changing_rooms accessible_changing_rooms penalty_boxes floodlit "
-        "scoreboard goal_nets boards glass accessible_benches resurfacer "
-        "pucks_available sledge_sets stick_pair_sets helmet_sets "
-        "glove_sets pad_sets keeper_kits",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -209,11 +182,7 @@ def book_rink(
             f"goalie practice is not a {clean_purpose}; " "declare six-a-side or three-on-three",
         )
     _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        MAXIMUM_PLAYERS,
-        referee=clean_referee,
-        linesman=(clean_linesman, ("tournament",)),
+        locals(), MINIMUM_PLAYERS, MAXIMUM_PLAYERS, "referee linesman:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_segment_shape(
@@ -268,32 +237,22 @@ def book_rink(
         helmets="wears a helmet",
     )
     _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         periods * period_minutes + overtime_minutes,
         f"{periods}x{period_minutes}-minute sledge hockey",
     )
     with _VENUE.bookable(conn, rink_id, customer_id) as rink:
-        size = str(rink["rink_size"])
-        if clean_format == "six-a-side" and size == "training":
-            raise ValidationError(
-                "sledge_hockey_format_needs_full_ice",
-                f"rink {rink['code']} is a training sheet; "
-                "six-a-side needs championship or standard ice",
-            )
-        if clean_format == "three-on-three" and size == "championship":
-            raise ValidationError(
-                "sledge_hockey_three_on_three_needs_small_ice",
-                f"rink {rink['code']} is a championship rink; "
-                "three-on-three is played on standard or training ice",
-            )
+        _VENUE.require_format_size(
+            rink,
+            locals(),
+            "six-a-side:training:format_needs_full_ice:"
+            "six-a-side needs championship or standard ice",
+            "three-on-three:championship:three_on_three_needs_small_ice:"
+            "three-on-three is played on standard or training ice",
+        )
         _VENUE.require_room_for(rink, players, "players")
-        if goals_used > store.as_int(rink["goals"]):
-            raise ValidationError(
-                "sledge_hockey_goals_beyond_rink",
-                f"rink {rink['code']} carries {rink['goals']} goal(s), " f"not {goals_used}",
-            )
+        _VENUE.require_carried(rink, locals(), "goals")
         _VENUE.require_fittings(rink, clean_purpose, "scoreboard goal_nets accessible_benches")
         if clean_purpose in {"match", "tournament"} and not store.as_int(
             rink["accessible_changing_rooms"]
@@ -303,33 +262,16 @@ def book_rink(
                 f"rink {rink['code']} has no accessible changing room "
                 f"for a sledge hockey {clean_purpose}",
             )
-        _VENUE.require_declared_fitting(
-            rink,
-            ice_resurfaced,
-            "resurfacer",
-            "resurfaced_needs_resurfacer",
-            "ice resurfacer",
-        )
-        _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_resurfacer(rink, ice_resurfaced)
+        _VENUE.require_outdoor(
             rink,
             locals(),
+            MAX_WIND_KNOTS,
             "pucks:pucks_available sledges:sledge_sets "
             "stick_pairs:stick_pair_sets helmets:helmet_sets "
             "gloves:glove_sets pads:pad_sets keeper_kits:keeper_kits",
         )
-        return _VENUE.book_from(
-            locals(),
-            rink,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee linesman:clean_linesman youngest_age "
-            "periods period_minutes overtime_minutes penalty_shootout "
-            "ice_resurfaced goals_used wind_knots pucks_used sledges_used "
-            "stick_pairs_used helmets_used gloves_used pads_used "
-            "keeper_kits_used",
-        )
+        return _VENUE.book_from(locals(), rink, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

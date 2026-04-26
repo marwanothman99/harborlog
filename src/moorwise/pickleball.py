@@ -71,9 +71,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="paddle ball=Balls shoe",
     kinds=COURT_KINDS,
     choices={"net_type": NET_TYPES, "scoring": SCORING, "ball_type": BALL_TYPES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
 )
 
 
@@ -122,13 +120,7 @@ def create_court(
         )
     _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "paddle_sets shoe_pairs")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface ceiling_cm spectator_seats "
-        "floodlit net_type:clean_net paddle_sets shoe_pairs "
-        "balls_available",
-        capacity=MAX_PLAYERS,
-    )
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -198,19 +190,13 @@ def book_court(
                 f"court {court['code']} is {court['kind']}; it plays "
                 f"{court['kind']} balls, not {clean_ball}",
             )
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
-            court, locals(), "paddles:paddle_sets shoes:shoe_pairs balls:balls_available"
-        )
-        return _VENUE.book_from(
-            locals(),
+        _VENUE.require_outdoor(
             court,
-            players,
-            "format:clean_format purpose:clean_purpose scoring:clean_scoring "
-            "best_of level:clean_level coach:clean_coach "
-            "referee:clean_referee youngest_age ball_type:clean_ball "
-            "wind_knots paddles_used balls_used shoes_used",
+            locals(),
+            MAX_WIND_KNOTS,
+            "paddles:paddle_sets shoes:shoe_pairs balls:balls_available",
         )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

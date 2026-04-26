@@ -77,8 +77,7 @@ def schedule_job(
 ) -> dict[str, object]:
     """Book carpentry for an active vessel owned by an active customer."""
     cleaned = validate.require_text(description, "description")
-    validate.require_non_negative(labour_cents, "labour_cents")
-    validate.require_non_negative(materials_cents, "materials_cents")
+    validate.require_amounts(locals(), "labour_cents materials_cents")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
         vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)

@@ -91,10 +91,7 @@ def create_range(
     _VENUE.require_range(target_faces, 0, MAX_TARGET_FACES, "target_faces")
     _VENUE.require_inventories_from(capacity, locals(), "bow_sets arm_guard_sets")
     _VENUE.require_floodlit(clean_kind, floodlit)
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind lanes max_distance_m target_faces bow_sets " "arm_guard_sets floodlit",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_range, list_ranges, set_range_status = _VENUE.venues()
@@ -181,14 +178,7 @@ def book_range(
             locals(),
             "lanes:lanes bows:bow_sets arm_guards:arm_guard_sets faces:target_faces=target_faces",
         )
-        return _VENUE.book_from(
-            locals(),
-            range_row,
-            archers,
-            "discipline:clean_discipline purpose:clean_purpose "
-            "level:clean_level instructor:clean_instructor distance_m "
-            "lanes_used bows_used arm_guards_used faces_used youngest_age",
-        )
+        return _VENUE.book_from(locals(), range_row, archers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

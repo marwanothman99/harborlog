@@ -42,8 +42,7 @@ def create_route(
             "same_origin_destination",
             "origin and destination are both {clean_origin!r}",
         )
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(fare_cents, "fare_cents")
+    validate.require_amounts(locals(), "+capacity fare_cents")
     with store.write_transaction(conn):
         booking_common.require_unique_code(
             conn,

@@ -53,8 +53,7 @@ def book_job(
             "same_origin_destination",
             f"origin and destination are both {clean_origin!r}; " "there is nothing to transport",
         )
-    validate.require_positive(distance_km, "distance_km")
-    validate.require_non_negative(rate_cents_per_km, "rate_cents_per_km")
+    validate.require_amounts(locals(), "+distance_km rate_cents_per_km")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
         vessel = jobs_common.require_owned_vessel(

@@ -16,22 +16,19 @@ def add_netball_commands(commands: Subparsers) -> None:
         default="synthetic",
     )
     add_court.required_int("--capacity --length-cm --width-cm")
-    add_court.optional_int("--ceiling-cm --spectator-seats", default=0)
-    add_court.optional_int("--goal-posts", default=2)
-    add_court.optional_int("--ring-height-cm", default=305)
+    add_court.optional_int("--ceiling-cm --spectator-seats --goal-posts=2 --ring-height-cm=305")
     add_court.flag("--floodlit --scoreboard --post-padding")
-    add_court.optional_int("--balls-available --bib-sets --shoe-pairs", default=0)
+    add_court.optional_int("--balls-available --bib-sets --shoe-pairs")
     add_court.required_int("--hourly-cents --deposit-cents")
-    add_court.optional_int("--ball-cents --bib-cents --shoe-cents", default=0)
+    add_court.optional_int("--ball-cents --bib-cents --shoe-cents")
     book_court.match_choices(
         netball.FORMATS, netball.DIVISIONS, format_default="seven-a-side", division_default="women"
     )
     book_court.optional("--coach --umpire --second-umpire")
-    book_court.optional_int("--youngest-age --wind-knots --extra-time-minutes", default=0)
+    book_court.optional_int("--youngest-age --wind-knots --extra-time-minutes")
     book_court.choice("--ball-size", netball.BALL_SIZES, default="size-5")
-    book_court.optional_int("--quarters", default=4)
-    book_court.optional_int("--quarter-minutes", default=15)
-    book_court.optional_int("--goals-used", default=2)
-    book_court.optional_int("--balls-used", default=1)
-    book_court.optional_int("--bibs-used --shoes-used", default=0)
+    book_court.optional_int(
+        "--quarters=4 --quarter-minutes=15 --goals-used=2 --balls-used=1 --bibs-used",
+        "--shoes-used",
+    )
     booking_leaves(actions, "netball")

@@ -34,8 +34,7 @@ def create_space(
     beam_cm: int,
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
-    validate.require_positive(length_cm, "length_cm")
-    validate.require_positive(beam_cm, "beam_cm")
+    validate.require_amounts(locals(), "+length_cm +beam_cm")
     with store.write_transaction(conn):
         store.require_unique(conn, "yard_spaces", "code", clean_code, "duplicate_yard_space_code")
         space_id = store.insert_row(

@@ -17,13 +17,12 @@ def add_golf_commands(commands: Subparsers) -> None:
     )
     add_bay.choice("--kind", golf.BAY_KINDS, default="standard")
     add_bay.required_int("--capacity --screen-width-cm --hourly-cents --deposit-cents")
-    add_bay.optional_int("--launch-monitors", default=1)
-    add_bay.optional_int("--spectator-seats", default=0)
+    add_bay.optional_int("--launch-monitors=1 --spectator-seats")
     add_bay.flag("--auto-tee --putting-green")
     add_bay.optional_int(
-        "--left-handed-sets --right-handed-sets --shoe-pairs " "--ball-packs-available", default=0
+        "--left-handed-sets --right-handed-sets --shoe-pairs --ball-packs-available",
+        "--club-cents --shoe-cents --ball-pack-cents",
     )
-    add_bay.optional_int("--club-cents --shoe-cents --ball-pack-cents", default=0)
     book_bay.choice(
         "--format",
         golf.FORMATS,
@@ -38,12 +37,10 @@ def add_golf_commands(commands: Subparsers) -> None:
     book_bay.optional("--coach")
     book_bay.optional_int("--holes", default=18)
     book_bay.choice("--tee", golf.TEES, default="regular")
-    book_bay.optional_int("--slope-rating", default=113)
     book_bay.optional_int(
-        "--youngest-age --left-handed-golfers --left-club-sets-used "
-        "--right-club-sets-used --shoes-used",
-        default=0,
+        "--slope-rating=113 --youngest-age --left-handed-golfers",
+        "--left-club-sets-used --right-club-sets-used --shoes-used",
+        "--ball-packs-used=1",
     )
-    book_bay.optional_int("--ball-packs-used", default=1)
     book_bay.flag("--auto-tee-used --putting-green-used")
     booking_leaves(actions, "golf simulator", deposit_label="golf simulator")

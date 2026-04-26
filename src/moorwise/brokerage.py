@@ -49,8 +49,7 @@ def create_listing(
     listed_on: str = "",
 ) -> dict[str, object]:
     """List a vessel for sale; one open listing per vessel."""
-    validate.require_positive(asking_cents, "asking_cents")
-    validate.require_non_negative(commission_bp, "commission_bp")
+    validate.require_amounts(locals(), "+asking_cents commission_bp")
     if commission_bp > MAX_COMMISSION_BP:
         raise ValidationError(
             "commission_bp_out_of_range",

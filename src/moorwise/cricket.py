@@ -92,10 +92,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="bat pad glove helmet stump ball=Balls",
     kinds=GROUND_KINDS,
     choices={"ball_type": BALL_TYPES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -180,13 +177,7 @@ def create_ground(
         )
     _VENUE.require_inventories_from(capacity, locals(), "bat_sets pad_sets glove_pairs helmet_sets")
     _VENUE.require_ranges_from(locals(), stump_sets=(0, 4), balls_available=(0, MAX_BALLS))
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface boundary_m pitch_length_cm "
-        "ceiling_cm spectator_seats changing_rooms floodlit scoreboard "
-        "pitch_covers sightscreens nets bat_sets pad_sets glove_pairs "
-        "helmet_sets stump_sets balls_available",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_ground, list_grounds, set_ground_status = _VENUE.venues()
@@ -236,12 +227,7 @@ def book_ground(
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("cricket", clean_coach, needed=clean_level == "advanced")
-    _VENUE.require_officials(
-        clean_purpose,
-        umpire=clean_umpire,
-        second_umpire=(clean_second, ("tournament",)),
-        scorer=(clean_scorer, ("tournament",)),
-    )
+    _VENUE.require_officials_from(locals(), "umpire second_umpire:tournament scorer:tournament")
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(overs, 10, 50, "overs")
     if overs not in OVERS:
@@ -333,9 +319,7 @@ def book_ground(
             "a cricket match or tournament hires at least 2 sets of pads",
         )
     _VENUE.require_used_from(players, "players", locals(), "bats pads gloves helmets")
-    _VENUE.require_game_window(
-        locals(), clean_purpose, innings * overs * OVER_MINUTES, f"{overs}-over cricket"
-    )
+    _VENUE.require_window(locals(), innings * overs * OVER_MINUTES, f"{overs}-over cricket")
     with _VENUE.bookable(conn, ground_id, customer_id, players, "players") as ground:
         if ground["kind"] not in FORMAT_KINDS[clean_format]:
             raise ValidationError(
@@ -354,24 +338,14 @@ def book_ground(
                 f"ground {ground['code']} needs two sightscreens for a competitive game",
             )
         _VENUE.require_fitting(ground, clean_purpose, "scoreboard", ("tournament",))
-        _VENUE.require_outdoor(ground, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             ground,
             locals(),
+            MAX_WIND_KNOTS,
             "nets:nets bats:bat_sets pads:pad_sets gloves:glove_pairs helmets:helmet_sets "
             "stumps:stump_sets balls:balls_available",
         )
-        return _VENUE.book_from(
-            locals(),
-            ground,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "umpire:clean_umpire second_umpire:clean_second "
-            "scorer:clean_scorer overs innings youngest_age "
-            "ball_type:clean_ball wind_knots nets_used bats_used pads_used "
-            "gloves_used helmets_used stumps_used balls_used",
-        )
+        return _VENUE.book_from(locals(), ground, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

@@ -30,9 +30,7 @@ def create_tank(
 ) -> dict[str, object]:
     code = validate.require_code(code, "code")
     validate.require_choice(fuel_type, "fuel_type", FUEL_TYPES)
-    validate.require_positive(capacity_litres, "capacity_litres")
-    validate.require_non_negative(reorder_litres, "reorder_litres")
-    validate.require_non_negative(initial_litres, "initial_litres")
+    validate.require_amounts(locals(), "+capacity_litres reorder_litres initial_litres")
     if initial_litres > capacity_litres:
         raise ConflictError(
             "tank_capacity_exceeded",
@@ -76,8 +74,7 @@ def record_delivery(
     supplier: str,
     delivered_on: str,
 ) -> dict[str, object]:
-    validate.require_positive(litres, "litres")
-    validate.require_non_negative(unit_cost_cents, "unit_cost_cents")
+    validate.require_amounts(locals(), "+litres unit_cost_cents")
     supplier = validate.require_text(supplier, "supplier")
     validate.parse_date(delivered_on, "delivered_on")
     with store.write_transaction(conn):
@@ -125,8 +122,7 @@ def record_sale(
     unit_cents: int,
     sold_on: str,
 ) -> dict[str, object]:
-    validate.require_positive(litres, "litres")
-    validate.require_non_negative(unit_cents, "unit_cents")
+    validate.require_amounts(locals(), "+litres unit_cents")
     validate.parse_date(sold_on, "sold_on")
     total_cents = litres * unit_cents
     with store.write_transaction(conn):

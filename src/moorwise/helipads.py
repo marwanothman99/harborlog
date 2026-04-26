@@ -186,8 +186,7 @@ def book_slot(
 ) -> dict[str, object]:
     """Book a slot; the returned row carries the frozen quote."""
     registration = _normalise_registration(aircraft_registration)
-    validate.require_positive(aircraft_weight_kg, "aircraft_weight_kg")
-    validate.require_positive(passengers, "passengers")
+    validate.require_amounts(locals(), "+aircraft_weight_kg +passengers")
     if passengers > MAX_PASSENGERS:
         raise ValidationError(
             "too_many_passengers", f"passengers must be at most {MAX_PASSENGERS}, got {passengers}"

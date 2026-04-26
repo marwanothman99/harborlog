@@ -40,8 +40,7 @@ def create_dinghy(
     conn: sqlite3.Connection, actor: str, *, code: str, seats: int, daily_cents: int
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
-    validate.require_positive(seats, "seats")
-    validate.require_non_negative(daily_cents, "daily_cents")
+    validate.require_amounts(locals(), "+seats daily_cents")
     dinghy_id = hire_common.create_item(
         conn,
         actor,
