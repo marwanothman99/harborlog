@@ -59,8 +59,7 @@ def create_tier(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     clean_name = validate.require_text(name, "name")
-    validate.require_non_negative(annual_cents, "annual_cents")
-    validate.require_non_negative(discount_bp, "discount_bp")
+    validate.require_amounts(locals(), "annual_cents discount_bp")
     if discount_bp > MAX_DISCOUNT_BP:
         raise ValidationError(
             "discount_too_large",

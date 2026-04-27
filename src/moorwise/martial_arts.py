@@ -121,10 +121,7 @@ def create_studio(
             "martial_arts_sparring_needs_protection",
             "a martial arts studio that allows sparring lends gloves and shin guards",
         )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind mat_area_sqm heavy_bags glove_pairs " "shin_guard_sets allows_sparring",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -210,14 +207,7 @@ def book_studio(
             locals(),
             "bags:heavy_bags gloves:glove_pairs shin_guards:shin_guard_sets=shin_guards",
         )
-        return _VENUE.book_from(
-            locals(),
-            studio,
-            students,
-            "discipline:clean_discipline level:clean_level "
-            "instructor:clean_instructor youngest_age sparring bags_used "
-            "gloves_used shin_guards_used",
-        )
+        return _VENUE.book_from(locals(), studio, students)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

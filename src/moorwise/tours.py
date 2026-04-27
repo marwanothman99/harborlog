@@ -39,9 +39,7 @@ def create_tour(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     clean_name = validate.require_text(name, "name")
-    validate.require_positive(duration_minutes, "duration_minutes")
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(price_cents, "price_cents")
+    validate.require_amounts(locals(), "+duration_minutes +capacity price_cents")
     with store.write_transaction(conn):
         booking_common.require_unique_code(
             conn,

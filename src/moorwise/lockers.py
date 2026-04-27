@@ -37,15 +37,8 @@ def create_locker(
     clean_kind = validate.require_choice(kind, "kind", LOCKER_KINDS)
     clean_size = validate.require_text(size_label, "size_label", max_length=64)
     validate.require_non_negative(monthly_cents, "monthly_cents")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
-        storage_common.LOCKERS,
-        clean_code,
-        "duplicate_locker_code",
-        ("code", "kind", "size_label", "monthly_cents"),
-        (clean_code, clean_kind, clean_size, monthly_cents),
-        get_locker,
+    return storage_catalog.create_resource_from(
+        locals(), storage_common.LOCKERS, "duplicate_locker_code", get_locker
     )
 
 

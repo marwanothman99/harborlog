@@ -67,7 +67,7 @@ def create_studio(
     _VENUE.require_flag(heated, "heated")
     low, high = HEATED_TEMPERATURE_C if heated else UNHEATED_TEMPERATURE_C
     _VENUE.require_range(temperature_c, low, high, "temperature_c")
-    return _VENUE.create_from(locals(), "kind:clean_kind mats props heated temperature_c")
+    return _VENUE.create_from(locals())
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -100,13 +100,7 @@ def book_studio(
                 f"yoga studio {studio['code']} is not heated, so it cannot host hot yoga",
             )
         _VENUE.require_held_from(studio, locals(), "mats:mats props:props=prop_sets")
-        return _VENUE.book_from(
-            locals(),
-            studio,
-            participants,
-            "style:clean_style level:clean_level instructor:clean_instructor "
-            "mats_used props_used",
-        )
+        return _VENUE.book_from(locals(), studio, participants)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

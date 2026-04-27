@@ -78,10 +78,7 @@ def create_studio(
             "spinning_endurance_studio_needs_fans",
             "an endurance or mixed spinning studio carries at least one fan",
         )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind bikes screens fans heart_monitors shoe_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -134,13 +131,7 @@ def book_studio(
         _VENUE.require_held_from(
             studio, locals(), "bikes:bikes monitors:heart_monitors shoes:shoe_pairs"
         )
-        return _VENUE.book_from(
-            locals(),
-            studio,
-            riders,
-            "style:clean_style level:clean_level instructor:clean_instructor "
-            "bikes_used monitors_used shoes_used",
-        )
+        return _VENUE.book_from(locals(), studio, riders)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

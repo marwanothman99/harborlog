@@ -11,33 +11,30 @@ def add_rugby_commands(commands: Subparsers) -> None:
     add_pitch.choice("--kind", rugby.PITCH_KINDS, default="union")
     add_pitch.choice("--surface", rugby.SURFACES, default="grass")
     add_pitch.required_int("--capacity --length-cm --width-cm")
-    add_pitch.optional_int("--posts", default=2)
-    add_pitch.optional_int("--changing-rooms --spectator-seats", default=0)
+    add_pitch.optional_int("--posts=2 --changing-rooms --spectator-seats")
     add_pitch.flag("--floodlit --scoreboard --padded-posts")
     add_pitch.optional_int(
-        "--balls-available --bib-sets --headguards --mouthguards " "--boot-pairs", default=0
+        "--balls-available --bib-sets --headguards --mouthguards " "--boot-pairs"
     )
     add_pitch.required_int("--hourly-cents --deposit-cents")
     add_pitch.optional_int(
-        "--ball-cents --bib-cents --headguard-cents " "--mouthguard-cents --boot-cents", default=0
+        "--ball-cents --bib-cents --headguard-cents " "--mouthguard-cents --boot-cents"
     )
     book_pitch.match_choices(
         rugby.FORMATS, rugby.DIVISIONS, format_default="15s", division_default="mixed"
     )
     book_pitch.optional("--coach --referee --touch-judge")
-    book_pitch.optional_int("--youngest-age --wind-knots", default=0)
+    book_pitch.optional_int("--youngest-age --wind-knots")
     book_pitch.choice("--ball-size", rugby.BALL_SIZES, default="size-5")
-    book_pitch.optional_int("--halves", default=2)
-    book_pitch.optional_int("--half-minutes", default=40)
+    book_pitch.optional_int("--halves=2 --half-minutes=40")
     book_pitch.choice(
         "--scrums",
         rugby.SCRUMS,
         default="contested",
     )
     book_pitch.flag("--lineouts-used")
-    book_pitch.optional_int("--posts-used", default=2)
-    book_pitch.optional_int("--balls-used", default=1)
     book_pitch.optional_int(
-        "--bibs-used --headguards-used --mouthguards-used " "--boots-used", default=0
+        "--posts-used=2 --balls-used=1 --bibs-used --headguards-used",
+        "--mouthguards-used --boots-used",
     )
     booking_leaves(actions, "rugby")

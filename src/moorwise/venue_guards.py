@@ -267,17 +267,25 @@ class BoundGuards:
         require_daylight(self.spec, venue, starts_at, ends_at)
 
     def require_outdoor(
-        self, venue: dict[str, object], values: Mapping[str, object], wind_limit: int
+        self,
+        venue: dict[str, object],
+        values: Mapping[str, object],
+        wind_limit: int,
+        held: str = "",
     ) -> None:
         """The outdoor gates together, in the usual order.
 
         Declared wind is held to the family's limit (and refused
         indoors), then an unlit outdoor venue closes at dusk;
         the wind and window ride in the book leaf's own locals
-        under ``wind_knots``/``starts_at``/``ends_at``.
+        under ``wind_knots``/``starts_at``/``ends_at``. The
+        equipment asks a family declares as ``held`` tokens are
+        held to what the venue carries, after the outdoor gates.
         """
         self.require_wind(venue, cast(int, values["wind_knots"]), wind_limit)
         self.require_daylight(venue, cast(str, values["starts_at"]), cast(str, values["ends_at"]))
+        if held:
+            self.require_held_from(venue, values, held)
 
     def require_inventory(
         self, value: int, capacity: int, field: str, *, low: int = 0, noun: str = ""

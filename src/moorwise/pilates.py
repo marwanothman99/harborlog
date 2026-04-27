@@ -76,10 +76,7 @@ def create_studio(
             "pilates_mixed_studio_needs_apparatus",
             "a mixed pilates studio carries reformers plus chairs or barrels",
         )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind reformers chairs barrels",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -129,13 +126,7 @@ def book_studio(
         _VENUE.require_held_from(
             studio, locals(), "reformers:reformers chairs:chairs barrels:barrels"
         )
-        return _VENUE.book_from(
-            locals(),
-            studio,
-            participants,
-            "focus:clean_focus level:clean_level instructor:clean_instructor "
-            "reformers_used chairs_used barrels_used",
-        )
+        return _VENUE.book_from(locals(), studio, participants)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

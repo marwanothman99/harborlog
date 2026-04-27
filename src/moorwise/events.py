@@ -31,8 +31,7 @@ def create_venue(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     clean_name = validate.require_text(name, "name")
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(hourly_cents, "hourly_cents")
+    validate.require_amounts(locals(), "+capacity hourly_cents")
     with store.write_transaction(conn):
         store.require_unique(conn, "venues", "code", clean_code, "duplicate_venue_code")
         venue_id = store.insert_row(

@@ -83,8 +83,7 @@ def request_sublet(
 ) -> dict[str, object]:
     """Record a pending sublet request after every structural check."""
     start, end = storage_common.parse_window(starts_on, ends_on)
-    validate.require_non_negative(monthly_cents, "monthly_cents")
-    validate.require_non_negative(marina_fee_basis_points, "marina_fee_basis_points")
+    validate.require_amounts(locals(), "monthly_cents marina_fee_basis_points")
     if marina_fee_basis_points > MAX_MARINA_FEE_BASIS_POINTS:
         raise ValidationError(
             "marina_fee_too_high",

@@ -12,12 +12,14 @@ carries the operations themselves.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta
 from typing import NamedTuple, Protocol
 
 from moorwise import store
+from moorwise.booking_tables import COUNT_TABLES
 from moorwise.venue_common import VenueSpec
+from moorwise.venue_tables import VENUE_TABLES
 
 Decorator = Callable[[sqlite3.Connection, dict[str, object]], dict[str, object]]
 ExtraLines = Callable[[sqlite3.Connection, dict[str, object]], list[tuple[str, int, int]]]
@@ -197,3 +199,99 @@ def hire_lines(hire: str) -> tuple[tuple[str, str, str], ...]:
             )
         )
     return tuple(lines)
+
+
+# Columns whose cleaned local breaks the ``clean_<column>``
+# convention: a size is ``clean_size`` whatever unit it sizes,
+# the ball a game declares is ``clean_ball`` whether the column
+# records its size or its type, and the second official, the
+# technical officials and the music operator shorten likewise.
+# ``ends`` and ``guide_requested`` are not cleaned at all: the
+# book leaf's parameter names them ``game_ends`` (the shared
+# book leaf owns ``--ends`` for the window) and ``guide``.
+_FIELD_ALIASES = {
+    "rink_size": "clean_size",
+    "court_size": "clean_size",
+    "sheet_size": "clean_size",
+    "pitch_size": "clean_size",
+    "lane_size": "clean_size",
+    "oval_size": "clean_size",
+    "ball_size": "clean_ball",
+    "ball_type": "clean_ball",
+    "shuttle_type": "clean_shuttle",
+    "bat_material": "clean_bat",
+    "sliotar_type": "clean_sliotar",
+    "net_type": "clean_net",
+    "second_referee": "clean_second",
+    "second_umpire": "clean_second",
+    "technical_specialist": "clean_specialist",
+    "technical_controller": "clean_controller",
+    "music_operator": "clean_operator",
+    "goal_judge": "clean_judge",
+    "ends": "game_ends",
+    "guide_requested": "guide",
+}
+
+_VENUE_SHELL = frozenset(
+    "id code name capacity hourly_cents deposit_cents status created_at".split()
+)
+_BOOKING_SHELL = frozenset(
+    "id customer_id starts_at ends_at guests hourly_cents deposit_cents "
+    "deposit_status status invoiced_invoice_id created_at".split()
+)
+
+
+def derived_fields(
+    conn: sqlite3.Connection,
+    table: str,
+    values: Mapping[str, object],
+    fields: str = "",
+    *,
+    booking: bool,
+    priced: Collection[str] = (),
+    supplied: Collection[str] = (),
+    parent_key: str = "",
+) -> dict[str, object]:
+    """A family's columns picked out of its leaf's own locals.
+
+    The table's own schema is the declaration: every column
+    beyond the shared shell, the priced columns (stored through
+    the prices mapping or snapshotted from the venue row) and
+    any column the caller supplies separately rides in the
+    leaf's locals under its own name, or under ``clean_<column>``
+    where the leaf cleaned the choice or name first (the few
+    shortened spellings are ``_FIELD_ALIASES``). Columns come
+    back in schema order, the order the declared fields strings
+    restated. A column the leaf does not hold is a programming
+    error, refused loudly rather than stored as a default. The
+    table name is the bound spec's own, never caller input;
+    PRAGMA cannot bind it, so it is checked against the closed
+    venue and booking table allowlists first. A leaf that
+    declares its columns as a ``fields`` string (``column`` or
+    ``column:local`` tokens) keeps that declaration instead.
+    """
+    if fields:
+        picked: dict[str, object] = {}
+        for token in fields.split():
+            column, _, local = token.partition(":")
+            if (local or column) not in values:
+                raise TypeError(f"fields() got no local value for {token!r}")
+            picked[column] = values[local or column]
+        return picked
+    if table not in VENUE_TABLES and table not in COUNT_TABLES:
+        raise ValueError(f"no derived fields for {table}")
+    shell = _BOOKING_SHELL if booking else _VENUE_SHELL
+    excluded = shell | set(priced) | set(supplied) | {parent_key}
+    picked = {}
+    for row in conn.execute(f"PRAGMA table_info({table})"):
+        column = str(row[1])
+        if column in excluded:
+            continue
+        source = _FIELD_ALIASES.get(column, f"clean_{column}")
+        if source in values:
+            picked[column] = values[source]
+        elif column in values:
+            picked[column] = values[column]
+        else:
+            raise TypeError(f"derived_fields() got no local value for {column!r}")
+    return picked

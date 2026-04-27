@@ -61,11 +61,7 @@ def create_room(
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(desks, capacity, "desks", low=1)
     _VENUE.require_range(outlets, 0, desks, "outlets")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind desks outlets",
-        prices="collection_items printing_cents",
-    )
+    return _VENUE.create_from(locals(), prices="collection_items printing_cents")
 
 
 get_room, list_rooms, set_room_status = _VENUE.venues()
@@ -108,12 +104,7 @@ def book_room(
                 f"{reserved_items} reserved items from a collection of "
                 f"{room['collection_items']} in library room {room['code']}",
             )
-        return _VENUE.book_from(
-            locals(),
-            room,
-            readers,
-            "purpose:clean_purpose desks_used outlets_used reserved_items " "printing_pages",
-        )
+        return _VENUE.book_from(locals(), room, readers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

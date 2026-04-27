@@ -90,10 +90,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball knee_pad shoe",
     kinds=COURT_KINDS,
     choices={"scoring": SCORING},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -130,9 +127,7 @@ def create_court(
             "invalid_volleyball_net_height_cm",
             "a volleyball net is set for a division: 210, 224, 235 or 243 cm",
         )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "knee_pads shoe_pairs")
     if clean_kind == "beach" and shoe_pairs:
@@ -140,13 +135,7 @@ def create_court(
             "volleyball_beach_no_shoes",
             "beach volleyball is played barefoot; a beach court lends no shoes",
         )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface net_height_cm "
-        "ceiling_cm spectator_seats floodlit balls_available "
-        "knee_pads shoe_pairs",
-        capacity=MAX_PLAYERS,
-    )
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -225,19 +214,13 @@ def book_court(
                 f"court {court['code']} carries a {court['net_height_cm']} cm net; "
                 f"the {clean_division} division plays over {NET_HEIGHTS_CM[clean_division]} cm",
             )
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
-            court, locals(), "balls:balls_available knee_pads:knee_pads shoes:shoe_pairs"
-        )
-        return _VENUE.book_from(
-            locals(),
+        _VENUE.require_outdoor(
             court,
-            players,
-            "format:clean_format purpose:clean_purpose scoring:clean_scoring "
-            "best_of division:clean_division level:clean_level "
-            "coach:clean_coach youngest_age wind_knots balls_used "
-            "knee_pads_used shoes_used",
+            locals(),
+            MAX_WIND_KNOTS,
+            "balls:balls_available knee_pads:knee_pads shoes:shoe_pairs",
         )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

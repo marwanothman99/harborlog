@@ -57,10 +57,7 @@ def create_zone(
     validate.require_positive(capacity, "capacity")
     _VENUE.require_inventory(desks, capacity, "desks", low=1)
     _VENUE.require_capped(locals(), monitors=desks, phone_booths=capacity, lockers=capacity)
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind desks monitors phone_booths lockers",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_zone, list_zones, set_zone_status = _VENUE.venues()
@@ -111,12 +108,7 @@ def book_zone(
             locals(),
             "desks:desks monitors:monitors booths:phone_booths=phone_booths lockers:lockers",
         )
-        return _VENUE.book_from(
-            locals(),
-            zone,
-            workers,
-            "purpose:clean_purpose desks_used monitors_used booths_used " "lockers_used",
-        )
+        return _VENUE.book_from(locals(), zone, workers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

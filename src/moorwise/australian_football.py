@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 OVAL_KINDS = ("full", "reduced", "training")
@@ -69,10 +69,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball bib mouthguard boot headgear",
     kinds=OVAL_KINDS,
     choices={"contact": CONTACTS, "restart": RESTARTS, "ball_size": BALL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -109,15 +106,8 @@ def create_oval(
     headgear_cents: int = 0,
 ) -> dict[str, object]:
     clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
-    _VENUE.require_kind_ranges(
-        clean_kind, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
-    )
-    _VENUE.require_range(post_sets, 1, 2, "post_sets")
-    if clean_kind in {"full", "reduced"} and post_sets != 2:
-        raise ValidationError(
-            "invalid_australian_football_post_sets",
-            f"a {clean_kind} australian football oval carries 2 post sets, not {post_sets}",
-        )
+    _VENUE.require_dimensions(locals(), clean_kind, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_kind, "post_sets", "full reduced")
     _VENUE.require_ranges_from(
         locals(), changing_rooms=(0, MAX_CHANGING_ROOMS), spectator_seats=(0, MAX_SPECTATOR_SEATS)
     )
@@ -129,13 +119,7 @@ def create_oval(
     _VENUE.require_inventories_from(
         capacity, locals(), "bib_sets mouthguards boot_pairs headgear_sets"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface length_cm width_cm "
-        "post_sets changing_rooms spectator_seats floodlit scoreboard "
-        "padded_posts siren interchange_benches balls_available bib_sets "
-        "mouthguards boot_pairs headgear_sets",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_oval, list_ovals, set_oval_status = _VENUE.venues()
@@ -196,11 +180,8 @@ def book_oval(
     )
     _VENUE.require_flags_from(locals(), "send_off")
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose,
-        field_umpire=clean_field_umpire,
-        boundary_umpire=(clean_boundary_umpire, ("tournament",)),
-        goal_umpire=(clean_goal_umpire, ("tournament",)),
+    _VENUE.require_officials_from(
+        locals(), "field_umpire boundary_umpire:tournament goal_umpire:tournament"
     )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_purpose == "tournament" and clean_format not in {"18-a-side", "16-a-side"}:
@@ -343,9 +324,8 @@ def book_oval(
             f"every competitive player wears a mouthguard: {players} "
             f"players, not {mouthguards_used} mouthguards",
         )
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         quarters * quarter_minutes + extra_time_minutes,
         f"{quarters}x{quarter_minutes}-minute australian football",
     )
@@ -361,34 +341,16 @@ def book_oval(
                 "australian_football_centre_bounce_oval",
                 "a centre bounce needs a full or reduced oval; " "training ovals throw the ball up",
             )
-        if post_sets_used > store.as_int(oval["post_sets"]):
-            raise ValidationError(
-                "australian_football_post_sets_exceed_oval",
-                f"{post_sets_used} post sets for australian football oval "
-                f"{oval['code']} with {oval['post_sets']}",
-            )
+        _VENUE.require_carried(oval, locals(), "post_sets", exceed=True)
         _VENUE.require_fittings(oval, clean_purpose, "padded_posts", tournament="scoreboard siren")
-        _VENUE.require_outdoor(oval, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             oval,
             locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available bibs:bib_sets mouthguards:mouthguards boots:boot_pairs "
             "headgear:headgear_sets",
         )
-        return _VENUE.book_from(
-            locals(),
-            oval,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "field_umpire:clean_field_umpire "
-            "boundary_umpire:clean_boundary_umpire "
-            "goal_umpire:clean_goal_umpire timekeeper:clean_timekeeper "
-            "youngest_age contact:clean_contact restart:clean_restart "
-            "ball_size:clean_ball quarters quarter_minutes extra_time_minutes "
-            "send_off mercy_rule_points post_sets_used wind_knots balls_used "
-            "bibs_used mouthguards_used boots_used headgear_used",
-        )
+        return _VENUE.book_from(locals(), oval, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

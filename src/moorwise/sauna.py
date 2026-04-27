@@ -56,10 +56,7 @@ def create_room(
 ) -> dict[str, object]:
     clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
     _require_temperature(clean_kind, temperature_c)
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind temperature_c",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_room, list_rooms, set_room_status = _VENUE.venues()

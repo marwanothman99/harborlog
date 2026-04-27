@@ -61,10 +61,7 @@ def create_lane(
     _require_dimension(length_m, "length_m", LENGTH_RANGE_M, "metres")
     _require_dimension(depth_cm, "depth_cm", DEPTH_RANGE_CM, "centimetres")
     _require_dimension(temperature_c, "temperature_c", TEMPERATURE_RANGE_C, "degrees")
-    return _VENUE.create_from(
-        locals(),
-        "length_m depth_cm temperature_c",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_lane, list_lanes, set_lane_status = _VENUE.venues()

@@ -223,8 +223,7 @@ def manual_match(
     line, a line already matched, and an ignored line are all refused.
     """
     clean_actor = validate.require_actor(actor)
-    validate.require_positive(line_id, "line_id")
-    validate.require_positive(payment_id, "payment_id")
+    validate.require_amounts(locals(), "+line_id +payment_id")
     with store.write_transaction(conn):
         line = get_bank_line(conn, line_id)
         if line["status"] == "matched":

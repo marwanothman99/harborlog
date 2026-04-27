@@ -21,15 +21,14 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
         default="water-based",
     )
     add_pitch.required_int("--capacity --length-cm --width-cm")
-    add_pitch.optional_int("--ceiling-cm --spectator-seats --dugouts", default=0)
-    add_pitch.optional_int("--goals", default=2)
+    add_pitch.optional_int("--ceiling-cm --spectator-seats --dugouts --goals=2")
     add_pitch.flag("--floodlit --scoreboard --video-umpire --watering-system")
     add_pitch.optional_int(
-        "--balls-available --stick-sets --shin-guard-sets " "--bib-sets --keeper-kits", default=0
+        "--balls-available --stick-sets --shin-guard-sets " "--bib-sets --keeper-kits"
     )
     add_pitch.required_int("--hourly-cents --deposit-cents")
     add_pitch.optional_int(
-        "--ball-cents --stick-cents --shin-guard-cents --bib-cents " "--keeper-kit-cents", default=0
+        "--ball-cents --stick-cents --shin-guard-cents --bib-cents " "--keeper-kit-cents"
     )
     book_pitch.match_choices(
         field_hockey.FORMATS,
@@ -38,14 +37,12 @@ def add_field_hockey_commands(commands: Subparsers) -> None:
         division_default="mixed",
     )
     book_pitch.optional("--coach --umpire --second-umpire")
-    book_pitch.optional_int("--youngest-age --wind-knots", default=0)
-    book_pitch.optional_int("--quarters", default=4)
-    book_pitch.optional_int("--quarter-minutes", default=15)
-    book_pitch.optional_int("--goals-used", default=2)
-    book_pitch.optional_int("--extra-time-minutes", default=0)
-    book_pitch.flag("--pitch-watered")
-    book_pitch.optional_int("--balls-used", default=1)
     book_pitch.optional_int(
-        "--sticks-used --shin-guards-used --bibs-used " "--keeper-kits-used", default=0
+        "--youngest-age --wind-knots --quarters=4 --quarter-minutes=15 --goals-used=2",
+        "--extra-time-minutes",
+    )
+    book_pitch.flag("--pitch-watered")
+    book_pitch.optional_int(
+        "--balls-used=1 --sticks-used --shin-guards-used --bibs-used", "--keeper-kits-used"
     )
     booking_leaves(hockey, "field hockey")

@@ -98,11 +98,7 @@ def create_hall(
             "scoring boxes belong on electric pistes",
         )
     _VENUE.require_inventories_from(capacity, locals(), "mask_sets jacket_sets weapon_sets")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind pistes floor:clean_floor electric scoring_boxes "
-        "mask_sets jacket_sets weapon_sets",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_hall, list_halls, set_hall_status = _VENUE.venues()
@@ -194,14 +190,7 @@ def book_hall(
             "pistes:pistes scoring_boxes:scoring_boxes masks:mask_sets jackets:jacket_sets "
             "weapons:weapon_sets",
         )
-        return _VENUE.book_from(
-            locals(),
-            hall,
-            fencers,
-            "weapon:clean_weapon format:clean_format level:clean_level "
-            "coach:clean_coach youngest_age pistes_used scoring_boxes_used "
-            "masks_used jackets_used weapons_used",
-        )
+        return _VENUE.book_from(locals(), hall, fencers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

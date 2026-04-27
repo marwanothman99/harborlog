@@ -93,9 +93,7 @@ def schedule_job(
 ) -> dict[str, object]:
     """Book engine work for an active vessel owned by an active customer."""
     validate.require_choice(kind, "kind", JOB_KINDS)
-    validate.require_non_negative(engine_hours, "engine_hours")
-    validate.require_non_negative(labour_cents, "labour_cents")
-    validate.require_non_negative(parts_cents, "parts_cents")
+    validate.require_amounts(locals(), "engine_hours labour_cents parts_cents")
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     with store.write_transaction(conn):
         vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)

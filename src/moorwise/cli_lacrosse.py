@@ -14,18 +14,17 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
         lacrosse.SURFACES,
         default="turf",
     )
-    add_field.optional_int("--capacity", default=24)
-    add_field.optional_int("--length-cm", default=10000)
-    add_field.optional_int("--width-cm", default=5500)
-    add_field.optional_int("--ceiling-cm --spectator-seats", default=0)
-    add_field.optional_int("--goals", default=2)
+    add_field.optional_int(
+        "--capacity=24 --length-cm=10000 --width-cm=5500 --ceiling-cm",
+        "--spectator-seats --goals=2",
+    )
     add_field.flag("--floodlit --scoreboard --shot-clock --boards")
     add_field.optional_int(
-        "--balls-available --stick-sets --helmet-sets " "--glove-pairs --goalie-sets", default=0
+        "--balls-available --stick-sets --helmet-sets " "--glove-pairs --goalie-sets"
     )
     add_field.required_int("--hourly-cents --deposit-cents")
     add_field.optional_int(
-        "--ball-cents --stick-cents --helmet-cents --glove-cents " "--goalie-cents", default=0
+        "--ball-cents --stick-cents --helmet-cents --glove-cents " "--goalie-cents"
     )
     book_field.choice("--format", lacrosse.FORMATS, default="tens")
     book_field.purpose_choice()
@@ -33,11 +32,8 @@ def add_lacrosse_commands(commands: Subparsers) -> None:
     book_field.choice("--contact", lacrosse.CONTACTS, default="full")
     book_field.level_choice()
     book_field.optional("--coach --referee")
-    book_field.optional_int("--youngest-age --wind-knots", default=0)
-    book_field.optional_int("--periods", default=4)
-    book_field.optional_int("--period-minutes", default=12)
-    book_field.optional_int("--goals-used --balls-used", default=2)
     book_field.optional_int(
-        "--sticks-used --helmets-used --gloves-used " "--goalie-sets-used", default=0
+        "--youngest-age --wind-knots --periods=4 --period-minutes=12 --goals-used=2",
+        "--balls-used=2 --sticks-used --helmets-used --gloves-used --goalie-sets-used",
     )
     booking_leaves(actions, "lacrosse")

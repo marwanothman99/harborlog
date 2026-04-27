@@ -99,10 +99,7 @@ _VENUE = venue_bookings.bind_venue(
     ),
     kinds=DIAMOND_KINDS,
     choices={"bat_material": BAT_MATERIALS},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -161,14 +158,7 @@ def create_diamond(
         balls_available=MAX_BALLS,
     )
     _VENUE.require_inventories_from(capacity, locals(), "bat_sets glove_pairs helmet_sets")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface base_distance_m "
-        "mound_distance_m fence_distance_m spectator_seats floodlit "
-        "scoreboard backstop dugouts bullpens batting_cages bat_sets "
-        "glove_pairs helmet_sets catcher_kits pitching_machines "
-        "balls_available",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_diamond, list_diamonds, set_diamond_status = _VENUE.venues()
@@ -218,9 +208,7 @@ def book_diamond(
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("baseball", clean_coach, needed=clean_level == "advanced")
-    _VENUE.require_officials(
-        clean_purpose, umpire=clean_umpire, base_umpire=(clean_base_umpire, ("tournament",))
-    )
+    _VENUE.require_officials_from(locals(), "umpire base_umpire:tournament")
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(innings, 6, 9, "innings")
     if innings not in INNINGS:
@@ -285,9 +273,7 @@ def book_diamond(
             "a pitching machine is batting-practice equipment",
         )
     _VENUE.require_used_from(players, "players", locals(), "bats gloves helmets catcher_kits")
-    _VENUE.require_game_window(
-        locals(), clean_purpose, innings * INNING_MINUTES, f"{innings}-inning baseball"
-    )
+    _VENUE.require_window(locals(), innings * INNING_MINUTES, f"{innings}-inning baseball")
     with _VENUE.bookable(conn, diamond_id, customer_id, players, "players") as diamond:
         kind = str(diamond["kind"])
         if kind == "youth" and clean_division != "junior":
@@ -361,18 +347,7 @@ def book_diamond(
             "bats:bat_sets gloves:glove_pairs helmets:helmet_sets catcher_kits:catcher_kits "
             "balls:balls_available machines:pitching_machines",
         )
-        return _VENUE.book_from(
-            locals(),
-            diamond,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "umpire:clean_umpire base_umpire:clean_base_umpire innings "
-            "youngest_age pitch_limit bat_material:clean_bat "
-            "designated_hitter mercy_rule_runs wind_knots bats_used "
-            "gloves_used helmets_used catcher_kits_used balls_used "
-            "machines_used",
-        )
+        return _VENUE.book_from(locals(), diamond, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

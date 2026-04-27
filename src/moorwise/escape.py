@@ -85,10 +85,7 @@ def create_room(
         )
     _VENUE.require_range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age")
     _VENUE.require_flag(live_actor, "live_actor")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind difficulty puzzles duration_minutes min_players " "minimum_age live_actor",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_room, list_rooms, set_room_status = _VENUE.venues()
@@ -167,12 +164,7 @@ def book_room(
                 "escape_no_live_actor",
                 f"escape room {room['code']} offers no live actor",
             )
-        return _VENUE.book_from(
-            locals(),
-            room,
-            players,
-            "youngest_age experience:clean_experience hints_bought " "photo_packs actor_requested",
-        )
+        return _VENUE.book_from(locals(), room, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

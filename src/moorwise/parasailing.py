@@ -51,8 +51,7 @@ def schedule_slot(
     scheduled again.
     """
     departs = parse_datetime(departs_at, "departs_at").strftime(_DATETIME_FORMAT)
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(price_cents, "price_cents")
+    validate.require_amounts(locals(), "+capacity price_cents")
     with store.write_transaction(conn):
         clash = store.fetch_first(
             conn,

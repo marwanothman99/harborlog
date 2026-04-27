@@ -24,6 +24,7 @@ from moorwise.venue_spec import (
     ExtraLines,
     QuantityLines,
     VenueMethods,
+    derived_fields,
     hire_lines,
     quantity_lines,
     venue_spec,
@@ -46,13 +47,11 @@ class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
     """The shared venue mechanics bound to one family's spec.
 
     Each venue module binds its spec once and re-exports the bound
-    methods under its own public names (``get_lane``, ``book_room``
-    and so on), so the forwarding wrappers live here exactly once.
-    Family-specific shape hooks in explicitly: ``decorate_booking``
-    enriches a fetched booking (catering lines, reserved equipment),
-    ``list_extra_select`` adds a computed column to booking lists,
-    and ``invoice_extra_lines`` appends invoice lines after the
-    hourly hire line.
+    methods under its own public names, so the forwarding wrappers
+    live here exactly once. Family hooks: ``decorate_booking``
+    enriches a fetched booking, ``list_extra_select`` adds a
+    computed column to booking lists, ``invoice_extra_lines``
+    appends invoice lines after the hourly hire line.
     """
 
     def __init__(
@@ -77,18 +76,12 @@ class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
         venue_common.parse_booking_window(self.spec, starts_at, ends_at)
 
     def fields(self, values: Mapping[str, object], names: str) -> dict[str, object]:
-        """Pick a family's columns out of its caller's locals, in order.
+        """Pick declared columns out of a caller's locals, in order.
 
-        A create/book leaf forwards most of its parameters to
-        :meth:`create`/:meth:`insert_booking` under their own
-        names, the cleaned choices under the column name; that
-        forwarding is declared once as a space-separated string
-        (``kind:clean_kind surface:clean_surface dugouts`` -- a
-        ``column:local`` token where the spellings differ, as in
-        the handler routes' ``same=``) instead of a page of
-        ``field=field`` lines. A name the caller does not hold is
-        a programming error, refused loudly rather than stored
-        as a default.
+        The declaration is a space-separated string (``column`` or
+        ``column:local`` tokens, as in the handler routes'
+        ``same=``); a name the caller does not hold is a
+        programming error, refused loudly rather than defaulted.
         """
         picked: dict[str, object] = {}
         for token in names.split():
@@ -135,17 +128,11 @@ class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
     ) -> dict[str, object]:
         """Create a venue from a create leaf's own locals.
 
-        The shell (``code``, ``name``, ``capacity``,
-        ``hourly_cents`` and ``deposit_cents`` where the family
-        takes one) and the connection/actor ride in ``values``
-        under their parameter names, so the leaf declares only
-        its family columns as a :meth:`fields` string. The hire
-        prices default to the priced lines' price columns picked
-        from the same locals, in declaration order; a family
-        whose validated non-negative columns are not exactly
-        those declares them as a ``prices`` fields string.
-        ``capacity`` overrides the local of that name for the
-        families whose shell capacity is a fixed maximum.
+        The shell and connection/actor ride in ``values``; the
+        family columns derive from the venue table's schema
+        unless declared as a :meth:`fields` string. Hire prices
+        default to the priced lines' columns; ``capacity``
+        overrides the local where it is a fixed maximum.
         """
         if prices is None:
             priced: dict[str, object] = {}
@@ -164,9 +151,10 @@ class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
             None if deposit is None else store.as_int(deposit),
         )
         conn = cast(sqlite3.Connection, values["conn"])
-        return self.create(
-            conn, str(values["actor"]), shell, prices=priced, **self.fields(values, fields)
+        picked = derived_fields(
+            conn, self.spec.venue_table, values, fields, booking=False, priced=priced
         )
+        return self.create(conn, str(values["actor"]), shell, prices=priced, **picked)
 
     def get_venue(self, conn: sqlite3.Connection, venue_id: int) -> dict[str, object]:
         return venue_common.get_venue(conn, self.spec, venue_id)
@@ -179,10 +167,8 @@ class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
         limit: int = 500,
         **filters: str,
     ) -> list[dict[str, object]]:
-        """Coded venues of this family, filtered by status and the
-        family columns bound as ``venue_filters`` (kind, surface,
-        ...), passed under their own names; empty values match
-        everything and unknown choices are refused."""
+        """Coded venues filtered by status and the bound family
+        columns; empty values match everything."""
         if self.spec.venue_table not in VENUE_TABLES:
             raise ValidationError("unknown_table", f"no venue writer for {self.spec.venue_table}")
         unexpected = sorted(set(filters) - {column for column, _ in self._venue_filters})
@@ -346,12 +332,10 @@ class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
         """Insert a booking from a book leaf's own locals.
 
         The connection, actor, customer and window ride in
-        ``values`` under their parameter names and the party
-        size is passed as ``guests`` (its parameter name is the
-        family's own: players, archers, readers), so the leaf
-        declares only its family columns as a :meth:`fields`
-        string. The venue row was re-read inside the caller's
-        write transaction, as :meth:`insert_booking` requires.
+        ``values``, the party size as ``guests``; the family
+        columns derive from the booking table's schema unless
+        declared, and ``extra`` columns ride separately. The
+        venue row was re-read inside the caller's transaction.
         """
         shell = venue_common.BookingShell(
             store.as_int(venue["id"]),
@@ -361,14 +345,22 @@ class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
             guests,
         )
         conn = cast(sqlite3.Connection, values["conn"])
-        return self.insert_booking(
-            conn,
-            str(values["actor"]),
-            venue,
-            shell,
-            **self.fields(values, fields),
-            **extra,
+        priced = (
+            {cents for _label, _quantity, cents in self._invoice_extra_lines.items}
+            if isinstance(self._invoice_extra_lines, QuantityLines)
+            else set()
         )
+        picked = derived_fields(
+            conn,
+            self.spec.booking_table,
+            values,
+            fields,
+            booking=True,
+            priced=priced,
+            supplied=extra,
+            parent_key=self.spec.parent_key,
+        )
+        return self.insert_booking(conn, str(values["actor"]), venue, shell, **picked, **extra)
 
     def get_booking(self, conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
         booking = venue_common.get_booking_row(conn, self.spec, booking_id)
@@ -443,6 +435,7 @@ def bind_venue(
     formats: tuple[str, ...] = (),
     purposes: tuple[str, ...] = (),
     divisions: tuple[str, ...] = (),
+    sport_choices: tuple[tuple[str, ...], ...] = (),
     extra_filters: tuple[tuple[str, tuple[str, ...]], ...] = (),
     priced_lines: tuple[tuple[str, str, str], ...] = (),
     hire: str = "",
@@ -458,20 +451,21 @@ def bind_venue(
 ) -> VenueBookings:
     """Bind one family's venue mechanics in a single declaration.
 
-    The spec derives from the family/unit naming convention (see
-    :func:`~moorwise.venue_spec.venue_spec`); ``kinds`` is the
-    family's kind choices for the venue list filter and its
-    ``kind`` report grouping, ``choices`` its other choice
-    columns for report groupings by name (the standard sport
-    columns ride as their own keywords), ``hire`` its
-    snapshotted quantity invoice lines by item stem (see
-    :func:`~moorwise.venue_spec.hire_lines`), ``priced_lines`` any
-    further such lines whose columns break the stem convention,
-    and the remaining keywords carry the genuine exceptions.
+    The spec derives from the family/unit naming convention;
+    ``kinds`` is the kind choices, ``choices`` the other choice
+    columns (the standard sport columns ride as their own
+    keywords, or together as ``sport_choices=(surfaces,
+    formats, purposes, divisions)``, empty for undeclared),
+    ``hire`` the snapshotted quantity lines by item stem, and
+    the remaining keywords carry the genuine exceptions.
     """
     filters = ((("kind", kinds),) if kinds else ()) + extra_filters
     columns = ("surface", "format", "purpose", "division")
-    values = (surfaces, formats, purposes, divisions)
+    declared = (surfaces, formats, purposes, divisions)
+    values = tuple(
+        declared[index] or (sport_choices[index] if index < len(sport_choices) else ())
+        for index in range(4)
+    )
     standard = {c: v for c, v in zip(columns, values, strict=True) if v}
     bound_choices = {**(choices or {}), **standard}
     return VenueBookings(

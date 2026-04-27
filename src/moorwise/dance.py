@@ -83,10 +83,7 @@ def create_studio(
             "dance_street_needs_sprung_or_marley",
             "a street dance studio has a sprung or marley floor, not parquet",
         )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind floor:clean_floor barre_places mirrors",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -142,13 +139,7 @@ def book_studio(
                 f"{barre_used} barre places for dance studio {studio['code']} "
                 f"with {studio['barre_places']} barre places",
             )
-        return _VENUE.book_from(
-            locals(),
-            studio,
-            dancers,
-            "style:clean_style level:clean_level instructor:clean_instructor "
-            "barre_used shoes_used",
-        )
+        return _VENUE.book_from(locals(), studio, dancers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

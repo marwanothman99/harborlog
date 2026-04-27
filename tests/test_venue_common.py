@@ -1252,33 +1252,29 @@ def test_venue_shell_bundle_order() -> None:
 
     venue = bandy._VENUE
     venue.require_venue_shell(
-        {"ceiling_cm": 0, "floodlit": True, "spectator_seats": 10},
-        "outdoor",
+        {"clean_kind": "outdoor", "ceiling_cm": 0, "floodlit": True, "spectator_seats": 10},
         (500, 1500),
-        spectator_seats=100,
+        100,
     )
     with pytest.raises(MoorwiseError) as exc:
         venue.require_venue_shell(
-            {"ceiling_cm": 100, "floodlit": False, "spectator_seats": 101},
-            "indoor",
+            {"clean_kind": "indoor", "ceiling_cm": 100, "floodlit": False, "spectator_seats": 101},
             (500, 1500),
-            spectator_seats=100,
+            100,
         )
     assert exc.value.code == "invalid_bandy_ceiling_cm"
     with pytest.raises(MoorwiseError) as exc:
         venue.require_venue_shell(
-            {"ceiling_cm": 800, "floodlit": False, "spectator_seats": 101},
-            "indoor",
+            {"clean_kind": "indoor", "ceiling_cm": 800, "floodlit": False, "spectator_seats": 101},
             (500, 1500),
-            spectator_seats=100,
+            100,
         )
     assert exc.value.code == "invalid_bandy_spectator_seats"
     with pytest.raises(MoorwiseError) as exc:
         venue.require_venue_shell(
-            {"ceiling_cm": 800, "floodlit": True, "spectator_seats": 0},
-            "indoor",
+            {"clean_kind": "indoor", "ceiling_cm": 800, "floodlit": True, "spectator_seats": 0},
             (500, 1500),
-            spectator_seats=100,
+            100,
         )
     assert exc.value.code == "bandy_indoor_not_floodlit"
 

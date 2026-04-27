@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 LANE_KINDS = ("indoor", "outdoor")
@@ -47,10 +47,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="stock shoe glove bib measuring_kit=Measuring_kit_hire",
     kinds=LANE_KINDS,
     choices={"lane_size": LANE_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -108,10 +105,9 @@ def create_lane(
     )
     _VENUE.require_venue_shell(
         locals(),
-        clean_kind,
         INDOOR_CEILING_CM,
-        spectator_seats=MAX_SPECTATOR_SEATS,
-        changing_rooms=MAX_CHANGING_ROOMS,
+        MAX_SPECTATOR_SEATS,
+        MAX_CHANGING_ROOMS,
         stocks_available=MAX_STOCKS,
         measuring_kits=MAX_MEASURING_KITS,
     )
@@ -127,13 +123,7 @@ def create_lane(
             "an asphalt ice stock lane carries no ice resurfacer",
         )
     _VENUE.require_inventories_from(capacity, locals(), "shoe_pairs glove_sets bib_sets")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind lane_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm targets spectator_seats "
-        "changing_rooms floodlit scoreboard target_markings boards "
-        "resurfacer stocks_available shoe_pairs glove_sets bib_sets measuring_kits",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_lane, list_lanes, set_lane_status = _VENUE.venues()
@@ -183,10 +173,7 @@ def book_lane(
             f"target practice is not a {clean_purpose}; declare team-game or duo-game",
         )
     _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        referee=clean_referee,
-        second_referee=(clean_second, ("tournament",)),
+        locals(), MINIMUM_PLAYERS, None, "referee second_referee:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, SUPERVISED_AGE, MASTERS_AGE)
     _VENUE.require_segment_shape(clean_purpose, game_ends, "game_ends", 6, end_minutes, END_MINUTES)
@@ -280,9 +267,8 @@ def book_lane(
         stocks="throws their own stock",
         shoes="wears ice shoes",
     )
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         game_ends * end_minutes + extra_time_minutes,
         f"{game_ends}x{end_minutes}-minute ice stock",
     )
@@ -310,35 +296,15 @@ def book_lane(
                 wrong_lane[1], f"lane {lane['code']} is a {size} lane; {wrong_lane[2]}"
             )
         _VENUE.require_room_for(lane, players, "players")
-        if targets_used > store.as_int(lane["targets"]):
-            raise ValidationError(
-                "ice_stock_targets_beyond_lane",
-                f"lane {lane['code']} carries {lane['targets']} target(s), not {targets_used}",
-            )
-        _VENUE.require_fittings(lane, clean_purpose, "scoreboard target_markings")
-        if lane_prepared and lane["surface"] != "asphalt" and not store.as_int(lane["resurfacer"]):
-            raise ValidationError(
-                "ice_stock_prepared_needs_resurfacer",
-                f"lane {lane['code']} has no ice resurfacer",
-            )
-        _VENUE.require_outdoor(lane, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_carried(lane, locals(), "targets")
+        _VENUE.require_outdoor(
             lane,
             locals(),
+            MAX_WIND_KNOTS,
             "stocks:stocks_available shoes:shoe_pairs gloves:glove_sets "
             "bibs:bib_sets measuring_kits:measuring_kits",
         )
-        return _VENUE.book_from(
-            locals(),
-            lane,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee second_referee:clean_second youngest_age "
-            "game_ends end_minutes extra_time_minutes tiebreak_end "
-            "throwing_distance_cm lane_prepared targets_used wind_knots "
-            "stocks_used shoes_used gloves_used bibs_used measuring_kits_used",
-        )
+        return _VENUE.book_from(locals(), lane, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

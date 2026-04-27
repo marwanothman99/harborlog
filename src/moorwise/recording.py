@@ -105,11 +105,7 @@ def create_studio(
             f"{headphone_mixes} headphone mixes for a studio holding {capacity}",
         )
     _VENUE.require_range(isolation_booths, 0, MAX_BOOTHS, "isolation_booths")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind input_channels headphone_mixes isolation_booths",
-        prices="engineer_hourly_cents mix_cents",
-    )
+    return _VENUE.create_from(locals(), prices="engineer_hourly_cents mix_cents")
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -134,8 +130,7 @@ def book_studio(
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
     validate.require_positive(musicians, "musicians")
     _VENUE.require_range(channels_used, 1, MAX_CHANNELS, "channels_used")
-    validate.require_non_negative(mixes_used, "mixes_used")
-    validate.require_non_negative(booths_used, "booths_used")
+    validate.require_amounts(locals(), "mixes_used booths_used")
     _VENUE.require_range(tracks, 0, MAX_TRACKS, "tracks")
     _VENUE.require_flag(engineer, "engineer")
     if mixes_used > musicians:
@@ -183,7 +178,6 @@ def book_studio(
             locals(),
             studio,
             musicians,
-            "purpose:clean_purpose channels_used mixes_used booths_used " "engineer tracks",
             engineer_hourly_cents=store.as_int(studio["engineer_hourly_cents"]),
             mix_cents=store.as_int(studio["mix_cents"]),
         )

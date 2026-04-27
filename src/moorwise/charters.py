@@ -37,8 +37,7 @@ def create_boat(
     max_guests: int,
     captain_required: bool = False,
 ) -> dict[str, object]:
-    validate.require_non_negative(hourly_cents, "hourly_cents")
-    validate.require_positive(max_guests, "max_guests")
+    validate.require_amounts(locals(), "hourly_cents +max_guests")
     if not isinstance(captain_required, bool):
         raise ValidationError("invalid_flag", "captain_required must be a boolean")
     with store.write_transaction(conn):

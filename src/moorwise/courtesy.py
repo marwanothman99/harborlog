@@ -92,8 +92,7 @@ def create_car(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     clean_plate = normalise_plate(plate)
-    validate.require_positive(seats, "seats")
-    validate.require_non_negative(hourly_cents, "hourly_cents")
+    validate.require_amounts(locals(), "+seats hourly_cents")
     _require_fuel_percent(fuel_percent, "fuel_percent")
     validate.require_non_negative(odometer_km, "odometer_km")
     with store.write_transaction(conn):

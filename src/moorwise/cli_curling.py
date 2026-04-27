@@ -12,34 +12,27 @@ def add_curling_commands(commands: Subparsers) -> None:
     add_sheet.choice("--sheet-size", curling.SHEET_SIZES, default="championship")
     add_sheet.choice("--surface", curling.SURFACES, default="artificial-ice")
     add_sheet.required_int("--capacity --length-cm --width-cm")
-    add_sheet.optional_int("--ceiling-cm --spectator-seats --changing-rooms", default=0)
-    add_sheet.optional_int("--houses", default=2)
+    add_sheet.optional_int("--ceiling-cm --spectator-seats --changing-rooms --houses=2")
     add_sheet.flag("--floodlit --scoreboard --pebbler --hacks")
     add_sheet.optional_int(
         "--stones-available --broom-sets --shoe-pairs "
         "--slider-sets --gripper-sets --stabilizer-sets "
         "--helmet-sets",
-        default=0,
     )
     add_sheet.required_int("--hourly-cents --deposit-cents")
     add_sheet.optional_int(
         "--stone-cents --broom-cents --shoe-cents --slider-cents "
         "--gripper-cents --stabilizer-cents --helmet-cents",
-        default=0,
     )
     book_sheet.match_choices(
         curling.FORMATS, curling.DIVISIONS, format_default="four-a-side", division_default="mixed"
     )
     book_sheet.optional("--coach --referee --umpire")
-    book_sheet.optional_int("--youngest-age --extra-ends --wind-knots", default=0)
+    book_sheet.optional_int("--youngest-age --extra-ends --wind-knots")
     book_sheet.flag("--draw-shot --ice-prepared")
-    book_sheet.optional_int("--game-ends", default=8)
-    book_sheet.optional_int("--end-minutes", default=15)
-    book_sheet.optional_int("--houses-used", default=2)
-    book_sheet.optional_int("--stones-used", default=16)
     book_sheet.optional_int(
-        "--brooms-used --shoes-used --sliders-used "
-        "--grippers-used --stabilizers-used --helmets-used",
-        default=0,
+        "--game-ends=8 --end-minutes=15 --houses-used=2 --stones-used=16",
+        "--brooms-used --shoes-used --sliders-used --grippers-used --stabilizers-used",
+        "--helmets-used",
     )
     booking_leaves(actions, "curling")

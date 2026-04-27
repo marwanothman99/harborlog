@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 PITCH_KINDS = ("full", "training", "indoor")
@@ -86,10 +86,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball caman helmet bib boot keeper_kit=Goalkeeper_kit_hire",
     kinds=PITCH_KINDS,
     venue_table="shinty_pitches",
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -141,21 +138,13 @@ def create_pitch(
             "shinty_hall_surface_needs_small_pitch",
             f"a {clean_surface} shinty pitch is a training or indoor pitch",
         )
-    _VENUE.require_kind_ranges(
-        clean_kind, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
-    )
-    _VENUE.require_range(goals, 1, 2, "goals")
-    if clean_kind != "training" and goals != 2:
-        raise ValidationError(
-            "invalid_shinty_goals",
-            f"a {clean_kind} shinty pitch carries 2 hails, not {goals}",
-        )
+    _VENUE.require_dimensions(locals(), clean_kind, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_kind, "goals", "full indoor", noun="hails")
     _VENUE.require_venue_shell(
         locals(),
-        clean_kind,
         INDOOR_CEILING_CM,
-        spectator_seats=MAX_SPECTATOR_SEATS,
-        changing_rooms=MAX_CHANGING_ROOMS,
+        MAX_SPECTATOR_SEATS,
+        MAX_CHANGING_ROOMS,
         balls_available=MAX_BALLS,
         keeper_kits=MAX_KEEPER_KITS,
     )
@@ -170,13 +159,7 @@ def create_pitch(
     _VENUE.require_inventories_from(
         capacity, locals(), "caman_sets helmet_sets bib_sets boot_pairs"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface length_cm width_cm "
-        "ceiling_cm goals spectator_seats changing_rooms floodlit "
-        "scoreboard goal_nets boards balls_available caman_sets "
-        "helmet_sets bib_sets boot_pairs keeper_kits",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
@@ -222,9 +205,7 @@ def book_pitch(
             "shinty_skills_practice_not_competitive",
             f"skills practice is not a {clean_purpose}; " "declare twelve-a-side or six-a-side",
         )
-    _VENUE.require_match_opening(
-        locals(), MINIMUM_PLAYERS, referee=clean_referee, goal_judge=(clean_judge, ("tournament",))
-    )
+    _VENUE.require_match_opening(locals(), MINIMUM_PLAYERS, None, "referee goal_judge:tournament")
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE)
     _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
     # The senior twelve-a-side game plays long halves, the
@@ -272,9 +253,8 @@ def book_pitch(
     # under-eighteen player wears a helmet.
     _VENUE.require_player_equipment(clean_purpose, players, locals(), camans="carries a caman")
     _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         halves * half_minutes + extra_time_minutes,
         f"{halves}x{half_minutes}-minute shinty",
     )
@@ -291,29 +271,16 @@ def book_pitch(
                 f"pitch {pitch['code']} is the full pitch; "
                 "six-a-side is played on a training or indoor pitch",
             )
-        if goals_used > store.as_int(pitch["goals"]):
-            raise ValidationError(
-                "shinty_goals_beyond_pitch",
-                f"pitch {pitch['code']} carries {pitch['goals']} hail(s), " f"not {goals_used}",
-            )
+        _VENUE.require_carried(pitch, locals(), "goals")
         _VENUE.require_fittings(pitch, clean_purpose, "scoreboard goal_nets")
-        _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             pitch,
             locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available camans:caman_sets helmets:helmet_sets bibs:bib_sets "
             "boots:boot_pairs keeper_kits:keeper_kits",
         )
-        return _VENUE.book_from(
-            locals(),
-            pitch,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee goal_judge:clean_judge youngest_age halves "
-            "half_minutes extra_time_minutes goals_used wind_knots balls_used "
-            "camans_used helmets_used bibs_used boots_used keeper_kits_used",
-        )
+        return _VENUE.book_from(locals(), pitch, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

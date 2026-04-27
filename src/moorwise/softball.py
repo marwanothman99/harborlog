@@ -35,7 +35,6 @@ diamond-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
@@ -76,7 +75,6 @@ JUNIOR_AGE = 12
 # allows longer changeovers than a match.
 INNINGS = (5, 7)
 INNING_MINUTES = 15
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=15), timedelta(minutes=25)
 
 
 _VENUE = venue_bookings.bind_venue(
@@ -86,10 +84,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="bat glove helmet ball=Balls",
     kinds=DIAMOND_KINDS,
     choices={"ball_size": BALL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -133,12 +128,7 @@ def create_diamond(
     _VENUE.require_range(dugouts, 0, 2, "dugouts")
     _VENUE.require_inventories_from(capacity, locals(), "bat_sets glove_pairs helmet_sets")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface base_distance_m "
-        "fence_distance_m spectator_seats floodlit scoreboard backstop "
-        "dugouts bat_sets glove_pairs helmet_sets balls_available",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_diamond, list_diamonds, set_diamond_status = _VENUE.venues()
@@ -182,9 +172,7 @@ def book_diamond(
         )
     _VENUE.require_coaching_coach(clean_purpose, clean_coach)
     _VENUE.require_advanced_instructor("softball", clean_coach, needed=clean_level == "advanced")
-    _VENUE.require_officials(
-        clean_purpose, umpire=clean_umpire, scorekeeper=(clean_scorekeeper, ("tournament",))
-    )
+    _VENUE.require_officials_from(locals(), "umpire scorekeeper:tournament")
     _VENUE.require_tournament_level(clean_purpose, clean_level)
     _VENUE.require_range(innings, 5, 7, "innings")
     if innings not in INNINGS:
@@ -212,13 +200,8 @@ def book_diamond(
             "a softball match or tournament hires at least 2 batting helmets",
         )
     _VENUE.require_used_from(players, "players", locals(), "bats gloves helmets")
-    _VENUE.require_game_window(
-        locals(),
-        clean_purpose,
-        innings * INNING_MINUTES,
-        f"{innings}-inning softball",
-        match_breaks=MATCH_BREAKS,
-        tournament_breaks=TOURNAMENT_BREAKS,
+    _VENUE.require_window(
+        locals(), innings * INNING_MINUTES, f"{innings}-inning softball", breaks=(15, 25)
     )
     with _VENUE.bookable(conn, diamond_id, customer_id, players, "players") as diamond:
         if diamond["kind"] not in FORMAT_KINDS[clean_format]:
@@ -251,22 +234,13 @@ def book_diamond(
                     f"diamond {diamond['code']} needs two dugouts for a competitive game",
                 )
         _VENUE.require_fitting(diamond, clean_purpose, "scoreboard", ("tournament",))
-        _VENUE.require_outdoor(diamond, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             diamond,
             locals(),
+            MAX_WIND_KNOTS,
             "bats:bat_sets gloves:glove_pairs helmets:helmet_sets balls:balls_available",
         )
-        return _VENUE.book_from(
-            locals(),
-            diamond,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "umpire:clean_umpire scorekeeper:clean_scorekeeper innings "
-            "youngest_age ball_size:clean_ball wind_knots bats_used "
-            "gloves_used helmets_used balls_used",
-        )
+        return _VENUE.book_from(locals(), diamond, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

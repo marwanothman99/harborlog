@@ -67,36 +67,9 @@ def create_run(
         "max_weight_kg must be a whole number of kilograms",
         f"max_weight_kg must be between 1 and {MAX_WEIGHT_KG}",
     )
-    validate.require_non_negative(nightly_cents, "nightly_cents")
-    validate.require_non_negative(deposit_cents, "deposit_cents")
-    validate.require_non_negative(walk_cents, "walk_cents")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
-        storage_common.KENNELS,
-        clean_code,
-        "duplicate_kennel_code",
-        (
-            "code",
-            "name",
-            "species",
-            "size",
-            "max_weight_kg",
-            "nightly_cents",
-            "deposit_cents",
-            "walk_cents",
-        ),
-        (
-            clean_code,
-            clean_name,
-            clean_species,
-            clean_size,
-            max_weight_kg,
-            nightly_cents,
-            deposit_cents,
-            walk_cents,
-        ),
-        get_run,
+    validate.require_amounts(locals(), "nightly_cents deposit_cents walk_cents")
+    return storage_catalog.create_resource_from(
+        locals(), storage_common.KENNELS, "duplicate_kennel_code", get_run
     )
 
 

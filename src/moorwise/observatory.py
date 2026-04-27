@@ -86,8 +86,7 @@ def book_deck(
     not exceed the deck's telescope count; both are refused whole,
     never clamped. Overlap is refused, adjacent bookings allowed.
     """
-    validate.require_positive(guests, "guests")
-    validate.require_non_negative(telescopes, "telescopes")
+    validate.require_amounts(locals(), "+guests telescopes")
     validate.require_choice(purpose, "purpose", PURPOSES)
     if not isinstance(guide, bool):
         raise ValidationError("invalid_guide", "guide must be true or false")
@@ -103,7 +102,6 @@ def book_deck(
             locals(),
             deck,
             guests,
-            "purpose telescopes guide_requested:guide",
             guide_hourly_cents=store.as_int(deck["guide_hourly_cents"]) if guide else 0,
         )
 

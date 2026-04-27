@@ -85,9 +85,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball knee_pad bib shoe",
     kinds=COURT_KINDS,
     choices={"ball_type": BALL_TYPES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
 )
 
 
@@ -119,17 +117,10 @@ def create_court(
             "dodgeball_surface_needs_kind",
             f"a {clean_surface} dodgeball court is an {SURFACE_KINDS[clean_surface]} court",
         )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "knee_pads bib_sets shoe_pairs")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface ceiling_cm spectator_seats "
-        "floodlit balls_available knee_pads bib_sets shoe_pairs",
-        capacity=MAX_PLAYERS,
-    )
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -202,21 +193,13 @@ def book_court(
                 "dodgeball_rubber_not_outdoor",
                 f"court {court['code']} is outdoors; a rubber ball skids on a wet hard court",
             )
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             court,
             locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available knee_pads:knee_pads bibs:bib_sets shoes:shoe_pairs",
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose ball_type:clean_ball "
-            "best_of level:clean_level coach:clean_coach "
-            "referee:clean_referee youngest_age wind_knots balls_used "
-            "knee_pads_used bibs_used shoes_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

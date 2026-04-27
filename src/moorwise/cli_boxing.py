@@ -10,9 +10,7 @@ def add_boxing_commands(commands: Subparsers) -> None:
     actions, add_ring, book_ring = sport_leaves(commands, "boxing", "ring", guests="boxers")
     add_ring.choice("--kind", boxing.RING_KINDS, default="training")
     add_ring.required_int("--capacity --size-cm --hourly-cents --deposit-cents")
-    add_ring.optional_int("--ropes", default=4)
-    add_ring.optional_int("--glove-pairs --headgear-sets", default=0)
-    add_ring.optional_int("--glove-cents --headgear-cents", default=0)
+    add_ring.optional_int("--ropes=4 --glove-pairs --headgear-sets --glove-cents --headgear-cents")
     book_ring.choice(
         "--format",
         boxing.FORMATS,
@@ -20,7 +18,5 @@ def add_boxing_commands(commands: Subparsers) -> None:
     )
     book_ring.level_choice()
     book_ring.optional("--coach")
-    book_ring.optional_int("--youngest-age", default=0)
-    book_ring.optional_int("--rounds", default=1)
-    book_ring.optional_int("--gloves-used --headgear-used", default=0)
+    book_ring.optional_int("--youngest-age --rounds=1 --gloves-used --headgear-used")
     booking_leaves(actions, "boxing")

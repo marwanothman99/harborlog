@@ -32,7 +32,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import timedelta
 
-from moorwise import store, validate, venue_bookings
+from moorwise import validate, venue_bookings
 from moorwise.errors import ValidationError
 
 HALL_KINDS = ("indoor", "outdoor")
@@ -107,11 +107,7 @@ def create_hall(
     _VENUE.require_inventories_from(capacity, locals(), "bat_sets shoe_pairs")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventory(robots, tables, "robots")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind floor:clean_floor tables spectator_seats "
-        "air_conditioned bat_sets shoe_pairs balls_available robots",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_hall, list_halls, set_hall_status = _VENUE.venues()
@@ -200,24 +196,11 @@ def book_hall(
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 7, BEST_OF_SEVEN_MINIMUM)
     with _VENUE.bookable(conn, hall_id, customer_id) as hall:
         _VENUE.require_wind(hall, wind_knots, MAX_WIND_KNOTS)
-        if tables_used > store.as_int(hall["tables"]):
-            raise ValidationError(
-                "table_tennis_tables_exceed_hall",
-                f"hall {hall['code']} has {hall['tables']} table(s), not {tables_used}",
-            )
+        _VENUE.require_carried(hall, locals(), "tables", exceed=True)
         _VENUE.require_held_from(
             hall, locals(), "bats:bat_sets shoes:shoe_pairs balls:balls_available robots:robots"
         )
-        return _VENUE.book_from(
-            locals(),
-            hall,
-            players,
-            "tables_used format:clean_format purpose:clean_purpose "
-            "scoring:clean_scoring best_of level:clean_level "
-            "coach:clean_coach umpire:clean_umpire youngest_age "
-            "ball_type:clean_ball wind_knots bats_used balls_used shoes_used "
-            "robots_used",
-        )
+        return _VENUE.book_from(locals(), hall, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

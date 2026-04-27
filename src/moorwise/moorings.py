@@ -32,23 +32,14 @@ def create_mooring(
     last_inspected_on: str = "",
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
-    validate.require_positive(max_length_cm, "max_length_cm")
-    validate.require_positive(max_weight_kg, "max_weight_kg")
-    validate.require_non_negative(nightly_cents, "nightly_cents")
+    validate.require_amounts(locals(), "+max_length_cm +max_weight_kg nightly_cents")
     inspected = (
         validate.parse_date(last_inspected_on, "last_inspected_on").isoformat()
         if last_inspected_on
         else None
     )
-    return storage_catalog.create_resource(
-        conn,
-        actor,
-        storage_common.MOORINGS,
-        clean_code,
-        "duplicate_mooring_code",
-        ("code", "max_length_cm", "max_weight_kg", "nightly_cents", "last_inspected_on"),
-        (clean_code, max_length_cm, max_weight_kg, nightly_cents, inspected),
-        get_mooring,
+    return storage_catalog.create_resource_from(
+        locals(), storage_common.MOORINGS, "duplicate_mooring_code", get_mooring
     )
 
 

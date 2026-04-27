@@ -97,10 +97,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball stick bib keeper_kit=Goalkeeper_kit_hire eyewear",
     kinds=RINK_KINDS,
     choices={"ball_type": BALL_TYPES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -161,13 +158,7 @@ def create_rink(
         locals(), balls_available=(0, MAX_BALLS), keeper_kits=(0, MAX_KEEPER_KITS)
     )
     _VENUE.require_inventories_from(capacity, locals(), "stick_sets bib_sets eyewear_sets")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface length_cm width_cm "
-        "ceiling_cm goals board_height_cm spectator_seats scoreboard "
-        "penalty_benches balls_available stick_sets bib_sets keeper_kits "
-        "eyewear_sets",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -214,10 +205,7 @@ def book_rink(
             f"skills practice is not a {clean_purpose}; " "declare six-a-side or three-a-side",
         )
     _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        referee=clean_referee,
-        second_referee=(clean_second, ("tournament",)),
+        locals(), MINIMUM_PLAYERS, None, "referee second_referee:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     if 0 < youngest_age < JUNIOR_AGE and clean_ball != "soft":
@@ -289,9 +277,8 @@ def book_rink(
             "floorball_junior_eyewear",
             f"every player under {EYEWEAR_AGE} wears protective eyewear",
         )
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         periods * period_minutes + extra_time_minutes,
         f"{periods}x{period_minutes}-minute floorball",
     )
@@ -314,17 +301,7 @@ def book_rink(
             "balls:balls_available sticks:stick_sets bibs:bib_sets keeper_kits:keeper_kits "
             "eyewear:eyewear_sets",
         )
-        return _VENUE.book_from(
-            locals(),
-            rink,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee second_referee:clean_second youngest_age "
-            "ball_type:clean_ball periods period_minutes extra_time_minutes "
-            "penalty_shootout goals_used balls_used sticks_used bibs_used "
-            "keeper_kits_used eyewear_used",
-        )
+        return _VENUE.book_from(locals(), rink, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

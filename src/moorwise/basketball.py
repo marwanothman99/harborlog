@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 COURT_KINDS = ("indoor", "outdoor")
@@ -82,9 +82,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball bib shoe",
     kinds=COURT_KINDS,
     choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
 )
 
 
@@ -140,9 +138,7 @@ def create_court(
             f"a {clean_size}-court basketball court carries "
             f"{expected_hoops} hoop(s), not {hoops}",
         )
-    _VENUE.require_venue_shell(
-        locals(), clean_kind, INDOOR_CEILING_CM, spectator_seats=MAX_SPECTATOR_SEATS
-    )
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_flags_from(locals(), "scoreboard shot_clock")
     if shot_clock and not scoreboard:
         raise ValidationError(
@@ -151,12 +147,7 @@ def create_court(
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
     _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind court_size:clean_size surface:clean_surface "
-        "length_cm ceiling_cm hoops spectator_seats floodlit scoreboard "
-        "shot_clock balls_available bib_sets shoe_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -228,11 +219,8 @@ def book_court(
         )
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
     _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
-    _VENUE.require_game_window(
-        locals(),
-        clean_purpose,
-        periods * period_minutes,
-        f"{periods}x{period_minutes}-minute basketball",
+    _VENUE.require_window(
+        locals(), periods * period_minutes, f"{periods}x{period_minutes}-minute basketball"
     )
     with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
         if clean_format == "5v5" and court["court_size"] != "full":
@@ -240,26 +228,12 @@ def book_court(
                 "basketball_5v5_needs_full_court",
                 f"court {court['code']} is a half court; 5v5 needs the full court",
             )
-        if hoops_used > store.as_int(court["hoops"]):
-            raise ValidationError(
-                "basketball_hoops_exceed_court",
-                f"{hoops_used} hoops for basketball court {court['code']} "
-                f"with {court['hoops']} hoops",
-            )
+        _VENUE.require_carried(court, locals(), "hoops", exceed=True)
         _VENUE.require_fittings(court, clean_purpose, "scoreboard", tournament="shot_clock")
-        _VENUE.require_outdoor(court, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
-            court, locals(), "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
+        _VENUE.require_outdoor(
+            court, locals(), MAX_WIND_KNOTS, "balls:balls_available bibs:bib_sets shoes:shoe_pairs"
         )
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "format:clean_format purpose:clean_purpose level:clean_level "
-            "coach:clean_coach referee:clean_referee youngest_age "
-            "ball_size:clean_ball periods period_minutes hoops_used "
-            "wind_knots balls_used bibs_used shoes_used",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

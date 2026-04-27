@@ -23,7 +23,6 @@ live in ``venue_common``; this module carries the gates.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
@@ -43,7 +42,6 @@ WIDTH_CM = {"full": (8000, 9000), "reduced": (6500, 7900), "training": (4500, 64
 CAPACITY = {"full": (30, 44), "reduced": (22, 36), "training": (14, 28)}
 MAX_WIND_KNOTS = 25
 MINIMUM_AGE, YOUTH_BALL_AGE, SENIOR_BALL_AGE = 6, 12, 16
-MATCH_BREAKS, TOURNAMENT_BREAKS = timedelta(minutes=15), timedelta(minutes=25)
 MINIMUM_PLAYERS = {"15-a-side": 30, "13-a-side": 26, "11-a-side": 22, "7-a-side": 14}
 FORMAT_KINDS = {
     "15-a-side": {"full"},
@@ -67,10 +65,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball bib glove mouthguard boot",
     kinds=PITCH_KINDS,
     choices={"ball_size": BALL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -106,15 +101,8 @@ def create_pitch(
     boot_cents: int = 0,
 ) -> dict[str, object]:
     clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
-    _VENUE.require_kind_ranges(
-        clean_kind, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
-    )
-    _VENUE.require_range(goals, 1, 2, "goals")
-    if clean_kind in {"full", "reduced"} and goals != 2:
-        raise ValidationError(
-            "invalid_gaelic_football_goals",
-            f"a {clean_kind} gaelic football pitch carries 2 goals, not {goals}",
-        )
+    _VENUE.require_dimensions(locals(), clean_kind, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_kind, "goals", "full reduced")
     _VENUE.require_ranges_from(
         locals(), changing_rooms=(0, MAX_CHANGING_ROOMS), spectator_seats=(0, MAX_SPECTATOR_SEATS)
     )
@@ -124,13 +112,7 @@ def create_pitch(
     _VENUE.require_inventories_from(
         capacity, locals(), "bib_sets glove_sets mouthguards boot_pairs"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface length_cm width_cm goals "
-        "changing_rooms spectator_seats floodlit scoreboard goal_nets "
-        "dugouts balls_available bib_sets glove_sets mouthguards "
-        "boot_pairs",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
@@ -176,9 +158,7 @@ def book_pitch(
     )
     _VENUE.require_flags_from(locals(), "advanced_mark sin_bin")
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose, referee=clean_referee, linesman=(clean_linesman, ("tournament",))
-    )
+    _VENUE.require_officials_from(locals(), "referee linesman:tournament")
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_purpose == "tournament" and clean_format not in {"15-a-side", "13-a-side"}:
         raise ValidationError(
@@ -280,13 +260,11 @@ def book_pitch(
             f"every competitive player wears a mouthguard: {players} "
             f"players, not {mouthguards_used} mouthguards",
         )
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         halves * half_minutes + extra_time_minutes,
         f"{halves}x{half_minutes}-minute gaelic football",
-        match_breaks=MATCH_BREAKS,
-        tournament_breaks=TOURNAMENT_BREAKS,
+        breaks=(15, 25),
     )
     with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
         if pitch["kind"] not in FORMAT_KINDS[clean_format]:
@@ -297,25 +275,14 @@ def book_pitch(
             )
         _VENUE.require_held_from(pitch, locals(), "goals:goals")
         _VENUE.require_fittings(pitch, clean_purpose, "goal_nets", tournament="scoreboard")
-        _VENUE.require_outdoor(pitch, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_outdoor(
             pitch,
             locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available bibs:bib_sets gloves:glove_sets mouthguards:mouthguards "
             "boots:boot_pairs",
         )
-        return _VENUE.book_from(
-            locals(),
-            pitch,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee linesman:clean_linesman "
-            "timekeeper:clean_timekeeper youngest_age ball_size:clean_ball "
-            "halves half_minutes extra_time_minutes advanced_mark sin_bin "
-            "goals_used wind_knots balls_used bibs_used gloves_used "
-            "mouthguards_used boots_used",
-        )
+        return _VENUE.book_from(locals(), pitch, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

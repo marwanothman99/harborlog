@@ -154,8 +154,7 @@ def add_item(
 ) -> dict[str, object]:
     """Add a parts line; only while the job is still scheduled."""
     clean = validate.require_text(description, "description")
-    validate.require_positive(quantity, "quantity")
-    validate.require_non_negative(unit_cents, "unit_cents")
+    validate.require_amounts(locals(), "+quantity unit_cents")
     with store.write_transaction(conn):
         job = get_job(conn, job_id)
         store.require_state(job, "scheduled", "rigging_job_not_scheduled", "rigging_job", job_id)

@@ -46,19 +46,9 @@ def create_slot(
     monthly_cents: int,
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
-    validate.require_positive(level, "level")
-    validate.require_positive(max_length_cm, "max_length_cm")
-    validate.require_positive(max_weight_kg, "max_weight_kg")
-    validate.require_non_negative(monthly_cents, "monthly_cents")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
-        storage_common.STACK_SLOTS,
-        clean_code,
-        "duplicate_stack_slot_code",
-        ("code", "level", "max_length_cm", "max_weight_kg", "monthly_cents"),
-        (clean_code, level, max_length_cm, max_weight_kg, monthly_cents),
-        get_slot,
+    validate.require_amounts(locals(), "+level +max_length_cm +max_weight_kg monthly_cents")
+    return storage_catalog.create_resource_from(
+        locals(), storage_common.STACK_SLOTS, "duplicate_stack_slot_code", get_slot
     )
 
 

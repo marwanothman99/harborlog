@@ -32,17 +32,9 @@ def create_spot(
     monthly_cents: int,
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
-    validate.require_positive(max_length_cm, "max_length_cm")
-    validate.require_non_negative(monthly_cents, "monthly_cents")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
-        storage_common.TENDER_SPOTS,
-        clean_code,
-        "duplicate_tender_spot_code",
-        ("code", "max_length_cm", "monthly_cents"),
-        (clean_code, max_length_cm, monthly_cents),
-        get_spot,
+    validate.require_amounts(locals(), "+max_length_cm monthly_cents")
+    return storage_catalog.create_resource_from(
+        locals(), storage_common.TENDER_SPOTS, "duplicate_tender_spot_code", get_spot
     )
 
 

@@ -57,11 +57,7 @@ def create_lane(
 ) -> dict[str, object]:
     clean_kind, clean_pinsetter = _VENUE.clean_choices(locals(), "kind pinsetter")
     _VENUE.require_flag(bumpers, "bumpers")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind pinsetter:clean_pinsetter bumpers",
-        capacity=MAX_PLAYERS,
-    )
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
 
 
 get_lane, list_lanes, set_lane_status = _VENUE.venues()
@@ -95,12 +91,7 @@ def book_lane(
                 "bowling_lane_no_bumpers",
                 f"bowling lane {lane['code']} is not fitted with bumpers",
             )
-        return _VENUE.book_from(
-            locals(),
-            lane,
-            players,
-            "games shoes bumpers",
-        )
+        return _VENUE.book_from(locals(), lane, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

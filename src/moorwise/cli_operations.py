@@ -119,7 +119,7 @@ def add_operations_commands(commands: Subparsers) -> None:
     required_choice(add_kennel, "--species", ["dog", "cat", "mixed"])
     choice(add_kennel, "--size", ["small", "medium", "large"], default="medium")
     required_int(add_kennel, "--max-weight-kg --nightly-cents --deposit-cents")
-    optional_int(add_kennel, "--walk-cents", default=0)
+    optional_int(add_kennel, "--walk-cents")
     kennel_runs = list_action(kennel, "list", "list kennel runs")
     optional(kennel_runs, "--status --species")
     id_leaf(kennel, "show", "show one kennel run")
@@ -128,7 +128,7 @@ def add_operations_commands(commands: Subparsers) -> None:
     required_int(book_kennel, "--run-id --customer-id --weight-kg")
     required(book_kennel, "--pet-name --vaccination-expires --starts --ends")
     required_choice(book_kennel, "--species", ["dog", "cat"])
-    optional_int(book_kennel, "--walks-per-day", default=0)
+    optional_int(book_kennel, "--walks-per-day")
     optional(book_kennel, "--care-notes")
     list_action(kennel, "bookings", "list kennel bookings")
     id_leaf(kennel, "show-booking", "show one kennel booking")
@@ -143,7 +143,7 @@ def add_operations_commands(commands: Subparsers) -> None:
     care.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
     optional(care, "--notes")
     kennel_care = list_action(kennel, "care-logs", "list kennel care logs")
-    optional_int(kennel_care, "--booking-id", default=0)
+    optional_int(kennel_care, "--booking-id")
     optional(kennel_care, "--kind")
     list_action(kennel, "overdue", "list overdue kennel stays")
     kennel.add_parser("report", help="kennel occupancy and revenue")
@@ -154,8 +154,7 @@ def add_operations_commands(commands: Subparsers) -> None:
     required_int(book_service, "--customer-id")
     optional_int(book_service, "--vessel-id")
     book_service.add_argument("--at", required=True, help="YYYY-MM-DDTHH:MM")
-    optional_int(book_service, "--units", default=1)
-    optional_int(book_service, "--unit-cents")
+    optional_int(book_service, "--units=1 --unit-cents")
     list_action(service, "list", "list service bookings")
     id_leaf(service, "show", "show one service booking")
     for name in ("done", "cancel"):
@@ -456,10 +455,11 @@ def add_operations_commands(commands: Subparsers) -> None:
     )
     required_int(add_escape_room, "--capacity --difficulty --puzzles")
     required_int(add_escape_room, "--hourly-cents --deposit-cents")
-    optional_int(add_escape_room, "--duration-minutes", default=60)
-    optional_int(add_escape_room, "--min-players", default=2)
-    optional_int(add_escape_room, "--minimum-age", default=0)
-    optional_int(add_escape_room, "--hint-cents --photo-cents --actor-cents", default=0)
+    optional_int(
+        add_escape_room,
+        "--duration-minutes=60 --min-players=2 --minimum-age --hint-cents",
+        "--photo-cents --actor-cents",
+    )
     flag(add_escape_room, "--live-actor")
     choice(
         book_escape,
@@ -467,6 +467,6 @@ def add_operations_commands(commands: Subparsers) -> None:
         ["first-time", "casual", "experienced"],
         default="first-time",
     )
-    optional_int(book_escape, "--hints-bought --photo-packs", default=0)
+    optional_int(book_escape, "--hints-bought --photo-packs")
     flag(book_escape, "--actor-requested")
     booking_leaves(escape, "escape room")

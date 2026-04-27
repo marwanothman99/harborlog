@@ -33,10 +33,8 @@ names, codes, the oval-shape and booking gates and the report.
 from __future__ import annotations
 
 import sqlite3
-from datetime import timedelta
 
-from moorwise import store, venue_bookings
-from moorwise.crew import parse_datetime
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 OVAL_KINDS = ("indoor", "outdoor")
@@ -74,8 +72,6 @@ MASTERS_AGE = 35
 # A session window holds the racing clock plus warm-up,
 # resurfacing and presentations: twenty minutes around a
 # race meeting, thirty around a championship.
-RACE_BREAKS = timedelta(minutes=20)
-CHAMPIONSHIP_BREAKS = timedelta(minutes=30)
 MINIMUM_SKATERS = {
     "long-track": 2,
     "short-track": 4,
@@ -127,10 +123,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="skate helmet glove suit chip=Timing_chip_hire",
     kinds=OVAL_KINDS,
     choices={"oval_size": OVAL_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -172,31 +165,13 @@ def create_oval(
     clean_kind, clean_size, clean_surface = _VENUE.clean_choices(locals(), "kind oval_size surface")
     # Natural ice is frozen outdoors; a championship is never
     # decided on synthetic ice.
-    if clean_surface == "natural-ice" and clean_kind != "outdoor":
-        raise ValidationError(
-            "speed_skating_natural_ice_needs_outdoor",
-            "a natural-ice speed skating oval is an outdoor oval",
-        )
-    if clean_size == "championship" and clean_surface == "synthetic-ice":
-        raise ValidationError(
-            "speed_skating_championship_surface",
-            "a championship speed skating oval is artificial-ice or "
-            "natural-ice, not synthetic-ice",
-        )
-    _VENUE.require_kind_ranges(
-        clean_size,
-        locals(),
-        capacity=CAPACITY,
-        length_cm=LENGTH_CM,
-        width_cm=WIDTH_CM,
-        lanes=LANES,
-    )
+    _VENUE.require_ice_surface(locals(), synthetic_code="championship_surface")
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM, WIDTH_CM, lanes=LANES)
     _VENUE.require_venue_shell(
         locals(),
-        clean_kind,
         INDOOR_CEILING_CM,
-        spectator_seats=MAX_SPECTATOR_SEATS,
-        changing_rooms=MAX_CHANGING_ROOMS,
+        MAX_SPECTATOR_SEATS,
+        MAX_CHANGING_ROOMS,
         timing_chips=MAX_TIMING_CHIPS,
     )
     _VENUE.require_flags_from(
@@ -212,14 +187,7 @@ def create_oval(
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs helmet_sets glove_sets suit_sets"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind oval_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm lanes spectator_seats "
-        "changing_rooms floodlit scoreboard timing_system photo_finish "
-        "safety_padding resurfacer skate_pairs helmet_sets glove_sets "
-        "suit_sets timing_chips",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_oval, list_ovals, set_oval_status = _VENUE.venues()
@@ -267,17 +235,12 @@ def book_oval(
             "short-track, mass-start or team-pursuit",
         )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials(
-        clean_purpose,
-        referee=(clean_referee, COMPETITIVE),
-        timekeeper=(clean_timekeeper, COMPETITIVE),
-        starter=(clean_starter, ("championship",)),
+    _VENUE.require_officials_from(
+        locals(), "referee timekeeper starter:championship", purposes=COMPETITIVE
     )
-    if clean_purpose == "championship" and clean_level == "beginner":
-        raise ValidationError(
-            "speed_skating_beginner_championship",
-            "a speed skating championship is not beginner skating",
-        )
+    _VENUE.require_tournament_level(
+        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"
+    )
     _VENUE.require_players(skaters, clean_format, minimum=MINIMUM_SKATERS[clean_format])
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(distance_m, 500, 10000, "distance_m")
@@ -333,107 +296,64 @@ def book_oval(
             f"speed skating {clean_format} uses {expected_lanes} lane(s), not {lanes_used}",
         )
     _VENUE.require_flags_from(locals(), "ice_resurfaced")
-    if clean_purpose in COMPETITIVE and not ice_resurfaced:
-        raise ValidationError(
-            "speed_skating_race_needs_resurfaced_ice",
-            f"a speed skating {clean_purpose} is skated on resurfaced ice",
-        )
+    _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60))
     _VENUE.require_used_from(skaters, "skaters", locals(), "skates helmets gloves suits chips")
     # Every competitive skater wears skates, a helmet and
     # gloves and carries a timing chip; a championship field
     # races in suits.
-    if clean_purpose in COMPETITIVE:
-        for item, phrase in (
-            ("skates", "wears skates"),
-            ("helmets", "wears a helmet"),
-            ("gloves", "wears gloves"),
-            ("chips", "carries a timing chip"),
-        ):
-            used = {
-                "skates": skates_used,
-                "helmets": helmets_used,
-                "gloves": gloves_used,
-                "chips": chips_used,
-            }[item]
-            if used < skaters:
-                raise ValidationError(
-                    f"speed_skating_race_needs_{item}",
-                    f"every skater in a speed skating {clean_purpose} {phrase}: "
-                    f"{used} for {skaters} skaters",
-                )
-    if clean_purpose == "championship" and suits_used < skaters:
-        raise ValidationError(
-            "speed_skating_championship_needs_suits",
-            f"every skater in a speed skating championship races in a suit: "
-            f"{suits_used} for {skaters} skaters",
-        )
+    _VENUE.require_player_equipment(
+        clean_purpose,
+        skaters,
+        locals(),
+        purposes=COMPETITIVE,
+        noun="skater",
+        skates="wears skates",
+        helmets="wears a helmet",
+        gloves="wears gloves",
+        chips="carries a timing chip",
+    )
+    _VENUE.require_player_equipment(
+        clean_purpose,
+        skaters,
+        locals(),
+        purposes=("championship",),
+        noun="skater",
+        suits="races in a suit",
+    )
     _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, skaters)
-    _VENUE.parse_booking_window(starts_at, ends_at)
-    if clean_purpose in COMPETITIVE:
-        breaks = RACE_BREAKS if clean_purpose == "race" else CHAMPIONSHIP_BREAKS
-        needed = timedelta(minutes=heats * HEAT_MINUTES[distance_m]) + breaks
-        window = parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
-        if window < needed:
-            raise ValidationError(
-                "speed_skating_window_too_short",
-                f"a {heats}-heat {distance_m}-metre {clean_format} speed skating "
-                f"{clean_purpose} needs at least "
-                f"{int(needed.total_seconds() // 60)} minutes on oval",
-            )
+    _VENUE.require_window(
+        locals(),
+        heats * HEAT_MINUTES[distance_m],
+        f"{heats}-heat {distance_m}-metre {clean_format} speed skating",
+        COMPETITIVE,
+    )
     with _VENUE.bookable(conn, oval_id, customer_id, skaters, "skaters") as oval:
-        size = str(oval["oval_size"])
-        if clean_format in {"long-track", "mass-start", "team-pursuit"} and size == "training":
-            raise ValidationError(
-                "speed_skating_format_needs_full_oval",
-                f"oval {oval['code']} is a training oval; {clean_format} needs a "
-                "championship or standard oval",
-            )
-        if clean_format == "short-track" and size == "championship":
-            raise ValidationError(
-                "speed_skating_short_track_needs_small_oval",
-                f"oval {oval['code']} is a championship oval; short-track is "
-                "skated on a standard or training oval",
-            )
-        if lanes_used > store.as_int(oval["lanes"]):
-            raise ValidationError(
-                "speed_skating_lanes_beyond_oval",
-                f"oval {oval['code']} carries {oval['lanes']} lane(s), not {lanes_used}",
-            )
-        for column in ("timing_system", "safety_padding", "resurfacer"):
-            _VENUE.require_declared_fitting(
-                oval,
-                clean_purpose in COMPETITIVE,
-                column,
-                f"race_needs_{column}",
-                f"{column.replace('_', ' ')} for a {clean_purpose}",
-            )
-        for column in ("scoreboard", "photo_finish"):
-            _VENUE.require_declared_fitting(
-                oval,
-                clean_purpose == "championship",
-                column,
-                f"championship_needs_{column}",
-                f"{column.replace('_', ' ')} for a championship",
-            )
-        _VENUE.require_outdoor(oval, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_format_size(
             oval,
             locals(),
+            "long-track mass-start team-pursuit:training:format_needs_full_oval:"
+            "{format} needs a championship or standard oval",
+            "short-track:championship:short_track_needs_small_oval:"
+            "short-track is skated on a standard or training oval",
+        )
+        _VENUE.require_carried(oval, locals(), "lanes")
+        _VENUE.require_fittings(
+            oval,
+            clean_purpose,
+            "timing_system safety_padding resurfacer",
+            tournament="scoreboard photo_finish",
+            purposes=COMPETITIVE,
+            top_purpose="championship",
+        )
+        _VENUE.require_outdoor(
+            oval,
+            locals(),
+            MAX_WIND_KNOTS,
             "skates:skate_pairs helmets:helmet_sets gloves:glove_sets "
             "suits:suit_sets chips:timing_chips",
         )
-        return _VENUE.book_from(
-            locals(),
-            oval,
-            skaters,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee timekeeper:clean_timekeeper "
-            "starter:clean_starter youngest_age distance_m heats lanes_used "
-            "ice_resurfaced wind_knots skates_used helmets_used gloves_used "
-            "suits_used chips_used",
-        )
+        return _VENUE.book_from(locals(), oval, skaters)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

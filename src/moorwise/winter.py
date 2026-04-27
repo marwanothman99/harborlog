@@ -39,20 +39,11 @@ def create_space(
     indoor: bool = False,
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
-    validate.require_positive(max_length_cm, "max_length_cm")
-    validate.require_positive(max_beam_cm, "max_beam_cm")
-    validate.require_non_negative(monthly_cents, "monthly_cents")
+    validate.require_amounts(locals(), "+max_length_cm +max_beam_cm monthly_cents")
     if not isinstance(indoor, bool):
         raise ValidationError("invalid_indoor", "indoor must be a boolean")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
-        storage_common.WINTER_SPACES,
-        clean_code,
-        "duplicate_winter_space_code",
-        ("code", "max_length_cm", "max_beam_cm", "monthly_cents", "indoor"),
-        (clean_code, max_length_cm, max_beam_cm, monthly_cents, 1 if indoor else 0),
-        get_space,
+    return storage_catalog.create_resource_from(
+        locals(), storage_common.WINTER_SPACES, "duplicate_winter_space_code", get_space
     )
 
 

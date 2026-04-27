@@ -91,10 +91,7 @@ def create_room(
         _VENUE.require_flag(value, field)
     low, high = TEMPERATURE_C
     _VENUE.require_range(temperature_c, low, high, "temperature_c")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind tables showers heated_tables aromatherapy " "temperature_c",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_room, list_rooms, set_room_status = _VENUE.venues()
@@ -148,14 +145,7 @@ def book_room(
                 f"massage room {room['code']} does not offer aromatherapy",
             )
         _VENUE.require_held_from(room, locals(), "tables:tables showers:showers")
-        return _VENUE.book_from(
-            locals(),
-            room,
-            guests,
-            "treatment:clean_treatment pressure:clean_pressure "
-            "therapist:clean_therapist tables_used showers_used "
-            "aromatherapy_packs",
-        )
+        return _VENUE.book_from(locals(), room, guests)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

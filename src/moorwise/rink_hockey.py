@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import store, venue_bookings
+from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 
 RINK_KINDS = ("indoor", "outdoor")
@@ -100,10 +100,7 @@ _VENUE = venue_bookings.bind_venue(
     hire="ball stick skate helmet glove keeper_kit=Goalkeeper_kit_hire",
     kinds=RINK_KINDS,
     choices={"rink_size": RINK_SIZES},
-    surfaces=SURFACES,
-    formats=FORMATS,
-    purposes=PURPOSES,
-    divisions=DIVISIONS,
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
 )
 
 
@@ -162,21 +159,13 @@ def create_rink(
             "rink_hockey_championship_surface",
             f"a championship rink hockey rink is parquet or sport-court, not {clean_surface}",
         )
-    _VENUE.require_kind_ranges(
-        clean_size, locals(), capacity=CAPACITY, length_cm=LENGTH_CM, width_cm=WIDTH_CM
-    )
-    _VENUE.require_range(goals, 1, 2, "goals")
-    if clean_size != "training" and goals != 2:
-        raise ValidationError(
-            "invalid_rink_hockey_goals",
-            f"a {clean_size} rink hockey rink carries 2 goals, not {goals}",
-        )
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_size, "goals", "championship standard")
     _VENUE.require_venue_shell(
         locals(),
-        clean_kind,
         INDOOR_CEILING_CM,
-        spectator_seats=MAX_SPECTATOR_SEATS,
-        changing_rooms=MAX_CHANGING_ROOMS,
+        MAX_SPECTATOR_SEATS,
+        MAX_CHANGING_ROOMS,
         balls_available=MAX_BALLS,
         keeper_kits=MAX_KEEPER_KITS,
     )
@@ -197,14 +186,7 @@ def create_rink(
     _VENUE.require_inventories_from(
         capacity, locals(), "stick_sets skate_pairs helmet_sets glove_sets"
     )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind rink_size:clean_size surface:clean_surface "
-        "length_cm width_cm ceiling_cm goals spectator_seats "
-        "changing_rooms floodlit scoreboard goal_nets boards penalty_box "
-        "balls_available stick_sets skate_pairs helmet_sets glove_sets "
-        "keeper_kits",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -253,10 +235,7 @@ def book_rink(
             "declare five-a-side, four-a-side or three-a-side",
         )
     _VENUE.require_match_opening(
-        locals(),
-        MINIMUM_PLAYERS,
-        referee=clean_referee,
-        second_referee=(clean_second, ("tournament",)),
+        locals(), MINIMUM_PLAYERS, None, "referee second_referee:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
@@ -312,56 +291,32 @@ def book_rink(
         clean_purpose, players, locals(), sticks="carries a stick", skates="wears skates"
     )
     _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
-    _VENUE.require_game_window(
+    _VENUE.require_window(
         locals(),
-        clean_purpose,
         halves * half_minutes + extra_time_minutes,
         f"{halves}x{half_minutes}-minute rink hockey",
     )
     with _VENUE.bookable(conn, rink_id, customer_id, players, "players") as rink:
-        size = str(rink["rink_size"])
-        if clean_format == "five-a-side" and size == "training":
-            raise ValidationError(
-                "rink_hockey_five_needs_full_rink",
-                f"rink {rink['code']} is a training rink; "
-                "five-a-side needs a championship or standard rink",
-            )
-        if clean_format == "four-a-side" and size == "championship":
-            raise ValidationError(
-                "rink_hockey_four_needs_small_rink",
-                f"rink {rink['code']} is a championship rink; "
-                "four-a-side is played on a standard or training rink",
-            )
-        if clean_format == "three-a-side" and size != "training":
-            raise ValidationError(
-                "rink_hockey_three_needs_training_rink",
-                f"rink {rink['code']} is a {size} rink; "
-                "three-a-side is played on the training rink",
-            )
-        if goals_used > store.as_int(rink["goals"]):
-            raise ValidationError(
-                "rink_hockey_goals_beyond_rink",
-                f"rink {rink['code']} carries {rink['goals']} goal(s), not {goals_used}",
-            )
-        _VENUE.require_fittings(rink, clean_purpose, "scoreboard boards", tournament="penalty_box")
-        _VENUE.require_outdoor(rink, locals(), MAX_WIND_KNOTS)
-        _VENUE.require_held_from(
+        _VENUE.require_format_size(
             rink,
             locals(),
+            "five-a-side:training:five_needs_full_rink:"
+            "five-a-side needs a championship or standard rink",
+            "four-a-side:championship:four_needs_small_rink:"
+            "four-a-side is played on a standard or training rink",
+            "three-a-side:championship standard:three_needs_training_rink:"
+            "three-a-side is played on the training rink",
+        )
+        _VENUE.require_carried(rink, locals(), "goals")
+        _VENUE.require_fittings(rink, clean_purpose, "scoreboard boards", tournament="penalty_box")
+        _VENUE.require_outdoor(
+            rink,
+            locals(),
+            MAX_WIND_KNOTS,
             "balls:balls_available sticks:stick_sets skates:skate_pairs helmets:helmet_sets "
             "gloves:glove_sets keeper_kits:keeper_kits",
         )
-        return _VENUE.book_from(
-            locals(),
-            rink,
-            players,
-            "format:clean_format purpose:clean_purpose "
-            "division:clean_division level:clean_level coach:clean_coach "
-            "referee:clean_referee second_referee:clean_second youngest_age "
-            "halves half_minutes extra_time_minutes penalty_shootout "
-            "goals_used wind_knots balls_used sticks_used skates_used "
-            "helmets_used gloves_used keeper_kits_used",
-        )
+        return _VENUE.book_from(locals(), rink, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

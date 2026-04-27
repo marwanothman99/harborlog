@@ -50,16 +50,11 @@ def create_zone(
     daily_cents: int,
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
-    validate.require_positive(capacity, "capacity")
-    validate.require_non_negative(daily_cents, "daily_cents")
-    return storage_catalog.create_resource(
-        conn,
-        actor,
+    validate.require_amounts(locals(), "+capacity daily_cents")
+    return storage_catalog.create_resource_from(
+        locals(),
         storage_common.PARKING_ZONES,
-        clean_code,
         "duplicate_parking_zone_code",
-        ("code", "capacity", "daily_cents"),
-        (clean_code, capacity, daily_cents),
         get_zone,
         status="open",
     )

@@ -73,8 +73,7 @@ def file_claim(
             "filed_before_incident",
             f"filed_on {filed.isoformat()} is before incident_on {incident.isoformat()}",
         )
-    validate.require_positive(claimed_cents, "claimed_cents")
-    validate.require_non_negative(deductible_cents, "deductible_cents")
+    validate.require_amounts(locals(), "+claimed_cents deductible_cents")
     with store.write_transaction(conn):
         get_vessel(conn, vessel_id)
         claim_id = store.insert_row(

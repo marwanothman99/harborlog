@@ -83,11 +83,7 @@ def create_court(
     clean_kind = validate.require_choice(kind, "kind", COURT_KINDS)
     clean_surface = _require_surface(clean_kind, surface)
     _VENUE.require_flag(floodlit, "floodlit")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind surface:clean_surface floodlit",
-        capacity=MAX_PLAYERS,
-    )
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -121,8 +117,7 @@ def book_court(
     rackets: int = 0,
     ball_tubes: int = 0,
 ) -> dict[str, object]:
-    validate.require_non_negative(rackets, "rackets")
-    validate.require_non_negative(ball_tubes, "ball_tubes")
+    validate.require_amounts(locals(), "rackets ball_tubes")
     if ball_tubes > MAX_BALL_TUBES:
         raise ValidationError(
             "too_many_ball_tubes",
@@ -137,12 +132,7 @@ def book_court(
                 f"{rackets} rackets for {players} players",
             )
         _VENUE.require_daylight(court, starts_at, ends_at)
-        return _VENUE.book_from(
-            locals(),
-            court,
-            players,
-            "rackets ball_tubes",
-        )
+        return _VENUE.book_from(locals(), court, players)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

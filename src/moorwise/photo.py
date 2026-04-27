@@ -110,11 +110,7 @@ def create_studio(
             "photo_darkroom_has_strobes",
             f"a darkroom carries no strobes, not {strobes}",
         )
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind backdrops strobes changing_rooms",
-        prices="photographer_hourly_cents retouch_cents",
-    )
+    return _VENUE.create_from(locals(), prices="photographer_hourly_cents retouch_cents")
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -137,10 +133,7 @@ def book_studio(
     retouches: int = 0,
 ) -> dict[str, object]:
     clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
-    validate.require_positive(subjects, "subjects")
-    validate.require_non_negative(backdrops_used, "backdrops_used")
-    validate.require_non_negative(strobes_used, "strobes_used")
-    validate.require_non_negative(changing_rooms_used, "changing_rooms_used")
+    validate.require_amounts(locals(), "+subjects backdrops_used strobes_used changing_rooms_used")
     _VENUE.require_range(retouches, 0, MAX_RETOUCHES, "retouches")
     _VENUE.require_flag(photographer, "photographer")
     if changing_rooms_used > subjects:
@@ -174,8 +167,6 @@ def book_studio(
             locals(),
             studio,
             subjects,
-            "purpose:clean_purpose backdrops_used strobes_used "
-            "changing_rooms_used photographer retouches",
             photographer_hourly_cents=store.as_int(studio["photographer_hourly_cents"]),
             retouch_cents=store.as_int(studio["retouch_cents"]),
         )

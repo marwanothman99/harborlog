@@ -89,10 +89,7 @@ def create_tub(
         )
     low, high = TEMPERATURE_C
     _VENUE.require_range(max_temperature_c, low, high, "max_temperature_c")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind jet_seats jets volume_litres max_temperature_c " "cover:clean_cover",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_tub, list_tubs, set_tub_status = _VENUE.venues()
@@ -132,12 +129,7 @@ def book_tub(
                 f"limited to {tub['max_temperature_c']} C",
             )
         _VENUE.require_held_from(tub, locals(), "jets:jet_seats=jet_seats")
-        return _VENUE.book_from(
-            locals(),
-            tub,
-            guests,
-            "youngest_age jets_used towels temperature_c",
-        )
+        return _VENUE.book_from(locals(), tub, guests)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

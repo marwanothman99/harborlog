@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.73.0] - 2026-12-23
+
+### Changed
+
+- Schema-derived fields; duplication 37.94%.
+
 ## [0.72.1] - 2026-12-23
 
 ### Fixed

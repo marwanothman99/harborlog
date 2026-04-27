@@ -111,9 +111,7 @@ def create_locker(
         "max_battery_wh must be a whole number of watt-hours",
         f"max_battery_wh must be between 1 and {MAX_BATTERY_WH}",
     )
-    validate.require_non_negative(session_cents, "session_cents")
-    validate.require_non_negative(energy_cents_per_kwh, "energy_cents_per_kwh")
-    validate.require_non_negative(deposit_cents, "deposit_cents")
+    validate.require_amounts(locals(), "session_cents energy_cents_per_kwh deposit_cents")
     with store.write_transaction(conn):
         window_common.require_code_free(
             conn,
@@ -205,9 +203,7 @@ def reprice_locker(
     deposit_cents: int,
 ) -> dict[str, object]:
     """Change prices for future sessions; booked sessions keep snapshots."""
-    validate.require_non_negative(session_cents, "session_cents")
-    validate.require_non_negative(energy_cents_per_kwh, "energy_cents_per_kwh")
-    validate.require_non_negative(deposit_cents, "deposit_cents")
+    validate.require_amounts(locals(), "session_cents energy_cents_per_kwh deposit_cents")
     with store.write_transaction(conn):
         get_locker(conn, locker_id)
         conn.execute(

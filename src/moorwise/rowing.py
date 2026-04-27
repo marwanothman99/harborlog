@@ -101,10 +101,7 @@ def create_studio(
     _VENUE.require_inventory(sliders, air_ergs + water_ergs, "sliders")
     _VENUE.require_range(screens, 0, 12, "screens")
     _VENUE.require_inventories_from(capacity, locals(), "heart_monitors seat_pads")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind air_ergs water_ergs sliders screens " "heart_monitors seat_pads",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -212,14 +209,7 @@ def book_studio(
         _VENUE.require_held_from(
             studio, locals(), "sliders:sliders monitors:heart_monitors seat_pads:seat_pads"
         )
-        return _VENUE.book_from(
-            locals(),
-            studio,
-            rowers,
-            "format:clean_format level:clean_level coach:clean_coach "
-            "youngest_age target_rate_spm target_split_seconds ergs_used "
-            "sliders_used monitors_used seat_pads_used",
-        )
+        return _VENUE.book_from(locals(), studio, rowers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

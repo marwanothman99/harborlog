@@ -71,10 +71,7 @@ def create_room(
         )
     _VENUE.require_ranges_from(locals(), screens=(1, MAX_SCREENS), songs=(0, MAX_SONGS))
     _VENUE.require_flag(soundproof, "soundproof")
-    return _VENUE.create_from(
-        locals(),
-        "kind:clean_kind microphones screens songs soundproof",
-    )
+    return _VENUE.create_from(locals())
 
 
 get_room, list_rooms, set_room_status = _VENUE.venues()
@@ -118,12 +115,7 @@ def book_room(
                 "karaoke_room_not_soundproof",
                 f"karaoke room {room['code']} is not soundproofed and " f"closes at {CURFEW}",
             )
-        return _VENUE.book_from(
-            locals(),
-            room,
-            singers,
-            "microphones_used song_requests refreshment_packs",
-        )
+        return _VENUE.book_from(locals(), room, singers)
 
 
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()

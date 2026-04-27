@@ -391,7 +391,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
     required(add_room, "--code --name")
     required_int(add_room, "--capacity --ticket-cents")
     choice(add_room, "--format", ["standard", "3d", "imax"], default="standard")
-    optional_int(add_room, "--accessible-seats", default=0)
+    optional_int(add_room, "--accessible-seats")
     rooms = list_action(cinema, "rooms", "list screening rooms")
     optional(rooms, "--status --format")
     id_leaf(cinema, "show-room", "show one screening room")
@@ -402,16 +402,15 @@ def add_facilities_commands(commands: Subparsers) -> None:
     required_int(schedule, "--room --runtime-minutes")
     required(schedule, "--film --starts")
     screenings = list_action(cinema, "screenings", "list screenings")
-    optional_int(screenings, "--room", default=0)
+    optional_int(screenings, "--room")
     optional(screenings, "--status")
     id_leaf(cinema, "show-screening", "show one screening")
     book = cinema.add_parser("book", help="book seats")
     required_int(book, "--screening")
     required(book, "--guest")
-    optional_int(book, "--seats", default=1)
-    optional_int(book, "--accessible-seats --customer", default=0)
+    optional_int(book, "--seats=1 --accessible-seats --customer")
     bookings = list_action(cinema, "bookings", "list bookings")
-    optional_int(bookings, "--screening --customer", default=0)
+    optional_int(bookings, "--screening --customer")
     optional(bookings, "--status")
     id_leaf(cinema, "show-booking", "show one booking")
     id_leaf(cinema, "admit", "admit a guest")
@@ -438,14 +437,14 @@ def add_facilities_commands(commands: Subparsers) -> None:
         add_library_room,
         "--capacity --desks --outlets --collection-items " "--hourly-cents --deposit-cents",
     )
-    optional_int(add_library_room, "--printing-cents", default=0)
+    optional_int(add_library_room, "--printing-cents")
     choice(
         book_library,
         "--purpose",
         ["reading", "study", "research", "meeting"],
         default="reading",
     )
-    optional_int(book_library, "--outlets-used --reserved-items --printing-pages", default=0)
+    optional_int(book_library, "--outlets-used --reserved-items --printing-pages")
     booking_leaves(library, "library")
 
     coworking, add_zone, book_zone = venue_group(
@@ -463,7 +462,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
         add_zone,
         "--capacity --desks --monitors --phone-booths --lockers " "--hourly-cents --deposit-cents",
     )
-    optional_int(add_zone, "--monitor-cents --locker-cents", default=0)
+    optional_int(add_zone, "--monitor-cents --locker-cents")
     choice(book_zone, "--purpose", ["solo", "team", "calls"], default="solo")
-    optional_int(book_zone, "--monitors-used --booths-used --lockers-used", default=0)
+    optional_int(book_zone, "--monitors-used --booths-used --lockers-used")
     booking_leaves(coworking, "coworking")

@@ -60,8 +60,7 @@ def open_case(
     """Open a salvage case; the returned row carries ``award_cents``."""
     clean_description = validate.require_text(description, "description", max_length=500)
     incident = validate.parse_date(incident_on, "incident_on")
-    validate.require_non_negative(vessel_value_cents, "vessel_value_cents")
-    validate.require_non_negative(award_bp, "award_bp")
+    validate.require_amounts(locals(), "vessel_value_cents award_bp")
     if award_bp > MAX_AWARD_BP:
         raise ValidationError(
             "award_bp_out_of_range",

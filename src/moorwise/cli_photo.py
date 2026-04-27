@@ -26,15 +26,14 @@ def add_photo_commands(commands: Subparsers) -> None:
         default="studio",
     )
     add_studio.required_int("--capacity --hourly-cents --deposit-cents")
-    add_studio.optional_int("--backdrops --strobes --changing-rooms", default=0)
-    add_studio.optional_int("--photographer-hourly-cents --retouch-cents", default=0)
+    add_studio.optional_int(
+        "--backdrops --strobes --changing-rooms --photographer-hourly-cents", "--retouch-cents"
+    )
     book.choice(
         "--purpose",
         photo.PURPOSES,
         default="portrait",
     )
-    book.optional_int(
-        "--backdrops-used --strobes-used --changing-rooms-used " "--retouches", default=0
-    )
+    book.optional_int("--backdrops-used --strobes-used --changing-rooms-used " "--retouches")
     book.flag("--photographer")
     booking_leaves(actions, "photo studio")
