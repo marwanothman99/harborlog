@@ -80,6 +80,10 @@ VENUE_TABLES = {
     "synchronized_skating_rinks",
     "ice_dance_rinks",
     "figure_skating_rinks",
+    "bobsleigh_tracks",
+    "luge_tracks",
+    "skeleton_tracks",
+    "ski_jumping_hills",
 }
 
 # Venue columns a filtered list may match on.

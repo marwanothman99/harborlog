@@ -330,4 +330,12 @@ TABLES = (
     "ice_dance_bookings",
     "figure_skating_rinks",
     "figure_skating_bookings",
+    "bobsleigh_tracks",
+    "bobsleigh_bookings",
+    "luge_tracks",
+    "luge_bookings",
+    "skeleton_tracks",
+    "skeleton_bookings",
+    "ski_jumping_hills",
+    "ski_jumping_bookings",
 )

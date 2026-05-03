@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_26`, concatenated in order
+`schema_migrations_1` … `schema_migrations_27`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -356,6 +356,14 @@ docstring stating its invariants; that docstring is the contract.
 - `cli_ice_dance.py` — Ice dance rink parser leaves.
 - `figure_skating.py` — Figure skating rinks: kind/size/surface/ceiling/floodlight/boards gates, format, purpose, division and level, referee, judge and technical specialist, music-system, judging-stand, scoreboard and resurfacer rules, segment, routine, program, music, resurfaced-ice, wind and daylight rules, skate/helmet/glove/costume hire lines, exclusive bookings with held deposits.
 - `cli_figure_skating.py` — Figure skating rink parser leaves.
+- `bobsleigh.py` — Bobsleigh tracks: refrigeration/size/length/curve/drop/start-house/floodlight gates, crew format, purpose, division and level, referee, starter and jury president, braking-straight, timing and scoreboard rules, run, start-position, prepared-ice, wind and daylight rules, sled/helmet/glove/suit/spike-shoe hire lines, exclusive bookings with held deposits.
+- `cli_bobsleigh.py` — Bobsleigh track parser leaves.
+- `luge.py` — Luge tracks: refrigeration/size/length/curve/drop/start-ramp/floodlight gates, format, purpose, division and level, referee, starter and technical delegate, start-handle, finish-outrun, timing and scoreboard rules, run, start-position, prepared-ice, wind and daylight rules, sled/helmet/glove/suit/boot hire lines, exclusive bookings with held deposits.
+- `cli_luge.py` — Luge track parser leaves.
+- `skeleton.py` — Skeleton tracks: refrigeration/size/length/curve/drop/start-house/floodlight gates, format, purpose, division and level, referee, starter and jury president, start-groove, braking-straight, timing and scoreboard rules, run, start-position, prepared-ice, wind and daylight rules, sled/helmet/glove/suit/shoe hire lines, exclusive bookings with held deposits.
+- `cli_skeleton.py` — Skeleton track parser leaves.
+- `ski_jumping.py` — Ski jumping hills: landing-surface/size/hill-size/K-point/inrun/outrun/floodlight gates, format, purpose, division and level, referee, judge and technical delegate, judge-tower, wind-measurement, scoreboard, chairlift, snowmaking and inrun-refrigeration rules, round, start-gate, wind-compensation, prepared-inrun, wind and daylight rules, ski/helmet/suit/glove/boot hire lines, exclusive bookings with held deposits.
+- `cli_ski_jumping.py` — Ski jumping hill parser leaves.
 - `bandy.py` — Bandy rinks: kind/surface/dimension/ceiling/floodlight/board gates, format, purpose, division and level, referee and linesman, scoreboard, goal-net, resurfacer and penalty-box rules, half, sin-bin, penalty-stroke and junior helmet rules, goalkeeper-no-stick gate, ball/stick/helmet/bib/skate/goalkeeper-kit hire lines, exclusive bookings with held deposits.
 - `cli_bandy.py` — Bandy rink parser leaves (split out at the jobs/leisure line cap).
 - `ice_hockey.py` — Ice hockey rinks: kind/size/surface/dimension/ceiling/floodlight/board/glass gates, format, purpose, division and level, referee and linesman, scoreboard, goal-net, resurfacer and penalty-box rules, period, overtime, shootout, body-checking and junior helmet rules, puck/stick/helmet/glove/skate/pad/goalkeeper-kit hire lines, exclusive bookings with held deposits.
@@ -433,7 +441,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_23.py` — Append-only migrations 162-163.
 - `schema_migrations_24.py` — Append-only migrations 164–165.
 - `schema_migrations_25.py` — Append-only migrations 166-167.
-- `schema_migrations_26.py` — Append-only migrations 168 onwards.
+- `schema_migrations_26.py` — Append-only migrations 168-169.
+- `schema_migrations_27.py` — Append-only migrations 170 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.
