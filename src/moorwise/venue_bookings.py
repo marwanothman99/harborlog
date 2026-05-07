@@ -16,8 +16,8 @@ from moorwise import booking_common, store, venue_common, venue_reports
 from moorwise.errors import ValidationError
 from moorwise.venue_columns import BOOKING_COLUMNS
 from moorwise.venue_common import VenueSpec
+from moorwise.venue_gate_guards import GateGuards
 from moorwise.venue_guards import BoundGuards
-from moorwise.venue_match_guards import MatchGuards
 from moorwise.venue_spec import (
     BookingMethods,
     Decorator,
@@ -43,7 +43,7 @@ __all__ = [
 ]
 
 
-class VenueBookings(BoundGuards, MatchGuards, venue_reports.VenueReports):
+class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
     """The shared venue mechanics bound to one family's spec.
 
     Each venue module binds its spec once and re-exports the bound

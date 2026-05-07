@@ -158,16 +158,16 @@ def create_rink(
     )
     # A championship or standard rink is boarded; the
     # kiss-and-cry waits beside the judges' stand.
-    if clean_size != "training" and not boards:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_size != "training" and not boards,
             "ice_dance_rink_needs_boards",
             f"a {clean_size} ice dance rink is boarded",
-        )
-    if kiss_and_cry and not judges_stand:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        kiss_and_cry and not judges_stand,
             "ice_dance_kiss_and_cry_needs_judges_stand",
             "an ice dance kiss-and-cry waits beside a judges' stand",
-        )
+    )
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs costume_sets glove_sets helmet_sets"
     )
@@ -212,12 +212,12 @@ def book_rink(
     clean_coach, clean_referee, clean_controller, clean_specialist = _VENUE.optional_names_from(
         locals(), "coach referee technical_controller technical_specialist"
     )
-    if clean_format == "technique-practice" and clean_purpose in COMPETITIVE:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format == "technique-practice" and clean_purpose in COMPETITIVE,
             "ice_dance_technique_not_competitive",
             f"technique practice is not a {clean_purpose}; declare rhythm-dance, "
             "free-dance, pattern-dance or solo-dance",
-        )
+    )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
         locals(),
@@ -232,17 +232,17 @@ def book_rink(
     # mixed, junior or masters division, never a men's or
     # women's field.
     if clean_format in COUPLE_FORMATS:
-        if dancers % 2:
-            raise ValidationError(
+        _VENUE.refuse_if(
+            dancers % 2,
                 "invalid_ice_dance_dancers",
                 f"ice dance {clean_format} fields couples, not {dancers} dancers",
-            )
-        if clean_division in {"men", "women"}:
-            raise ValidationError(
+        )
+        _VENUE.refuse_if(
+            clean_division in {"men", "women"},
                 "ice_dance_couple_division",
                 f"ice dance {clean_format} is danced by couples in the mixed, "
                 f"junior or masters division, not {clean_division}",
-            )
+        )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(program_minutes, 2, 4, "program_minutes")
     if program_minutes not in PROGRAM_MINUTES[clean_format]:
@@ -253,55 +253,50 @@ def book_rink(
         )
     # A junior free dance is the shorter program; the senior
     # divisions skate the full four minutes in competition.
-    if clean_format == "free-dance" and clean_division == "junior" and program_minutes > 3:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format == "free-dance" and clean_division == "junior" and program_minutes > 3,
             "invalid_ice_dance_program_minutes",
             f"a junior ice dance free dance is at most 3 minutes, not {program_minutes}",
-        )
-    if (
-        clean_format == "free-dance"
-        and clean_purpose in COMPETITIVE
-        and clean_division != "junior"
-        and program_minutes != 4
-    ):
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "free-dance" and clean_purpose in COMPETITIVE and clean_division != "junior" and program_minutes != 4,
             "invalid_ice_dance_program_minutes",
             f"a senior ice dance free dance {clean_purpose} program is "
             f"4 minutes, not {program_minutes}",
-        )
+    )
     _VENUE.require_range(performances, 1, MAX_PERFORMANCES, "performances")
     # The performances must field the dancers: couples in the
     # couple formats, one dancer at a time in a solo dance.
     per_performance = 2 if clean_format in COUPLE_FORMATS else 1
-    if clean_purpose in COMPETITIVE and performances * per_performance < dancers:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_purpose in COMPETITIVE and performances * per_performance < dancers,
             "invalid_ice_dance_performances",
             f"{performances} {clean_format} performance(s) field "
             f"{performances * per_performance} dancers, not {dancers}; "
             "declare more performances",
-        )
+    )
     _VENUE.require_range(lifts, 0, MAX_LIFTS, "lifts")
-    if lifts > MAX_FORMAT_LIFTS[clean_format]:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        lifts > MAX_FORMAT_LIFTS[clean_format],
             "invalid_ice_dance_lifts",
             f"an ice dance {clean_format} program carries at most "
             f"{MAX_FORMAT_LIFTS[clean_format]} lift(s), not {lifts}",
-        )
-    if clean_purpose in COMPETITIVE and clean_format == "rhythm-dance" and lifts != 1:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_purpose in COMPETITIVE and clean_format == "rhythm-dance" and lifts != 1,
             "invalid_ice_dance_lifts",
             f"a competitive ice dance rhythm dance carries one lift, not {lifts}",
-        )
-    if clean_purpose in COMPETITIVE and clean_format == "free-dance" and lifts < 2:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_purpose in COMPETITIVE and clean_format == "free-dance" and lifts < 2,
             "invalid_ice_dance_lifts",
             f"a competitive ice dance free dance carries at least two lifts, not {lifts}",
-        )
-    if 0 < youngest_age < LIFT_AGE and lifts:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        0 < youngest_age < LIFT_AGE and lifts,
             "ice_dance_junior_lifts",
             f"under-{LIFT_AGE} ice dancers are not lifted: {lifts} lift(s) declared",
-        )
+    )
     _VENUE.require_flags_from(locals(), "music_declared ice_resurfaced")
     _VENUE.require_music(clean_purpose, music_declared, COMPETITIVE, "skates to declared music")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")

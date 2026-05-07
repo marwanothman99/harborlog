@@ -105,29 +105,29 @@ def create_track(
         locals(), spectator_seats=MAX_SPECTATOR_SEATS, changing_rooms=MAX_CHANGING_ROOMS
     )
     _VENUE.require_flags_from(locals(), "floodlit braking_straight timing_system scoreboard")
-    if clean_kind == "natural" and clean_track_size == "championship":
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_kind == "natural" and clean_track_size == "championship",
             "bobsleigh_natural_track_not_championship",
             "a natural-ice bobsleigh track is a standard or training track; "
             "a championship track is refrigerated",
-        )
-    if clean_track_size != "training" and not braking_straight:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_track_size != "training" and not braking_straight,
             "bobsleigh_track_needs_braking_straight",
             f"a {clean_track_size} bobsleigh track finishes in a braking straight",
-        )
-    if scoreboard and not timing_system:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        scoreboard and not timing_system,
             "bobsleigh_scoreboard_needs_timing",
             "a bobsleigh scoreboard shows times read off the timing system",
-        )
+    )
     _VENUE.require_range(start_houses, 1, 3, "start_houses")
-    if clean_track_size == "championship" and start_houses < 2:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_track_size == "championship" and start_houses < 2,
             "invalid_bobsleigh_start_houses",
             f"a championship bobsleigh track carries at least 2 start houses, "
             f"not {start_houses}",
-        )
+    )
     _VENUE.require_inventories_from(
         capacity, locals(), "sleds helmet_sets glove_sets suit_sets spike_shoe_pairs"
     )
@@ -172,30 +172,26 @@ def book_track(
         locals(), "coach referee starter jury_president"
     )
     _VENUE.require_flags_from(locals(), "ice_prepared")
-    if clean_format == "driving-practice" and clean_purpose in COMPETITIVE:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format == "driving-practice" and clean_purpose in COMPETITIVE,
             "bobsleigh_driving_practice_not_competitive",
             f"driving practice is not a {clean_purpose}; declare a crew format",
-        )
-    if clean_format in {"two-woman", "monobob"} and clean_division not in {
-        "women",
-        "junior",
-        "masters",
-    }:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format in {"two-woman", "monobob"} and clean_division not in { "women", "junior", "masters", },
             "bobsleigh_women_format_division",
             f"{clean_format} bobsleigh is not raced in the {clean_division} division",
-        )
-    if clean_format == "two-man" and clean_division == "women":
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "two-man" and clean_division == "women",
             "bobsleigh_two_man_division",
             "two-man bobsleigh is not raced in the women division; declare two-woman",
-        )
-    if clean_format == "four-man" and clean_division in {"women", "junior"}:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "four-man" and clean_division in {"women", "junior"},
             "bobsleigh_four_man_division",
             f"four-man bobsleigh is not raced in the {clean_division} division",
-        )
+    )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
         locals(), "referee starter jury_president:championship", purposes=COMPETITIVE
@@ -209,65 +205,61 @@ def book_track(
         minimum=MINIMUM_ATHLETES[clean_format],
         maximum=MAXIMUM_ATHLETES[clean_format],
     )
-    if clean_format in CREW_SIZE and athletes % CREW_SIZE[clean_format]:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format in CREW_SIZE and athletes % CREW_SIZE[clean_format],
             "invalid_bobsleigh_athletes",
             f"{clean_format} bobsleigh fields whole crews of "
             f"{CREW_SIZE[clean_format]}, not {athletes} athletes",
-        )
+    )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, SUPERVISED_AGE, MASTERS_AGE)
     _VENUE.require_ranges_from(locals(), runs=(1, MAX_RUNS), wind_knots=(0, 60))
     if clean_purpose == "race" and runs != 2:
         raise ValidationError("invalid_bobsleigh_runs", f"a bobsleigh race is two runs, not {runs}")
-    if clean_purpose == "championship" and runs != 4:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_purpose == "championship" and runs != 4,
             "invalid_bobsleigh_runs", f"a bobsleigh championship is four runs, not {runs}"
-        )
-    if clean_format == "driving-practice" and runs > 4:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "driving-practice" and runs > 4,
             "invalid_bobsleigh_runs", f"driving practice is at most four runs, not {runs}"
-        )
-    if clean_purpose == "championship" and clean_start_position != "top":
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_purpose == "championship" and clean_start_position != "top",
             "bobsleigh_championship_needs_top_start",
             f"a bobsleigh championship starts from the top start, "
             f"not the {clean_start_position} start",
-        )
-    if (
-        clean_format == "four-man"
-        and clean_purpose in COMPETITIVE
-        and clean_start_position != "top"
-    ):
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "four-man" and clean_purpose in COMPETITIVE and clean_start_position != "top",
             "bobsleigh_four_man_needs_top_start",
             f"a four-man {clean_purpose} starts from the top start, "
             f"not the {clean_start_position} start",
-        )
-    if clean_division == "junior" and clean_start_position == "top":
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_division == "junior" and clean_start_position == "top",
             "bobsleigh_junior_lower_start",
             "junior bobsleigh crews start from the middle or lower start",
-        )
-    if clean_level == "beginner" and clean_start_position == "top":
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_level == "beginner" and clean_start_position == "top",
             "bobsleigh_beginner_lower_start",
             "beginner bobsleigh crews start from the middle or lower start",
-        )
-    if clean_purpose in COMPETITIVE and not ice_prepared:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_purpose in COMPETITIVE and not ice_prepared,
             "bobsleigh_race_needs_prepared_ice",
             f"a bobsleigh {clean_purpose} is raced on prepared ice",
-        )
+    )
     _VENUE.require_used_from(
         athletes, "athletes", locals(), "sleds helmets gloves suits spike_shoes"
     )
     if clean_purpose in COMPETITIVE:
         crews = athletes // CREW_SIZE[clean_format]
-        if sleds_used != crews:
-            raise ValidationError(
+        _VENUE.refuse_if(
+            sleds_used != crews,
                 "invalid_bobsleigh_sleds_used",
                 f"{athletes} {clean_format} athletes race {crews} sled(s), " f"not {sleds_used}",
-            )
+        )
     _VENUE.require_player_equipment(
         clean_purpose,
         athletes,
