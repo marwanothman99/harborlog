@@ -24,6 +24,7 @@ from moorwise.cli_badminton import add_badminton_commands
 from moorwise.cli_bandy import add_bandy_commands
 from moorwise.cli_baseball import add_baseball_commands
 from moorwise.cli_basketball import add_basketball_commands
+from moorwise.cli_bobsleigh import add_bobsleigh_commands
 from moorwise.cli_boxing import add_boxing_commands
 from moorwise.cli_broomball import add_broomball_commands
 from moorwise.cli_climbing import add_climbing_commands
@@ -48,6 +49,7 @@ from moorwise.cli_jobs import add_jobs_commands
 from moorwise.cli_korfball import add_korfball_commands
 from moorwise.cli_lacrosse import add_lacrosse_commands
 from moorwise.cli_leisure import add_leisure_commands
+from moorwise.cli_luge import add_luge_commands
 from moorwise.cli_martial_arts import add_martial_arts_commands
 from moorwise.cli_netball import add_netball_commands
 from moorwise.cli_operations import add_operations_commands
@@ -68,6 +70,8 @@ from moorwise.cli_runtime import (
 from moorwise.cli_services import add_services_commands
 from moorwise.cli_shinty import add_shinty_commands
 from moorwise.cli_short_track import add_short_track_commands
+from moorwise.cli_skeleton import add_skeleton_commands
+from moorwise.cli_ski_jumping import add_ski_jumping_commands
 from moorwise.cli_sledge_hockey import add_sledge_hockey_commands
 from moorwise.cli_softball import add_softball_commands
 from moorwise.cli_speed_skating import add_speed_skating_commands
@@ -197,6 +201,10 @@ def build_parser() -> argparse.ArgumentParser:
     add_ice_dance_commands(commands)
     add_synchronized_skating_commands(commands)
     add_figure_skating_commands(commands)
+    add_bobsleigh_commands(commands)
+    add_luge_commands(commands)
+    add_skeleton_commands(commands)
+    add_ski_jumping_commands(commands)
     add_admin_commands(commands)
     return parser
 

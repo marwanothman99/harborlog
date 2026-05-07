@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.73.1] - 2026-12-23
+
+### Fixed
+
+- Ice stock competitive fittings gate restored.
+
 ## [0.73.0] - 2026-12-23
 
 ### Changed
