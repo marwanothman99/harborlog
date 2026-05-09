@@ -162,11 +162,11 @@ def create_rink(
     )
     # A photo finish is read off the timing system; neither
     # stands alone.
-    if photo_finish and not timing_system:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        photo_finish and not timing_system,
             "short_track_photo_finish_needs_timing",
             "a short track photo finish is read off a timing system",
-        )
+    )
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs helmet_sets glove_sets suit_sets neck_guard_sets"
     )
@@ -211,12 +211,12 @@ def book_rink(
     clean_coach, clean_referee, clean_starter, clean_timekeeper = _VENUE.optional_names_from(
         locals(), "coach referee starter timekeeper"
     )
-    if clean_format == "technique-practice" and clean_purpose in COMPETITIVE:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format == "technique-practice" and clean_purpose in COMPETITIVE,
             "short_track_technique_not_competitive",
             f"technique practice is not a {clean_purpose}; declare individual, "
             "relay or mixed-relay",
-        )
+    )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
         locals(), "referee starter timekeeper:championship", purposes=COMPETITIVE
@@ -237,47 +237,47 @@ def book_rink(
     # women's relay is 3000 metres, the men's 5000, and the
     # mixed relay is skated by a mixed field. Juniors and the
     # youngest skate shorter still.
-    if clean_format == "relay" and clean_division == "women" and distance_m != 3000:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format == "relay" and clean_division == "women" and distance_m != 3000,
             "invalid_short_track_distance_m",
             f"a women's short track relay is 3000 metres, not {distance_m}",
-        )
-    if clean_format == "relay" and clean_division == "men" and distance_m != 5000:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "relay" and clean_division == "men" and distance_m != 5000,
             "invalid_short_track_distance_m",
             f"a men's short track relay is 5000 metres, not {distance_m}",
-        )
-    if clean_format == "mixed-relay" and clean_division != "mixed":
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "mixed-relay" and clean_division != "mixed",
             "short_track_mixed_relay_needs_mixed",
             f"a mixed relay is skated by a mixed field, not {clean_division}",
-        )
-    if clean_division == "junior" and distance_m > 1500:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_division == "junior" and distance_m > 1500,
             "invalid_short_track_distance_m",
             f"a junior short track race is at most 1500 metres, not {distance_m}",
-        )
-    if 0 < youngest_age < 12 and distance_m > 500:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        0 < youngest_age < 12 and distance_m > 500,
             "invalid_short_track_distance_m",
             f"under-12 short track skaters race at most 500 metres, not {distance_m}",
-        )
-    if 0 < youngest_age < JUNIOR_AGE and distance_m > 1000:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        0 < youngest_age < JUNIOR_AGE and distance_m > 1000,
             "invalid_short_track_distance_m",
             f"under-{JUNIOR_AGE} short track skaters race at most 1000 metres, "
             f"not {distance_m}",
-        )
+    )
     _VENUE.require_range(heats, 1, MAX_HEATS, "heats")
     # The heats must field the skaters the format puts on the
     # ice at once: packs of six, two relay teams of four.
     per_heat = SKATERS_PER_HEAT[clean_format]
-    if clean_purpose in COMPETITIVE and heats * per_heat < skaters:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_purpose in COMPETITIVE and heats * per_heat < skaters,
             "invalid_short_track_heats",
             f"{heats} {clean_format} heat(s) field {heats * per_heat} skaters, "
             f"not {skaters}; declare more heats",
-        )
+    )
     _VENUE.require_flags_from(locals(), "ice_resurfaced")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60))

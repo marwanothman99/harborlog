@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.73.2] - 2026-12-23
+
+### Fixed
+
+- Ice stock prepared-lane resurfacer gate restored.
+
 ## [0.73.1] - 2026-12-23
 
 ### Fixed

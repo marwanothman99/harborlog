@@ -11,7 +11,6 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise import venue_bookings
-from moorwise.errors import ValidationError
 
 SHEET_KINDS = ("indoor", "outdoor")
 SHEET_SIZES = ("championship", "standard", "training")
@@ -99,11 +98,11 @@ def create_sheet(
         stones_available=MAX_STONES,
     )
     _VENUE.require_flags_from(locals(), "scoreboard pebbler hacks")
-    if clean_size != "training" and not hacks:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_size != "training" and not hacks,
             "curling_sheet_needs_hacks",
             f"a {clean_size} curling sheet is played from hacks at both ends",
-        )
+    )
     _VENUE.require_inventories_from(
         capacity,
         locals(),
@@ -154,103 +153,94 @@ def book_sheet(
         locals(), "coach referee umpire"
     )
     _VENUE.require_flags_from(locals(), "draw_shot ice_prepared")
-    if clean_format == "delivery-practice" and clean_purpose in {"match", "tournament"}:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format == "delivery-practice" and clean_purpose in {"match", "tournament"},
             "curling_delivery_practice_not_competitive",
             f"delivery practice is not a {clean_purpose}; " "declare four-a-side or mixed-doubles",
-        )
-    if clean_format == "mixed-doubles" and clean_division not in {"mixed", "junior", "masters"}:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "mixed-doubles" and clean_division not in {"mixed", "junior", "masters"},
             "curling_mixed_doubles_division",
             f"mixed doubles is not played in the {clean_division} division",
-        )
+    )
     _VENUE.require_match_opening(
         locals(), MINIMUM_PLAYERS, MAXIMUM_PLAYERS, "referee umpire:tournament"
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(game_ends, 1, 10, "ends")
-    if clean_purpose in {"match", "tournament"} and game_ends not in {8, 10}:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_purpose in {"match", "tournament"} and game_ends not in {8, 10},
             "invalid_curling_ends",
             f"a curling {clean_purpose} is eight or ten ends, not {game_ends}",
-        )
-    if (
-        clean_format == "mixed-doubles"
-        and clean_purpose in {"match", "tournament"}
-        and game_ends != 8
-    ):
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "mixed-doubles" and clean_purpose in {"match", "tournament"} and game_ends != 8,
             "invalid_curling_ends",
             f"a mixed-doubles {clean_purpose} is eight ends, not {game_ends}",
-        )
-    if clean_division == "junior" and game_ends > 8:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_division == "junior" and game_ends > 8,
             "invalid_curling_ends",
             f"a junior game is at most eight ends, not {game_ends}",
-        )
-    if 0 < youngest_age < JUNIOR_AGE and game_ends > 6:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        0 < youngest_age < JUNIOR_AGE and game_ends > 6,
             "invalid_curling_ends",
             f"an under-{JUNIOR_AGE} game is at most six ends, not {game_ends}",
-        )
+    )
     _VENUE.require_segment_minutes(end_minutes, "end", END_MINUTES)
-    if (
-        clean_format == "four-a-side"
-        and clean_purpose in {"match", "tournament"}
-        and clean_division != "junior"
-        and end_minutes < 15
-    ):
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_format == "four-a-side" and clean_purpose in {"match", "tournament"} and clean_division != "junior" and end_minutes < 15,
             "invalid_curling_end_minutes",
             f"a four-a-side {clean_purpose} end is at least 15 minutes, not {end_minutes}",
-        )
-    if clean_format == "mixed-doubles" and end_minutes > 15:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_format == "mixed-doubles" and end_minutes > 15,
             "invalid_curling_end_minutes",
             f"a mixed-doubles end is at most 15 minutes, not {end_minutes}",
-        )
-    if clean_division == "junior" and end_minutes > 15:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_division == "junior" and end_minutes > 15,
             "invalid_curling_end_minutes",
             f"a junior end is at most 15 minutes, not {end_minutes}",
-        )
-    if 0 < youngest_age < JUNIOR_AGE and end_minutes > 12:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        0 < youngest_age < JUNIOR_AGE and end_minutes > 12,
             "invalid_curling_end_minutes",
             f"an under-{JUNIOR_AGE} end is at most 12 minutes, not {end_minutes}",
-        )
+    )
     _VENUE.require_range(extra_ends, 0, 1, "extra_ends")
-    if extra_ends and clean_purpose != "tournament":
-        raise ValidationError(
+    _VENUE.refuse_if(
+        extra_ends and clean_purpose != "tournament",
             "curling_extra_end_needs_tournament",
             f"an extra end settles a tournament, not a {clean_purpose}",
-        )
-    if draw_shot and clean_purpose != "tournament":
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        draw_shot and clean_purpose != "tournament",
             "curling_draw_shot_needs_tournament",
             f"a draw shot settles a tournament, not a {clean_purpose}",
-        )
-    if draw_shot and not extra_ends:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        draw_shot and not extra_ends,
             "curling_draw_shot_needs_extra_end",
             "a draw shot follows a declared extra end",
-        )
-    if clean_purpose in {"match", "tournament"} and not ice_prepared:
-        raise ValidationError(
+    )
+    _VENUE.refuse_if(
+        clean_purpose in {"match", "tournament"} and not ice_prepared,
             "curling_match_needs_prepared_ice",
             f"a curling {clean_purpose} is played on prepared, pebbled ice",
-        )
+    )
     _VENUE.require_range(houses_used, 1, 2, "houses_used")
     _VENUE.require_goals_used(
         clean_format, houses_used, 1 if clean_format == "delivery-practice" else 2, noun="house(s)"
     )
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), stones_used=(1, MAX_STONES))
-    if clean_purpose in {"match", "tournament"} and stones_used != COMPETITIVE_STONES[clean_format]:
-        raise ValidationError(
+    _VENUE.refuse_if(
+        clean_purpose in {"match", "tournament"} and stones_used != COMPETITIVE_STONES[clean_format],
             "invalid_curling_stones_used",
             f"a {clean_format} {clean_purpose} plays "
             f"{COMPETITIVE_STONES[clean_format]} stones, not {stones_used}",
-        )
+    )
     _VENUE.require_used_from(
         players, "players", locals(), "brooms shoes sliders grippers stabilizers helmets"
     )
