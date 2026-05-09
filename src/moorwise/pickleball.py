@@ -35,12 +35,12 @@ from datetime import timedelta
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 COURT_KINDS = ("indoor", "outdoor")
 SURFACES = ("synthetic", "acrylic", "concrete")
 NET_TYPES = ("portable", "permanent")
 FORMATS = ("singles", "doubles", "mixed-doubles")
-PURPOSES = ("match", "practice", "coaching", "tournament")
 SCORING = ("rally-11", "rally-15", "rally-21")
 BALL_TYPES = ("indoor", "outdoor")
 MAX_PLAYERS = 4

@@ -13,14 +13,14 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
 
 TRACK_KINDS = ("refrigerated", "natural")
 TRACK_SIZES = ("championship", "standard", "training")
 FORMATS = ("singles", "mixed-team", "push-practice")
-PURPOSES = ("race", "practice", "coaching", "championship")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
 START_POSITIONS = ("top", "lower")
-COMPETITIVE = ("race", "championship")
 MAX_SPECTATOR_SEATS = 7000
 MAX_CHANGING_ROOMS = 9
 MAX_RUNS = 8
@@ -28,7 +28,6 @@ MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 14
 SUPERVISED_AGE = 18
 HELMET_AGE = 18
-MASTERS_AGE = 35
 MINIMUM_ATHLETES = {"singles": 1, "mixed-team": 2, "push-practice": 1}
 MAXIMUM_ATHLETES = {"singles": 32, "mixed-team": 32, "push-practice": 24}
 CAPACITY = {"championship": (32, 64), "standard": (20, 40), "training": (8, 20)}
@@ -95,34 +94,19 @@ def create_track(
     _VENUE.require_flags_from(
         locals(), "floodlit start_grooves braking_straight timing_system scoreboard"
     )
-    _VENUE.refuse_if(
-        clean_kind == "natural" and clean_track_size == "championship",
-            "skeleton_natural_track_not_championship",
-            "a natural-ice skeleton track is a standard or training track; "
-            "a championship track is refrigerated",
-    )
-    _VENUE.refuse_if(
-        clean_track_size != "training" and not start_grooves,
+    _VENUE.require_natural_track(clean_kind, clean_track_size)
+    if clean_track_size != "training" and not start_grooves:
+        raise ValidationError(
             "skeleton_track_needs_start_grooves",
             f"a {clean_track_size} skeleton track is pushed off in start grooves",
-    )
-    _VENUE.refuse_if(
-        clean_track_size != "training" and not braking_straight,
+        )
+    if clean_track_size != "training" and not braking_straight:
+        raise ValidationError(
             "skeleton_track_needs_braking_straight",
             f"a {clean_track_size} skeleton track finishes in a braking straight",
-    )
-    _VENUE.refuse_if(
-        scoreboard and not timing_system,
-            "skeleton_scoreboard_needs_timing",
-            "a skeleton scoreboard shows times read off the timing system",
-    )
-    _VENUE.require_range(start_houses, 1, 3, "start_houses")
-    _VENUE.refuse_if(
-        clean_track_size == "championship" and start_houses < 2,
-            "invalid_skeleton_start_houses",
-            f"a championship skeleton track carries at least 2 start houses, "
-            f"not {start_houses}",
-    )
+        )
+    _VENUE.require_scoreboard_timing(scoreboard, timing_system)
+    _VENUE.require_start_houses(clean_track_size, start_houses)
     _VENUE.require_inventories_from(
         capacity, locals(), "sleds helmet_sets glove_sets suit_sets shoe_sets"
     )
@@ -167,15 +151,19 @@ def book_track(
         locals(), "coach referee starter jury_president"
     )
     _VENUE.require_flags_from(locals(), "ice_prepared")
-    _VENUE.refuse_if(
-        clean_format == "push-practice" and clean_purpose in COMPETITIVE,
-            "skeleton_push_practice_not_competitive",
-            f"push practice is not a {clean_purpose}; declare singles or mixed-team",
+    _VENUE.require_practice_format(
+        clean_format,
+        "push-practice",
+        clean_purpose,
+        COMPETITIVE,
+        "skeleton_push_practice_not_competitive",
+        "singles or mixed-team",
     )
-    _VENUE.refuse_if(
-        clean_format == "mixed-team" and clean_division != "mixed",
-            "skeleton_mixed_team_division",
-            f"a skeleton mixed team fields a woman and a man, " f"not a {clean_division} team",
+    _VENUE.require_mixed_team(
+        clean_format,
+        clean_division,
+        "skeleton_mixed_team_division",
+        "fields a woman and a man",
     )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
@@ -190,51 +178,46 @@ def book_track(
         minimum=MINIMUM_ATHLETES[clean_format],
         maximum=MAXIMUM_ATHLETES[clean_format],
     )
-    _VENUE.refuse_if(
-        clean_format == "mixed-team" and athletes % 2,
+    if clean_format == "mixed-team" and athletes % 2:
+        raise ValidationError(
             "invalid_skeleton_athletes",
             f"a skeleton mixed team fields whole pairs, not {athletes} athletes",
-    )
+        )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, SUPERVISED_AGE, MASTERS_AGE)
     _VENUE.require_ranges_from(locals(), runs=(1, MAX_RUNS), wind_knots=(0, 60))
     if clean_purpose == "race" and runs != 2:
         raise ValidationError("invalid_skeleton_runs", f"a skeleton race is two runs, not {runs}")
-    _VENUE.refuse_if(
-        clean_purpose == "championship" and runs != 4,
-            "invalid_skeleton_runs", f"a skeleton championship is four runs, not {runs}"
-    )
-    _VENUE.refuse_if(
-        clean_format == "push-practice" and runs > 6,
-            "invalid_skeleton_runs", f"push practice is at most six runs, not {runs}"
-    )
-    _VENUE.refuse_if(
-        clean_purpose == "championship" and clean_start_position != "top",
-            "skeleton_championship_needs_top_start",
-            "a skeleton championship is pushed off from the top start, "
-            f"not the {clean_start_position} start",
-    )
-    _VENUE.refuse_if(
-        clean_division == "junior" and clean_start_position == "top",
+    if clean_purpose == "championship" and runs != 4:
+        raise ValidationError(
+            "invalid_skeleton_runs",
+            f"a skeleton championship is four runs, not {runs}",
+        )
+    if clean_format == "push-practice" and runs > 6:
+        raise ValidationError(
+            "invalid_skeleton_runs",
+            f"push practice is at most six runs, not {runs}",
+        )
+    _VENUE.require_championship_top_start(clean_purpose, clean_start_position, "is pushed off")
+    if clean_division == "junior" and clean_start_position == "top":
+        raise ValidationError(
             "skeleton_junior_lower_start",
             "junior skeleton athletes push off from the lower start",
-    )
-    _VENUE.refuse_if(
-        clean_level == "beginner" and clean_start_position == "top",
+        )
+    if clean_level == "beginner" and clean_start_position == "top":
+        raise ValidationError(
             "skeleton_beginner_lower_start",
             "beginner skeleton athletes push off from the lower start",
-    )
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and not ice_prepared,
-            "skeleton_race_needs_prepared_ice",
-            f"a skeleton {clean_purpose} is raced head-first on prepared ice",
+        )
+    _VENUE.require_prepared_ice(
+        clean_purpose, ice_prepared, COMPETITIVE, "is raced head-first on prepared ice"
     )
     _VENUE.require_used_from(athletes, "athletes", locals(), "sleds helmets gloves suits shoes")
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and sleds_used != athletes,
+    if clean_purpose in COMPETITIVE and sleds_used != athletes:
+        raise ValidationError(
             "invalid_skeleton_sleds_used",
             f"every skeleton athlete races their own sled: "
             f"{sleds_used} sled(s) for {athletes} athletes",
-    )
+        )
     _VENUE.require_player_equipment(
         clean_purpose,
         athletes,

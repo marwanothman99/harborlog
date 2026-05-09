@@ -28,12 +28,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 OVAL_KINDS = ("full", "reduced", "training")
 SURFACES = ("grass", "hybrid", "artificial")
 FORMATS = ("18-a-side", "16-a-side", "12-a-side", "9-a-side")
-PURPOSES = ("match", "practice", "coaching", "tournament")
-DIVISIONS = ("men", "women", "mixed", "junior")
 CONTACTS = ("full-contact", "modified", "non-contact")
 RESTARTS = ("centre-bounce", "throw-up", "ball-up")
 BALL_SIZES = ("size-2", "size-3", "size-4", "size-5")

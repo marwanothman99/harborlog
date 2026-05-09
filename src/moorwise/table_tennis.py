@@ -34,11 +34,11 @@ from datetime import timedelta
 
 from moorwise import validate, venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 HALL_KINDS = ("indoor", "outdoor")
 FLOORS = ("sprung-wood", "synthetic", "concrete")
 FORMATS = ("singles", "doubles")
-PURPOSES = ("match", "practice", "coaching", "tournament")
 SCORING = ("games-11", "games-21")
 BALL_TYPES = ("plastic", "celluloid")
 MAX_TABLES = 12

@@ -12,14 +12,15 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise import venue_bookings
+from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
 
 TRACK_KINDS = ("refrigerated", "natural")
 TRACK_SIZES = ("championship", "standard", "training")
 FORMATS = ("singles", "doubles", "team-relay", "start-practice")
-PURPOSES = ("race", "practice", "coaching", "championship")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
 START_POSITIONS = ("mens", "womens-doubles", "junior")
-COMPETITIVE = ("race", "championship")
 MAX_SPECTATOR_SEATS = 6000
 MAX_CHANGING_ROOMS = 8
 MAX_RUNS = 8
@@ -27,7 +28,6 @@ MAX_WIND_KNOTS = 15
 MINIMUM_AGE = 12
 SUPERVISED_AGE = 16
 HELMET_AGE = 16
-MASTERS_AGE = 35
 MINIMUM_ATHLETES = {"singles": 2, "doubles": 2, "team-relay": 4, "start-practice": 1}
 MAXIMUM_ATHLETES = {"singles": 40, "doubles": 40, "team-relay": 40, "start-practice": 24}
 CAPACITY = {"championship": (40, 80), "standard": (24, 48), "training": (10, 24)}
@@ -94,34 +94,25 @@ def create_track(
     _VENUE.require_flags_from(
         locals(), "floodlit start_handles finish_outrun timing_system scoreboard"
     )
-    _VENUE.refuse_if(
-        clean_kind == "natural" and clean_track_size == "championship",
-            "luge_natural_track_not_championship",
-            "a natural-ice luge track is a standard or training track; "
-            "a championship track is refrigerated",
-    )
-    _VENUE.refuse_if(
-        clean_track_size != "training" and not finish_outrun,
+    _VENUE.require_natural_track(clean_kind, clean_track_size)
+    if clean_track_size != "training" and not finish_outrun:
+        raise ValidationError(
             "luge_track_needs_finish_outrun",
             f"a {clean_track_size} luge track finishes in an uphill outrun",
-    )
-    _VENUE.refuse_if(
-        clean_track_size != "training" and not start_handles,
+        )
+    if clean_track_size != "training" and not start_handles:
+        raise ValidationError(
             "luge_track_needs_start_handles",
             f"a {clean_track_size} luge track starts from start handles",
-    )
-    _VENUE.refuse_if(
-        scoreboard and not timing_system,
-            "luge_scoreboard_needs_timing",
-            "a luge scoreboard shows times read off the timing system",
-    )
+        )
+    _VENUE.require_scoreboard_timing(scoreboard, timing_system)
     _VENUE.require_range(start_ramps, 1, 3, "start_ramps")
-    _VENUE.refuse_if(
-        clean_track_size == "championship" and start_ramps < 3,
+    if clean_track_size == "championship" and start_ramps < 3:
+        raise ValidationError(
             "invalid_luge_start_ramps",
             "a championship luge track carries men's, women's/doubles and "
             f"junior start ramps, not {start_ramps}",
-    )
+        )
     _VENUE.require_inventories_from(
         capacity, locals(), "sleds helmet_sets glove_sets suit_sets boot_sets"
     )
@@ -166,17 +157,20 @@ def book_track(
         _VENUE.optional_names_from(locals(), "coach referee starter technical_delegate")
     )
     _VENUE.require_flags_from(locals(), "ice_prepared")
-    _VENUE.refuse_if(
-        clean_format == "start-practice" and clean_purpose in COMPETITIVE,
-            "luge_start_practice_not_competitive",
-            f"start practice is not a {clean_purpose}; declare singles, doubles or team-relay",
+    _VENUE.require_practice_format(
+        clean_format,
+        "start-practice",
+        clean_purpose,
+        COMPETITIVE,
+        "luge_start_practice_not_competitive",
+        "singles, doubles or team-relay",
     )
-    _VENUE.refuse_if(
-        clean_format == "team-relay" and clean_division != "mixed",
+    if clean_format == "team-relay" and clean_division != "mixed":
+        raise ValidationError(
             "luge_team_relay_division",
             f"a luge team relay fields a woman, a man and a doubles pair, "
             f"not a {clean_division} team",
-    )
+        )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
         locals(), "referee starter technical_delegate:championship", purposes=COMPETITIVE
@@ -190,60 +184,68 @@ def book_track(
         minimum=MINIMUM_ATHLETES[clean_format],
         maximum=MAXIMUM_ATHLETES[clean_format],
     )
-    _VENUE.refuse_if(
-        clean_format == "doubles" and athletes % 2,
+    if clean_format == "doubles" and athletes % 2:
+        raise ValidationError(
             "invalid_luge_athletes",
             f"luge doubles fields whole pairs, not {athletes} athletes",
-    )
-    _VENUE.refuse_if(
-        clean_format == "team-relay" and athletes % 4,
+        )
+    if clean_format == "team-relay" and athletes % 4:
+        raise ValidationError(
             "invalid_luge_athletes",
             f"a luge team relay fields whole teams of four, not {athletes} athletes",
-    )
+        )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, SUPERVISED_AGE, MASTERS_AGE)
     _VENUE.require_ranges_from(locals(), runs=(1, MAX_RUNS), wind_knots=(0, 60))
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and runs != 2,
-            "invalid_luge_runs", f"a luge {clean_purpose} is two runs, not {runs}"
-    )
-    _VENUE.refuse_if(
-        clean_format == "start-practice" and runs > 6,
-            "invalid_luge_runs", f"start practice is at most six runs, not {runs}"
-    )
-    _VENUE.refuse_if(
-        clean_division == "junior" and clean_start_position != "junior",
+    if clean_purpose in COMPETITIVE and runs != 2:
+        raise ValidationError(
+            "invalid_luge_runs",
+            f"a luge {clean_purpose} is two runs, not {runs}",
+        )
+    if clean_format == "start-practice" and runs > 6:
+        raise ValidationError(
+            "invalid_luge_runs",
+            f"start practice is at most six runs, not {runs}",
+        )
+    if clean_division == "junior" and clean_start_position != "junior":
+        raise ValidationError(
             "luge_junior_start",
             f"junior luge athletes start from the junior start, "
             f"not the {clean_start_position} start",
-    )
-    _VENUE.refuse_if(
-        clean_level == "beginner" and clean_start_position != "junior",
+        )
+    if clean_level == "beginner" and clean_start_position != "junior":
+        raise ValidationError(
             "luge_beginner_start",
             f"beginner luge athletes start from the junior start, "
             f"not the {clean_start_position} start",
-    )
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and clean_format == "singles" and clean_division == "men" and clean_start_position != "mens",
+        )
+    if (
+        clean_purpose in COMPETITIVE
+        and clean_format == "singles"
+        and clean_division == "men"
+        and clean_start_position != "mens"
+    ):
+        raise ValidationError(
             "luge_men_singles_start",
             f"men's luge singles start from the men's start, "
             f"not the {clean_start_position} start",
-    )
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and clean_format in {"singles", "doubles"} and clean_division in {"women", "mixed", "masters"} and clean_start_position != "womens-doubles",
+        )
+    if (
+        clean_purpose in COMPETITIVE
+        and clean_format in {"singles", "doubles"}
+        and clean_division in {"women", "mixed", "masters"}
+        and clean_start_position != "womens-doubles"
+    ):
+        raise ValidationError(
             "luge_womens_doubles_start",
             f"{clean_format} in the {clean_division} division starts from the "
             f"women's/doubles start, not the {clean_start_position} start",
-    )
-    _VENUE.refuse_if(
-        clean_purpose == "championship" and clean_start_position == "junior",
+        )
+    if clean_purpose == "championship" and clean_start_position == "junior":
+        raise ValidationError(
             "luge_championship_start",
             "a luge championship does not start from the junior start",
-    )
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and not ice_prepared,
-            "luge_race_needs_prepared_ice",
-            f"a luge {clean_purpose} is raced on prepared ice",
-    )
+        )
+    _VENUE.require_prepared_ice(clean_purpose, ice_prepared, COMPETITIVE)
     _VENUE.require_used_from(athletes, "athletes", locals(), "sleds helmets gloves suits boots")
     if clean_purpose in COMPETITIVE:
         sleds_needed = {
@@ -251,12 +253,12 @@ def book_track(
             "doubles": athletes // 2,
             "team-relay": athletes * 3 // 4,
         }[clean_format]
-        _VENUE.refuse_if(
-            sleds_used != sleds_needed,
+        if sleds_used != sleds_needed:
+            raise ValidationError(
                 "invalid_luge_sleds_used",
                 f"{athletes} {clean_format} athletes race {sleds_needed} sled(s), "
                 f"not {sleds_used}",
-        )
+            )
     _VENUE.require_player_equipment(
         clean_purpose,
         athletes,

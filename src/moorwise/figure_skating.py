@@ -12,15 +12,13 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise import venue_bookings
+from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import ICE_SURFACES as SURFACES
 
-RINK_KINDS = ("indoor", "outdoor")
-RINK_SIZES = ("championship", "standard", "training")
-SURFACES = ("artificial-ice", "natural-ice", "synthetic-ice")
 FORMATS = ("singles", "pairs", "ice-dance", "synchronized", "technique-practice")
-PURPOSES = ("competition", "practice", "coaching", "championship")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
 SEGMENTS = ("short-program", "free-skate", "rhythm-dance", "free-dance", "exhibition")
-COMPETITIVE = ("competition", "championship")
 MAX_SPECTATOR_SEATS = 5000
 MAX_CHANGING_ROOMS = 8
 MAX_ROUTINES = 24
@@ -29,7 +27,6 @@ MAX_WIND_KNOTS = 15
 MINIMUM_AGE = 5
 SUPERVISED_AGE = 14
 HELMET_AGE = 14
-MASTERS_AGE = 35
 MINIMUM_SKATERS = {
     "singles": 1,
     "pairs": 2,
@@ -99,13 +96,13 @@ def create_rink(
     _VENUE.require_flags_from(locals(), "boards scoreboard music_system judging_stand resurfacer")
     _VENUE.refuse_if(
         clean_size != "training" and not boards,
-            "figure_skating_rink_needs_boards",
-            f"a {clean_size} figure skating rink is skated inside boards",
+        "figure_skating_rink_needs_boards",
+        f"a {clean_size} figure skating rink is skated inside boards",
     )
     _VENUE.refuse_if(
         judging_stand and not music_system,
-            "figure_skating_judging_stand_needs_music",
-            "a figure skating judging stand judges programs skated to music",
+        "figure_skating_judging_stand_needs_music",
+        "a figure skating judging stand judges programs skated to music",
     )
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs helmet_sets glove_sets costume_sets"
@@ -154,34 +151,46 @@ def book_rink(
     _VENUE.require_flags_from(locals(), "ice_resurfaced music_cleared")
     _VENUE.refuse_if(
         clean_format == "technique-practice" and clean_purpose in COMPETITIVE,
-            "figure_skating_technique_not_competitive",
-            f"technique practice is not a {clean_purpose}; declare singles, "
-            "pairs, ice-dance or synchronized",
+        "figure_skating_technique_not_competitive",
+        f"technique practice is not a {clean_purpose}; declare singles, "
+        "pairs, ice-dance or synchronized",
     )
     _VENUE.refuse_if(
-        clean_format in {"pairs", "ice-dance"} and clean_division not in { "mixed", "junior", "masters", },
-            "figure_skating_partnered_division",
-            f"{clean_format} is not skated in the {clean_division} division",
+        clean_format in {"pairs", "ice-dance"}
+        and clean_division
+        not in {
+            "mixed",
+            "junior",
+            "masters",
+        },
+        "figure_skating_partnered_division",
+        f"{clean_format} is not skated in the {clean_division} division",
     )
     _VENUE.refuse_if(
         clean_format == "synchronized" and clean_division == "men",
-            "figure_skating_synchronized_division",
-            "synchronized skating is not skated in the men division",
+        "figure_skating_synchronized_division",
+        "synchronized skating is not skated in the men division",
     )
     _VENUE.refuse_if(
-        clean_format == "ice-dance" and clean_segment not in { "rhythm-dance", "free-dance", "exhibition", },
-            "figure_skating_ice_dance_segment",
-            f"ice-dance skates a rhythm dance or free dance, not a {clean_segment}",
+        clean_format == "ice-dance"
+        and clean_segment
+        not in {
+            "rhythm-dance",
+            "free-dance",
+            "exhibition",
+        },
+        "figure_skating_ice_dance_segment",
+        f"ice-dance skates a rhythm dance or free dance, not a {clean_segment}",
     )
     _VENUE.refuse_if(
         clean_format != "ice-dance" and clean_segment in {"rhythm-dance", "free-dance"},
-            "figure_skating_dance_segment",
-            f"{clean_format} does not skate a {clean_segment}",
+        "figure_skating_dance_segment",
+        f"{clean_format} does not skate a {clean_segment}",
     )
     _VENUE.refuse_if(
         clean_segment == "exhibition" and clean_purpose in COMPETITIVE,
-            "figure_skating_exhibition_not_competitive",
-            f"an exhibition program is not a {clean_purpose}",
+        "figure_skating_exhibition_not_competitive",
+        f"an exhibition program is not a {clean_purpose}",
     )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
@@ -198,8 +207,8 @@ def book_rink(
     )
     _VENUE.refuse_if(
         clean_format in {"pairs", "ice-dance"} and skaters % 2,
-            "invalid_figure_skating_skaters",
-            f"{clean_format} fields whole partnerships, not {skaters} skaters",
+        "invalid_figure_skating_skaters",
+        f"{clean_format} fields whole partnerships, not {skaters} skaters",
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, SUPERVISED_AGE, MASTERS_AGE)
     _VENUE.require_ranges_from(
@@ -207,46 +216,50 @@ def book_rink(
     )
     _VENUE.refuse_if(
         clean_segment in {"short-program", "rhythm-dance"} and program_minutes > 3,
-            "invalid_figure_skating_program_minutes",
-            f"a {clean_segment} is at most 3 minutes, not {program_minutes}",
+        "invalid_figure_skating_program_minutes",
+        f"a {clean_segment} is at most 3 minutes, not {program_minutes}",
     )
     _VENUE.refuse_if(
         clean_segment in {"free-skate", "free-dance"} and program_minutes < 3,
-            "invalid_figure_skating_program_minutes",
-            f"a {clean_segment} is at least 3 minutes, not {program_minutes}",
+        "invalid_figure_skating_program_minutes",
+        f"a {clean_segment} is at least 3 minutes, not {program_minutes}",
     )
     _VENUE.refuse_if(
         clean_segment == "exhibition" and program_minutes > 4,
-            "invalid_figure_skating_program_minutes",
-            f"an exhibition program is at most 4 minutes, not {program_minutes}",
+        "invalid_figure_skating_program_minutes",
+        f"an exhibition program is at most 4 minutes, not {program_minutes}",
     )
     _VENUE.refuse_if(
         clean_division == "junior" and program_minutes > 4,
-            "invalid_figure_skating_program_minutes",
-            f"a junior program is at most 4 minutes, not {program_minutes}",
+        "invalid_figure_skating_program_minutes",
+        f"a junior program is at most 4 minutes, not {program_minutes}",
     )
     _VENUE.refuse_if(
         clean_format == "synchronized" and clean_segment == "free-skate" and program_minutes < 4,
-            "invalid_figure_skating_program_minutes",
-            f"a synchronized free skate is at least 4 minutes, not {program_minutes}",
+        "invalid_figure_skating_program_minutes",
+        f"a synchronized free skate is at least 4 minutes, not {program_minutes}",
     )
     _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and clean_segment in {"free-skate", "free-dance"} and clean_division != "junior" and clean_format != "synchronized" and program_minutes != 4,
-            "invalid_figure_skating_program_minutes",
-            f"a senior {clean_segment} is 4 minutes, not {program_minutes}",
+        clean_purpose in COMPETITIVE
+        and clean_segment in {"free-skate", "free-dance"}
+        and clean_division != "junior"
+        and clean_format != "synchronized"
+        and program_minutes != 4,
+        "invalid_figure_skating_program_minutes",
+        f"a senior {clean_segment} is 4 minutes, not {program_minutes}",
     )
     _VENUE.refuse_if(
         clean_format == "synchronized" and routines > 2,
-            "invalid_figure_skating_routines",
-            f"a synchronized team skates at most 2 routines, not {routines}",
+        "invalid_figure_skating_routines",
+        f"a synchronized team skates at most 2 routines, not {routines}",
     )
     if clean_purpose in COMPETITIVE and clean_format in SKATERS_PER_ROUTINE:
         per_routine = SKATERS_PER_ROUTINE[clean_format]
         _VENUE.refuse_if(
             routines * per_routine < skaters,
-                "invalid_figure_skating_routines",
-                f"{routines} {clean_format} routine(s) field "
-                f"{routines * per_routine} skaters, not {skaters}; declare more routines",
+            "invalid_figure_skating_routines",
+            f"{routines} {clean_format} routine(s) field "
+            f"{routines * per_routine} skaters, not {skaters}; declare more routines",
         )
     _VENUE.require_music(clean_purpose, music_cleared, COMPETITIVE, "skates to cleared music")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")

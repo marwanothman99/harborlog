@@ -11,15 +11,15 @@ from __future__ import annotations
 
 import sqlite3
 
-from moorwise import venue_bookings
+from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 LANE_KINDS = ("indoor", "outdoor")
 LANE_SIZES = ("championship", "standard", "training")
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice", "asphalt")
 FORMATS = ("team-game", "duo-game", "target-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
 MAX_SPECTATOR_SEATS = 1000
 MAX_CHANGING_ROOMS = 8
 MAX_STOCKS = 36
@@ -33,7 +33,6 @@ INDOOR_CEILING_CM = (500, 1500)
 MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 8
 SUPERVISED_AGE = 14
-MASTERS_AGE = 35
 MINIMUM_PLAYERS = {"team-game": 8, "duo-game": 4, "target-practice": 1}
 TARGETS_USED = {"team-game": 2, "duo-game": 2, "target-practice": 1}
 END_MINUTES = (8, 10, 12, 15)

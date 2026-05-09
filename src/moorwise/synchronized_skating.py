@@ -32,14 +32,13 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise import venue_bookings
+from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
+from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
 
-RINK_KINDS = ("indoor", "outdoor")
-RINK_SIZES = ("championship", "standard", "training")
-SURFACES = ("artificial-ice", "natural-ice", "synthetic-ice")
 FORMATS = ("free-skate", "short-program", "exhibition", "elements-practice")
-PURPOSES = ("competition", "practice", "coaching", "championship")
 DIVISIONS = ("senior", "junior", "novice", "masters")
-COMPETITIVE = ("competition", "championship")
 MAX_SPECTATOR_SEATS = 3000
 MAX_CHANGING_ROOMS = 8
 MAX_RUNS = 12
@@ -53,7 +52,6 @@ INDOOR_CEILING_CM = (600, 1500)
 MAX_WIND_KNOTS = 15
 MINIMUM_AGE = 8
 JUNIOR_AGE = 14
-MASTERS_AGE = 35
 # A session window holds each run plus five minutes to reset
 # the formation, and warm-up, resurfacing and presentations:
 # twenty minutes around a competition, thirty around a
@@ -133,8 +131,8 @@ def create_rink(
     # built around the music system that plays it.
     _VENUE.refuse_if(
         judges_stand and not music_system,
-            "synchronized_skating_judges_stand_needs_music",
-            "a synchronized skating judges' stand is built around a music system",
+        "synchronized_skating_judges_stand_needs_music",
+        "a synchronized skating judges' stand is built around a music system",
     )
     _VENUE.require_inventories_from(capacity, locals(), "skate_pairs costume_sets glove_sets")
     return _VENUE.create_from(locals())
@@ -180,9 +178,9 @@ def book_rink(
     )
     _VENUE.refuse_if(
         clean_format == "elements-practice" and clean_purpose in COMPETITIVE,
-            "synchronized_skating_elements_not_competitive",
-            f"elements practice is not a {clean_purpose}; declare free-skate, "
-            "short-program or exhibition",
+        "synchronized_skating_elements_not_competitive",
+        f"elements practice is not a {clean_purpose}; declare free-skate, "
+        "short-program or exhibition",
     )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
@@ -193,8 +191,8 @@ def book_rink(
     )
     _VENUE.refuse_if(
         clean_purpose in COMPETITIVE and clean_level == "beginner" and clean_division != "novice",
-            "synchronized_skating_beginner_division",
-            "a beginner synchronized skating team competes as novice, " f"not {clean_division}",
+        "synchronized_skating_beginner_division",
+        "a beginner synchronized skating team competes as novice, " f"not {clean_division}",
     )
     _VENUE.require_players(
         skaters,
@@ -205,15 +203,14 @@ def book_rink(
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.refuse_if(
         clean_division == "novice" and youngest_age >= 18,
-            "synchronized_skating_novice_division_age",
-            f"a novice synchronized skating team's youngest skater is under 18, "
-            f"not {youngest_age}",
+        "synchronized_skating_novice_division_age",
+        f"a novice synchronized skating team's youngest skater is under 18, " f"not {youngest_age}",
     )
     _VENUE.refuse_if(
         clean_division == "senior" and clean_purpose in COMPETITIVE and 0 < youngest_age < 15,
-            "synchronized_skating_senior_division_age",
-            f"a senior synchronized skating team competes from 15; "
-            f"the youngest skater is {youngest_age}",
+        "synchronized_skating_senior_division_age",
+        f"a senior synchronized skating team competes from 15; "
+        f"the youngest skater is {youngest_age}",
     )
     low, high = ELEMENTS[clean_format]
     _VENUE.require_range(elements, low, high, "elements")
@@ -222,26 +219,26 @@ def book_rink(
     _VENUE.require_range(program_runs, 1, MAX_RUNS, "program_runs")
     _VENUE.refuse_if(
         clean_purpose == "championship" and program_runs < 2,
-            "invalid_synchronized_skating_program_runs",
-            "a synchronized skating championship skates the program at least twice",
+        "invalid_synchronized_skating_program_runs",
+        "a synchronized skating championship skates the program at least twice",
     )
     _VENUE.require_range(lifts, 0, MAX_LIFTS, "lifts")
     _VENUE.refuse_if(
         lifts and clean_format in {"short-program", "elements-practice"},
-            "synchronized_skating_lifts_format",
-            f"synchronized skating lifts belong to the free skate and exhibition, "
-            f"not {clean_format}",
+        "synchronized_skating_lifts_format",
+        f"synchronized skating lifts belong to the free skate and exhibition, "
+        f"not {clean_format}",
     )
     _VENUE.refuse_if(
         lifts and clean_division in {"novice", "masters"},
-            "synchronized_skating_lifts_division",
-            f"a {clean_division} synchronized skating team does not lift",
+        "synchronized_skating_lifts_division",
+        f"a {clean_division} synchronized skating team does not lift",
     )
     _VENUE.refuse_if(
         lifts and 0 < youngest_age < 13,
-            "synchronized_skating_lifts_age",
-            f"synchronized skating lifts need every skater at least 13; "
-            f"the youngest is {youngest_age}",
+        "synchronized_skating_lifts_age",
+        f"synchronized skating lifts need every skater at least 13; "
+        f"the youngest is {youngest_age}",
     )
     _VENUE.require_flags_from(locals(), "music_declared ice_resurfaced")
     _VENUE.require_music(clean_purpose, music_declared, COMPETITIVE, "is skated to declared music")

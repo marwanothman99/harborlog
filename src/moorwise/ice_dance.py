@@ -37,14 +37,13 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
+from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
 
-RINK_KINDS = ("indoor", "outdoor")
-RINK_SIZES = ("championship", "standard", "training")
-SURFACES = ("artificial-ice", "natural-ice", "synthetic-ice")
 FORMATS = ("rhythm-dance", "free-dance", "pattern-dance", "solo-dance", "technique-practice")
-PURPOSES = ("competition", "practice", "coaching", "championship")
 DIVISIONS = ("mixed", "women", "men", "junior", "masters")
-COMPETITIVE = ("competition", "championship")
 COUPLE_FORMATS = ("rhythm-dance", "free-dance", "pattern-dance")
 MAX_SPECTATOR_SEATS = 3000
 MAX_CHANGING_ROOMS = 8
@@ -69,7 +68,6 @@ MAX_WIND_KNOTS = 15
 MINIMUM_AGE = 5
 JUNIOR_AGE = 14
 HELMET_AGE = 18
-MASTERS_AGE = 35
 LIFT_AGE = 12
 # A session window holds every program plus its changeover,
 # warm-up and presentations: twenty minutes around a
@@ -160,13 +158,13 @@ def create_rink(
     # kiss-and-cry waits beside the judges' stand.
     _VENUE.refuse_if(
         clean_size != "training" and not boards,
-            "ice_dance_rink_needs_boards",
-            f"a {clean_size} ice dance rink is boarded",
+        "ice_dance_rink_needs_boards",
+        f"a {clean_size} ice dance rink is boarded",
     )
     _VENUE.refuse_if(
         kiss_and_cry and not judges_stand,
-            "ice_dance_kiss_and_cry_needs_judges_stand",
-            "an ice dance kiss-and-cry waits beside a judges' stand",
+        "ice_dance_kiss_and_cry_needs_judges_stand",
+        "an ice dance kiss-and-cry waits beside a judges' stand",
     )
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs costume_sets glove_sets helmet_sets"
@@ -214,9 +212,9 @@ def book_rink(
     )
     _VENUE.refuse_if(
         clean_format == "technique-practice" and clean_purpose in COMPETITIVE,
-            "ice_dance_technique_not_competitive",
-            f"technique practice is not a {clean_purpose}; declare rhythm-dance, "
-            "free-dance, pattern-dance or solo-dance",
+        "ice_dance_technique_not_competitive",
+        f"technique practice is not a {clean_purpose}; declare rhythm-dance, "
+        "free-dance, pattern-dance or solo-dance",
     )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
@@ -234,14 +232,14 @@ def book_rink(
     if clean_format in COUPLE_FORMATS:
         _VENUE.refuse_if(
             dancers % 2,
-                "invalid_ice_dance_dancers",
-                f"ice dance {clean_format} fields couples, not {dancers} dancers",
+            "invalid_ice_dance_dancers",
+            f"ice dance {clean_format} fields couples, not {dancers} dancers",
         )
         _VENUE.refuse_if(
             clean_division in {"men", "women"},
-                "ice_dance_couple_division",
-                f"ice dance {clean_format} is danced by couples in the mixed, "
-                f"junior or masters division, not {clean_division}",
+            "ice_dance_couple_division",
+            f"ice dance {clean_format} is danced by couples in the mixed, "
+            f"junior or masters division, not {clean_division}",
         )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(program_minutes, 2, 4, "program_minutes")
@@ -255,14 +253,17 @@ def book_rink(
     # divisions skate the full four minutes in competition.
     _VENUE.refuse_if(
         clean_format == "free-dance" and clean_division == "junior" and program_minutes > 3,
-            "invalid_ice_dance_program_minutes",
-            f"a junior ice dance free dance is at most 3 minutes, not {program_minutes}",
+        "invalid_ice_dance_program_minutes",
+        f"a junior ice dance free dance is at most 3 minutes, not {program_minutes}",
     )
     _VENUE.refuse_if(
-        clean_format == "free-dance" and clean_purpose in COMPETITIVE and clean_division != "junior" and program_minutes != 4,
-            "invalid_ice_dance_program_minutes",
-            f"a senior ice dance free dance {clean_purpose} program is "
-            f"4 minutes, not {program_minutes}",
+        clean_format == "free-dance"
+        and clean_purpose in COMPETITIVE
+        and clean_division != "junior"
+        and program_minutes != 4,
+        "invalid_ice_dance_program_minutes",
+        f"a senior ice dance free dance {clean_purpose} program is "
+        f"4 minutes, not {program_minutes}",
     )
     _VENUE.require_range(performances, 1, MAX_PERFORMANCES, "performances")
     # The performances must field the dancers: couples in the
@@ -270,32 +271,32 @@ def book_rink(
     per_performance = 2 if clean_format in COUPLE_FORMATS else 1
     _VENUE.refuse_if(
         clean_purpose in COMPETITIVE and performances * per_performance < dancers,
-            "invalid_ice_dance_performances",
-            f"{performances} {clean_format} performance(s) field "
-            f"{performances * per_performance} dancers, not {dancers}; "
-            "declare more performances",
+        "invalid_ice_dance_performances",
+        f"{performances} {clean_format} performance(s) field "
+        f"{performances * per_performance} dancers, not {dancers}; "
+        "declare more performances",
     )
     _VENUE.require_range(lifts, 0, MAX_LIFTS, "lifts")
     _VENUE.refuse_if(
         lifts > MAX_FORMAT_LIFTS[clean_format],
-            "invalid_ice_dance_lifts",
-            f"an ice dance {clean_format} program carries at most "
-            f"{MAX_FORMAT_LIFTS[clean_format]} lift(s), not {lifts}",
+        "invalid_ice_dance_lifts",
+        f"an ice dance {clean_format} program carries at most "
+        f"{MAX_FORMAT_LIFTS[clean_format]} lift(s), not {lifts}",
     )
     _VENUE.refuse_if(
         clean_purpose in COMPETITIVE and clean_format == "rhythm-dance" and lifts != 1,
-            "invalid_ice_dance_lifts",
-            f"a competitive ice dance rhythm dance carries one lift, not {lifts}",
+        "invalid_ice_dance_lifts",
+        f"a competitive ice dance rhythm dance carries one lift, not {lifts}",
     )
     _VENUE.refuse_if(
         clean_purpose in COMPETITIVE and clean_format == "free-dance" and lifts < 2,
-            "invalid_ice_dance_lifts",
-            f"a competitive ice dance free dance carries at least two lifts, not {lifts}",
+        "invalid_ice_dance_lifts",
+        f"a competitive ice dance free dance carries at least two lifts, not {lifts}",
     )
     _VENUE.refuse_if(
         0 < youngest_age < LIFT_AGE and lifts,
-            "ice_dance_junior_lifts",
-            f"under-{LIFT_AGE} ice dancers are not lifted: {lifts} lift(s) declared",
+        "ice_dance_junior_lifts",
+        f"under-{LIFT_AGE} ice dancers are not lifted: {lifts} lift(s) declared",
     )
     _VENUE.require_flags_from(locals(), "music_declared ice_resurfaced")
     _VENUE.require_music(clean_purpose, music_declared, COMPETITIVE, "skates to declared music")

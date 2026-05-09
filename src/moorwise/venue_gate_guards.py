@@ -104,13 +104,10 @@ class GateGuards(MatchGuards):
         self.refuse_if(
             format_name == practice_format and purpose in purposes,
             code,
-            f"{practice_format.replace('-', ' ')} is not a {purpose}; "
-            f"declare {alternatives}",
+            f"{practice_format.replace('-', ' ')} is not a {purpose}; " f"declare {alternatives}",
         )
 
-    def require_mixed_team(
-        self, format_name: str, division: str, code: str, tail: str
-    ) -> None:
+    def require_mixed_team(self, format_name: str, division: str, code: str, tail: str) -> None:
         """A mixed-team format fields a mixed team; entered in a
         single-sex, junior or masters division it is not the
         format it declares, and the refusal names the team the

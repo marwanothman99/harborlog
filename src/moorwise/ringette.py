@@ -13,12 +13,11 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
-RINK_KINDS = ("indoor", "outdoor")
-RINK_SIZES = ("championship", "standard", "training")
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice")
 FORMATS = ("six-a-side", "four-a-side", "goalkeeper-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
 DIVISIONS = ("women", "mixed", "junior", "masters")
 MAX_SPECTATOR_SEATS = 2000
 MAX_CHANGING_ROOMS = 8
@@ -36,7 +35,6 @@ MAX_WIND_KNOTS = 25
 MINIMUM_AGE = 6
 JUNIOR_AGE = 12
 HELMET_AGE = 18
-MASTERS_AGE = 35
 MINIMUM_PLAYERS = {"six-a-side": 12, "four-a-side": 8, "goalkeeper-practice": 1}
 GOALS_USED = {"six-a-side": 2, "four-a-side": 2, "goalkeeper-practice": 1}
 HALF_MINUTES = (15, 18, 20, 25)

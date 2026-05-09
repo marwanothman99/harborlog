@@ -39,13 +39,11 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
-RINK_KINDS = ("indoor", "outdoor")
-RINK_SIZES = ("championship", "standard", "training")
 SURFACES = ("sport-court", "polished-concrete", "asphalt", "acrylic")
 FORMATS = ("four-a-side", "three-a-side", "two-a-side", "goalie-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
 MAX_SPECTATOR_SEATS = 2000
 MAX_CHANGING_ROOMS = 8
 MAX_PUCKS = 36
@@ -70,7 +68,6 @@ MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 7
 JUNIOR_AGE = 14
 CHECKING_AGE = 18
-MASTERS_AGE = 35
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.
