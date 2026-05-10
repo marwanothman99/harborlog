@@ -44,6 +44,7 @@ from datetime import timedelta
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 COURT_KINDS = ("indoor", "outdoor")
 SURFACES = ("sprung-wood", "synthetic", "acrylic", "asphalt")
@@ -57,7 +58,6 @@ SURFACE_KINDS = {
 }
 FORMATS = ("trios", "quartets", "sixes", "eights")
 FORMAT_PLAYERS = {"trios": 6, "quartets": 8, "sixes": 12, "eights": 16}
-PURPOSES = ("match", "practice", "coaching", "tournament")
 BALL_TYPES = ("foam", "cloth", "rubber")
 MAX_PLAYERS = 16
 MAX_SPECTATOR_SEATS = 300

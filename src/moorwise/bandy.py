@@ -47,12 +47,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 RINK_KINDS = ("outdoor", "indoor", "rink")
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice")
 FORMATS = ("eleven-a-side", "seven-a-side", "rink-bandy", "skills-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
-DIVISIONS = ("men", "women", "mixed", "junior")
 MAX_SPECTATOR_SEATS = 2000
 MAX_CHANGING_ROOMS = 8
 MAX_PENALTY_BOXES = 2

@@ -13,13 +13,14 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise import venue_bookings
+from moorwise.errors import ValidationError
+from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
 
 HILL_KINDS = ("snow", "matting")
 HILL_SIZES = ("flying", "large", "normal", "training")
 FORMATS = ("individual", "team", "mixed-team", "technique-practice")
-PURPOSES = ("competition", "practice", "coaching", "championship")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
-COMPETITIVE = ("competition", "championship")
 MAX_SPECTATOR_SEATS = 30000
 MAX_CHANGING_ROOMS = 12
 MAX_ROUNDS = 4
@@ -27,7 +28,6 @@ MAX_GATE_NUMBER = 40
 MINIMUM_AGE = 10
 SUPERVISED_AGE = 16
 HELMET_AGE = 16
-MASTERS_AGE = 35
 MINIMUM_JUMPERS = {"individual": 2, "team": 4, "mixed-team": 4, "technique-practice": 1}
 MAXIMUM_JUMPERS = {"individual": 60, "team": 40, "mixed-team": 40, "technique-practice": 32}
 WIND_LIMITS = {"flying": 12, "large": 15, "normal": 20, "training": 20}
@@ -103,12 +103,12 @@ def create_hill(
         inrun_length_m=INRUN_LENGTH_M,
         outrun_length_m=OUTRUN_LENGTH_M,
     )
-    _VENUE.refuse_if(
-        k_point_m >= hill_size_m,
+    if k_point_m >= hill_size_m:
+        raise ValidationError(
             "invalid_ski_jumping_k_point_m",
             f"the K-point at {k_point_m} metres sits before the hill size "
             f"at {hill_size_m} metres",
-    )
+        )
     _VENUE.require_capped(
         locals(), spectator_seats=MAX_SPECTATOR_SEATS, changing_rooms=MAX_CHANGING_ROOMS
     )
@@ -117,37 +117,37 @@ def create_hill(
         "floodlit judge_tower wind_measurement scoreboard chairlift "
         "snowmaking inrun_refrigeration",
     )
-    _VENUE.refuse_if(
-        clean_kind == "matting" and clean_hill_size == "flying",
+    if clean_kind == "matting" and clean_hill_size == "flying":
+        raise ValidationError(
             "ski_jumping_matting_not_flying",
             "a matting ski jumping hill is a large, normal or training hill; "
             "a flying hill is landed on snow",
-    )
-    _VENUE.refuse_if(
-        snowmaking and clean_kind == "matting",
+        )
+    if snowmaking and clean_kind == "matting":
+        raise ValidationError(
             "ski_jumping_snowmaking_needs_snow",
             "snowmaking lays snow on a snow hill, not on matting",
-    )
-    _VENUE.refuse_if(
-        clean_hill_size in {"flying", "large"} and not judge_tower,
+        )
+    if clean_hill_size in {"flying", "large"} and not judge_tower:
+        raise ValidationError(
             "ski_jumping_hill_needs_judge_tower",
             f"a {clean_hill_size} ski jumping hill is judged from a judge tower",
-    )
-    _VENUE.refuse_if(
-        clean_hill_size in {"flying", "large"} and not chairlift,
+        )
+    if clean_hill_size in {"flying", "large"} and not chairlift:
+        raise ValidationError(
             "ski_jumping_hill_needs_chairlift",
             f"jumpers ride a chairlift to the top of a {clean_hill_size} hill",
-    )
-    _VENUE.refuse_if(
-        clean_hill_size != "training" and not wind_measurement,
+        )
+    if clean_hill_size != "training" and not wind_measurement:
+        raise ValidationError(
             "ski_jumping_hill_needs_wind_measurement",
             f"a {clean_hill_size} ski jumping hill measures its wind",
-    )
-    _VENUE.refuse_if(
-        scoreboard and not wind_measurement,
+        )
+    if scoreboard and not wind_measurement:
+        raise ValidationError(
             "ski_jumping_scoreboard_needs_wind_measurement",
             "a ski jumping scoreboard shows wind compensation read off " "the wind measurement",
-    )
+        )
     _VENUE.require_inventories_from(
         capacity, locals(), "ski_pairs helmet_sets suit_sets glove_sets boot_sets"
     )
@@ -193,17 +193,19 @@ def book_hill(
         locals(), "coach referee judge technical_delegate"
     )
     _VENUE.require_flags_from(locals(), "wind_compensation inrun_prepared")
-    _VENUE.refuse_if(
-        clean_format == "technique-practice" and clean_purpose in COMPETITIVE,
-            "ski_jumping_technique_not_competitive",
-            f"technique practice is not a {clean_purpose}; declare individual, "
-            "team or mixed-team",
+    _VENUE.require_practice_format(
+        clean_format,
+        "technique-practice",
+        clean_purpose,
+        COMPETITIVE,
+        "ski_jumping_technique_not_competitive",
+        "individual, team or mixed-team",
     )
-    _VENUE.refuse_if(
-        clean_format == "mixed-team" and clean_division != "mixed",
-            "ski_jumping_mixed_team_division",
-            f"a ski jumping mixed team fields two women and two men, "
-            f"not a {clean_division} team",
+    _VENUE.require_mixed_team(
+        clean_format,
+        clean_division,
+        "ski_jumping_mixed_team_division",
+        "fields two women and two men",
     )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
@@ -218,50 +220,50 @@ def book_hill(
         minimum=MINIMUM_JUMPERS[clean_format],
         maximum=MAXIMUM_JUMPERS[clean_format],
     )
-    _VENUE.refuse_if(
-        clean_format in {"team", "mixed-team"} and jumpers % 4,
+    if clean_format in {"team", "mixed-team"} and jumpers % 4:
+        raise ValidationError(
             "invalid_ski_jumping_jumpers",
             f"a ski jumping {clean_format} fields whole teams of four, " f"not {jumpers} jumpers",
-    )
+        )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, SUPERVISED_AGE, MASTERS_AGE)
     _VENUE.require_ranges_from(
         locals(), rounds=(1, MAX_ROUNDS), gate_number=(1, MAX_GATE_NUMBER), wind_knots=(0, 60)
     )
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and rounds != 2,
+    if clean_purpose in COMPETITIVE and rounds != 2:
+        raise ValidationError(
             "invalid_ski_jumping_rounds",
             f"a ski jumping {clean_purpose} is two rounds, not {rounds}",
-    )
-    _VENUE.refuse_if(
-        clean_format == "technique-practice" and rounds > 3,
+        )
+    if clean_format == "technique-practice" and rounds > 3:
+        raise ValidationError(
             "invalid_ski_jumping_rounds",
             f"technique practice is at most three rounds, not {rounds}",
-    )
-    _VENUE.refuse_if(
-        clean_level == "beginner" and gate_number > 20,
+        )
+    if clean_level == "beginner" and gate_number > 20:
+        raise ValidationError(
             "invalid_ski_jumping_gate_number",
             f"beginner jumpers start from gate 20 or lower, not gate {gate_number}",
-    )
-    _VENUE.refuse_if(
-        clean_division == "junior" and gate_number > 25,
+        )
+    if clean_division == "junior" and gate_number > 25:
+        raise ValidationError(
             "invalid_ski_jumping_gate_number",
             f"junior jumpers start from gate 25 or lower, not gate {gate_number}",
-    )
-    _VENUE.refuse_if(
-        clean_purpose == "championship" and gate_number < 10,
+        )
+    if clean_purpose == "championship" and gate_number < 10:
+        raise ValidationError(
             "invalid_ski_jumping_gate_number",
             f"a ski jumping championship starts from gate 10 or higher, " f"not gate {gate_number}",
-    )
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and not wind_compensation,
+        )
+    if clean_purpose in COMPETITIVE and not wind_compensation:
+        raise ValidationError(
             "ski_jumping_competition_needs_wind_compensation",
             f"a ski jumping {clean_purpose} is scored with wind compensation",
-    )
-    _VENUE.refuse_if(
-        clean_purpose in COMPETITIVE and not inrun_prepared,
+        )
+    if clean_purpose in COMPETITIVE and not inrun_prepared:
+        raise ValidationError(
             "ski_jumping_competition_needs_prepared_inrun",
             f"a ski jumping {clean_purpose} is jumped from a prepared inrun",
-    )
+        )
     _VENUE.require_used_from(jumpers, "jumpers", locals(), "skis helmets suits gloves boots")
     _VENUE.require_player_equipment(
         clean_purpose,
@@ -289,27 +291,27 @@ def book_hill(
             "technique-practice:flying large:technique_needs_small_hill:"
             "technique practice is jumped on a normal or training hill",
         )
-        _VENUE.refuse_if(
-            clean_purpose == "championship" and size not in {"flying", "large"},
+        if clean_purpose == "championship" and size not in {"flying", "large"}:
+            raise ValidationError(
                 "ski_jumping_championship_needs_big_hill",
                 f"hill {hill['code']} is a {size} hill; a championship is "
                 "jumped on a flying or large hill",
-        )
-        _VENUE.refuse_if(
-            clean_purpose == "championship" and hill["kind"] != "snow",
+            )
+        if clean_purpose == "championship" and hill["kind"] != "snow":
+            raise ValidationError(
                 "ski_jumping_championship_needs_snow",
                 f"hill {hill['code']} is landed on matting; a championship " "is landed on snow",
-        )
-        _VENUE.refuse_if(
-            size == "flying" and clean_division == "junior",
+            )
+        if size == "flying" and clean_division == "junior":
+            raise ValidationError(
                 "ski_jumping_junior_not_flying",
                 "junior jumpers do not jump a flying hill",
-        )
-        _VENUE.refuse_if(
-            size == "flying" and clean_level == "beginner",
+            )
+        if size == "flying" and clean_level == "beginner":
+            raise ValidationError(
                 "ski_jumping_beginner_not_flying",
                 "beginner jumpers do not jump a flying hill",
-        )
+            )
         _VENUE.require_room_for(hill, jumpers, "jumpers")
         _VENUE.require_fittings(
             hill,

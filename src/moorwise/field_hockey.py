@@ -24,12 +24,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 PITCH_KINDS, PITCH_SIZES = ("outdoor", "indoor"), ("full", "half", "training")
 SURFACES = ("water-based", "sand-dressed", "hybrid", "synthetic")
 FORMATS = ("11v11", "7v7", "5v5", "goalkeeper-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
 MAX_PLAYERS, MAX_SPECTATOR_SEATS, MAX_BALLS, MAX_BALLS_USED = 40, 1000, 36, 18
 MAX_DUGOUTS, MAX_KEEPER_KITS = 4, 4
 # Full 85-92 m, half 45-47 m, training 25-44 m: non-overlapping lengths.

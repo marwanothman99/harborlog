@@ -45,6 +45,8 @@ from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 COURT_KINDS = ("indoor", "beach", "outdoor")
 SURFACES = ("sprung-wood", "synthetic", "sand", "acrylic")
@@ -58,9 +60,7 @@ SURFACE_KINDS = {
 }
 FORMATS = ("pairs", "triples", "fours", "sixes")
 FORMAT_PLAYERS = {"pairs": 4, "triples": 6, "fours": 8, "sixes": 12}
-PURPOSES = ("match", "practice", "coaching", "tournament")
 SCORING = ("rally-25", "rally-21", "rally-15")
-DIVISIONS = ("men", "women", "mixed", "junior")
 # The net each division plays over, in centimetres: a court
 # carries one fixed height and only takes its own division.
 NET_HEIGHTS_CM = {"men": 243, "women": 224, "mixed": 235, "junior": 210}

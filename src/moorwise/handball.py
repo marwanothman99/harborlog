@@ -23,11 +23,11 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 COURT_KINDS, COURT_SIZES = ("indoor", "beach", "outdoor"), ("full", "beach", "half")
 SURFACES = ("wood", "synthetic", "sand", "asphalt")
 FORMATS = ("7v7", "6v6", "beach-4v4", "goalkeeper-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
 BALL_SIZES = ("size-0", "size-1", "size-2", "size-3")
 DEFENSES = ("6-0", "5-1", "3-2-1", "man-to-man", "none")
 MAX_PLAYERS, MAX_SPECTATOR_SEATS, MAX_BALLS, MAX_BALLS_USED = 30, 500, 24, 12

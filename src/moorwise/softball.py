@@ -38,12 +38,12 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 DIAMOND_KINDS = ("slow-pitch", "fast-pitch", "youth")
 SURFACES = ("grass", "turf", "clay")
 FORMATS = ("ten-a-side", "nine-a-side", "batting-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
-DIVISIONS = ("men", "women", "mixed", "junior")
 BALL_SIZES = ("11-inch", "12-inch")
 MAX_SPECTATOR_SEATS = 1000
 MAX_BALLS = 36

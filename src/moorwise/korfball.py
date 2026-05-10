@@ -48,12 +48,13 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import MASTERS_AGE
+from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 COURT_KINDS = ("indoor", "outdoor", "beach")
 COURT_SIZES = ("full", "half")
 SURFACES = ("maple", "synthetic", "artificial-grass", "acrylic", "sand")
 FORMATS = ("eight-a-side", "four-a-side", "mono-korfball", "shooting-practice")
-PURPOSES = ("match", "practice", "coaching", "tournament")
 DIVISIONS = ("mixed", "junior", "masters")
 BALL_SIZES = ("size-4", "size-5")
 MAX_SPECTATOR_SEATS = 500
@@ -87,7 +88,6 @@ MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 6
 LOWEST_KORF_AGE = 9
 JUNIOR_AGE = 12
-MASTERS_AGE = 35
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.

@@ -36,14 +36,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
 
-RINK_KINDS = ("indoor", "outdoor")
-RINK_SIZES = ("championship", "standard", "training")
-SURFACES = ("artificial-ice", "natural-ice", "synthetic-ice")
 FORMATS = ("individual", "relay", "mixed-relay", "technique-practice")
-PURPOSES = ("race", "practice", "coaching", "championship")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
-COMPETITIVE = ("race", "championship")
 MAX_SPECTATOR_SEATS = 3000
 MAX_CHANGING_ROOMS = 8
 MAX_TIMING_CHIPS = 72
@@ -69,7 +67,6 @@ MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 6
 JUNIOR_AGE = 14
 HELMET_AGE = 18
-MASTERS_AGE = 35
 # A session window holds the racing clock plus warm-up,
 # resurfacing and presentations: twenty minutes around a
 # race meeting, thirty around a championship.
@@ -164,8 +161,8 @@ def create_rink(
     # stands alone.
     _VENUE.refuse_if(
         photo_finish and not timing_system,
-            "short_track_photo_finish_needs_timing",
-            "a short track photo finish is read off a timing system",
+        "short_track_photo_finish_needs_timing",
+        "a short track photo finish is read off a timing system",
     )
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs helmet_sets glove_sets suit_sets neck_guard_sets"
@@ -213,9 +210,8 @@ def book_rink(
     )
     _VENUE.refuse_if(
         clean_format == "technique-practice" and clean_purpose in COMPETITIVE,
-            "short_track_technique_not_competitive",
-            f"technique practice is not a {clean_purpose}; declare individual, "
-            "relay or mixed-relay",
+        "short_track_technique_not_competitive",
+        f"technique practice is not a {clean_purpose}; declare individual, " "relay or mixed-relay",
     )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
@@ -239,34 +235,33 @@ def book_rink(
     # youngest skate shorter still.
     _VENUE.refuse_if(
         clean_format == "relay" and clean_division == "women" and distance_m != 3000,
-            "invalid_short_track_distance_m",
-            f"a women's short track relay is 3000 metres, not {distance_m}",
+        "invalid_short_track_distance_m",
+        f"a women's short track relay is 3000 metres, not {distance_m}",
     )
     _VENUE.refuse_if(
         clean_format == "relay" and clean_division == "men" and distance_m != 5000,
-            "invalid_short_track_distance_m",
-            f"a men's short track relay is 5000 metres, not {distance_m}",
+        "invalid_short_track_distance_m",
+        f"a men's short track relay is 5000 metres, not {distance_m}",
     )
     _VENUE.refuse_if(
         clean_format == "mixed-relay" and clean_division != "mixed",
-            "short_track_mixed_relay_needs_mixed",
-            f"a mixed relay is skated by a mixed field, not {clean_division}",
+        "short_track_mixed_relay_needs_mixed",
+        f"a mixed relay is skated by a mixed field, not {clean_division}",
     )
     _VENUE.refuse_if(
         clean_division == "junior" and distance_m > 1500,
-            "invalid_short_track_distance_m",
-            f"a junior short track race is at most 1500 metres, not {distance_m}",
+        "invalid_short_track_distance_m",
+        f"a junior short track race is at most 1500 metres, not {distance_m}",
     )
     _VENUE.refuse_if(
         0 < youngest_age < 12 and distance_m > 500,
-            "invalid_short_track_distance_m",
-            f"under-12 short track skaters race at most 500 metres, not {distance_m}",
+        "invalid_short_track_distance_m",
+        f"under-12 short track skaters race at most 500 metres, not {distance_m}",
     )
     _VENUE.refuse_if(
         0 < youngest_age < JUNIOR_AGE and distance_m > 1000,
-            "invalid_short_track_distance_m",
-            f"under-{JUNIOR_AGE} short track skaters race at most 1000 metres, "
-            f"not {distance_m}",
+        "invalid_short_track_distance_m",
+        f"under-{JUNIOR_AGE} short track skaters race at most 1000 metres, " f"not {distance_m}",
     )
     _VENUE.require_range(heats, 1, MAX_HEATS, "heats")
     # The heats must field the skaters the format puts on the
@@ -274,9 +269,9 @@ def book_rink(
     per_heat = SKATERS_PER_HEAT[clean_format]
     _VENUE.refuse_if(
         clean_purpose in COMPETITIVE and heats * per_heat < skaters,
-            "invalid_short_track_heats",
-            f"{heats} {clean_format} heat(s) field {heats * per_heat} skaters, "
-            f"not {skaters}; declare more heats",
+        "invalid_short_track_heats",
+        f"{heats} {clean_format} heat(s) field {heats * per_heat} skaters, "
+        f"not {skaters}; declare more heats",
     )
     _VENUE.require_flags_from(locals(), "ice_resurfaced")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")

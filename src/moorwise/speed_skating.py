@@ -36,14 +36,14 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
+from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
+from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
 
 OVAL_KINDS = ("indoor", "outdoor")
 OVAL_SIZES = ("championship", "standard", "training")
-SURFACES = ("artificial-ice", "natural-ice", "synthetic-ice")
 FORMATS = ("long-track", "short-track", "mass-start", "team-pursuit", "technique-practice")
-PURPOSES = ("race", "practice", "coaching", "championship")
-DIVISIONS = ("men", "women", "mixed", "junior", "masters")
-COMPETITIVE = ("race", "championship")
 MAX_SPECTATOR_SEATS = 5000
 MAX_CHANGING_ROOMS = 8
 MAX_TIMING_CHIPS = 96
@@ -68,7 +68,6 @@ MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 6
 JUNIOR_AGE = 14
 HELMET_AGE = 18
-MASTERS_AGE = 35
 # A session window holds the racing clock plus warm-up,
 # resurfacing and presentations: twenty minutes around a
 # race meeting, thirty around a championship.
@@ -181,8 +180,8 @@ def create_oval(
     # stands alone.
     _VENUE.refuse_if(
         photo_finish and not timing_system,
-            "speed_skating_photo_finish_needs_timing",
-            "a speed skating photo finish is read off a timing system",
+        "speed_skating_photo_finish_needs_timing",
+        "a speed skating photo finish is read off a timing system",
     )
     _VENUE.require_inventories_from(
         capacity, locals(), "skate_pairs helmet_sets glove_sets suit_sets"
@@ -230,9 +229,9 @@ def book_oval(
     )
     _VENUE.refuse_if(
         clean_format == "technique-practice" and clean_purpose in COMPETITIVE,
-            "speed_skating_technique_not_competitive",
-            f"technique practice is not a {clean_purpose}; declare long-track, "
-            "short-track, mass-start or team-pursuit",
+        "speed_skating_technique_not_competitive",
+        f"technique practice is not a {clean_purpose}; declare long-track, "
+        "short-track, mass-start or team-pursuit",
     )
     _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
@@ -255,23 +254,23 @@ def book_oval(
     # junior's 3000, and the youngest skate shorter still.
     _VENUE.refuse_if(
         clean_division in {"women", "masters"} and distance_m > 5000,
-            "invalid_speed_skating_distance_m",
-            f"a {clean_division} speed skating race is at most 5000 metres, not {distance_m}",
+        "invalid_speed_skating_distance_m",
+        f"a {clean_division} speed skating race is at most 5000 metres, not {distance_m}",
     )
     _VENUE.refuse_if(
         clean_division == "junior" and distance_m > 3000,
-            "invalid_speed_skating_distance_m",
-            f"a junior speed skating race is at most 3000 metres, not {distance_m}",
+        "invalid_speed_skating_distance_m",
+        f"a junior speed skating race is at most 3000 metres, not {distance_m}",
     )
     _VENUE.refuse_if(
         0 < youngest_age < 12 and distance_m > 1000,
-            "invalid_speed_skating_distance_m",
-            f"under-12 speed skaters race at most 1000 metres, not {distance_m}",
+        "invalid_speed_skating_distance_m",
+        f"under-12 speed skaters race at most 1000 metres, not {distance_m}",
     )
     _VENUE.refuse_if(
         0 < youngest_age < JUNIOR_AGE and distance_m > 1500,
-            "invalid_speed_skating_distance_m",
-            f"under-{JUNIOR_AGE} speed skaters race at most 1500 metres, not {distance_m}",
+        "invalid_speed_skating_distance_m",
+        f"under-{JUNIOR_AGE} speed skaters race at most 1500 metres, not {distance_m}",
     )
     _VENUE.require_range(heats, 1, MAX_HEATS, "heats")
     # The heats must field the skaters the format puts on the
@@ -279,21 +278,21 @@ def book_oval(
     per_heat = SKATERS_PER_HEAT[clean_format]
     _VENUE.refuse_if(
         clean_format == "mass-start" and heats != 1,
-            "invalid_speed_skating_heats",
-            f"a mass start is one field, not {heats} heats",
+        "invalid_speed_skating_heats",
+        f"a mass start is one field, not {heats} heats",
     )
     _VENUE.refuse_if(
         clean_purpose in COMPETITIVE and heats * per_heat < skaters,
-            "invalid_speed_skating_heats",
-            f"{heats} {clean_format} heat(s) field {heats * per_heat} skaters, "
-            f"not {skaters}; declare more heats",
+        "invalid_speed_skating_heats",
+        f"{heats} {clean_format} heat(s) field {heats * per_heat} skaters, "
+        f"not {skaters}; declare more heats",
     )
     _VENUE.require_range(lanes_used, 1, 3, "lanes_used")
     expected_lanes = LANES_USED[clean_format]
     _VENUE.refuse_if(
         expected_lanes is not None and lanes_used != expected_lanes,
-            "invalid_speed_skating_lanes_used",
-            f"speed skating {clean_format} uses {expected_lanes} lane(s), not {lanes_used}",
+        "invalid_speed_skating_lanes_used",
+        f"speed skating {clean_format} uses {expected_lanes} lane(s), not {lanes_used}",
     )
     _VENUE.require_flags_from(locals(), "ice_resurfaced")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")
