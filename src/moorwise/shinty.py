@@ -45,7 +45,11 @@ import sqlite3
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import HELMET_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
 
 PITCH_KINDS = ("full", "training", "indoor")
 SURFACES = ("grass", "hybrid", "artificial", "synthetic", "sport-court")
@@ -72,7 +76,6 @@ MAX_WIND_KNOTS = 30
 # player wears a helmet. Zero declares no youngest player.
 MINIMUM_AGE = 7
 JUNIOR_AGE = 14
-HELMET_AGE = 18
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.

@@ -20,7 +20,11 @@ import sqlite3
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import INDOOR_CEILING_CM
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
 
 COURT_KINDS = ("indoor", "outdoor")
 COURT_SIZES = ("international", "standard", "training")
@@ -36,7 +40,6 @@ COURT_SHAPES = {
     "training": ((6, 14), (2000, 2900), (1200, 1550)),
 }
 # Indoor headroom for a lofted clearance; outdoors, none.
-INDOOR_CEILING_CM = (600, 1500)
 MAX_WIND_KNOTS = 20
 # Age gates: junior ball, coached shorter halves, division.
 MINIMUM_AGE, JUNIOR_BALL_AGE = 6, 12

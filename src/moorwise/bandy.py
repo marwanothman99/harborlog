@@ -48,7 +48,11 @@ import sqlite3
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import HELMET_AGE, INDOOR_CEILING_CM
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
 
 RINK_KINDS = ("outdoor", "indoor", "rink")
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice")
@@ -68,7 +72,6 @@ WIDTH_CM = {"outdoor": (6000, 6500), "indoor": (4500, 5900), "rink": (2500, 4400
 CAPACITY = {"outdoor": (22, 36), "indoor": (22, 32), "rink": (12, 20)}
 # A raised ball in an arena needs headroom; an outdoor or
 # rink sheet records no ceiling at all.
-INDOOR_CEILING_CM = (600, 1500)
 # Past this declared wind a light ball will not run true
 # on open ice.
 MAX_WIND_KNOTS = 25
@@ -77,7 +80,6 @@ MAX_WIND_KNOTS = 25
 # player wears a helmet. Zero declares no youngest player.
 MINIMUM_AGE = 8
 JUNIOR_AGE = 14
-HELMET_AGE = 18
 # A game window holds the game clock plus breaks and
 # resurfacing: twenty minutes around a match, thirty
 # around a tournament.

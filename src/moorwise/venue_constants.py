@@ -13,6 +13,19 @@ and tests read the choices from the family they belong to. A
 family whose taxonomy genuinely differs (synchronized skating's
 senior and novice divisions, a rink skated only outdoors)
 declares its own tuple instead of importing one of these.
+
+The ages and measurements here are the defaults the families
+share, not rules imposed on them: a family with a younger
+helmet age, a lower hall or a masters division starting
+earlier declares its own figure beside its other constants,
+and the guards read the family's figure either way. What is
+shared is only the figure most families already agreed on,
+so changing it is one deliberate edit reviewed against every
+family that imports it, rather than a sweep through dozens of
+modules hoping none was missed. The same holds for the rink
+taxonomy: a rink family that admits a third kind or a fourth
+surface declares its own tuple, and its schema checks and
+parser choices follow that tuple, not this one.
 """
 
 from __future__ import annotations
@@ -45,3 +58,11 @@ MASTERS_AGE = 35
 RINK_KINDS = ("indoor", "outdoor")
 RINK_SIZES = ("championship", "standard", "training")
 ICE_SURFACES = ("artificial-ice", "natural-ice", "synthetic-ice")
+
+# An indoor hall or rink ceiling sits between six and fifteen
+# metres where the family declares the standard hall, and a
+# junior athlete wears a helmet until eighteen where the family
+# declares the standard helmet age; families with a lower hall
+# or a younger helmet age declare their own figures.
+INDOOR_CEILING_CM = (600, 1500)
+HELMET_AGE = 18

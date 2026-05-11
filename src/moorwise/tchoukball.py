@@ -52,7 +52,7 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import MASTERS_AGE
+from moorwise.venue_constants import INDOOR_CEILING_CM, MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 COURT_KINDS = ("indoor", "outdoor", "beach")
@@ -77,7 +77,6 @@ REDUCED_CAPACITY = (10, 20)
 # A rebound off a frame climbs: an indoor court under a
 # 6 m ceiling cannot be played on. An outdoor or beach
 # court records no ceiling at all.
-INDOOR_CEILING_CM = (600, 1500)
 # The forbidden zone is the senior 300 cm semicircle or
 # the junior 250 or 200 cm; there is no radius between.
 FORBIDDEN_ZONE_CM = (200, 250, 300)

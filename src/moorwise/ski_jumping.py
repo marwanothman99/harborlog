@@ -6,6 +6,17 @@ official, equipment, deposit and invoice gates. Shared venue
 mechanics live in ``venue_bookings``; this module carries the
 ski jumping names, codes, hill-shape and booking gates and the
 report.
+
+A flying or large hill is judged from a tower, reached by
+chairlift and measured for wind, and a championship is landed
+on snow; matting hills carry the normal and training sizes
+through the summer. Jumpers start from a numbered gate on
+the inrun, fly past the K-point toward the hill size and land
+on the outrun, over two rounds in a competition or
+championship, scored with wind compensation from a prepared
+inrun. Team formats field whole teams of four, juniors and
+beginners start from lower gates, and nobody junior or
+beginner jumps a flying hill.
 """
 
 from __future__ import annotations
@@ -17,6 +28,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
 from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
 from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "PURPOSES"]
 
 HILL_KINDS = ("snow", "matting")
 HILL_SIZES = ("flying", "large", "normal", "training")
@@ -207,18 +221,14 @@ def book_hill(
         "ski_jumping_mixed_team_division",
         "fields two women and two men",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(
-        locals(), "referee judge technical_delegate:championship", purposes=COMPETITIVE
-    )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="jumping"
-    )
-    _VENUE.require_players(
+    _VENUE.require_sport_opening(
+        locals(),
         jumpers,
-        clean_format,
-        minimum=MINIMUM_JUMPERS[clean_format],
-        maximum=MAXIMUM_JUMPERS[clean_format],
+        MINIMUM_JUMPERS,
+        MAXIMUM_JUMPERS,
+        "referee judge technical_delegate:championship",
+        COMPETITIVE,
+        "jumping",
     )
     if clean_format in {"team", "mixed-team"} and jumpers % 4:
         raise ValidationError(
@@ -339,9 +349,10 @@ def ski_jumping_report(conn: sqlite3.Connection) -> dict[str, object]:
         venue_by="kind hill_size",
         flagged="floodlit judge_tower wind_measurement scoreboard chairlift "
         "snowmaking inrun_refrigeration",
-        venue_sums="spectator_seats changing_rooms ski_pairs helmet_sets "
-        "suit_sets glove_sets boot_sets",
-        booking_sums="jumpers:guests rounds gate_number skis_used "
-        "helmets_used suits_used gloves_used boots_used",
+        venue_sums="spectator_seats changing_rooms hill_size_m "
+        "k_point_m inrun_length_m outrun_length_m ski_pairs "
+        "helmet_sets suit_sets glove_sets boot_sets",
+        booking_sums="jumpers:guests rounds gate_number wind_knots "
+        "skis_used helmets_used suits_used gloves_used boots_used",
         booking_by="format purpose division level",
     )

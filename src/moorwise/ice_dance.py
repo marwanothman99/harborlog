@@ -42,6 +42,9 @@ from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
 from moorwise.venue_constants import ICE_SURFACES as SURFACES
 from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["PURPOSES", "RINK_KINDS", "RINK_SIZES", "SURFACES"]
+
 FORMATS = ("rhythm-dance", "free-dance", "pattern-dance", "solo-dance", "technique-practice")
 DIVISIONS = ("mixed", "women", "men", "junior", "masters")
 COUPLE_FORMATS = ("rhythm-dance", "free-dance", "pattern-dance")
@@ -216,16 +219,15 @@ def book_rink(
         f"technique practice is not a {clean_purpose}; declare rhythm-dance, "
         "free-dance, pattern-dance or solo-dance",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(
+    _VENUE.require_sport_opening(
         locals(),
+        dancers,
+        MINIMUM_DANCERS,
+        None,
         "referee technical_specialist technical_controller:championship",
-        purposes=COMPETITIVE,
+        COMPETITIVE,
+        "dancing",
     )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="dancing"
-    )
-    _VENUE.require_players(dancers, clean_format, minimum=MINIMUM_DANCERS[clean_format])
     # Couple formats field couples: an even party in the
     # mixed, junior or masters division, never a men's or
     # women's field.

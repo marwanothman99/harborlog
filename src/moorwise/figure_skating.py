@@ -17,6 +17,9 @@ from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
 from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
 from moorwise.venue_constants import ICE_SURFACES as SURFACES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "PURPOSES", "RINK_KINDS", "RINK_SIZES", "SURFACES"]
+
 FORMATS = ("singles", "pairs", "ice-dance", "synchronized", "technique-practice")
 SEGMENTS = ("short-program", "free-skate", "rhythm-dance", "free-dance", "exhibition")
 MAX_SPECTATOR_SEATS = 5000
@@ -192,18 +195,14 @@ def book_rink(
         "figure_skating_exhibition_not_competitive",
         f"an exhibition program is not a {clean_purpose}",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(
-        locals(), "referee judge technical_specialist:championship", purposes=COMPETITIVE
-    )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"
-    )
-    _VENUE.require_players(
+    _VENUE.require_sport_opening(
+        locals(),
         skaters,
-        clean_format,
-        minimum=MINIMUM_SKATERS[clean_format],
-        maximum=MAXIMUM_SKATERS[clean_format],
+        MINIMUM_SKATERS,
+        MAXIMUM_SKATERS,
+        "referee judge technical_specialist:championship",
+        COMPETITIVE,
+        "skating",
     )
     _VENUE.refuse_if(
         clean_format in {"pairs", "ice-dance"} and skaters % 2,

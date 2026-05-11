@@ -1,4 +1,11 @@
-"""Skeleton track bookings parser leaves."""
+"""Skeleton track bookings parser leaves.
+
+The add-track leaf declares the track's refrigeration, size,
+length, curves, drop and start houses beside its start
+grooves, braking straight, timing and scoreboard; the book
+leaf declares the format, purpose, division and level, the
+coach and officials, the runs and start position, prepared
+ice and wind, and the sleds and kit the athletes hire."""
 
 from __future__ import annotations
 

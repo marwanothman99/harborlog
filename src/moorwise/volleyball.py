@@ -48,6 +48,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
+
 COURT_KINDS = ("indoor", "beach", "outdoor")
 SURFACES = ("sprung-wood", "synthetic", "sand", "acrylic")
 # Each surface is built for exactly one kind of court: hall

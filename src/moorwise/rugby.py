@@ -27,6 +27,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
+
 PITCH_KINDS = ("union", "league", "sevens")
 SURFACES = ("grass", "hybrid", "artificial")
 FORMATS = ("15s", "13s", "10s", "7s", "touch")

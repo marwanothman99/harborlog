@@ -16,6 +16,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "RINK_KINDS", "RINK_SIZES"]
+
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice")
 FORMATS = ("six-a-side", "four-a-side", "goalkeeper-practice")
 DIVISIONS = ("women", "mixed", "junior", "masters")

@@ -532,6 +532,11 @@ def test_invoice_deposit_and_report(seeded: sqlite3.Connection) -> None:
     assert report["finish_outrun_tracks"] == 1
     assert report["spectator_seats"] == 6000
     assert report["boot_sets"] == 64
+    assert report["length_m"] == 1250
+    assert report["curves"] == 15
+    assert report["drop_m"] == 115
+    assert report["start_ramps"] == 3
+    assert report["wind_knots"] == 0
     assert report["athletes"] == 20
     assert report["runs"] == 2
     assert report["sleds_used"] == 20

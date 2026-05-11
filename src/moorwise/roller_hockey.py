@@ -42,6 +42,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "RINK_KINDS", "RINK_SIZES"]
+
 SURFACES = ("sport-court", "polished-concrete", "asphalt", "acrylic")
 FORMATS = ("four-a-side", "three-a-side", "two-a-side", "goalie-practice")
 MAX_SPECTATOR_SEATS = 2000

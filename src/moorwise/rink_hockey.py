@@ -49,8 +49,11 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import DIVISIONS, HELMET_AGE, MASTERS_AGE, RINK_KINDS, RINK_SIZES
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "RINK_KINDS", "RINK_SIZES"]
 
 SURFACES = ("parquet", "sport-court", "polished-concrete", "asphalt")
 FORMATS = ("five-a-side", "four-a-side", "three-a-side", "goalkeeper-practice")
@@ -77,7 +80,6 @@ MAX_WIND_KNOTS = 25
 # a helmet. Zero declares no youngest player.
 MINIMUM_AGE = 6
 JUNIOR_AGE = 12
-HELMET_AGE = 18
 # A game window holds the game clock plus breaks and
 # warm-up: twenty minutes around a match, thirty around a
 # tournament.

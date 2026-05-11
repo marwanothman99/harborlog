@@ -1,4 +1,11 @@
-"""Luge track bookings parser leaves."""
+"""Luge track bookings parser leaves.
+
+The add-track leaf declares the track's refrigeration, size,
+length, curves, drop and start ramps beside its start
+handles, finish outrun, timing and scoreboard; the book leaf
+declares the format, purpose, division and level, the coach
+and officials, the runs and start ramp, prepared ice and
+wind, and the sleds and kit the athletes hire."""
 
 from __future__ import annotations
 

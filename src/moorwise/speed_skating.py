@@ -36,10 +36,13 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import DIVISIONS, HELMET_AGE, MASTERS_AGE
 from moorwise.venue_constants import ICE_SURFACES as SURFACES
 from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
 from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "PURPOSES", "SURFACES"]
 
 OVAL_KINDS = ("indoor", "outdoor")
 OVAL_SIZES = ("championship", "standard", "training")
@@ -67,7 +70,6 @@ MAX_WIND_KNOTS = 20
 # skater.
 MINIMUM_AGE = 6
 JUNIOR_AGE = 14
-HELMET_AGE = 18
 # A session window holds the racing clock plus warm-up,
 # resurfacing and presentations: twenty minutes around a
 # race meeting, thirty around a championship.
@@ -233,14 +235,15 @@ def book_oval(
         f"technique practice is not a {clean_purpose}; declare long-track, "
         "short-track, mass-start or team-pursuit",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(
-        locals(), "referee timekeeper starter:championship", purposes=COMPETITIVE
+    _VENUE.require_sport_opening(
+        locals(),
+        skaters,
+        MINIMUM_SKATERS,
+        None,
+        "referee timekeeper starter:championship",
+        COMPETITIVE,
+        "skating",
     )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"
-    )
-    _VENUE.require_players(skaters, clean_format, minimum=MINIMUM_SKATERS[clean_format])
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(distance_m, 500, 10000, "distance_m")
     if distance_m not in DISTANCES_M[clean_format]:

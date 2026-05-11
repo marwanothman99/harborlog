@@ -49,6 +49,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
+
 RINK_KINDS = ("full", "small", "training")
 SURFACES = ("synthetic", "parquet", "sport-court")
 FORMATS = ("six-a-side", "three-a-side", "skills-practice")

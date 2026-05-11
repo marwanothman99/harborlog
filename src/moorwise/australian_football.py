@@ -31,6 +31,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
+
 OVAL_KINDS = ("full", "reduced", "training")
 SURFACES = ("grass", "hybrid", "artificial")
 FORMATS = ("18-a-side", "16-a-side", "12-a-side", "9-a-side")

@@ -15,6 +15,9 @@ from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
 from moorwise.venue_constants import ICE_SURFACES as SURFACES
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "SURFACES"]
+
 SHEET_KINDS = ("indoor", "outdoor")
 SHEET_SIZES = ("championship", "standard", "training")
 FORMATS = ("four-a-side", "mixed-doubles", "delivery-practice")

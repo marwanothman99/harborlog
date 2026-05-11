@@ -16,6 +16,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
+
 LANE_KINDS = ("indoor", "outdoor")
 LANE_SIZES = ("championship", "standard", "training")
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice", "asphalt")

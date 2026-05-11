@@ -2,20 +2,85 @@
 
 Never edit a shipped migration; add the next one to the last chunk
 module (or a new chunk) and keep versions contiguous from 1.
+
+The four sliding and jumping families share the venue and booking
+shell columns every family carries -- identity, code, name and
+capacity on the venue; customer, window and guests on the booking;
+snapshotted rates, deposit and status on both -- so those shells
+are declared once below and each table spells out only its own
+columns and checks between them. The assembled SQL is the schema
+the migrations apply, exactly as a literal table would read.
 """
 
 from __future__ import annotations
 
-MIGRATIONS_27: tuple[tuple[int, str], ...] = (
-    (
-        170,
-        """
-CREATE TABLE bobsleigh_tracks (
-    id INTEGER PRIMARY KEY,
+_VENUE_HEAD = """    id INTEGER PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     capacity INTEGER NOT NULL CHECK (capacity > 0),
-    kind TEXT NOT NULL DEFAULT 'refrigerated'
+"""
+
+_VENUE_TAIL = """    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'maintenance', 'closed')),
+    created_at TEXT NOT NULL,
+"""
+
+_BOOKING_TAIL = """    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
+    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
+    deposit_status TEXT NOT NULL DEFAULT 'held'
+        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
+    status TEXT NOT NULL DEFAULT 'booked'
+        CHECK (status IN ('booked', 'cancelled', 'completed')),
+    invoiced_invoice_id INTEGER REFERENCES invoices(id),
+    created_at TEXT NOT NULL,
+"""
+
+_LEVEL_COACH = """    level TEXT NOT NULL DEFAULT 'all-levels'
+        CHECK (level IN ('beginner', 'intermediate', 'advanced',
+            'all-levels')),
+    coach TEXT NOT NULL DEFAULT '',
+"""
+
+_YOUNGEST_AGE = """    youngest_age INTEGER NOT NULL DEFAULT 0
+        CHECK (youngest_age BETWEEN 0 AND 120),
+"""
+
+_KIT_PRICES = """    helmet_cents INTEGER NOT NULL DEFAULT 0 CHECK (helmet_cents >= 0),
+    glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
+    suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
+"""
+
+
+def _amenities(seats: int, rooms: int) -> str:
+    """The spectator seats, changing rooms and floodlights a
+    sliding track or jumping hill declares, capped per family."""
+    return f"""    spectator_seats INTEGER NOT NULL DEFAULT 0
+        CHECK (spectator_seats BETWEEN 0 AND {seats}),
+    changing_rooms INTEGER NOT NULL DEFAULT 0
+        CHECK (changing_rooms BETWEEN 0 AND {rooms}),
+    floodlit INTEGER NOT NULL DEFAULT 0 CHECK (floodlit IN (0, 1)),
+"""
+
+
+def _head(parent: str, table: str) -> str:
+    """The booking shell above the family's own columns: the
+    venue it books, the customer, the half-open window."""
+    return f"""    id INTEGER PRIMARY KEY,
+    {parent} INTEGER NOT NULL REFERENCES {table}(id),
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    starts_at TEXT NOT NULL,
+    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
+"""
+
+
+MIGRATIONS_27: tuple[tuple[int, str], ...] = (
+    (
+        170,
+        f"""
+CREATE TABLE bobsleigh_tracks (
+{_VENUE_HEAD}    kind TEXT NOT NULL DEFAULT 'refrigerated'
         CHECK (kind IN ('refrigerated', 'natural')),
     track_size TEXT NOT NULL DEFAULT 'championship'
         CHECK (track_size IN ('championship', 'standard', 'training')),
@@ -24,12 +89,7 @@ CREATE TABLE bobsleigh_tracks (
     drop_m INTEGER NOT NULL CHECK (drop_m BETWEEN 30 AND 160),
     start_houses INTEGER NOT NULL DEFAULT 2
         CHECK (start_houses BETWEEN 1 AND 3),
-    spectator_seats INTEGER NOT NULL DEFAULT 0
-        CHECK (spectator_seats BETWEEN 0 AND 8000),
-    changing_rooms INTEGER NOT NULL DEFAULT 0
-        CHECK (changing_rooms BETWEEN 0 AND 10),
-    floodlit INTEGER NOT NULL DEFAULT 0 CHECK (floodlit IN (0, 1)),
-    braking_straight INTEGER NOT NULL DEFAULT 0
+{_amenities(8000, 10)}    braking_straight INTEGER NOT NULL DEFAULT 0
         CHECK (braking_straight IN (0, 1)),
     timing_system INTEGER NOT NULL DEFAULT 0
         CHECK (timing_system IN (0, 1)),
@@ -45,17 +105,9 @@ CREATE TABLE bobsleigh_tracks (
     spike_shoe_pairs INTEGER NOT NULL DEFAULT 0
         CHECK (spike_shoe_pairs >= 0 AND spike_shoe_pairs <= capacity),
     sled_cents INTEGER NOT NULL DEFAULT 0 CHECK (sled_cents >= 0),
-    helmet_cents INTEGER NOT NULL DEFAULT 0 CHECK (helmet_cents >= 0),
-    glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
-    suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
-    spike_shoe_cents INTEGER NOT NULL DEFAULT 0
+{_KIT_PRICES}    spike_shoe_cents INTEGER NOT NULL DEFAULT 0
         CHECK (spike_shoe_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL,
-    CHECK (kind != 'natural' OR track_size != 'championship'),
+{_VENUE_TAIL}    CHECK (kind != 'natural' OR track_size != 'championship'),
     CHECK ((track_size = 'championship' AND capacity BETWEEN 48 AND 96
             AND length_m BETWEEN 1300 AND 1600
             AND curves BETWEEN 14 AND 20 AND drop_m BETWEEN 100 AND 160
@@ -72,12 +124,7 @@ CREATE TABLE bobsleigh_tracks (
 CREATE INDEX bobsleigh_tracks_kind_status
     ON bobsleigh_tracks (kind, status, code);
 CREATE TABLE bobsleigh_bookings (
-    id INTEGER PRIMARY KEY,
-    track_id INTEGER NOT NULL REFERENCES bobsleigh_tracks(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
-    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 32),
+{_head('track_id', 'bobsleigh_tracks')}    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 32),
     format TEXT NOT NULL DEFAULT 'four-man'
         CHECK (format IN ('two-man', 'two-woman', 'four-man',
             'monobob', 'driving-practice')),
@@ -87,16 +134,10 @@ CREATE TABLE bobsleigh_bookings (
     division TEXT NOT NULL DEFAULT 'men'
         CHECK (division IN ('men', 'women', 'mixed', 'junior',
             'masters')),
-    level TEXT NOT NULL DEFAULT 'all-levels'
-        CHECK (level IN ('beginner', 'intermediate', 'advanced',
-            'all-levels')),
-    coach TEXT NOT NULL DEFAULT '',
-    referee TEXT NOT NULL DEFAULT '',
+{_LEVEL_COACH}    referee TEXT NOT NULL DEFAULT '',
     starter TEXT NOT NULL DEFAULT '',
     jury_president TEXT NOT NULL DEFAULT '',
-    youngest_age INTEGER NOT NULL DEFAULT 0
-        CHECK (youngest_age BETWEEN 0 AND 120),
-    runs INTEGER NOT NULL DEFAULT 2 CHECK (runs BETWEEN 1 AND 8),
+{_YOUNGEST_AGE}    runs INTEGER NOT NULL DEFAULT 2 CHECK (runs BETWEEN 1 AND 8),
     start_position TEXT NOT NULL DEFAULT 'top'
         CHECK (start_position IN ('top', 'middle', 'lower')),
     ice_prepared INTEGER NOT NULL DEFAULT 0
@@ -114,20 +155,9 @@ CREATE TABLE bobsleigh_bookings (
     spike_shoes_used INTEGER NOT NULL DEFAULT 0
         CHECK (spike_shoes_used >= 0 AND spike_shoes_used <= guests),
     sled_cents INTEGER NOT NULL DEFAULT 0 CHECK (sled_cents >= 0),
-    helmet_cents INTEGER NOT NULL DEFAULT 0 CHECK (helmet_cents >= 0),
-    glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
-    suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
-    spike_shoe_cents INTEGER NOT NULL DEFAULT 0
+{_KIT_PRICES}    spike_shoe_cents INTEGER NOT NULL DEFAULT 0
         CHECK (spike_shoe_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    deposit_status TEXT NOT NULL DEFAULT 'held'
-        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'cancelled', 'completed')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK ((format IN ('two-man', 'two-woman')
+{_BOOKING_TAIL}    CHECK ((format IN ('two-man', 'two-woman')
             AND guests BETWEEN 2 AND 32 AND guests % 2 = 0)
         OR (format = 'four-man' AND guests BETWEEN 4 AND 32
             AND guests % 4 = 0 AND division IN ('men', 'mixed', 'masters'))
@@ -180,13 +210,9 @@ CREATE INDEX bobsleigh_bookings_customer
     ),
     (
         171,
-        """
+        f"""
 CREATE TABLE luge_tracks (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    kind TEXT NOT NULL DEFAULT 'refrigerated'
+{_VENUE_HEAD}    kind TEXT NOT NULL DEFAULT 'refrigerated'
         CHECK (kind IN ('refrigerated', 'natural')),
     track_size TEXT NOT NULL DEFAULT 'championship'
         CHECK (track_size IN ('championship', 'standard', 'training')),
@@ -195,12 +221,7 @@ CREATE TABLE luge_tracks (
     drop_m INTEGER NOT NULL CHECK (drop_m BETWEEN 25 AND 140),
     start_ramps INTEGER NOT NULL DEFAULT 3
         CHECK (start_ramps BETWEEN 1 AND 3),
-    spectator_seats INTEGER NOT NULL DEFAULT 0
-        CHECK (spectator_seats BETWEEN 0 AND 6000),
-    changing_rooms INTEGER NOT NULL DEFAULT 0
-        CHECK (changing_rooms BETWEEN 0 AND 8),
-    floodlit INTEGER NOT NULL DEFAULT 0 CHECK (floodlit IN (0, 1)),
-    start_handles INTEGER NOT NULL DEFAULT 0
+{_amenities(6000, 8)}    start_handles INTEGER NOT NULL DEFAULT 0
         CHECK (start_handles IN (0, 1)),
     finish_outrun INTEGER NOT NULL DEFAULT 0
         CHECK (finish_outrun IN (0, 1)),
@@ -218,16 +239,8 @@ CREATE TABLE luge_tracks (
     boot_sets INTEGER NOT NULL DEFAULT 0
         CHECK (boot_sets >= 0 AND boot_sets <= capacity),
     sled_cents INTEGER NOT NULL DEFAULT 0 CHECK (sled_cents >= 0),
-    helmet_cents INTEGER NOT NULL DEFAULT 0 CHECK (helmet_cents >= 0),
-    glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
-    suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
-    boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL,
-    CHECK (kind != 'natural' OR track_size != 'championship'),
+{_KIT_PRICES}    boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
+{_VENUE_TAIL}    CHECK (kind != 'natural' OR track_size != 'championship'),
     CHECK ((track_size = 'championship' AND capacity BETWEEN 40 AND 80
             AND length_m BETWEEN 1000 AND 1400
             AND curves BETWEEN 12 AND 18 AND drop_m BETWEEN 90 AND 140
@@ -245,12 +258,7 @@ CREATE TABLE luge_tracks (
 CREATE INDEX luge_tracks_kind_status
     ON luge_tracks (kind, status, code);
 CREATE TABLE luge_bookings (
-    id INTEGER PRIMARY KEY,
-    track_id INTEGER NOT NULL REFERENCES luge_tracks(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
-    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 40),
+{_head('track_id', 'luge_tracks')}    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 40),
     format TEXT NOT NULL DEFAULT 'singles'
         CHECK (format IN ('singles', 'doubles', 'team-relay',
             'start-practice')),
@@ -260,16 +268,10 @@ CREATE TABLE luge_bookings (
     division TEXT NOT NULL DEFAULT 'men'
         CHECK (division IN ('men', 'women', 'mixed', 'junior',
             'masters')),
-    level TEXT NOT NULL DEFAULT 'all-levels'
-        CHECK (level IN ('beginner', 'intermediate', 'advanced',
-            'all-levels')),
-    coach TEXT NOT NULL DEFAULT '',
-    referee TEXT NOT NULL DEFAULT '',
+{_LEVEL_COACH}    referee TEXT NOT NULL DEFAULT '',
     starter TEXT NOT NULL DEFAULT '',
     technical_delegate TEXT NOT NULL DEFAULT '',
-    youngest_age INTEGER NOT NULL DEFAULT 0
-        CHECK (youngest_age BETWEEN 0 AND 120),
-    runs INTEGER NOT NULL DEFAULT 2 CHECK (runs BETWEEN 1 AND 8),
+{_YOUNGEST_AGE}    runs INTEGER NOT NULL DEFAULT 2 CHECK (runs BETWEEN 1 AND 8),
     start_position TEXT NOT NULL DEFAULT 'mens'
         CHECK (start_position IN ('mens', 'womens-doubles', 'junior')),
     ice_prepared INTEGER NOT NULL DEFAULT 0
@@ -287,19 +289,8 @@ CREATE TABLE luge_bookings (
     boots_used INTEGER NOT NULL DEFAULT 0
         CHECK (boots_used >= 0 AND boots_used <= guests),
     sled_cents INTEGER NOT NULL DEFAULT 0 CHECK (sled_cents >= 0),
-    helmet_cents INTEGER NOT NULL DEFAULT 0 CHECK (helmet_cents >= 0),
-    glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
-    suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
-    boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    deposit_status TEXT NOT NULL DEFAULT 'held'
-        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'cancelled', 'completed')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK ((format = 'singles' AND guests BETWEEN 2 AND 40)
+{_KIT_PRICES}    boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
+{_BOOKING_TAIL}    CHECK ((format = 'singles' AND guests BETWEEN 2 AND 40)
         OR (format = 'doubles' AND guests BETWEEN 2 AND 40
             AND guests % 2 = 0)
         OR (format = 'team-relay' AND guests BETWEEN 4 AND 40
@@ -352,13 +343,9 @@ CREATE INDEX luge_bookings_customer
     ),
     (
         172,
-        """
+        f"""
 CREATE TABLE skeleton_tracks (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    kind TEXT NOT NULL DEFAULT 'refrigerated'
+{_VENUE_HEAD}    kind TEXT NOT NULL DEFAULT 'refrigerated'
         CHECK (kind IN ('refrigerated', 'natural')),
     track_size TEXT NOT NULL DEFAULT 'championship'
         CHECK (track_size IN ('championship', 'standard', 'training')),
@@ -367,12 +354,7 @@ CREATE TABLE skeleton_tracks (
     drop_m INTEGER NOT NULL CHECK (drop_m BETWEEN 30 AND 150),
     start_houses INTEGER NOT NULL DEFAULT 2
         CHECK (start_houses BETWEEN 1 AND 3),
-    spectator_seats INTEGER NOT NULL DEFAULT 0
-        CHECK (spectator_seats BETWEEN 0 AND 7000),
-    changing_rooms INTEGER NOT NULL DEFAULT 0
-        CHECK (changing_rooms BETWEEN 0 AND 9),
-    floodlit INTEGER NOT NULL DEFAULT 0 CHECK (floodlit IN (0, 1)),
-    start_grooves INTEGER NOT NULL DEFAULT 0
+{_amenities(7000, 9)}    start_grooves INTEGER NOT NULL DEFAULT 0
         CHECK (start_grooves IN (0, 1)),
     braking_straight INTEGER NOT NULL DEFAULT 0
         CHECK (braking_straight IN (0, 1)),
@@ -390,16 +372,8 @@ CREATE TABLE skeleton_tracks (
     shoe_sets INTEGER NOT NULL DEFAULT 0
         CHECK (shoe_sets >= 0 AND shoe_sets <= capacity),
     sled_cents INTEGER NOT NULL DEFAULT 0 CHECK (sled_cents >= 0),
-    helmet_cents INTEGER NOT NULL DEFAULT 0 CHECK (helmet_cents >= 0),
-    glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
-    suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
-    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL,
-    CHECK (kind != 'natural' OR track_size != 'championship'),
+{_KIT_PRICES}    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+{_VENUE_TAIL}    CHECK (kind != 'natural' OR track_size != 'championship'),
     CHECK ((track_size = 'championship' AND capacity BETWEEN 32 AND 64
             AND length_m BETWEEN 1200 AND 1650
             AND curves BETWEEN 15 AND 21 AND drop_m BETWEEN 100 AND 150
@@ -417,12 +391,7 @@ CREATE TABLE skeleton_tracks (
 CREATE INDEX skeleton_tracks_kind_status
     ON skeleton_tracks (kind, status, code);
 CREATE TABLE skeleton_bookings (
-    id INTEGER PRIMARY KEY,
-    track_id INTEGER NOT NULL REFERENCES skeleton_tracks(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
-    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 32),
+{_head('track_id', 'skeleton_tracks')}    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 32),
     format TEXT NOT NULL DEFAULT 'singles'
         CHECK (format IN ('singles', 'mixed-team', 'push-practice')),
     purpose TEXT NOT NULL DEFAULT 'race'
@@ -431,16 +400,10 @@ CREATE TABLE skeleton_bookings (
     division TEXT NOT NULL DEFAULT 'women'
         CHECK (division IN ('men', 'women', 'mixed', 'junior',
             'masters')),
-    level TEXT NOT NULL DEFAULT 'all-levels'
-        CHECK (level IN ('beginner', 'intermediate', 'advanced',
-            'all-levels')),
-    coach TEXT NOT NULL DEFAULT '',
-    referee TEXT NOT NULL DEFAULT '',
+{_LEVEL_COACH}    referee TEXT NOT NULL DEFAULT '',
     starter TEXT NOT NULL DEFAULT '',
     jury_president TEXT NOT NULL DEFAULT '',
-    youngest_age INTEGER NOT NULL DEFAULT 0
-        CHECK (youngest_age BETWEEN 0 AND 120),
-    runs INTEGER NOT NULL DEFAULT 2 CHECK (runs BETWEEN 1 AND 8),
+{_YOUNGEST_AGE}    runs INTEGER NOT NULL DEFAULT 2 CHECK (runs BETWEEN 1 AND 8),
     start_position TEXT NOT NULL DEFAULT 'top'
         CHECK (start_position IN ('top', 'lower')),
     ice_prepared INTEGER NOT NULL DEFAULT 0
@@ -458,19 +421,8 @@ CREATE TABLE skeleton_bookings (
     shoes_used INTEGER NOT NULL DEFAULT 0
         CHECK (shoes_used >= 0 AND shoes_used <= guests),
     sled_cents INTEGER NOT NULL DEFAULT 0 CHECK (sled_cents >= 0),
-    helmet_cents INTEGER NOT NULL DEFAULT 0 CHECK (helmet_cents >= 0),
-    glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
-    suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
-    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    deposit_status TEXT NOT NULL DEFAULT 'held'
-        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'cancelled', 'completed')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK ((format = 'singles' AND guests BETWEEN 1 AND 32)
+{_KIT_PRICES}    shoe_cents INTEGER NOT NULL DEFAULT 0 CHECK (shoe_cents >= 0),
+{_BOOKING_TAIL}    CHECK ((format = 'singles' AND guests BETWEEN 1 AND 32)
         OR (format = 'mixed-team' AND guests BETWEEN 2 AND 32
             AND guests % 2 = 0 AND division = 'mixed')
         OR (format = 'push-practice' AND guests BETWEEN 1 AND 24
@@ -512,13 +464,9 @@ CREATE INDEX skeleton_bookings_customer
     ),
     (
         173,
-        """
+        f"""
 CREATE TABLE ski_jumping_hills (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
-    kind TEXT NOT NULL DEFAULT 'snow'
+{_VENUE_HEAD}    kind TEXT NOT NULL DEFAULT 'snow'
         CHECK (kind IN ('snow', 'matting')),
     hill_size TEXT NOT NULL DEFAULT 'large'
         CHECK (hill_size IN ('flying', 'large', 'normal', 'training')),
@@ -528,12 +476,7 @@ CREATE TABLE ski_jumping_hills (
         CHECK (inrun_length_m BETWEEN 30 AND 140),
     outrun_length_m INTEGER NOT NULL
         CHECK (outrun_length_m BETWEEN 30 AND 130),
-    spectator_seats INTEGER NOT NULL DEFAULT 0
-        CHECK (spectator_seats BETWEEN 0 AND 30000),
-    changing_rooms INTEGER NOT NULL DEFAULT 0
-        CHECK (changing_rooms BETWEEN 0 AND 12),
-    floodlit INTEGER NOT NULL DEFAULT 0 CHECK (floodlit IN (0, 1)),
-    judge_tower INTEGER NOT NULL DEFAULT 0 CHECK (judge_tower IN (0, 1)),
+{_amenities(30000, 12)}    judge_tower INTEGER NOT NULL DEFAULT 0 CHECK (judge_tower IN (0, 1)),
     wind_measurement INTEGER NOT NULL DEFAULT 0
         CHECK (wind_measurement IN (0, 1)),
     scoreboard INTEGER NOT NULL DEFAULT 0 CHECK (scoreboard IN (0, 1)),
@@ -556,12 +499,7 @@ CREATE TABLE ski_jumping_hills (
     suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
     glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
     boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    status TEXT NOT NULL DEFAULT 'available'
-        CHECK (status IN ('available', 'maintenance', 'closed')),
-    created_at TEXT NOT NULL,
-    CHECK (k_point_m < hill_size_m),
+{_VENUE_TAIL}    CHECK (k_point_m < hill_size_m),
     CHECK (kind != 'matting' OR hill_size != 'flying'),
     CHECK (snowmaking = 0 OR kind = 'snow'),
     CHECK ((hill_size = 'flying' AND capacity BETWEEN 40 AND 80
@@ -594,12 +532,7 @@ CREATE TABLE ski_jumping_hills (
 CREATE INDEX ski_jumping_hills_kind_status
     ON ski_jumping_hills (kind, status, code);
 CREATE TABLE ski_jumping_bookings (
-    id INTEGER PRIMARY KEY,
-    hill_id INTEGER NOT NULL REFERENCES ski_jumping_hills(id),
-    customer_id INTEGER NOT NULL REFERENCES customers(id),
-    starts_at TEXT NOT NULL,
-    ends_at TEXT NOT NULL CHECK (ends_at > starts_at),
-    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 60),
+{_head('hill_id', 'ski_jumping_hills')}    guests INTEGER NOT NULL CHECK (guests BETWEEN 1 AND 60),
     format TEXT NOT NULL DEFAULT 'individual'
         CHECK (format IN ('individual', 'team', 'mixed-team',
             'technique-practice')),
@@ -609,16 +542,10 @@ CREATE TABLE ski_jumping_bookings (
     division TEXT NOT NULL DEFAULT 'men'
         CHECK (division IN ('men', 'women', 'mixed', 'junior',
             'masters')),
-    level TEXT NOT NULL DEFAULT 'all-levels'
-        CHECK (level IN ('beginner', 'intermediate', 'advanced',
-            'all-levels')),
-    coach TEXT NOT NULL DEFAULT '',
-    referee TEXT NOT NULL DEFAULT '',
+{_LEVEL_COACH}    referee TEXT NOT NULL DEFAULT '',
     judge TEXT NOT NULL DEFAULT '',
     technical_delegate TEXT NOT NULL DEFAULT '',
-    youngest_age INTEGER NOT NULL DEFAULT 0
-        CHECK (youngest_age BETWEEN 0 AND 120),
-    rounds INTEGER NOT NULL DEFAULT 2 CHECK (rounds BETWEEN 1 AND 4),
+{_YOUNGEST_AGE}    rounds INTEGER NOT NULL DEFAULT 2 CHECK (rounds BETWEEN 1 AND 4),
     gate_number INTEGER NOT NULL DEFAULT 20
         CHECK (gate_number BETWEEN 1 AND 40),
     wind_compensation INTEGER NOT NULL DEFAULT 0
@@ -642,15 +569,7 @@ CREATE TABLE ski_jumping_bookings (
     suit_cents INTEGER NOT NULL DEFAULT 0 CHECK (suit_cents >= 0),
     glove_cents INTEGER NOT NULL DEFAULT 0 CHECK (glove_cents >= 0),
     boot_cents INTEGER NOT NULL DEFAULT 0 CHECK (boot_cents >= 0),
-    hourly_cents INTEGER NOT NULL CHECK (hourly_cents >= 0),
-    deposit_cents INTEGER NOT NULL CHECK (deposit_cents >= 0),
-    deposit_status TEXT NOT NULL DEFAULT 'held'
-        CHECK (deposit_status IN ('held', 'returned', 'forfeited')),
-    status TEXT NOT NULL DEFAULT 'booked'
-        CHECK (status IN ('booked', 'cancelled', 'completed')),
-    invoiced_invoice_id INTEGER REFERENCES invoices(id),
-    created_at TEXT NOT NULL,
-    CHECK ((format = 'individual' AND guests BETWEEN 2 AND 60)
+{_BOOKING_TAIL}    CHECK ((format = 'individual' AND guests BETWEEN 2 AND 60)
         OR (format IN ('team', 'mixed-team')
             AND guests BETWEEN 4 AND 40 AND guests % 4 = 0)
         OR (format = 'technique-practice'

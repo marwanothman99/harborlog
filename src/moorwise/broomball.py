@@ -57,6 +57,9 @@ from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS
 from moorwise.venue_constants import ICE_SURFACES as SURFACES
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "RINK_KINDS", "SURFACES"]
+
 RINK_SIZES = ("full", "small", "training")
 FORMATS = ("six-a-side", "four-a-side", "goalkeeper-practice")
 MAX_SPECTATOR_SEATS = 2000

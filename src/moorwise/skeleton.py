@@ -5,6 +5,17 @@ push-start, run, official, equipment, deposit and invoice gates.
 Shared venue mechanics live in ``venue_bookings``; this module
 carries the skeleton names, codes, track-shape and booking gates
 and the report.
+
+A championship track is refrigerated, is pushed off in
+start grooves and finishes in a braking straight, with housed
+top and lower starts; a natural track is standard or training
+ice. Athletes sprint with the sled, dive on head-first and
+steer with their shoulders, racing singles or a mixed team of
+a woman and a man over two runs in a race and four in a
+championship, from the top start when competitive and from
+the lower start while juniors and beginners learn the line.
+Every competitive athlete races their own sled in a helmet,
+gloves, a race suit and spike shoes on prepared ice.
 """
 
 from __future__ import annotations
@@ -13,9 +24,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import DIVISIONS, HELMET_AGE, MASTERS_AGE
 from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
 from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "PURPOSES"]
 
 TRACK_KINDS = ("refrigerated", "natural")
 TRACK_SIZES = ("championship", "standard", "training")
@@ -27,7 +41,6 @@ MAX_RUNS = 8
 MAX_WIND_KNOTS = 20
 MINIMUM_AGE = 14
 SUPERVISED_AGE = 18
-HELMET_AGE = 18
 MINIMUM_ATHLETES = {"singles": 1, "mixed-team": 2, "push-practice": 1}
 MAXIMUM_ATHLETES = {"singles": 32, "mixed-team": 32, "push-practice": 24}
 CAPACITY = {"championship": (32, 64), "standard": (20, 40), "training": (8, 20)}
@@ -165,18 +178,14 @@ def book_track(
         "skeleton_mixed_team_division",
         "fields a woman and a man",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(
-        locals(), "referee starter jury_president:championship", purposes=COMPETITIVE
-    )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="sliding"
-    )
-    _VENUE.require_players(
+    _VENUE.require_sport_opening(
+        locals(),
         athletes,
-        clean_format,
-        minimum=MINIMUM_ATHLETES[clean_format],
-        maximum=MAXIMUM_ATHLETES[clean_format],
+        MINIMUM_ATHLETES,
+        MAXIMUM_ATHLETES,
+        "referee starter jury_president:championship",
+        COMPETITIVE,
+        "sliding",
     )
     if clean_format == "mixed-team" and athletes % 2:
         raise ValidationError(
@@ -268,9 +277,10 @@ def skeleton_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         venue_by="kind track_size",
         flagged="floodlit start_grooves braking_straight timing_system scoreboard",
-        venue_sums="spectator_seats changing_rooms sleds helmet_sets "
-        "glove_sets suit_sets shoe_sets",
-        booking_sums="athletes:guests runs sleds_used helmets_used "
-        "gloves_used suits_used shoes_used",
+        venue_sums="spectator_seats changing_rooms length_m curves "
+        "drop_m start_houses sleds helmet_sets glove_sets suit_sets "
+        "shoe_sets",
+        booking_sums="athletes:guests runs wind_knots sleds_used "
+        "helmets_used gloves_used suits_used shoes_used",
         booking_by="format purpose division level start_position",
     )

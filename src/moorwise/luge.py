@@ -5,6 +5,17 @@ start-ramp, run, official, equipment, deposit and invoice gates.
 Shared venue mechanics live in ``venue_bookings``; this module
 carries the luge names, codes, track-shape and booking gates and
 the report.
+
+A championship track is refrigerated, carries men's,
+women's/doubles and junior start ramps with start handles,
+and finishes in an uphill outrun; a natural track is standard
+or training ice. Singles start from the men's or the
+women's/doubles ramp by division, doubles from the
+women's/doubles ramp and a team relay fields a woman, a man
+and a doubles pair, each competitive purpose over two runs
+on prepared ice. Athletes paddle off in spiked gloves and
+ride feet-first in a helmet, race suit and booties, juniors
+and beginners from the junior ramp.
 """
 
 from __future__ import annotations
@@ -16,6 +27,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
 from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
 from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS", "PURPOSES"]
 
 TRACK_KINDS = ("refrigerated", "natural")
 TRACK_SIZES = ("championship", "standard", "training")
@@ -171,18 +185,14 @@ def book_track(
             f"a luge team relay fields a woman, a man and a doubles pair, "
             f"not a {clean_division} team",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(
-        locals(), "referee starter technical_delegate:championship", purposes=COMPETITIVE
-    )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="sliding"
-    )
-    _VENUE.require_players(
+    _VENUE.require_sport_opening(
+        locals(),
         athletes,
-        clean_format,
-        minimum=MINIMUM_ATHLETES[clean_format],
-        maximum=MAXIMUM_ATHLETES[clean_format],
+        MINIMUM_ATHLETES,
+        MAXIMUM_ATHLETES,
+        "referee starter technical_delegate:championship",
+        COMPETITIVE,
+        "sliding",
     )
     if clean_format == "doubles" and athletes % 2:
         raise ValidationError(
@@ -309,9 +319,10 @@ def luge_report(conn: sqlite3.Connection) -> dict[str, object]:
         conn,
         venue_by="kind track_size",
         flagged="floodlit start_handles finish_outrun timing_system scoreboard",
-        venue_sums="spectator_seats changing_rooms sleds helmet_sets "
-        "glove_sets suit_sets boot_sets",
-        booking_sums="athletes:guests runs sleds_used helmets_used "
-        "gloves_used suits_used boots_used",
+        venue_sums="spectator_seats changing_rooms length_m curves "
+        "drop_m start_ramps sleds helmet_sets glove_sets suit_sets "
+        "boot_sets",
+        booking_sums="athletes:guests runs wind_knots sleds_used "
+        "helmets_used gloves_used suits_used boots_used",
         booking_by="format purpose division level start_position",
     )

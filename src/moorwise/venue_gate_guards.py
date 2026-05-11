@@ -25,7 +25,7 @@ from moorwise.venue_match_guards import MatchGuards
 class GateGuards(MatchGuards):
     """Whole-refusal gates checked the same way per family."""
 
-    def refuse_if(self, condition: bool, code: str, message: str) -> None:
+    def refuse_if(self, condition: bool | int, code: str, message: str) -> None:
         """Refuse the venue or booking whole when ``condition``
         holds, under the family's own ``code`` and ``message``.
 
@@ -130,4 +130,46 @@ class GateGuards(MatchGuards):
             f"{self.spec.family}_championship_needs_top_start",
             f"a {self._sport} championship {phrase} from the top "
             f"start, not the {start_position} start",
+        )
+
+    def require_sport_opening(
+        self,
+        values: dict[str, object],
+        party: int,
+        minimum: dict[str, int],
+        maximum: dict[str, int] | None,
+        officials: str,
+        purposes: tuple[str, ...],
+        noun: str,
+    ) -> None:
+        """The opening gates of a race or competition booking.
+
+        A coaching or advanced session names its coach, a
+        competitive purpose names its officials (the declared
+        roles, the championship-only role after its colon), a
+        championship is not beginner play, and the format fields
+        its party between the declared minimum and maximum. The
+        cleaned purpose, level, coach and format ride in the
+        book leaf's own locals; ``noun`` names the activity in
+        the beginner-championship refusal, as skating, dancing,
+        sliding or jumping.
+        """
+        picked = self._picked(
+            values,
+            "clean_purpose clean_level clean_coach clean_format",
+            "require_sport_opening()",
+        )
+        purpose = str(picked["clean_purpose"])
+        level = str(picked["clean_level"])
+        format_name = str(picked["clean_format"])
+        self.require_coach(purpose, level, str(picked["clean_coach"]))
+        self.require_officials_from(values, officials, purposes=purposes)
+        self.require_tournament_level(
+            purpose, level, code="beginner_championship", top="championship", noun=noun
+        )
+        self.require_players(
+            party,
+            format_name,
+            minimum=minimum[format_name],
+            maximum=maximum[format_name] if maximum else None,
         )

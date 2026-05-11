@@ -27,6 +27,9 @@ from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
+
 PITCH_KINDS, PITCH_SIZES = ("outdoor", "indoor"), ("full", "half", "training")
 SURFACES = ("water-based", "sand-dressed", "hybrid", "synthetic")
 FORMATS = ("11v11", "7v7", "5v5", "goalkeeper-practice")

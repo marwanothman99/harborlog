@@ -1,4 +1,12 @@
-"""Ski jumping hill bookings parser leaves."""
+"""Ski jumping hill bookings parser leaves.
+
+The add-hill leaf declares the hill's landing surface, size,
+hill size, K-point, inrun and outrun beside its judge tower,
+wind measurement, scoreboard, chairlift, snowmaking and
+inrun refrigeration; the book leaf declares the format,
+purpose, division and level, the coach and officials, the
+rounds and start gate, wind compensation and prepared inrun,
+wind, and the skis and kit the jumpers hire."""
 
 from __future__ import annotations
 

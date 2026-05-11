@@ -35,7 +35,10 @@ from moorwise import venue_bookings
 from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
 from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
 from moorwise.venue_constants import ICE_SURFACES as SURFACES
-from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import INDOOR_CEILING_CM, MASTERS_AGE, RINK_KINDS, RINK_SIZES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["PURPOSES", "RINK_KINDS", "RINK_SIZES", "SURFACES"]
 
 FORMATS = ("free-skate", "short-program", "exhibition", "elements-practice")
 DIVISIONS = ("senior", "junior", "novice", "masters")
@@ -46,7 +49,6 @@ MAX_LIFTS = 4
 LENGTH_CM = {"championship": (5600, 6100), "standard": (4500, 5500), "training": (3000, 4400)}
 WIDTH_CM = {"championship": (2600, 3000), "standard": (2200, 2500), "training": (1500, 2100)}
 CAPACITY = {"championship": (24, 32), "standard": (16, 24), "training": (8, 16)}
-INDOOR_CEILING_CM = (600, 1500)
 # Past this declared wind a lifted skater and a declared
 # program's music are fighting the weather outdoors.
 MAX_WIND_KNOTS = 15
@@ -182,23 +184,19 @@ def book_rink(
         f"elements practice is not a {clean_purpose}; declare free-skate, "
         "short-program or exhibition",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(
-        locals(), "referee technical_controller music_operator:championship", purposes=COMPETITIVE
-    )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"
+    _VENUE.require_sport_opening(
+        locals(),
+        skaters,
+        MINIMUM_SKATERS,
+        MAXIMUM_SKATERS,
+        "referee technical_controller music_operator:championship",
+        COMPETITIVE,
+        "skating",
     )
     _VENUE.refuse_if(
         clean_purpose in COMPETITIVE and clean_level == "beginner" and clean_division != "novice",
         "synchronized_skating_beginner_division",
         "a beginner synchronized skating team competes as novice, " f"not {clean_division}",
-    )
-    _VENUE.require_players(
-        skaters,
-        clean_format,
-        minimum=MINIMUM_SKATERS[clean_format],
-        maximum=MAXIMUM_SKATERS[clean_format],
     )
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.refuse_if(

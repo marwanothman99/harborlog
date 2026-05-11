@@ -47,7 +47,11 @@ from moorwise import venue_bookings
 from moorwise.crew import parse_datetime
 from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import INDOOR_CEILING_CM
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+# Taxonomies re-exported for the CLI leaves.
+__all__ = ["DIVISIONS"]
 
 FIELD_KINDS = ("outdoor", "indoor", "box")
 SURFACES = ("grass", "turf", "sport-court", "concrete")
@@ -77,7 +81,6 @@ MAX_BALLS = 24
 # A thrown ball and a raised stick need headroom: a hall or
 # box under a 6 m ceiling cannot be played in, and no hall
 # here is taller than 15 m. An outdoor field has no ceiling.
-INDOOR_CEILING_CM = (600, 1500)
 # Past this declared wind a pass will not fly true outdoors.
 MAX_WIND_KNOTS = 25
 # Nobody under six plays, juniors under twelve play under a
