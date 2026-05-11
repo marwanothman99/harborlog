@@ -247,7 +247,7 @@ def book_sheet(
         and stones_used != COMPETITIVE_STONES[clean_format],
         "invalid_curling_stones_used",
         f"a {clean_format} {clean_purpose} plays "
-        f"{COMPETITIVE_STONES[clean_format]} stones, not {stones_used}",
+        f"{COMPETITIVE_STONES.get(clean_format, stones_used)} stones, not {stones_used}",
     )
     _VENUE.require_used_from(
         players, "players", locals(), "brooms shoes sliders grippers stabilizers helmets"

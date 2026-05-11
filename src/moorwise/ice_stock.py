@@ -298,13 +298,13 @@ def book_lane(
                 wrong_lane[1], f"lane {lane['code']} is a {size} lane; {wrong_lane[2]}"
             )
         _VENUE.require_room_for(lane, players, "players")
+        _VENUE.require_carried(lane, locals(), "targets")
         _VENUE.require_fittings(lane, clean_purpose, "scoreboard target_markings")
         if lane_prepared and lane["surface"] != "asphalt" and not store.as_int(lane["resurfacer"]):
             raise ValidationError(
                 "ice_stock_prepared_needs_resurfacer",
                 f"lane {lane['code']} has no ice resurfacer",
             )
-        _VENUE.require_carried(lane, locals(), "targets")
         _VENUE.require_outdoor(
             lane,
             locals(),
