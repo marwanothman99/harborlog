@@ -239,13 +239,14 @@ def book_sheet(
         clean_format, houses_used, 1 if clean_format == "delivery-practice" else 2, noun="house(s)"
     )
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), stones_used=(1, MAX_STONES))
-    _VENUE.refuse_if(
-        clean_purpose in {"match", "tournament"}
-        and stones_used != COMPETITIVE_STONES[clean_format],
-        "invalid_curling_stones_used",
-        f"a {clean_format} {clean_purpose} plays "
-        f"{COMPETITIVE_STONES[clean_format]} stones, not {stones_used}",
-    )
+    if clean_purpose in {"match", "tournament"} and stones_used != COMPETITIVE_STONES.get(
+        clean_format
+    ):
+        raise ValidationError(
+            "invalid_curling_stones_used",
+            f"a {clean_format} {clean_purpose} plays "
+            f"{COMPETITIVE_STONES[clean_format]} stones, not {stones_used}",
+        )
     _VENUE.require_used_from(
         players, "players", locals(), "brooms shoes sliders grippers stabilizers helmets"
     )
