@@ -307,7 +307,6 @@ BOOKING_COLUMNS = {
     "sled_cents",
     "spike_shoes_used",
     "spike_shoe_cents",
-    "boot_cents",
     "gate_number",
     "wind_compensation",
     "inrun_prepared",

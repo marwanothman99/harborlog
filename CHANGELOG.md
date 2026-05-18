@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.73.5] - 2026-12-23
+
+### Fixed
+
+- Curling stones gate and ice stock gate order.
+
 ## [0.73.4] - 2026-12-23
 
 ### Fixed
