@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 
 from moorwise import venue_bookings
+from moorwise.errors import ValidationError
 from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
 from moorwise.venue_constants import ICE_SURFACES as SURFACES
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES

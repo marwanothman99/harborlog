@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.73.6] - 2026-12-23
+
+### Fixed
+
+- Curling ValidationError import.
+
 ## [0.73.5] - 2026-12-23
 
 ### Fixed
