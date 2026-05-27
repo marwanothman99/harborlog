@@ -44,8 +44,10 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 DIAMOND_KINDS = ("regulation", "intermediate", "youth")
 SURFACES = ("grass", "turf", "clay")
@@ -157,8 +159,7 @@ def create_diamond(
         pitching_machines=MAX_MACHINES,
         balls_available=MAX_BALLS,
     )
-    _VENUE.require_inventories_from(capacity, locals(), "bat_sets glove_pairs helmet_sets")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="bat_sets glove_pairs helmet_sets")
 
 
 get_diamond, list_diamonds, set_diamond_status = _VENUE.venues()
@@ -356,7 +357,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def baseball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard backstop",
         venue_sums=(
             "spectator_seats dugouts bullpens batting_cages bat_sets "

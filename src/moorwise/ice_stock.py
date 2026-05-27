@@ -13,7 +13,8 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 LANE_KINDS = ("indoor", "outdoor")
@@ -121,8 +122,7 @@ def create_lane(
             "ice_stock_asphalt_needs_no_resurfacer",
             "an asphalt ice stock lane carries no ice resurfacer",
         )
-    _VENUE.require_inventories_from(capacity, locals(), "shoe_pairs glove_sets bib_sets")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="shoe_pairs glove_sets bib_sets")
 
 
 get_lane, list_lanes, set_lane_status = _VENUE.venues()
@@ -306,8 +306,8 @@ def book_lane(
             lane,
             locals(),
             MAX_WIND_KNOTS,
-            "stocks:stocks_available shoes:shoe_pairs gloves:glove_sets "
-            "bibs:bib_sets measuring_kits:measuring_kits",
+            "stocks:stocks_available shoes:shoe_pairs gloves:glove_sets bibs:bib_sets "
+            "measuring_kits:measuring_kits",
         )
         return _VENUE.book_from(locals(), lane, players)
 
@@ -318,11 +318,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def ice_stock_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind lane_size surface",
         flagged="floodlit scoreboard target_markings boards resurfacer",
         venue_sums="targets spectator_seats changing_rooms stocks_available "
         "shoe_pairs glove_sets bib_sets measuring_kits",
         booking_sums="players:guests stocks_used shoes_used gloves_used "
         "bibs_used measuring_kits_used",
-        booking_by="format purpose division level",
     )

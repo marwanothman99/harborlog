@@ -13,9 +13,12 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
-from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import ICE_SURFACES, MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+from moorwise.venue_constants import RINK_SIZES as RINK_SIZES
+
+SURFACES = ICE_SURFACES
 
 FORMATS = ("six-a-side", "three-on-three", "goalie-practice")
 DIVISIONS = ("open", "women", "mixed", "junior", "masters")
@@ -126,10 +129,9 @@ def create_rink(
             "sledge_hockey_glass_needs_boards",
             "rink glass stands on boards",
         )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "sledge_sets stick_pair_sets helmet_sets glove_sets pad_sets"
+    return _VENUE.create_from(
+        locals(), inventories="sledge_sets stick_pair_sets helmet_sets glove_sets pad_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -265,9 +267,8 @@ def book_rink(
             rink,
             locals(),
             MAX_WIND_KNOTS,
-            "pucks:pucks_available sledges:sledge_sets "
-            "stick_pairs:stick_pair_sets helmets:helmet_sets "
-            "gloves:glove_sets pads:pad_sets keeper_kits:keeper_kits",
+            "pucks:pucks_available sledges:sledge_sets stick_pairs:stick_pair_sets "
+            "helmets:helmet_sets gloves:glove_sets pads:pad_sets keeper_kits:keeper_kits",
         )
         return _VENUE.book_from(locals(), rink, players)
 
@@ -278,7 +279,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def sledge_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit scoreboard goal_nets boards glass accessible_benches resurfacer",
         venue_sums="goals spectator_seats changing_rooms "
         "accessible_changing_rooms penalty_boxes pucks_available "
@@ -287,5 +287,4 @@ def sledge_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
         booking_sums="players:guests pucks_used sledges_used "
         "stick_pairs_used helmets_used gloves_used pads_used "
         "keeper_kits_used",
-        booking_by="format purpose division level",
     )

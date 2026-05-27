@@ -124,7 +124,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         flagged="soundproof",
         venue_sums="microphones",
         booking_sums="singers:guests song_requests refreshment_packs_sold:refreshment_packs",

@@ -135,7 +135,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def pilates_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="reformers chairs barrels",
         booking_sums="participants:guests reformers_used chairs_used barrels_used",
         booking_by="focus level",

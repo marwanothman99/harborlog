@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-23
+
+### Changed
+
+- Mypy exports fixed; duplication 38.08%.
+
 ## [0.73.6] - 2026-12-23
 
 ### Fixed

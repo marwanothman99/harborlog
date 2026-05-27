@@ -146,8 +146,7 @@ def create_court(
             "a shot clock is wired to a scoreboard",
         )
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="bib_sets shoe_pairs")
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -242,7 +241,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def basketball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind court_size surface",
         flagged="floodlit scoreboard shot_clock",
         venue_sums="hoops spectator_seats balls_available bib_sets shoe_pairs",
         booking_sums="players:guests balls_used bibs_used shoes_used",

@@ -36,10 +36,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import ICE_SURFACES, MASTERS_AGE, RACE_PURPOSES
 from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
-from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
+
+PURPOSES = RACE_PURPOSES
+SURFACES = ICE_SURFACES
 
 OVAL_KINDS = ("indoor", "outdoor")
 OVAL_SIZES = ("championship", "standard", "training")
@@ -183,10 +185,7 @@ def create_oval(
         "speed_skating_photo_finish_needs_timing",
         "a speed skating photo finish is read off a timing system",
     )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "skate_pairs helmet_sets glove_sets suit_sets"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="skate_pairs helmet_sets glove_sets suit_sets")
 
 
 get_oval, list_ovals, set_oval_status = _VENUE.venues()
@@ -296,8 +295,9 @@ def book_oval(
     )
     _VENUE.require_flags_from(locals(), "ice_resurfaced")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60))
-    _VENUE.require_used_from(skaters, "skaters", locals(), "skates helmets gloves suits chips")
+    _VENUE.require_used_from(
+        skaters, "skaters", locals(), "skates helmets gloves suits chips", wind_knots=(0, 60)
+    )
     # Every competitive skater wears skates, a helmet and
     # gloves and carries a timing chip; a championship field
     # races in suits.
@@ -349,8 +349,8 @@ def book_oval(
             oval,
             locals(),
             MAX_WIND_KNOTS,
-            "skates:skate_pairs helmets:helmet_sets gloves:glove_sets "
-            "suits:suit_sets chips:timing_chips",
+            "skates:skate_pairs helmets:helmet_sets gloves:glove_sets suits:suit_sets "
+            "chips:timing_chips",
         )
         return _VENUE.book_from(locals(), oval, skaters)
 
@@ -361,11 +361,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def speed_skating_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind oval_size surface",
         flagged="floodlit scoreboard timing_system photo_finish safety_padding resurfacer",
         venue_sums="lanes spectator_seats changing_rooms skate_pairs "
         "helmet_sets glove_sets suit_sets timing_chips",
         booking_sums="skaters:guests heats lanes_used skates_used "
         "helmets_used gloves_used suits_used chips_used",
-        booking_by="format purpose division level",
     )

@@ -189,7 +189,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="input_channels isolation_booths",
         booking_sums=(
             "musicians:guests channels_used tracks_finished:tracks " "engineer_sessions:engineer"

@@ -179,8 +179,9 @@ def book_court(
         players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
     )
     _VENUE.require_age(youngest_age, MINIMUM_AGE, supervised_age=SUPERVISED_AGE, coach=clean_coach)
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
-    _VENUE.require_used_from(players, "players", locals(), "paddles shoes")
+    _VENUE.require_used_from(
+        players, "players", locals(), "paddles shoes", wind_knots=(0, 60), balls_used=(1, MAX_BALLS)
+    )
     _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:

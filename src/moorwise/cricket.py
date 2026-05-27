@@ -29,8 +29,10 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 GROUND_KINDS = ("oval", "junior", "indoor")
 SURFACES = ("grass", "hybrid", "artificial", "synthetic")
@@ -354,7 +356,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def cricket_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard covered_grounds:pitch_covers",
         venue_sums=(
             "spectator_seats changing_rooms sightscreens nets bat_sets "

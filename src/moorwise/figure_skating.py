@@ -13,9 +13,13 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
-from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import COMPETITION_PURPOSES, ICE_SURFACES, MASTERS_AGE
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+from moorwise.venue_constants import RINK_SIZES as RINK_SIZES
+
+PURPOSES = COMPETITION_PURPOSES
+SURFACES = ICE_SURFACES
 
 FORMATS = ("singles", "pairs", "ice-dance", "synchronized", "technique-practice")
 SEGMENTS = ("short-program", "free-skate", "rhythm-dance", "free-dance", "exhibition")
@@ -104,10 +108,9 @@ def create_rink(
         "figure_skating_judging_stand_needs_music",
         "a figure skating judging stand judges programs skated to music",
     )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "skate_pairs helmet_sets glove_sets costume_sets"
+    return _VENUE.create_from(
+        locals(), inventories="skate_pairs helmet_sets glove_sets costume_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -206,7 +209,7 @@ def book_rink(
         maximum=MAXIMUM_SKATERS[clean_format],
     )
     _VENUE.refuse_if(
-        clean_format in {"pairs", "ice-dance"} and skaters % 2,
+        clean_format in {"pairs", "ice-dance"} and skaters % 2 == 1,
         "invalid_figure_skating_skaters",
         f"{clean_format} fields whole partnerships, not {skaters} skaters",
     )
@@ -304,7 +307,7 @@ def book_rink(
             rink,
             locals(),
             MAX_WIND_KNOTS,
-            "skates:skate_pairs helmets:helmet_sets gloves:glove_sets " "costumes:costume_sets",
+            "skates:skate_pairs helmets:helmet_sets gloves:glove_sets costumes:costume_sets",
         )
         return _VENUE.book_from(locals(), rink, skaters)
 
@@ -315,7 +318,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def figure_skating_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit boards scoreboard music_system judging_stand resurfacer",
         venue_sums="spectator_seats changing_rooms skate_pairs "
         "helmet_sets glove_sets costume_sets",

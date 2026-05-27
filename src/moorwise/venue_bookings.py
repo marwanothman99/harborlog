@@ -125,6 +125,7 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
         *,
         capacity: int | None = None,
         prices: str | None = None,
+        inventories: str = "",
     ) -> dict[str, object]:
         """Create a venue from a create leaf's own locals.
 
@@ -132,8 +133,13 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
         family columns derive from the venue table's schema
         unless declared as a :meth:`fields` string. Hire prices
         default to the priced lines' columns; ``capacity``
-        overrides the local where it is a fixed maximum.
+        overrides the local where it is a fixed maximum, and
+        ``inventories`` names the inventory counts held to that
+        capacity before the venue is created.
         """
+        if inventories:
+            held = capacity if capacity is not None else store.as_int(values["capacity"])
+            self.require_inventories_from(held, values, inventories)
         if prices is None:
             priced: dict[str, object] = {}
             if isinstance(self._invoice_extra_lines, QuantityLines):

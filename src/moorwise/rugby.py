@@ -24,8 +24,10 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 PITCH_KINDS = ("union", "league", "sevens")
 SURFACES = ("grass", "hybrid", "artificial")
@@ -114,10 +116,7 @@ def create_pitch(
     _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard padded_posts")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories_from(
-        capacity, locals(), "bib_sets headguards mouthguards boot_pairs"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="bib_sets headguards mouthguards boot_pairs")
 
 
 get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
@@ -280,7 +279,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def rugby_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard padded_post_pitches:padded_posts",
         venue_sums=(
             "posts changing_rooms spectator_seats balls_available bib_sets "

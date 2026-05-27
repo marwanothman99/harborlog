@@ -141,7 +141,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def court_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit",
         booking_sums="players:guests rackets_hired:rackets ball_tubes_hired:ball_tubes",
     )

@@ -113,7 +113,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def library_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="desks outlets collection_items",
         booking_sums="readers:guests desks_used outlets_used reserved_items printing_pages",
         booking_by="purpose",

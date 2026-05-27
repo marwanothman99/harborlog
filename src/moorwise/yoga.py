@@ -109,7 +109,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def yoga_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="heated_studios:heated mats props",
         booking_sums="participants:guests mats_used props_used",
         booking_by="style level",

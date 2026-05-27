@@ -94,7 +94,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="machines",
         booking_sums="players:guests token_packs_sold:token_packs",
     )

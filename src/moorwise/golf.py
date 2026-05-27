@@ -258,7 +258,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         flagged="auto_tee putting_green",
         venue_sums=(
             "launch_monitors spectator_seats left_handed_sets "

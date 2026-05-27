@@ -45,8 +45,10 @@ from datetime import timedelta
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 COURT_KINDS = ("indoor", "beach", "outdoor")
 SURFACES = ("sprung-wood", "synthetic", "sand", "acrylic")
@@ -229,7 +231,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def volleyball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit",
         venue_sums="spectator_seats balls_available knee_pads shoe_pairs",
         booking_sums="players:guests balls_used knee_pads_used shoes_used",

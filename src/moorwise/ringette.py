@@ -13,8 +13,10 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+from moorwise.venue_constants import RINK_SIZES as RINK_SIZES
 
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice")
 FORMATS = ("six-a-side", "four-a-side", "goalkeeper-practice")
@@ -134,10 +136,9 @@ def create_rink(
     ):
         if fitted and not scoreboard:
             raise ValidationError(error_code, message)
-    _VENUE.require_inventories_from(
-        capacity, locals(), "stick_sets skate_pairs helmet_sets glove_sets bib_sets"
+    return _VENUE.create_from(
+        locals(), inventories="stick_sets skate_pairs helmet_sets glove_sets bib_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -344,12 +345,10 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def ringette_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit scoreboard shot_clock goal_nets boards " "free_play_lines resurfacer",
         venue_sums="goals spectator_seats changing_rooms penalty_boxes "
         "rings_available stick_sets skate_pairs helmet_sets glove_sets "
         "bib_sets keeper_kits",
         booking_sums="players:guests rings_used sticks_used skates_used "
         "helmets_used gloves_used bibs_used keeper_kits_used",
-        booking_by="format purpose division level",
     )

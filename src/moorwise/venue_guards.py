@@ -359,12 +359,23 @@ class BoundGuards:
             require_used(self.spec.family, guest_label, value, guests, field)
 
     def require_used_from(
-        self, guests: int, guest_label: str, values: Mapping[str, object], names: str
+        self,
+        guests: int,
+        guest_label: str,
+        values: Mapping[str, object],
+        names: str,
+        **ranges: tuple[int, int],
     ) -> None:
         """Refuse equipment counts beyond the party asking for
         them, the items declared as a space-separated string
         and their counts picked out of the book leaf's own
-        locals under ``<item>_used``."""
+        locals under ``<item>_used``. Declared ``field=(low,
+        high)`` ranges (the wind, the balls in play) are held
+        first, in declaration order."""
+        for field, (low, high) in ranges.items():
+            if field not in values:
+                raise TypeError(f"require_used_from() got no local value for {field!r}")
+            require_range(self.spec, cast(int, values[field]), low, high, field)
         for item in names.split():
             if f"{item}_used" not in values:
                 raise TypeError(f"require_used_from() got no local value for {item!r}")

@@ -24,7 +24,7 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 PITCH_KINDS, PITCH_SIZES = ("outdoor", "indoor"), ("full", "half", "training")
@@ -277,7 +277,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def field_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind pitch_size surface",
         flagged="floodlit scoreboard video_umpire watering_system",
         venue_sums=(
             "goals spectator_seats dugouts balls_available stick_sets "
@@ -286,5 +285,4 @@ def field_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
         booking_sums=(
             "players:guests balls_used sticks_used shin_guards_used " "bibs_used keeper_kits_used"
         ),
-        booking_by="format purpose division level",
     )

@@ -208,11 +208,25 @@ class VenueReports:
         columns, a bare column totalling under itself and
         ``key:column`` renaming it), and ``booking_by`` groupings
         (``bookings_by_<column>``).
-        Families with figures outside that shape pass a ready
-        ``head`` dict instead. The tail is status counts, deposit
+        Undeclared groupings derive from the bound choices: venues
+        by kind, the unit's size column and surface where the
+        family bound them, bookings by format, purpose, division
+        and level where it bound the first three; a family whose
+        groupings differ declares them, and a ready ``head``
+        suppresses derivation. Families with figures outside
+        that shape pass a ready ``head`` dict instead. The tail
+        is status counts, deposit
         totals (unless the family takes no deposit) and invoiced
         revenue by month.
         """
+        if head is None:
+            if venue_by is None and "kind" in self._choices:
+                size = f"{self.spec.unit}_size"
+                venue_by = "kind" + (f" {size}" if size in self._choices else "")
+                if "surface" in self._choices:
+                    venue_by += " surface"
+            if booking_by is None and {"format", "purpose", "division"} <= set(self._choices):
+                booking_by = "format purpose division level"
         if count is None:
             unit = self.spec.unit
             count = unit + ("es" if unit.endswith(("s", "x", "ch", "sh")) else "s") if unit else ""

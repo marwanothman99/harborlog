@@ -200,8 +200,7 @@ def create_court(
         )
     _VENUE.require_flags_from(locals(), "scoreboard landing_mats")
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories_from(capacity, locals(), "bib_sets knee_pads shoe_pairs")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="bib_sets knee_pads shoe_pairs")
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -386,7 +385,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def tchoukball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind court_size surface",
         flagged="floodlit scoreboard landing_mats",
         venue_sums="rebound_frames spectator_seats balls_available "
         "bib_sets knee_pads shoe_pairs",

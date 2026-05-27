@@ -154,7 +154,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def massage_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums=(
             "heated_table_rooms:heated_tables " "aromatherapy_rooms:aromatherapy tables showers"
         ),

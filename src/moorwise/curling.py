@@ -12,9 +12,11 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import ICE_SURFACES, MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+SURFACES = ICE_SURFACES
 
 SHEET_KINDS = ("indoor", "outdoor")
 SHEET_SIZES = ("championship", "standard", "training")
@@ -103,12 +105,10 @@ def create_sheet(
         "curling_sheet_needs_hacks",
         f"a {clean_size} curling sheet is played from hacks at both ends",
     )
-    _VENUE.require_inventories_from(
-        capacity,
+    return _VENUE.create_from(
         locals(),
-        "broom_sets shoe_pairs slider_sets gripper_sets stabilizer_sets helmet_sets",
+        inventories="broom_sets shoe_pairs slider_sets gripper_sets stabilizer_sets helmet_sets",
     )
-    return _VENUE.create_from(locals())
 
 
 get_sheet, list_sheets, set_sheet_status = _VENUE.venues()
@@ -216,7 +216,7 @@ def book_sheet(
     )
     _VENUE.require_range(extra_ends, 0, 1, "extra_ends")
     _VENUE.refuse_if(
-        extra_ends and clean_purpose != "tournament",
+        extra_ends > 0 and clean_purpose != "tournament",
         "curling_extra_end_needs_tournament",
         f"an extra end settles a tournament, not a {clean_purpose}",
     )
@@ -281,9 +281,8 @@ def book_sheet(
             sheet,
             locals(),
             MAX_WIND_KNOTS,
-            "stones:stones_available brooms:broom_sets shoes:shoe_pairs "
-            "sliders:slider_sets grippers:gripper_sets "
-            "stabilizers:stabilizer_sets helmets:helmet_sets",
+            "stones:stones_available brooms:broom_sets shoes:shoe_pairs sliders:slider_sets "
+            "grippers:gripper_sets stabilizers:stabilizer_sets helmets:helmet_sets",
         )
         return _VENUE.book_from(locals(), sheet, players)
 
@@ -294,11 +293,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def curling_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind sheet_size surface",
         flagged="floodlit scoreboard pebbler hacks",
         venue_sums="houses spectator_seats changing_rooms stones_available "
         "broom_sets shoe_pairs slider_sets gripper_sets stabilizer_sets helmet_sets",
         booking_sums="players:guests stones_used brooms_used shoes_used "
         "sliders_used grippers_used stabilizers_used helmets_used",
-        booking_by="format purpose division level",
     )

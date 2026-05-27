@@ -15,8 +15,10 @@ import sqlite3
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
-from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import COMPETITION_PURPOSES, MASTERS_AGE
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+
+PURPOSES = COMPETITION_PURPOSES
 
 HILL_KINDS = ("snow", "matting")
 HILL_SIZES = ("flying", "large", "normal", "training")
@@ -148,10 +150,9 @@ def create_hill(
             "ski_jumping_scoreboard_needs_wind_measurement",
             "a ski jumping scoreboard shows wind compensation read off " "the wind measurement",
         )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "ski_pairs helmet_sets suit_sets glove_sets boot_sets"
+    return _VENUE.create_from(
+        locals(), inventories="ski_pairs helmet_sets suit_sets glove_sets boot_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_hill, list_hills, set_hill_status = _VENUE.venues()
@@ -336,12 +337,10 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def ski_jumping_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind hill_size",
         flagged="floodlit judge_tower wind_measurement scoreboard chairlift "
         "snowmaking inrun_refrigeration",
         venue_sums="spectator_seats changing_rooms ski_pairs helmet_sets "
         "suit_sets glove_sets boot_sets",
         booking_sums="jumpers:guests rounds gate_number skis_used "
         "helmets_used suits_used gloves_used boots_used",
-        booking_by="format purpose division level",
     )
