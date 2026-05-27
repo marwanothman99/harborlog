@@ -112,10 +112,7 @@ def create_pitch(
     _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard goal_nets")
     _VENUE.require_ranges_from(locals(), dugouts=(0, MAX_DUGOUTS), balls_available=(0, MAX_BALLS))
-    _VENUE.require_inventories_from(
-        capacity, locals(), "hurley_sets helmet_sets bib_sets boot_pairs"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="hurley_sets helmet_sets bib_sets boot_pairs")
 
 
 get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
@@ -314,7 +311,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def hurling_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard goal_net_pitches:goal_nets",
         venue_sums=(
             "goals changing_rooms spectator_seats dugouts balls_available "

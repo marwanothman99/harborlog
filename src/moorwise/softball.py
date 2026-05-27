@@ -38,8 +38,10 @@ import sqlite3
 
 from moorwise import store, venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 DIAMOND_KINDS = ("slow-pitch", "fast-pitch", "youth")
 SURFACES = ("grass", "turf", "clay")
@@ -249,7 +251,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def softball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard",
         venue_sums="spectator_seats dugouts bat_sets glove_pairs helmet_sets balls_available",
         booking_sums="players:guests bats_used gloves_used helmets_used balls_used",

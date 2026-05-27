@@ -140,7 +140,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def spinning_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="bikes screens fans heart_monitors shoe_pairs",
         booking_sums="riders:guests bikes_used monitors_used shoes_used",
         booking_by="style level",

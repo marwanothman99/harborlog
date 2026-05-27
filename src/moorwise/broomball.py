@@ -53,9 +53,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import ICE_SURFACES, MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+
+SURFACES = ICE_SURFACES
 
 RINK_SIZES = ("full", "small", "training")
 FORMATS = ("six-a-side", "four-a-side", "goalkeeper-practice")
@@ -174,10 +177,7 @@ def create_rink(
             "broomball_penalty_box_needs_scoreboard",
             "a broomball penalty box is timed off a scoreboard",
         )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "broom_sets shoe_pairs helmet_sets bib_sets"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="broom_sets shoe_pairs helmet_sets bib_sets")
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -322,11 +322,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def broomball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit scoreboard goal_nets boards penalty_box resurfacer",
         venue_sums="goals spectator_seats changing_rooms balls_available "
         "broom_sets shoe_pairs helmet_sets bib_sets keeper_kits",
         booking_sums="players:guests balls_used brooms_used shoes_used "
         "helmets_used bibs_used keeper_kits_used",
-        booking_by="format purpose division level",
     )

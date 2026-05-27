@@ -12,9 +12,13 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import ICE_SURFACES, MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+from moorwise.venue_constants import RINK_SIZES as RINK_SIZES
+
+SURFACES = ICE_SURFACES
 
 FORMATS = ("six-a-side", "three-on-three", "goalie-practice")
 MAX_SPECTATOR_SEATS = 5000
@@ -112,10 +116,9 @@ def create_rink(
             "ice_hockey_glass_needs_boards",
             "rink glass stands on boards",
         )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "stick_sets helmet_sets glove_sets skate_pairs pad_sets"
+    return _VENUE.create_from(
+        locals(), inventories="stick_sets helmet_sets glove_sets skate_pairs pad_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -287,12 +290,10 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def ice_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit scoreboard goal_nets boards glass resurfacer",
         venue_sums="goals spectator_seats changing_rooms penalty_boxes "
         "pucks_available stick_sets helmet_sets glove_sets skate_pairs "
         "pad_sets keeper_kits",
         booking_sums="players:guests pucks_used sticks_used helmets_used "
         "gloves_used skates_used pads_used keeper_kits_used",
-        booking_by="format purpose division level",
     )

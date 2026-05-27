@@ -46,7 +46,8 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import MASTERS_AGE
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
 
 RINK_KINDS = ("full", "small", "training")
@@ -156,8 +157,7 @@ def create_rink(
     _VENUE.require_ranges_from(
         locals(), balls_available=(0, MAX_BALLS), keeper_kits=(0, MAX_KEEPER_KITS)
     )
-    _VENUE.require_inventories_from(capacity, locals(), "stick_sets bib_sets eyewear_sets")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="stick_sets bib_sets eyewear_sets")
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -309,7 +309,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def floorball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="scoreboard penalty_benches",
         venue_sums="goals spectator_seats balls_available stick_sets bib_sets "
         "keeper_kits eyewear_sets",

@@ -36,10 +36,14 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE, RINK_KINDS, RINK_SIZES
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import ICE_SURFACES, MASTERS_AGE, RACE_PURPOSES
 from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
-from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+from moorwise.venue_constants import RINK_SIZES as RINK_SIZES
+
+PURPOSES = RACE_PURPOSES
+SURFACES = ICE_SURFACES
 
 FORMATS = ("individual", "relay", "mixed-relay", "technique-practice")
 MAX_SPECTATOR_SEATS = 3000
@@ -164,10 +168,9 @@ def create_rink(
         "short_track_photo_finish_needs_timing",
         "a short track photo finish is read off a timing system",
     )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "skate_pairs helmet_sets glove_sets suit_sets neck_guard_sets"
+    return _VENUE.create_from(
+        locals(), inventories="skate_pairs helmet_sets glove_sets suit_sets neck_guard_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -330,8 +333,8 @@ def book_rink(
             rink,
             locals(),
             MAX_WIND_KNOTS,
-            "skates:skate_pairs helmets:helmet_sets gloves:glove_sets "
-            "suits:suit_sets neck_guards:neck_guard_sets chips:timing_chips",
+            "skates:skate_pairs helmets:helmet_sets gloves:glove_sets suits:suit_sets "
+            "neck_guards:neck_guard_sets chips:timing_chips",
         )
         return _VENUE.book_from(locals(), rink, skaters)
 
@@ -342,11 +345,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def short_track_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit scoreboard timing_system photo_finish safety_mats resurfacer",
         venue_sums="track_m spectator_seats changing_rooms skate_pairs "
         "helmet_sets glove_sets suit_sets neck_guard_sets timing_chips",
         booking_sums="skaters:guests heats skates_used helmets_used "
         "gloves_used suits_used neck_guards_used chips_used",
-        booking_by="format purpose division level",
     )

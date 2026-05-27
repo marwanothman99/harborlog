@@ -44,8 +44,10 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 PITCH_KINDS = ("full", "training", "indoor")
 SURFACES = ("grass", "hybrid", "artificial", "synthetic", "sport-court")
@@ -156,10 +158,7 @@ def create_pitch(
             "shinty_boards_need_indoor",
             "a boarded shinty pitch is an indoor pitch",
         )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "caman_sets helmet_sets bib_sets boot_pairs"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="caman_sets helmet_sets bib_sets boot_pairs")
 
 
 get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
@@ -289,11 +288,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def shinty_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard goal_nets boards",
         venue_sums="goals spectator_seats changing_rooms balls_available "
         "caman_sets helmet_sets bib_sets boot_pairs keeper_kits",
         booking_sums="players:guests balls_used camans_used helmets_used "
         "bibs_used boots_used keeper_kits_used",
-        booking_by="format purpose division level",
     )

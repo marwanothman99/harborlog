@@ -33,9 +33,12 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
-from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
-from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import COMPETITION_PURPOSES, ICE_SURFACES, MASTERS_AGE
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+from moorwise.venue_constants import RINK_SIZES as RINK_SIZES
+
+PURPOSES = COMPETITION_PURPOSES
+SURFACES = ICE_SURFACES
 
 FORMATS = ("free-skate", "short-program", "exhibition", "elements-practice")
 DIVISIONS = ("senior", "junior", "novice", "masters")
@@ -134,8 +137,7 @@ def create_rink(
         "synchronized_skating_judges_stand_needs_music",
         "a synchronized skating judges' stand is built around a music system",
     )
-    _VENUE.require_inventories_from(capacity, locals(), "skate_pairs costume_sets glove_sets")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="skate_pairs costume_sets glove_sets")
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -224,18 +226,18 @@ def book_rink(
     )
     _VENUE.require_range(lifts, 0, MAX_LIFTS, "lifts")
     _VENUE.refuse_if(
-        lifts and clean_format in {"short-program", "elements-practice"},
+        lifts > 0 and clean_format in {"short-program", "elements-practice"},
         "synchronized_skating_lifts_format",
         f"synchronized skating lifts belong to the free skate and exhibition, "
         f"not {clean_format}",
     )
     _VENUE.refuse_if(
-        lifts and clean_division in {"novice", "masters"},
+        lifts > 0 and clean_division in {"novice", "masters"},
         "synchronized_skating_lifts_division",
         f"a {clean_division} synchronized skating team does not lift",
     )
     _VENUE.refuse_if(
-        lifts and 0 < youngest_age < 13,
+        lifts > 0 and 0 < youngest_age < 13,
         "synchronized_skating_lifts_age",
         f"synchronized skating lifts need every skater at least 13; "
         f"the youngest is {youngest_age}",
@@ -243,8 +245,9 @@ def book_rink(
     _VENUE.require_flags_from(locals(), "music_declared ice_resurfaced")
     _VENUE.require_music(clean_purpose, music_declared, COMPETITIVE, "is skated to declared music")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60))
-    _VENUE.require_used_from(skaters, "skaters", locals(), "skates costumes gloves")
+    _VENUE.require_used_from(
+        skaters, "skaters", locals(), "skates costumes gloves", wind_knots=(0, 60)
+    )
     _VENUE.require_player_equipment(
         clean_purpose,
         skaters,
@@ -300,10 +303,8 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def synchronized_skating_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit scoreboard music_system judges_stand boards resurfacer",
         venue_sums="spectator_seats changing_rooms skate_pairs costume_sets glove_sets",
         booking_sums="skaters:guests elements lifts program_runs "
         "skates_used costumes_used gloves_used",
-        booking_by="format purpose division level",
     )

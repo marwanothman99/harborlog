@@ -28,8 +28,10 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 OVAL_KINDS = ("full", "reduced", "training")
 SURFACES = ("grass", "hybrid", "artificial")
@@ -116,10 +118,7 @@ def create_oval(
     _VENUE.require_ranges_from(
         locals(), interchange_benches=(0, MAX_INTERCHANGE_BENCHES), balls_available=(0, MAX_BALLS)
     )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "bib_sets mouthguards boot_pairs headgear_sets"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="bib_sets mouthguards boot_pairs headgear_sets")
 
 
 get_oval, list_ovals, set_oval_status = _VENUE.venues()
@@ -359,7 +358,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def australian_football_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard padded_post_ovals:padded_posts siren_ovals:siren",
         venue_sums=(
             "post_sets changing_rooms spectator_seats interchange_benches "

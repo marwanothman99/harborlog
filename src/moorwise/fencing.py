@@ -97,8 +97,7 @@ def create_hall(
             "fencing_scoring_boxes_need_electric",
             "scoring boxes belong on electric pistes",
         )
-    _VENUE.require_inventories_from(capacity, locals(), "mask_sets jacket_sets weapon_sets")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="mask_sets jacket_sets weapon_sets")
 
 
 get_hall, list_halls, set_hall_status = _VENUE.venues()

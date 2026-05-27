@@ -100,8 +100,7 @@ def create_studio(
         )
     _VENUE.require_inventory(sliders, air_ergs + water_ergs, "sliders")
     _VENUE.require_range(screens, 0, 12, "screens")
-    _VENUE.require_inventories_from(capacity, locals(), "heart_monitors seat_pads")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="heart_monitors seat_pads")
 
 
 get_studio, list_studios, set_studio_status = _VENUE.venues()
@@ -218,7 +217,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def rowing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="air_ergs water_ergs sliders screens heart_monitors seat_pads",
         booking_sums="rowers:guests ergs_used sliders_used monitors_used seat_pads_used",
         booking_by="format level",

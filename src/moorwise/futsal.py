@@ -19,8 +19,10 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 COURT_KINDS = ("indoor", "outdoor")
 COURT_SIZES = ("international", "standard", "training")
@@ -274,7 +276,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def futsal_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind court_size surface",
         flagged="floodlit scoreboard foul_board",
         venue_sums="goals spectator_seats balls_available bib_sets shoe_pairs glove_pairs",
         booking_sums="players:guests balls_used bibs_used shoes_used gloves_used",

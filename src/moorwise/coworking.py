@@ -117,7 +117,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="desks monitors phone_booths lockers",
         booking_sums="workers:guests desks_used monitors_used booths_used lockers_used",
         booking_by="purpose",

@@ -47,8 +47,10 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 RINK_KINDS = ("outdoor", "indoor", "rink")
 SURFACES = ("natural-ice", "artificial-ice", "synthetic-ice")
@@ -170,10 +172,7 @@ def create_rink(
             "bandy_rink_needs_boards",
             "a rink-bandy rink is boarded all round",
         )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "stick_sets helmet_sets bib_sets skate_pairs"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="stick_sets helmet_sets bib_sets skate_pairs")
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -346,11 +345,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def bandy_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard goal_nets boards resurfacer",
         venue_sums="goals spectator_seats changing_rooms penalty_boxes "
         "balls_available stick_sets helmet_sets bib_sets skate_pairs keeper_kits",
         booking_sums="players:guests balls_used sticks_used helmets_used "
         "bibs_used skates_used keeper_kits_used",
-        booking_by="format purpose division level",
     )

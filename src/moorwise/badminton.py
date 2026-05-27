@@ -174,7 +174,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def badminton_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="air_conditioned",
         venue_sums="spectator_seats racket_sets shoe_pairs shuttles_available",
         booking_sums="players:guests rackets_used shuttles_used shoes_used",

@@ -216,7 +216,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def martial_arts_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         flagged="sparring_studios:allows_sparring",
         venue_sums="mat_area_sqm heavy_bags glove_pairs shin_guard_sets",
         booking_sums=(

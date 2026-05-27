@@ -119,8 +119,9 @@ def create_court(
         )
     _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
     _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
-    _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "knee_pads bib_sets shoe_pairs")
-    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
+    return _VENUE.create_from(
+        locals(), capacity=MAX_PLAYERS, inventories="knee_pads bib_sets shoe_pairs"
+    )
 
 
 get_court, list_courts, set_court_status = _VENUE.venues()
@@ -208,7 +209,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def dodgeball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit",
         venue_sums="spectator_seats balls_available knee_pads bib_sets shoe_pairs",
         booking_sums="players:guests balls_used knee_pads_used bibs_used shoes_used",

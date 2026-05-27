@@ -295,7 +295,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def handball_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind court_size surface",
         flagged="floodlit scoreboard suspension_clock resin_allowed",
         venue_sums="goals spectator_seats balls_available bib_sets shoe_pairs glove_pairs",
         booking_sums="players:guests balls_used bibs_used shoes_used gloves_used",

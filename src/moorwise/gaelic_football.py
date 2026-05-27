@@ -26,8 +26,10 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS as DIVISIONS
+from moorwise.venue_constants import DIVISIONS_WITHOUT_MASTERS
 from moorwise.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
 
 PITCH_KINDS = ("full", "reduced", "training")
 SURFACES = ("grass", "hybrid", "artificial")
@@ -109,10 +111,7 @@ def create_pitch(
     _VENUE.require_floodlit(clean_kind, floodlit)
     _VENUE.require_flags_from(locals(), "scoreboard goal_nets")
     _VENUE.require_ranges_from(locals(), dugouts=(0, MAX_DUGOUTS), balls_available=(0, MAX_BALLS))
-    _VENUE.require_inventories_from(
-        capacity, locals(), "bib_sets glove_sets mouthguards boot_pairs"
-    )
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="bib_sets glove_sets mouthguards boot_pairs")
 
 
 get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
@@ -291,7 +290,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def gaelic_football_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind surface",
         flagged="floodlit scoreboard goal_net_pitches:goal_nets",
         venue_sums=(
             "goals changing_rooms spectator_seats dugouts balls_available "

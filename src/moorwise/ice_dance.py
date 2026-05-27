@@ -38,9 +38,12 @@ import sqlite3
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
 from moorwise.venue_constants import COMPETITION_COMPETITIVE as COMPETITIVE
-from moorwise.venue_constants import COMPETITION_PURPOSES as PURPOSES
-from moorwise.venue_constants import ICE_SURFACES as SURFACES
-from moorwise.venue_constants import MASTERS_AGE, RINK_KINDS, RINK_SIZES
+from moorwise.venue_constants import COMPETITION_PURPOSES, ICE_SURFACES, MASTERS_AGE
+from moorwise.venue_constants import RINK_KINDS as RINK_KINDS
+from moorwise.venue_constants import RINK_SIZES as RINK_SIZES
+
+PURPOSES = COMPETITION_PURPOSES
+SURFACES = ICE_SURFACES
 
 FORMATS = ("rhythm-dance", "free-dance", "pattern-dance", "solo-dance", "technique-practice")
 DIVISIONS = ("mixed", "women", "men", "junior", "masters")
@@ -166,10 +169,9 @@ def create_rink(
         "ice_dance_kiss_and_cry_needs_judges_stand",
         "an ice dance kiss-and-cry waits beside a judges' stand",
     )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "skate_pairs costume_sets glove_sets helmet_sets"
+    return _VENUE.create_from(
+        locals(), inventories="skate_pairs costume_sets glove_sets helmet_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_rink, list_rinks, set_rink_status = _VENUE.venues()
@@ -231,7 +233,7 @@ def book_rink(
     # women's field.
     if clean_format in COUPLE_FORMATS:
         _VENUE.refuse_if(
-            dancers % 2,
+            dancers % 2 == 1,
             "invalid_ice_dance_dancers",
             f"ice dance {clean_format} fields couples, not {dancers} dancers",
         )
@@ -294,15 +296,16 @@ def book_rink(
         f"a competitive ice dance free dance carries at least two lifts, not {lifts}",
     )
     _VENUE.refuse_if(
-        0 < youngest_age < LIFT_AGE and lifts,
+        0 < youngest_age < LIFT_AGE and lifts > 0,
         "ice_dance_junior_lifts",
         f"under-{LIFT_AGE} ice dancers are not lifted: {lifts} lift(s) declared",
     )
     _VENUE.require_flags_from(locals(), "music_declared ice_resurfaced")
     _VENUE.require_music(clean_purpose, music_declared, COMPETITIVE, "skates to declared music")
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced, COMPETITIVE, "skated")
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60))
-    _VENUE.require_used_from(dancers, "dancers", locals(), "skates costumes gloves helmets")
+    _VENUE.require_used_from(
+        dancers, "dancers", locals(), "skates costumes gloves helmets", wind_knots=(0, 60)
+    )
     # Every competitive dancer wears skates and a costume; a
     # championship field wears gloves besides.
     _VENUE.require_player_equipment(
@@ -350,7 +353,7 @@ def book_rink(
             rink,
             locals(),
             MAX_WIND_KNOTS,
-            "skates:skate_pairs costumes:costume_sets gloves:glove_sets " "helmets:helmet_sets",
+            "skates:skate_pairs costumes:costume_sets gloves:glove_sets helmets:helmet_sets",
         )
         return _VENUE.book_from(locals(), rink, dancers)
 
@@ -361,11 +364,9 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def ice_dance_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind rink_size surface",
         flagged="floodlit scoreboard sound_system judges_stand kiss_and_cry boards resurfacer",
         venue_sums="spectator_seats changing_rooms skate_pairs costume_sets "
         "glove_sets helmet_sets",
         booking_sums="dancers:guests program_minutes performances lifts "
         "skates_used costumes_used gloves_used helmets_used",
-        booking_by="format purpose division level",
     )

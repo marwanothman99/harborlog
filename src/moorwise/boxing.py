@@ -86,8 +86,7 @@ def create_ring(
             "boxing_competition_ring_needs_four_ropes",
             "a competition boxing ring carries four ropes",
         )
-    _VENUE.require_inventories_from(capacity, locals(), "glove_pairs headgear_sets")
-    return _VENUE.create_from(locals())
+    return _VENUE.create_from(locals(), inventories="glove_pairs headgear_sets")
 
 
 get_ring, list_rings, set_ring_status = _VENUE.venues()
@@ -190,7 +189,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def boxing_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind",
         venue_sums="glove_pairs headgear_sets",
         booking_sums="boxers:guests rounds gloves_used headgear_used",
         booking_by="format level",

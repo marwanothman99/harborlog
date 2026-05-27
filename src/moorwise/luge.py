@@ -13,9 +13,11 @@ import sqlite3
 
 from moorwise import venue_bookings
 from moorwise.errors import ValidationError
-from moorwise.venue_constants import DIVISIONS, MASTERS_AGE
+from moorwise.venue_constants import DIVISIONS as DIVISIONS
+from moorwise.venue_constants import MASTERS_AGE, RACE_PURPOSES
 from moorwise.venue_constants import RACE_COMPETITIVE as COMPETITIVE
-from moorwise.venue_constants import RACE_PURPOSES as PURPOSES
+
+PURPOSES = RACE_PURPOSES
 
 TRACK_KINDS = ("refrigerated", "natural")
 TRACK_SIZES = ("championship", "standard", "training")
@@ -113,10 +115,9 @@ def create_track(
             "a championship luge track carries men's, women's/doubles and "
             f"junior start ramps, not {start_ramps}",
         )
-    _VENUE.require_inventories_from(
-        capacity, locals(), "sleds helmet_sets glove_sets suit_sets boot_sets"
+    return _VENUE.create_from(
+        locals(), inventories="sleds helmet_sets glove_sets suit_sets boot_sets"
     )
-    return _VENUE.create_from(locals())
 
 
 get_track, list_tracks, set_track_status = _VENUE.venues()
@@ -307,7 +308,6 @@ get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking 
 def luge_report(conn: sqlite3.Connection) -> dict[str, object]:
     return _VENUE.report(
         conn,
-        venue_by="kind track_size",
         flagged="floodlit start_handles finish_outrun timing_system scoreboard",
         venue_sums="spectator_seats changing_rooms sleds helmet_sets "
         "glove_sets suit_sets boot_sets",
