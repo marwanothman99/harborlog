@@ -48,6 +48,9 @@ _VENUE = venue_bookings.bind_venue(
     priced_lines=(("Aromatherapy packs", "aromatherapy_packs", "aromatherapy_cents"),),
     kinds=ROOM_KINDS,
     choices={"treatment": TREATMENTS, "pressure": PRESSURES},
+    venue_sums="heated_table_rooms:heated_tables " "aromatherapy_rooms:aromatherapy tables showers",
+    booking_sums="guests tables_used showers_used aromatherapy_packs",
+    booking_by="treatment pressure",
 )
 
 
@@ -151,12 +154,4 @@ def book_room(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def massage_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums=(
-            "heated_table_rooms:heated_tables " "aromatherapy_rooms:aromatherapy tables showers"
-        ),
-        booking_sums="guests tables_used showers_used aromatherapy_packs",
-        booking_by="treatment pressure",
-    )
+massage_report = _VENUE.report

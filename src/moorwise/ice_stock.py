@@ -48,6 +48,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=LANE_KINDS,
     choices={"lane_size": LANE_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard target_markings boards resurfacer",
+    venue_sums="targets spectator_seats changing_rooms stocks_available "
+    "shoe_pairs glove_sets bib_sets measuring_kits",
+    booking_sums="players:guests stocks_used shoes_used gloves_used "
+    "bibs_used measuring_kits_used",
 )
 
 
@@ -315,12 +320,4 @@ def book_lane(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def ice_stock_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard target_markings boards resurfacer",
-        venue_sums="targets spectator_seats changing_rooms stocks_available "
-        "shoe_pairs glove_sets bib_sets measuring_kits",
-        booking_sums="players:guests stocks_used shoes_used gloves_used "
-        "bibs_used measuring_kits_used",
-    )
+ice_stock_report = _VENUE.report

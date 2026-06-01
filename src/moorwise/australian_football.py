@@ -72,6 +72,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=OVAL_KINDS,
     choices={"contact": CONTACTS, "restart": RESTARTS, "ball_size": BALL_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard padded_post_ovals:padded_posts siren_ovals:siren",
+    venue_sums="post_sets changing_rooms spectator_seats interchange_benches "
+    "balls_available bib_sets mouthguards boot_pairs headgear_sets",
+    booking_sums="players:guests balls_used bibs_used mouthguards_used boots_used headgear_used",
+    booking_by="format purpose division level contact restart ball_size",
 )
 
 
@@ -355,16 +360,4 @@ def book_oval(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def australian_football_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard padded_post_ovals:padded_posts siren_ovals:siren",
-        venue_sums=(
-            "post_sets changing_rooms spectator_seats interchange_benches "
-            "balls_available bib_sets mouthguards boot_pairs headgear_sets"
-        ),
-        booking_sums=(
-            "players:guests balls_used bibs_used mouthguards_used boots_used headgear_used"
-        ),
-        booking_by="format purpose division level contact restart ball_size",
-    )
+australian_football_report = _VENUE.report

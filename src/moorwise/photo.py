@@ -70,7 +70,16 @@ def _shoot_lines(
 
 
 _VENUE = venue_bookings.bind_venue(
-    "photo", "studio", 10, invoice_extra_lines=_shoot_lines, kinds=STUDIO_KINDS, purposes=PURPOSES
+    "photo",
+    "studio",
+    10,
+    invoice_extra_lines=_shoot_lines,
+    kinds=STUDIO_KINDS,
+    purposes=PURPOSES,
+    venue_sums="backdrops strobes",
+    booking_sums="subjects:guests backdrops_used strobes_used "
+    "retouched_images:retouches photographer_sessions:photographer",
+    booking_by="purpose",
 )
 
 
@@ -175,16 +184,7 @@ def book_studio(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def photo_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="backdrops strobes",
-        booking_sums=(
-            "subjects:guests backdrops_used strobes_used "
-            "retouched_images:retouches photographer_sessions:photographer"
-        ),
-        booking_by="purpose",
-    )
+photo_report = _VENUE.report
 
 
 # The CLI command is ``photo-studio``, so the venue route table

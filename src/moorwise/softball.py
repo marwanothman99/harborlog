@@ -87,6 +87,10 @@ _VENUE = venue_bookings.bind_venue(
     kinds=DIAMOND_KINDS,
     choices={"ball_size": BALL_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard",
+    venue_sums="spectator_seats dugouts bat_sets glove_pairs helmet_sets balls_available",
+    booking_sums="players:guests bats_used gloves_used helmets_used balls_used",
+    booking_by="format purpose division level ball_size",
 )
 
 
@@ -248,11 +252,4 @@ def book_diamond(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def softball_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard",
-        venue_sums="spectator_seats dugouts bat_sets glove_pairs helmet_sets balls_available",
-        booking_sums="players:guests bats_used gloves_used helmets_used balls_used",
-        booking_by="format purpose division level ball_size",
-    )
+softball_report = _VENUE.report

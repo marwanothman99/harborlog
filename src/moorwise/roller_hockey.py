@@ -91,6 +91,12 @@ _VENUE = venue_bookings.bind_venue(
     kinds=RINK_KINDS,
     choices={"rink_size": RINK_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard goal_nets boards penalty_box",
+    venue_sums="goals spectator_seats changing_rooms pucks_available "
+    "stick_sets skate_pairs helmet_sets glove_sets shin_guard_sets "
+    "keeper_kits",
+    booking_sums="players:guests pucks_used sticks_used skates_used "
+    "helmets_used gloves_used shin_guards_used keeper_kits_used",
 )
 
 
@@ -335,13 +341,4 @@ def book_rink(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def roller_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard goal_nets boards penalty_box",
-        venue_sums="goals spectator_seats changing_rooms pucks_available "
-        "stick_sets skate_pairs helmet_sets glove_sets shin_guard_sets "
-        "keeper_kits",
-        booking_sums="players:guests pucks_used sticks_used skates_used "
-        "helmets_used gloves_used shin_guards_used keeper_kits_used",
-    )
+roller_hockey_report = _VENUE.report

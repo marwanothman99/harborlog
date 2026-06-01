@@ -54,6 +54,9 @@ _VENUE = venue_bookings.bind_venue(
     booking_table="hot_tub_bookings",
     label="hot tub",
     choices={"cover": COVER_KINDS},
+    venue_by="kind cover",
+    venue_sums="jet_seats jets volume_litres",
+    booking_sums="guests jets_used towels",
 )
 
 
@@ -135,10 +138,4 @@ def book_tub(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def hot_tub_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_by="kind cover",
-        venue_sums="jet_seats jets volume_litres",
-        booking_sums="guests jets_used towels",
-    )
+hot_tub_report = _VENUE.report

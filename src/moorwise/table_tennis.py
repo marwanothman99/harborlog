@@ -62,6 +62,11 @@ _VENUE = venue_bookings.bind_venue(
     choices={"floor": FLOORS, "scoring": SCORING, "ball_type": BALL_TYPES},
     formats=FORMATS,
     purposes=PURPOSES,
+    venue_by="kind floor",
+    flagged="air_conditioned",
+    venue_sums="tables spectator_seats bat_sets shoe_pairs balls_available robots",
+    booking_sums="players:guests tables_used bats_used balls_used shoes_used robots_used",
+    booking_by="format purpose scoring ball_type level",
 )
 
 
@@ -206,12 +211,4 @@ def book_hall(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def table_tennis_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_by="kind floor",
-        flagged="air_conditioned",
-        venue_sums="tables spectator_seats bat_sets shoe_pairs balls_available robots",
-        booking_sums="players:guests tables_used bats_used balls_used shoes_used robots_used",
-        booking_by="format purpose scoring ball_type level",
-    )
+table_tennis_report = _VENUE.report

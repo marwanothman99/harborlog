@@ -125,6 +125,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=OVAL_KINDS,
     choices={"oval_size": OVAL_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard timing_system photo_finish safety_padding resurfacer",
+    venue_sums="lanes spectator_seats changing_rooms skate_pairs "
+    "helmet_sets glove_sets suit_sets timing_chips",
+    booking_sums="skaters:guests heats lanes_used skates_used "
+    "helmets_used gloves_used suits_used chips_used",
 )
 
 
@@ -358,12 +363,4 @@ def book_oval(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def speed_skating_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard timing_system photo_finish safety_padding resurfacer",
-        venue_sums="lanes spectator_seats changing_rooms skate_pairs "
-        "helmet_sets glove_sets suit_sets timing_chips",
-        booking_sums="skaters:guests heats lanes_used skates_used "
-        "helmets_used gloves_used suits_used chips_used",
-    )
+speed_skating_report = _VENUE.report

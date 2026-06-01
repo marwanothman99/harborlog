@@ -58,6 +58,12 @@ _VENUE = venue_bookings.bind_venue(
     kinds=TRACK_KINDS,
     choices={"track_size": TRACK_SIZES, "start_position": START_POSITIONS},
     sport_choices=((), FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit braking_straight timing_system scoreboard",
+    venue_sums="spectator_seats changing_rooms sleds helmet_sets "
+    "glove_sets suit_sets spike_shoe_pairs",
+    booking_sums="athletes:guests runs sleds_used helmets_used "
+    "gloves_used suits_used spike_shoes_used",
+    booking_by="format purpose division level start_position",
 )
 
 
@@ -295,13 +301,4 @@ def book_track(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def bobsleigh_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit braking_straight timing_system scoreboard",
-        venue_sums="spectator_seats changing_rooms sleds helmet_sets "
-        "glove_sets suit_sets spike_shoe_pairs",
-        booking_sums="athletes:guests runs sleds_used helmets_used "
-        "gloves_used suits_used spike_shoes_used",
-        booking_by="format purpose division level start_position",
-    )
+bobsleigh_report = _VENUE.report

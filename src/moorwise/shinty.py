@@ -89,6 +89,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=PITCH_KINDS,
     venue_table="shinty_pitches",
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard goal_nets boards",
+    venue_sums="goals spectator_seats changing_rooms balls_available "
+    "caman_sets helmet_sets bib_sets boot_pairs keeper_kits",
+    booking_sums="players:guests balls_used camans_used helmets_used "
+    "bibs_used boots_used keeper_kits_used",
 )
 
 
@@ -285,12 +290,4 @@ def book_pitch(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def shinty_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard goal_nets boards",
-        venue_sums="goals spectator_seats changing_rooms balls_available "
-        "caman_sets helmet_sets bib_sets boot_pairs keeper_kits",
-        booking_sums="players:guests balls_used camans_used helmets_used "
-        "bibs_used boots_used keeper_kits_used",
-    )
+shinty_report = _VENUE.report

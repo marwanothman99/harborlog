@@ -61,6 +61,10 @@ _VENUE = venue_bookings.bind_venue(
     kinds=RANGE_KINDS,
     choices={"discipline": DISCIPLINES},
     purposes=PURPOSES,
+    flagged="floodlit",
+    venue_sums="lanes target_faces bow_sets arm_guard_sets",
+    booking_sums="archers:guests lanes_used bows_used arm_guards_used faces_used",
+    booking_by="discipline purpose level",
 )
 
 
@@ -184,11 +188,4 @@ def book_range(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def archery_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit",
-        venue_sums="lanes target_faces bow_sets arm_guard_sets",
-        booking_sums="archers:guests lanes_used bows_used arm_guards_used faces_used",
-        booking_by="discipline purpose level",
-    )
+archery_report = _VENUE.report

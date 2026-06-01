@@ -73,6 +73,12 @@ _VENUE = venue_bookings.bind_venue(
     choices={"tee": TEES},
     formats=FORMATS,
     purposes=PURPOSES,
+    flagged="auto_tee putting_green",
+    venue_sums="launch_monitors spectator_seats left_handed_sets "
+    "right_handed_sets shoe_pairs ball_packs_available",
+    booking_sums="golfers:guests holes left_handed_golfers left_club_sets_used "
+    "right_club_sets_used shoes_used ball_packs_used",
+    booking_by="format purpose level tee",
 )
 
 
@@ -255,17 +261,4 @@ def book_bay(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def golf_sim_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="auto_tee putting_green",
-        venue_sums=(
-            "launch_monitors spectator_seats left_handed_sets "
-            "right_handed_sets shoe_pairs ball_packs_available"
-        ),
-        booking_sums=(
-            "golfers:guests holes left_handed_golfers left_club_sets_used "
-            "right_club_sets_used shoes_used ball_packs_used"
-        ),
-        booking_by="format purpose level tee",
-    )
+golf_sim_report = _VENUE.report

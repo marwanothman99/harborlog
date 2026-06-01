@@ -39,6 +39,9 @@ _VENUE = venue_bookings.bind_venue(
     kinds=LANE_KINDS,
     extra_filters=(("pinsetter", PINSETTERS),),
     choices={"pinsetter": PINSETTERS},
+    venue_by="kind pinsetter",
+    flagged="bumper_lanes:bumpers",
+    booking_sums="players:guests games shoes_hired:shoes bumper_bookings:bumpers",
 )
 
 
@@ -97,10 +100,4 @@ def book_lane(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def bowling_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_by="kind pinsetter",
-        flagged="bumper_lanes:bumpers",
-        booking_sums="players:guests games shoes_hired:shoes bumper_bookings:bumpers",
-    )
+bowling_report = _VENUE.report

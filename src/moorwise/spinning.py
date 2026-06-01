@@ -42,6 +42,9 @@ _VENUE = venue_bookings.bind_venue(
     hire="monitor=Heart-rate_monitor_hire shoe",
     kinds=STUDIO_KINDS,
     choices={"style": STYLES},
+    venue_sums="bikes screens fans heart_monitors shoe_pairs",
+    booking_sums="riders:guests bikes_used monitors_used shoes_used",
+    booking_by="style level",
 )
 
 
@@ -137,10 +140,4 @@ def book_studio(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def spinning_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="bikes screens fans heart_monitors shoe_pairs",
-        booking_sums="riders:guests bikes_used monitors_used shoes_used",
-        booking_by="style level",
-    )
+spinning_report = _VENUE.report

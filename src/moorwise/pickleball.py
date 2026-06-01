@@ -72,6 +72,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=COURT_KINDS,
     choices={"net_type": NET_TYPES, "scoring": SCORING, "ball_type": BALL_TYPES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
+    venue_by="kind surface net_type",
+    flagged="floodlit",
+    venue_sums="spectator_seats paddle_sets shoe_pairs balls_available",
+    booking_sums="players:guests paddles_used balls_used shoes_used",
+    booking_by="format purpose scoring level ball_type",
 )
 
 
@@ -203,12 +208,4 @@ def book_court(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def pickleball_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_by="kind surface net_type",
-        flagged="floodlit",
-        venue_sums="spectator_seats paddle_sets shoe_pairs balls_available",
-        booking_sums="players:guests paddles_used balls_used shoes_used",
-        booking_by="format purpose scoring level ball_type",
-    )
+pickleball_report = _VENUE.report

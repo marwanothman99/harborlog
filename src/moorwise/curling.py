@@ -46,6 +46,11 @@ _VENUE = venue_bookings.bind_venue(
     venue_table="curling_sheets",
     choices={"sheet_size": SHEET_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard pebbler hacks",
+    venue_sums="houses spectator_seats changing_rooms stones_available "
+    "broom_sets shoe_pairs slider_sets gripper_sets stabilizer_sets helmet_sets",
+    booking_sums="players:guests stones_used brooms_used shoes_used "
+    "sliders_used grippers_used stabilizers_used helmets_used",
 )
 
 
@@ -290,12 +295,4 @@ def book_sheet(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def curling_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard pebbler hacks",
-        venue_sums="houses spectator_seats changing_rooms stones_available "
-        "broom_sets shoe_pairs slider_sets gripper_sets stabilizer_sets helmet_sets",
-        booking_sums="players:guests stones_used brooms_used shoes_used "
-        "sliders_used grippers_used stabilizers_used helmets_used",
-    )
+curling_report = _VENUE.report

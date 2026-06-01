@@ -49,6 +49,9 @@ _VENUE = venue_bookings.bind_venue(
     hire="harness shoe",
     kinds=WALL_KINDS,
     choices={"discipline": DISCIPLINES},
+    venue_sums="routes auto_belays harness_sets shoe_pairs",
+    booking_sums="climbers:guests routes_used auto_belays_used harnesses_used shoes_used",
+    booking_by="discipline level",
 )
 
 
@@ -157,10 +160,4 @@ def book_wall(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def climbing_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="routes auto_belays harness_sets shoe_pairs",
-        booking_sums="climbers:guests routes_used auto_belays_used harnesses_used shoes_used",
-        booking_by="discipline level",
-    )
+climbing_report = _VENUE.report

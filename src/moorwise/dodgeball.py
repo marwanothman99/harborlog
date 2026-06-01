@@ -86,6 +86,10 @@ _VENUE = venue_bookings.bind_venue(
     kinds=COURT_KINDS,
     choices={"ball_type": BALL_TYPES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
+    flagged="floodlit",
+    venue_sums="spectator_seats balls_available knee_pads bib_sets shoe_pairs",
+    booking_sums="players:guests balls_used knee_pads_used bibs_used shoes_used",
+    booking_by="format purpose ball_type level",
 )
 
 
@@ -206,11 +210,4 @@ def book_court(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def dodgeball_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit",
-        venue_sums="spectator_seats balls_available knee_pads bib_sets shoe_pairs",
-        booking_sums="players:guests balls_used knee_pads_used bibs_used shoes_used",
-        booking_by="format purpose ball_type level",
-    )
+dodgeball_report = _VENUE.report

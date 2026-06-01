@@ -75,6 +75,10 @@ _VENUE = venue_bookings.bind_venue(
     invoice_extra_lines=_session_lines,
     kinds=STUDIO_KINDS,
     purposes=PURPOSES,
+    venue_sums="input_channels isolation_booths",
+    booking_sums="musicians:guests channels_used tracks_finished:tracks "
+    "engineer_sessions:engineer",
+    booking_by="purpose",
 )
 
 
@@ -186,12 +190,4 @@ def book_studio(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def recording_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="input_channels isolation_booths",
-        booking_sums=(
-            "musicians:guests channels_used tracks_finished:tracks " "engineer_sessions:engineer"
-        ),
-        booking_by="purpose",
-    )
+recording_report = _VENUE.report

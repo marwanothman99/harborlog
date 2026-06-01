@@ -55,6 +55,11 @@ _VENUE = venue_bookings.bind_venue(
     label="field hockey pitch",
     choices={"pitch_size": PITCH_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard video_umpire watering_system",
+    venue_sums="goals spectator_seats dugouts balls_available stick_sets "
+    "shin_guard_sets bib_sets keeper_kits",
+    booking_sums="players:guests balls_used sticks_used shin_guards_used "
+    "bibs_used keeper_kits_used",
 )
 
 
@@ -274,15 +279,4 @@ def book_pitch(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def field_hockey_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard video_umpire watering_system",
-        venue_sums=(
-            "goals spectator_seats dugouts balls_available stick_sets "
-            "shin_guard_sets bib_sets keeper_kits"
-        ),
-        booking_sums=(
-            "players:guests balls_used sticks_used shin_guards_used " "bibs_used keeper_kits_used"
-        ),
-    )
+field_hockey_report = _VENUE.report

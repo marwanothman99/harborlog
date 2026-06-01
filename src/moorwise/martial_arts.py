@@ -75,6 +75,11 @@ _VENUE = venue_bookings.bind_venue(
     hire="glove shin_guard",
     kinds=STUDIO_KINDS,
     choices={"discipline": DISCIPLINES},
+    flagged="sparring_studios:allows_sparring",
+    venue_sums="mat_area_sqm heavy_bags glove_pairs shin_guard_sets",
+    booking_sums="students:guests sparring_sessions:sparring bags_used "
+    "gloves_used shin_guards_used",
+    booking_by="discipline level",
 )
 
 
@@ -213,13 +218,4 @@ def book_studio(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def martial_arts_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="sparring_studios:allows_sparring",
-        venue_sums="mat_area_sqm heavy_bags glove_pairs shin_guard_sets",
-        booking_sums=(
-            "students:guests sparring_sessions:sparring bags_used " "gloves_used shin_guards_used"
-        ),
-        booking_by="discipline level",
-    )
+martial_arts_report = _VENUE.report

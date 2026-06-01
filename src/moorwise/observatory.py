@@ -43,7 +43,14 @@ def _guide_lines(
     ]
 
 
-_VENUE = venue_bookings.bind_venue("observatory", "deck", 6, invoice_extra_lines=_guide_lines)
+_VENUE = venue_bookings.bind_venue(
+    "observatory",
+    "deck",
+    6,
+    invoice_extra_lines=_guide_lines,
+    venue_sums="telescopes",
+    booking_sums="telescopes_reserved:telescopes guided_bookings:guide_requested",
+)
 
 
 def create_deck(
@@ -109,9 +116,4 @@ def book_deck(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def observatory_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="telescopes",
-        booking_sums="telescopes_reserved:telescopes guided_bookings:guide_requested",
-    )
+observatory_report = _VENUE.report

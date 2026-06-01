@@ -29,7 +29,11 @@ TEMPERATURE_RANGE_C = (20, 34)
 
 
 _VENUE = venue_bookings.bind_venue(
-    "pool", "lane", 4, choices={"status": venue_common.VENUE_STATUSES}
+    "pool",
+    "lane",
+    4,
+    choices={"status": venue_common.VENUE_STATUSES},
+    venue_by="status",
 )
 
 
@@ -87,8 +91,4 @@ def book_lane(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def pool_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_by="status",
-    )
+pool_report = _VENUE.report

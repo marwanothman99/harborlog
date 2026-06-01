@@ -39,6 +39,9 @@ _VENUE = venue_bookings.bind_venue(
     priced_lines=(("Printing", "printing_pages", "printing_cents"),),
     kinds=ROOM_KINDS,
     purposes=PURPOSES,
+    venue_sums="desks outlets collection_items",
+    booking_sums="readers:guests desks_used outlets_used reserved_items printing_pages",
+    booking_by="purpose",
 )
 
 
@@ -110,10 +113,4 @@ def book_room(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def library_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="desks outlets collection_items",
-        booking_sums="readers:guests desks_used outlets_used reserved_items printing_pages",
-        booking_by="purpose",
-    )
+library_report = _VENUE.report
