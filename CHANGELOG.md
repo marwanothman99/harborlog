@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-23
+
+### Changed
+
+- Report specs at bind venue; duplication 37.93%.
+
 ## [0.74.0] - 2026-12-23
 
 ### Changed
