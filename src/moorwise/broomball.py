@@ -103,6 +103,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=RINK_KINDS,
     choices={"rink_size": RINK_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard goal_nets boards penalty_box resurfacer",
+    venue_sums="goals spectator_seats changing_rooms balls_available "
+    "broom_sets shoe_pairs helmet_sets bib_sets keeper_kits",
+    booking_sums="players:guests balls_used brooms_used shoes_used "
+    "helmets_used bibs_used keeper_kits_used",
 )
 
 
@@ -319,12 +324,4 @@ def book_rink(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def broomball_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard goal_nets boards penalty_box resurfacer",
-        venue_sums="goals spectator_seats changing_rooms balls_available "
-        "broom_sets shoe_pairs helmet_sets bib_sets keeper_kits",
-        booking_sums="players:guests balls_used brooms_used shoes_used "
-        "helmets_used bibs_used keeper_kits_used",
-    )
+broomball_report = _VENUE.report

@@ -56,7 +56,15 @@ REST_MINUTES = 1
 
 
 _VENUE = venue_bookings.bind_venue(
-    "boxing", "ring", 3, hire="glove headgear", kinds=RING_KINDS, formats=FORMATS
+    "boxing",
+    "ring",
+    3,
+    hire="glove headgear",
+    kinds=RING_KINDS,
+    formats=FORMATS,
+    venue_sums="glove_pairs headgear_sets",
+    booking_sums="boxers:guests rounds gloves_used headgear_used",
+    booking_by="format level",
 )
 
 
@@ -186,10 +194,4 @@ def book_ring(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def boxing_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="glove_pairs headgear_sets",
-        booking_sums="boxers:guests rounds gloves_used headgear_used",
-        booking_by="format level",
-    )
+boxing_report = _VENUE.report

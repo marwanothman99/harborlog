@@ -42,6 +42,9 @@ _VENUE = venue_bookings.bind_venue(
     5,
     priced_lines=(("Refreshment packs", "refreshment_packs", "refreshment_cents"),),
     kinds=ROOM_KINDS,
+    flagged="soundproof",
+    venue_sums="microphones",
+    booking_sums="singers:guests song_requests refreshment_packs_sold:refreshment_packs",
 )
 
 
@@ -121,10 +124,4 @@ def book_room(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def karaoke_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="soundproof",
-        venue_sums="microphones",
-        booking_sums="singers:guests song_requests refreshment_packs_sold:refreshment_packs",
-    )
+karaoke_report = _VENUE.report

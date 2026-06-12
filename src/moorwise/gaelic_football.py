@@ -68,6 +68,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=PITCH_KINDS,
     choices={"ball_size": BALL_SIZES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard goal_net_pitches:goal_nets",
+    venue_sums="goals changing_rooms spectator_seats dugouts balls_available "
+    "bib_sets glove_sets mouthguards boot_pairs",
+    booking_sums="players:guests balls_used bibs_used gloves_used mouthguards_used boots_used",
+    booking_by="format purpose division level ball_size",
 )
 
 
@@ -287,14 +292,4 @@ def book_pitch(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def gaelic_football_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard goal_net_pitches:goal_nets",
-        venue_sums=(
-            "goals changing_rooms spectator_seats dugouts balls_available "
-            "bib_sets glove_sets mouthguards boot_pairs"
-        ),
-        booking_sums="players:guests balls_used bibs_used gloves_used mouthguards_used boots_used",
-        booking_by="format purpose division level ball_size",
-    )
+gaelic_football_report = _VENUE.report

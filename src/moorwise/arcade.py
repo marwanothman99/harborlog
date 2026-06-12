@@ -35,6 +35,8 @@ _VENUE = venue_bookings.bind_venue(
     4,
     priced_lines=(("Token packs", "token_packs", "token_pack_cents"),),
     kinds=ROOM_KINDS,
+    venue_sums="machines",
+    booking_sums="players:guests token_packs_sold:token_packs",
 )
 
 
@@ -91,9 +93,4 @@ def book_room(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def arcade_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="machines",
-        booking_sums="players:guests token_packs_sold:token_packs",
-    )
+arcade_report = _VENUE.report

@@ -14,11 +14,27 @@ carries the spec; these are the unbound mechanics.
 from __future__ import annotations
 
 import sqlite3
+from typing import NamedTuple
 
 from moorwise import store, venue_common
 from moorwise.errors import ValidationError
 from moorwise.venue_common import VenueSpec
 from moorwise.venue_tables import REPORT_COLUMNS
+
+
+class ReportSpec(NamedTuple):
+    """One family's declared report head, bound at ``bind_venue``.
+
+    Each field is the declared string form :meth:`VenueReports.report`
+    accepts for the same-named argument; empty means undeclared, so
+    groupings derive from the bound choices as before.
+    """
+
+    venue_by: str = ""
+    flagged: str = ""
+    venue_sums: str = ""
+    booking_sums: str = ""
+    booking_by: str = ""
 
 
 def _report_column(column: str) -> str:
@@ -153,6 +169,7 @@ class VenueReports:
 
     spec: VenueSpec
     _choices: dict[str, tuple[str, ...]]
+    _report_spec: ReportSpec
 
     def _groupings(
         self, by: dict[str, tuple[str, ...]] | str | None
@@ -189,8 +206,8 @@ class VenueReports:
         count: str | None = None,
         venue_by: dict[str, tuple[str, ...]] | str | None = None,
         flagged: dict[str, str] | str | None = None,
-        venue_sums: str | tuple[str | tuple[str, str], ...] = (),
-        booking_sums: str | tuple[str | tuple[str, str], ...] = (),
+        venue_sums: str | tuple[str | tuple[str, str], ...] | None = None,
+        booking_sums: str | tuple[str | tuple[str, str], ...] | None = None,
         booking_by: dict[str, tuple[str, ...]] | str | None = None,
         deposits: bool = True,
     ) -> dict[str, object]:
@@ -208,17 +225,30 @@ class VenueReports:
         columns, a bare column totalling under itself and
         ``key:column`` renaming it), and ``booking_by`` groupings
         (``bookings_by_<column>``).
-        Undeclared groupings derive from the bound choices: venues
-        by kind, the unit's size column and surface where the
-        family bound them, bookings by format, purpose, division
-        and level where it bound the first three; a family whose
-        groupings differ declares them, and a ready ``head``
-        suppresses derivation. Families with figures outside
-        that shape pass a ready ``head`` dict instead. The tail
-        is status counts, deposit
+        Arguments left undeclared take the family's bound report
+        spec (declared once at ``bind_venue``); an explicit empty
+        string declares none. Groupings still undeclared derive
+        from the bound choices: venues by kind, the unit's size
+        column and surface where the family bound them, bookings
+        by format, purpose, division and level where it bound the
+        first three; a family whose groupings differ declares
+        them, and a ready ``head`` suppresses derivation.
+        Families with figures outside that shape pass a ready
+        ``head`` dict instead. The tail is status counts, deposit
         totals (unless the family takes no deposit) and invoiced
         revenue by month.
         """
+        bound = self._report_spec
+        if venue_by is None:
+            venue_by = bound.venue_by or None
+        if booking_by is None:
+            booking_by = bound.booking_by or None
+        if flagged is None:
+            flagged = bound.flagged or None
+        if venue_sums is None:
+            venue_sums = bound.venue_sums
+        if booking_sums is None:
+            booking_sums = bound.booking_sums
         if head is None:
             if venue_by is None and "kind" in self._choices:
                 size = f"{self.spec.unit}_size"

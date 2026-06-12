@@ -47,11 +47,10 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
     """The shared venue mechanics bound to one family's spec.
 
     Each venue module binds its spec once and re-exports the bound
-    methods under its own public names, so the forwarding wrappers
-    live here exactly once. Family hooks: ``decorate_booking``
-    enriches a fetched booking, ``list_extra_select`` adds a
-    computed column to booking lists, ``invoice_extra_lines``
-    appends invoice lines after the hourly hire line.
+    methods under its own public names. Family hooks:
+    ``decorate_booking`` enriches a fetched booking,
+    ``list_extra_select`` adds a computed booking-list column, and
+    ``invoice_extra_lines`` appends invoice lines after the hire line.
     """
 
     def __init__(
@@ -63,6 +62,7 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
         invoice_extra_lines: ExtraLines | None = None,
         venue_filters: tuple[tuple[str, tuple[str, ...]], ...] = (),
         choices: dict[str, tuple[str, ...]] | None = None,
+        report_spec: venue_reports.ReportSpec | None = None,
     ) -> None:
         self.spec = spec
         self._decorate = decorate_booking
@@ -70,6 +70,7 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
         self._invoice_extra_lines = invoice_extra_lines
         self._venue_filters = venue_filters
         self._choices = choices or {}
+        self._report_spec = report_spec or venue_reports.ReportSpec()
 
     def parse_booking_window(self, starts_at: str, ends_at: str) -> None:
         """Bound a booking window to this family's maximum length."""
@@ -248,14 +249,8 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
         guests: int = 0,
         guest_label: str = "guests",
     ) -> Iterator[dict[str, object]]:
-        """The bookable venue row, held inside the write transaction.
-
-        A book leaf re-reads its venue and customer inside
-        ``BEGIN IMMEDIATE`` so the gates and the insert see one
-        state; binding the transaction and the fetch together
-        keeps that order in one place instead of a two-line
-        preamble per family.
-        """
+        """The bookable venue row, held inside the write transaction,
+        so a book leaf's gates and insert see one state."""
         with store.write_transaction(conn):
             yield self.fetch_bookable(conn, venue_id, customer_id, guests, guest_label)
 
@@ -269,13 +264,10 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
     ) -> dict[str, object]:
         """Insert a custom booking inside the caller's transaction.
 
-        The family gates have already run against ``venue``; this
-        refuses an overlapping window whole, snapshots the hourly
-        rate and deposit, audits the booking and returns it. Extra
-        columns carry the family's own fields and are restricted
-        to the allowlist above; the unit prices declared through
-        ``quantity_lines`` are snapshotted from the venue row here
-        unless the caller already supplied them.
+        The family gates have already run; this refuses an
+        overlapping window whole, snapshots rate and deposit, and
+        audits. Extra columns are allowlist-restricted, and declared
+        unit prices snapshot from the venue row unless supplied.
         """
         extra = tuple(
             (column, int(value) if isinstance(value, bool) else value)
@@ -454,16 +446,23 @@ def bind_venue(
     duplicate_code: str = "",
     occupied_code: str = "",
     deposits: bool = True,
+    venue_by: str = "",
+    flagged: str = "",
+    venue_sums: str = "",
+    booking_sums: str = "",
+    booking_by: str = "",
 ) -> VenueBookings:
     """Bind one family's venue mechanics in a single declaration.
 
     The spec derives from the family/unit naming convention;
-    ``kinds`` is the kind choices, ``choices`` the other choice
-    columns (the standard sport columns ride as their own
-    keywords, or together as ``sport_choices=(surfaces,
-    formats, purposes, divisions)``, empty for undeclared),
-    ``hire`` the snapshotted quantity lines by item stem, and
-    the remaining keywords carry the genuine exceptions.
+    ``kinds``/``choices`` are the choice columns (the standard sport
+    columns as their own keywords, or together as
+    ``sport_choices=(surfaces, formats, purposes, divisions)``),
+    ``hire`` the snapshotted quantity lines by item stem, and the
+    report keywords the family's declared report head in
+    ``VenueReports.report``'s string forms, so the family re-exports
+    ``_VENUE.report`` instead of restating the spec in a wrapper.
+    The remaining keywords carry the genuine exceptions.
     """
     filters = ((("kind", kinds),) if kinds else ()) + extra_filters
     columns = ("surface", "format", "purpose", "division")
@@ -495,4 +494,7 @@ def bind_venue(
         ),
         venue_filters=filters,
         choices={"kind": kinds, **bound_choices} if kinds else bound_choices or None,
+        report_spec=venue_reports.ReportSpec(
+            venue_by, flagged, venue_sums, booking_sums, booking_by
+        ),
     )

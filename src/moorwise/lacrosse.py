@@ -97,6 +97,12 @@ _VENUE = venue_bookings.bind_venue(
     kinds=FIELD_KINDS,
     choices={"contact": CONTACTS},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard shot_clock boarded_fields:boards",
+    venue_sums="goals spectator_seats balls_available stick_sets helmet_sets "
+    "glove_pairs goalie_sets",
+    booking_sums="players:guests balls_used sticks_used helmets_used gloves_used "
+    "goalie_sets_used",
+    booking_by="format purpose division contact level",
 )
 
 
@@ -313,16 +319,4 @@ def book_field(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def lacrosse_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard shot_clock boarded_fields:boards",
-        venue_sums=(
-            "goals spectator_seats balls_available stick_sets helmet_sets "
-            "glove_pairs goalie_sets"
-        ),
-        booking_sums=(
-            "players:guests balls_used sticks_used helmets_used gloves_used " "goalie_sets_used"
-        ),
-        booking_by="format purpose division contact level",
-    )
+lacrosse_report = _VENUE.report

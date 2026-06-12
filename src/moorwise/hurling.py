@@ -69,6 +69,11 @@ _VENUE = venue_bookings.bind_venue(
     kinds=PITCH_KINDS,
     choices={"sliotar_type": SLIOTAR_TYPES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard goal_net_pitches:goal_nets",
+    venue_sums="goals changing_rooms spectator_seats dugouts balls_available "
+    "hurley_sets helmet_sets bib_sets boot_pairs",
+    booking_sums="players:guests balls_used hurleys_used helmets_used bibs_used boots_used",
+    booking_by="format purpose division level sliotar_type",
 )
 
 
@@ -308,14 +313,4 @@ def book_pitch(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def hurling_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard goal_net_pitches:goal_nets",
-        venue_sums=(
-            "goals changing_rooms spectator_seats dugouts balls_available "
-            "hurley_sets helmet_sets bib_sets boot_pairs"
-        ),
-        booking_sums="players:guests balls_used hurleys_used helmets_used bibs_used boots_used",
-        booking_by="format purpose division level sliotar_type",
-    )
+hurling_report = _VENUE.report

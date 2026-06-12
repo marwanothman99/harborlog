@@ -53,6 +53,8 @@ _VENUE = venue_bookings.bind_venue(
     booking_table="court_bookings",
     label="court",
     surfaces=SURFACES,
+    flagged="floodlit",
+    booking_sums="players:guests rackets_hired:rackets ball_tubes_hired:ball_tubes",
 )
 
 
@@ -138,9 +140,4 @@ def book_court(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def court_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit",
-        booking_sums="players:guests rackets_hired:rackets ball_tubes_hired:ball_tubes",
-    )
+court_report = _VENUE.report

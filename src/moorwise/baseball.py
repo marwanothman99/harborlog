@@ -102,6 +102,13 @@ _VENUE = venue_bookings.bind_venue(
     kinds=DIAMOND_KINDS,
     choices={"bat_material": BAT_MATERIALS},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard backstop",
+    venue_sums="spectator_seats dugouts bullpens batting_cages bat_sets "
+    "glove_pairs helmet_sets catcher_kits pitching_machines "
+    "balls_available",
+    booking_sums="players:guests bats_used gloves_used helmets_used "
+    "catcher_kits_used balls_used machines_used",
+    booking_by="format purpose division level bat_material",
 )
 
 
@@ -354,18 +361,4 @@ def book_diamond(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def baseball_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard backstop",
-        venue_sums=(
-            "spectator_seats dugouts bullpens batting_cages bat_sets "
-            "glove_pairs helmet_sets catcher_kits pitching_machines "
-            "balls_available"
-        ),
-        booking_sums=(
-            "players:guests bats_used gloves_used helmets_used "
-            "catcher_kits_used balls_used machines_used"
-        ),
-        booking_by="format purpose division level bat_material",
-    )
+baseball_report = _VENUE.report

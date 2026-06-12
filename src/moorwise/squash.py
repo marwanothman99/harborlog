@@ -63,6 +63,11 @@ _VENUE = venue_bookings.bind_venue(
     choices={"back_wall": BACK_WALLS, "floor": FLOORS, "scoring": SCORING},
     formats=FORMATS,
     purposes=PURPOSES,
+    venue_by="kind back_wall",
+    flagged="air_conditioned",
+    venue_sums="spectator_seats racket_sets eyewear_sets balls_available",
+    booking_sums="players:guests rackets_used balls_used eyewear_used",
+    booking_by="format purpose scoring",
 )
 
 
@@ -166,12 +171,4 @@ def book_court(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def squash_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_by="kind back_wall",
-        flagged="air_conditioned",
-        venue_sums="spectator_seats racket_sets eyewear_sets balls_available",
-        booking_sums="players:guests rackets_used balls_used eyewear_used",
-        booking_by="format purpose scoring",
-    )
+squash_report = _VENUE.report

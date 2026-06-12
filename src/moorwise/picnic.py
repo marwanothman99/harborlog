@@ -58,7 +58,4 @@ def book_area(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def picnic_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-    )
+picnic_report = _VENUE.report

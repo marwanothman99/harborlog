@@ -32,7 +32,15 @@ PURPOSES = ("solo", "team", "calls")
 
 
 _VENUE = venue_bookings.bind_venue(
-    "coworking", "zone", 12, hire="monitor locker", kinds=ZONE_KINDS, purposes=PURPOSES
+    "coworking",
+    "zone",
+    12,
+    hire="monitor locker",
+    kinds=ZONE_KINDS,
+    purposes=PURPOSES,
+    venue_sums="desks monitors phone_booths lockers",
+    booking_sums="workers:guests desks_used monitors_used booths_used lockers_used",
+    booking_by="purpose",
 )
 
 
@@ -114,10 +122,4 @@ def book_zone(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def coworking_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_sums="desks monitors phone_booths lockers",
-        booking_sums="workers:guests desks_used monitors_used booths_used lockers_used",
-        booking_by="purpose",
-    )
+coworking_report = _VENUE.report

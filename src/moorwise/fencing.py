@@ -54,6 +54,12 @@ _VENUE = venue_bookings.bind_venue(
     kinds=HALL_KINDS,
     choices={"floor": FLOORS, "weapon": WEAPONS},
     formats=FORMATS,
+    venue_by="kind floor",
+    flagged="electric",
+    venue_sums="pistes scoring_boxes mask_sets jacket_sets weapon_sets",
+    booking_sums="fencers:guests pistes_used scoring_boxes_used masks_used "
+    "jackets_used weapons_used",
+    booking_by="weapon format level",
 )
 
 
@@ -195,14 +201,4 @@ def book_hall(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def fencing_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        venue_by="kind floor",
-        flagged="electric",
-        venue_sums="pistes scoring_boxes mask_sets jacket_sets weapon_sets",
-        booking_sums=(
-            "fencers:guests pistes_used scoring_boxes_used masks_used " "jackets_used weapons_used"
-        ),
-        booking_by="weapon format level",
-    )
+fencing_report = _VENUE.report

@@ -57,6 +57,12 @@ _VENUE = venue_bookings.bind_venue(
     kinds=HILL_KINDS,
     choices={"hill_size": HILL_SIZES},
     sport_choices=((), FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit judge_tower wind_measurement scoreboard chairlift "
+    "snowmaking inrun_refrigeration",
+    venue_sums="spectator_seats changing_rooms ski_pairs helmet_sets "
+    "suit_sets glove_sets boot_sets",
+    booking_sums="jumpers:guests rounds gate_number skis_used "
+    "helmets_used suits_used gloves_used boots_used",
 )
 
 
@@ -334,13 +340,4 @@ def book_hill(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def ski_jumping_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit judge_tower wind_measurement scoreboard chairlift "
-        "snowmaking inrun_refrigeration",
-        venue_sums="spectator_seats changing_rooms ski_pairs helmet_sets "
-        "suit_sets glove_sets boot_sets",
-        booking_sums="jumpers:guests rounds gate_number skis_used "
-        "helmets_used suits_used gloves_used boots_used",
-    )
+ski_jumping_report = _VENUE.report

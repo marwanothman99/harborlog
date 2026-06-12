@@ -95,6 +95,12 @@ _VENUE = venue_bookings.bind_venue(
     kinds=GROUND_KINDS,
     choices={"ball_type": BALL_TYPES},
     sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard covered_grounds:pitch_covers",
+    venue_sums="spectator_seats changing_rooms sightscreens nets bat_sets "
+    "pad_sets glove_pairs helmet_sets stump_sets balls_available",
+    booking_sums="players:guests nets_used bats_used pads_used gloves_used "
+    "helmets_used stumps_used balls_used",
+    booking_by="format purpose division level ball_type",
 )
 
 
@@ -353,17 +359,4 @@ def book_ground(
 get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
 
 
-def cricket_report(conn: sqlite3.Connection) -> dict[str, object]:
-    return _VENUE.report(
-        conn,
-        flagged="floodlit scoreboard covered_grounds:pitch_covers",
-        venue_sums=(
-            "spectator_seats changing_rooms sightscreens nets bat_sets "
-            "pad_sets glove_pairs helmet_sets stump_sets balls_available"
-        ),
-        booking_sums=(
-            "players:guests nets_used bats_used pads_used gloves_used "
-            "helmets_used stumps_used balls_used"
-        ),
-        booking_by="format purpose division level ball_type",
-    )
+cricket_report = _VENUE.report
