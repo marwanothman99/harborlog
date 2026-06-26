@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-23
+
+### Fixed
+
+- Courtesy cars in export; allowlist tests.
+
 ## [0.75.0] - 2026-12-23
 
 ### Changed

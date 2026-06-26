@@ -81,7 +81,7 @@ handlers are split the same way (`handlers_marina`, `handlers_finance`,
 `handlers_site`, `handlers_customer`, `handlers_harbour`,
 `handlers_jobs`, `handlers_leisure`) behind the thin
 `handlers_depth.dispatch_depth` router; migrations live in
-`schema_migrations_1` … `schema_migrations_27`, concatenated in order
+`schema_migrations_1` … `schema_migrations_28`, concatenated in order
 by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
@@ -442,7 +442,8 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_24.py` — Append-only migrations 164–165.
 - `schema_migrations_25.py` — Append-only migrations 166-167.
 - `schema_migrations_26.py` — Append-only migrations 168-169.
-- `schema_migrations_27.py` — Append-only migrations 170 onwards.
+- `schema_migrations_27.py` — Append-only migrations 170-171.
+- `schema_migrations_28.py` — Append-only migrations 172 onwards.
 
 `metrics.py` is the read-only operational snapshot (counts, balances, schema version).
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

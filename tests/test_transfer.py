@@ -6,6 +6,7 @@ import pytest
 
 from moorwise.actors import get_actor, register_actor, set_actor_token
 from moorwise.bookings import book_reservation
+from moorwise.courtesy import book_car, create_car, list_cars
 from moorwise.errors import EnvironmentProblem, ValidationError
 from moorwise.registry import list_customers
 from moorwise.store import connect
@@ -122,3 +123,24 @@ def test_import_refuses_text_in_integer_column(seeded: sqlite3.Connection) -> No
         import_data(fresh, ACTOR, payload)
     assert exc.value.code == "invalid_export_row"
     assert "length_cm" in exc.value.message
+
+
+def test_export_import_carries_courtesy_cars(seeded: sqlite3.Connection) -> None:
+    # Regression: courtesy tables were missing from the export list,
+    # so an export/import round trip silently dropped them.
+    create_car(seeded, ACTOR, code="CAR1", plate="ab-123 c", seats=5, hourly_cents=1200)
+    book_car(
+        seeded,
+        ACTOR,
+        car_id=1,
+        customer_id=1,
+        starts_at="2027-03-01T09:00",
+        ends_at="2027-03-01T12:30",
+        licence="dl-123 45",
+        licence_expires_on="2028-01-01",
+    )
+    fresh = connect(":memory:")
+    counts = import_json(fresh, ACTOR, export_json(seeded))
+    assert counts["courtesy_cars"] == 1
+    assert counts["courtesy_bookings"] == 1
+    assert [row["code"] for row in list_cars(fresh)] == ["CAR1"]

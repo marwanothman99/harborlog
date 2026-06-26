@@ -173,6 +173,8 @@ TABLES = (
     "buoy_inspections",
     "buoy_defects",
     "buoy_work",
+    "courtesy_cars",
+    "courtesy_bookings",
     "gym_rooms",
     "gym_equipment",
     "gym_bookings",
