@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-23
+
+### Changed
+
+- Venue help text corrected.
+
 ## [0.76.0] - 2026-12-23
 
 ### Fixed
