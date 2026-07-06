@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import table_tennis
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_table_tennis_commands(commands: Subparsers) -> None:
@@ -13,7 +13,6 @@ def add_table_tennis_commands(commands: Subparsers) -> None:
     add_hall.optional_int("--tables=1 --spectator-seats")
     add_hall.flag("--air-conditioned")
     add_hall.optional_int("--bat-sets --shoe-pairs --balls-available --robots")
-    add_hall.required_int("--hourly-cents --deposit-cents")
     add_hall.optional_int("--bat-cents --ball-cents --shoe-cents --robot-cents")
     book_hall.optional_int("--tables-used", default=1)
     book_hall.choice("--format", table_tennis.FORMATS, default="singles")
@@ -25,4 +24,3 @@ def add_table_tennis_commands(commands: Subparsers) -> None:
     book_hall.optional_int("--youngest-age")
     book_hall.choice("--ball-type", table_tennis.BALL_TYPES, default="plastic")
     book_hall.optional_int("--wind-knots --bats-used --shoes-used --robots-used --balls-used=1")
-    booking_leaves(actions, "table tennis")

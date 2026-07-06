@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import badminton
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_badminton_commands(commands: Subparsers) -> None:
@@ -13,7 +13,6 @@ def add_badminton_commands(commands: Subparsers) -> None:
     add_court.optional_int("--ceiling-cm --spectator-seats")
     add_court.flag("--air-conditioned")
     add_court.optional_int("--racket-sets --shoe-pairs --shuttles-available")
-    add_court.required_int("--hourly-cents --deposit-cents")
     add_court.optional_int("--racket-cents --shuttle-cents --shoe-cents")
     book_court.choice("--format", badminton.FORMATS, default="singles")
     book_court.choice("--purpose", badminton.PURPOSES, default="match")
@@ -22,4 +21,3 @@ def add_badminton_commands(commands: Subparsers) -> None:
     book_court.optional("--coach")
     book_court.choice("--shuttle-type", badminton.SHUTTLE_TYPES, default="nylon")
     book_court.optional_int("--wind-knots --rackets-used --shoes-used --shuttles-used=1")
-    booking_leaves(actions, "badminton")

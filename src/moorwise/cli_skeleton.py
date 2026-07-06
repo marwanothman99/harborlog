@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import skeleton
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_skeleton_commands(commands: Subparsers) -> None:
@@ -14,7 +14,6 @@ def add_skeleton_commands(commands: Subparsers) -> None:
     add_track.optional_int("--start-houses=2 --spectator-seats --changing-rooms")
     add_track.flag("--floodlit --start-grooves --braking-straight --timing-system --scoreboard")
     add_track.optional_int("--sleds --helmet-sets --glove-sets --suit-sets --shoe-sets")
-    add_track.required_int("--hourly-cents --deposit-cents")
     add_track.optional_int("--sled-cents --helmet-cents --glove-cents --suit-cents --shoe-cents")
     book_track.choice("--format", skeleton.FORMATS, default="singles")
     book_track.choice("--purpose", skeleton.PURPOSES, default="race")
@@ -26,4 +25,3 @@ def add_skeleton_commands(commands: Subparsers) -> None:
     book_track.choice("--start-position", skeleton.START_POSITIONS, default="top")
     book_track.flag("--ice-prepared")
     book_track.optional_int("--sleds-used --helmets-used --gloves-used --suits-used --shoes-used")
-    booking_leaves(actions, "skeleton")

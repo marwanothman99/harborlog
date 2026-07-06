@@ -3,21 +3,19 @@
 from __future__ import annotations
 
 from moorwise import synchronized_skating
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_synchronized_skating_commands(commands: Subparsers) -> None:
     actions, add_rink, book_rink = sport_leaves(
-        commands, "synchronized-skating", "rink", guests="skaters"
+        commands, "synchronized-skating", "rink", guests="skaters", dimensions=True
     )
     add_rink.choice("--kind", synchronized_skating.RINK_KINDS, default="indoor")
     add_rink.choice("--rink-size", synchronized_skating.RINK_SIZES, default="championship")
     add_rink.choice("--surface", synchronized_skating.SURFACES, default="artificial-ice")
-    add_rink.required_int("--capacity --length-cm --width-cm")
     add_rink.optional_int("--ceiling-cm --spectator-seats --changing-rooms")
     add_rink.flag("--floodlit --scoreboard --music-system --judges-stand --boards --resurfacer")
     add_rink.optional_int("--skate-pairs --costume-sets --glove-sets")
-    add_rink.required_int("--hourly-cents --deposit-cents")
     add_rink.optional_int("--skate-cents --costume-cents --glove-cents")
     book_rink.choice("--format", synchronized_skating.FORMATS, default="free-skate")
     book_rink.choice("--purpose", synchronized_skating.PURPOSES, default="competition")
@@ -29,4 +27,3 @@ def add_synchronized_skating_commands(commands: Subparsers) -> None:
     )
     book_rink.flag("--music-declared --ice-resurfaced")
     book_rink.optional_int("--skates-used --costumes-used --gloves-used")
-    booking_leaves(actions, "synchronized-skating")

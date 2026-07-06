@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import volleyball
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_volleyball_commands(commands: Subparsers) -> None:
@@ -17,7 +17,6 @@ def add_volleyball_commands(commands: Subparsers) -> None:
     add_court.optional_int("--net-height-cm=243 --ceiling-cm --spectator-seats")
     add_court.flag("--floodlit")
     add_court.optional_int("--balls-available --knee-pads --shoe-pairs")
-    add_court.required_int("--hourly-cents --deposit-cents")
     add_court.optional_int("--ball-cents --knee-pad-cents --shoe-cents")
     book_court.choice("--format", volleyball.FORMATS, default="sixes")
     book_court.purpose_choice()
@@ -29,4 +28,3 @@ def add_volleyball_commands(commands: Subparsers) -> None:
     book_court.optional_int(
         "--youngest-age --wind-knots --balls-used=1 --knee-pads-used --shoes-used"
     )
-    booking_leaves(actions, "volleyball")

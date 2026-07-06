@@ -16,7 +16,7 @@ def add_golf_commands(commands: Subparsers) -> None:
         guests="golfers",
     )
     add_bay.choice("--kind", golf.BAY_KINDS, default="standard")
-    add_bay.required_int("--capacity --screen-width-cm --hourly-cents --deposit-cents")
+    add_bay.required_int("--capacity --screen-width-cm")
     add_bay.optional_int("--launch-monitors=1 --spectator-seats")
     add_bay.flag("--auto-tee --putting-green")
     add_bay.optional_int(

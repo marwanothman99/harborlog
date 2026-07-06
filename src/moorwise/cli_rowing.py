@@ -17,7 +17,7 @@ def add_rowing_commands(commands: Subparsers) -> None:
         book_required_ints=("--ergs-used",),
     )
     add_studio.choice("--kind", rowing.STUDIO_KINDS, default="mixed")
-    add_studio.required_int("--capacity --hourly-cents --deposit-cents")
+    add_studio.required_int("--capacity")
     add_studio.optional_int(
         "--air-ergs --water-ergs --sliders --screens --heart-monitors --seat-pads",
         "--monitor-cents --seat-pad-cents",

@@ -27,7 +27,7 @@ from moorwise.errors import StateError
 from moorwise.registry import get_vessel
 
 JOB_KINDS = ("service", "repair", "overhaul", "inspection")
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 SERVICE_INTERVAL_HOURS = 250
 _KIND_LABELS = {
     "service": "service",

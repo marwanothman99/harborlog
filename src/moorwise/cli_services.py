@@ -351,7 +351,7 @@ def add_services_commands(commands: Subparsers) -> None:
         guests="participants",
     )
     choice(add_yoga_studio, "--kind", ["indoor", "outdoor", "rooftop"], default="indoor")
-    required_int(add_yoga_studio, "--capacity --mats --hourly-cents --deposit-cents")
+    required_int(add_yoga_studio, "--capacity --mats")
     optional_int(add_yoga_studio, "--props")
     flag(add_yoga_studio, "--heated")
     optional_int(add_yoga_studio, "--temperature-c=21 --mat-cents")
@@ -375,7 +375,7 @@ def add_services_commands(commands: Subparsers) -> None:
         guests="participants",
     )
     choice(add_pilates_studio, "--kind", ["mat", "reformer", "mixed"], default="mat")
-    required_int(add_pilates_studio, "--capacity --hourly-cents --deposit-cents")
+    required_int(add_pilates_studio, "--capacity")
     optional_int(add_pilates_studio, "--reformers --chairs --barrels --reformer-cents")
     choice(book_pilates, "--focus", ["mat", "reformer", "chair", "barrel"], default="mat")
     level_choice(book_pilates)

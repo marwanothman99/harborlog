@@ -454,7 +454,6 @@ def add_operations_commands(commands: Subparsers) -> None:
         default="mystery",
     )
     required_int(add_escape_room, "--capacity --difficulty --puzzles")
-    required_int(add_escape_room, "--hourly-cents --deposit-cents")
     optional_int(
         add_escape_room,
         "--duration-minutes=60 --min-players=2 --minimum-age --hint-cents",

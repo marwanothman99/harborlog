@@ -21,7 +21,7 @@ from datetime import date
 from moorwise import job_bookings, jobs_common, store, validate
 from moorwise.errors import StateError
 
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 
 _JOB_SELECT = (
     "SELECT j.*, j.labour_cents + j.materials_cents AS total_cents, "

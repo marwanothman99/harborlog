@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import cricket
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_cricket_commands(commands: Subparsers) -> None:
@@ -21,7 +21,6 @@ def add_cricket_commands(commands: Subparsers) -> None:
         "--sightscreens --nets --bat-sets --pad-sets --glove-pairs --helmet-sets",
         "--stump-sets --balls-available",
     )
-    add_ground.required_int("--hourly-cents --deposit-cents")
     add_ground.optional_int(
         "--bat-cents --pad-cents --glove-cents --helmet-cents " "--stump-cents --ball-cents",
     )
@@ -34,4 +33,3 @@ def add_cricket_commands(commands: Subparsers) -> None:
     book_ground.optional_int(
         "--bats-used --pads-used --gloves-used --helmets-used --stumps-used", "--balls-used=1"
     )
-    booking_leaves(actions, "cricket")

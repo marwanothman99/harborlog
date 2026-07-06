@@ -50,8 +50,6 @@ wrong state), `2` unusable input or environment.
   reachable, schema version vs expected, `quick_check` integrity.
   Exit `0` healthy, `1` unhealthy (uninitialised or schema behind),
   `2` database missing. Never creates or migrates the database.
-- `metrics` — read-only operational snapshot: entity counts, schema
-  version, database size, audit volume, open invoice position.
 - `metrics` — read-only operational snapshot in one set-based query:
   counts per major entity (customers, vessels, berths, reservations,
   contracts, invoices, payments, work orders) with active/open subsets,
