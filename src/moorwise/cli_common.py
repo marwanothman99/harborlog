@@ -152,10 +152,15 @@ def booking_leaves(
     deposit: bool = True,
     deposit_label: str | None = None,
     report_label: str | None = None,
-    article: str = "a",
+    article: str = "",
 ) -> None:
     """The shared venue booking tail: list/show/cancel/complete,
-    optional deposit settlement, invoice with ``--due``, and report."""
+    optional deposit settlement, invoice with ``--due``, and report.
+
+    The article derives from the label (``an`` before a vowel)
+    unless a family declares its own.
+    """
+    article = article or ("an" if label[:1] in "aeiou" else "a")
     list_action(parent, "list", f"list {label} bookings")
     id_leaf(parent, "show", f"show one {label} booking")
     id_leaf(parent, "cancel", f"cancel {article} {label} booking")
@@ -200,11 +205,14 @@ def venue_group(
     status_label: str = "",
     list_filters: Sequence[str] = ("--status", "--kind"),
     book_required_ints: Sequence[str] = (),
+    deposits: bool = True,
 ) -> VenueGroup:
     """The shared venue command shell: add/list/show/status/book.
 
     Every bookable venue declares the same five leaves around its
-    own options -- ``add-<unit>`` with ``--code``/``--name``, the
+    own options -- ``add-<unit>`` with ``--code``/``--name`` and the
+    hourly rate and deposit every venue table carries (the gym,
+    which takes no deposit, declares ``deposits=False``), the
     venue list with its filters, ``show-<unit>``, ``<unit>-status``
     and ``book`` with the venue, customer, party size and window --
     so they are declared once here and the family adds only its
@@ -217,6 +225,7 @@ def venue_group(
     article = "an" if label[:1] in "aeiou" else "a"
     add = group.add_parser(f"add-{unit}", help=f"add {article} {label}")
     required(add, "--code", "--name")
+    required_int(add, "--hourly-cents --deposit-cents" if deposits else "--hourly-cents")
     venues = list_action(group, plural or f"{unit}s", f"list {plural_label or label + 's'}")
     if list_filters:
         optional(venues, *list_filters)
@@ -326,6 +335,7 @@ def sport_leaves(
     guests: str = "players",
     plural: str = "",
     book_required_ints: Sequence[str] = (),
+    dimensions: bool = False,
 ) -> VenueLeaves:
     """The venue shell for a match-sport family, labels derived.
 
@@ -334,9 +344,15 @@ def sport_leaves(
     and plural label derive from the command and unit instead of
     being spelled out in every parser module; only the party
     noun and an irregular plural are declared where they differ.
+    The shared booking tail rides along too: a sport family adds
+    only its own add/book options, never another action, so the
+    tail's leaves land in the same order the family used to
+    declare them in after its options. A family whose venue is
+    a measured rectangle declares ``dimensions=True`` for the
+    shared ``--capacity --length-cm --width-cm`` add options.
     """
     name = command.replace("-", " ")
-    return venue_leaves(
+    group = venue_leaves(
         commands,
         command,
         f"{name} {plural or unit + 's'}",
@@ -347,3 +363,7 @@ def sport_leaves(
         plural_label=f"{name} {plural or unit + 's'}",
         book_required_ints=book_required_ints,
     )
+    if dimensions:
+        group.add.required_int("--capacity --length-cm --width-cm")
+    booking_leaves(group.actions, name)
+    return group

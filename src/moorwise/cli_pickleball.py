@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import pickleball
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_pickleball_commands(commands: Subparsers) -> None:
@@ -14,7 +14,6 @@ def add_pickleball_commands(commands: Subparsers) -> None:
     add_court.flag("--floodlit")
     add_court.choice("--net-type", pickleball.NET_TYPES, default="portable")
     add_court.optional_int("--paddle-sets --shoe-pairs --balls-available")
-    add_court.required_int("--hourly-cents --deposit-cents")
     add_court.optional_int("--paddle-cents --ball-cents --shoe-cents")
     book_court.choice("--format", pickleball.FORMATS, default="doubles")
     book_court.purpose_choice()
@@ -25,4 +24,3 @@ def add_pickleball_commands(commands: Subparsers) -> None:
     book_court.optional_int("--youngest-age --wind-knots")
     book_court.choice("--ball-type", pickleball.COURT_KINDS, default="indoor")
     book_court.optional_int("--paddles-used --shoes-used --balls-used=1")
-    booking_leaves(actions, "pickleball")

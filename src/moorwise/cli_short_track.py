@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from moorwise import short_track
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_short_track_commands(commands: Subparsers) -> None:
-    actions, add_rink, book_rink = sport_leaves(commands, "short-track", "rink", guests="skaters")
+    actions, add_rink, book_rink = sport_leaves(
+        commands, "short-track", "rink", guests="skaters", dimensions=True
+    )
     add_rink.choice("--kind", short_track.RINK_KINDS, default="indoor")
     add_rink.choice("--rink-size", short_track.RINK_SIZES, default="championship")
     add_rink.choice("--surface", short_track.SURFACES, default="artificial-ice")
-    add_rink.required_int("--capacity --length-cm --width-cm")
     add_rink.optional_int("--ceiling-cm --spectator-seats --changing-rooms --track-m=111")
     add_rink.flag(
         "--floodlit --scoreboard --timing-system --photo-finish --safety-mats --resurfacer"
@@ -19,7 +20,6 @@ def add_short_track_commands(commands: Subparsers) -> None:
     add_rink.optional_int(
         "--skate-pairs --helmet-sets --glove-sets --suit-sets --neck-guard-sets --timing-chips",
     )
-    add_rink.required_int("--hourly-cents --deposit-cents")
     add_rink.optional_int(
         "--skate-cents --helmet-cents --glove-cents --suit-cents --neck-guard-cents --chip-cents",
     )
@@ -33,4 +33,3 @@ def add_short_track_commands(commands: Subparsers) -> None:
     book_rink.optional_int(
         "--skates-used --helmets-used --gloves-used --suits-used --neck-guards-used --chips-used",
     )
-    booking_leaves(actions, "short-track")

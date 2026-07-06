@@ -22,7 +22,7 @@ from moorwise import job_bookings, jobs_common, store, validate
 from moorwise.errors import StateError
 
 JOB_KINDS = ("standing", "running", "tuning", "inspection")
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 _KIND_LABELS = {
     "standing": "standing rigging",
     "running": "running rigging",

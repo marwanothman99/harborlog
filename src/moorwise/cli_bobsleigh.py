@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import bobsleigh
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_bobsleigh_commands(commands: Subparsers) -> None:
@@ -14,7 +14,6 @@ def add_bobsleigh_commands(commands: Subparsers) -> None:
     add_track.optional_int("--start-houses=2 --spectator-seats --changing-rooms")
     add_track.flag("--floodlit --braking-straight --timing-system --scoreboard")
     add_track.optional_int("--sleds --helmet-sets --glove-sets --suit-sets --spike-shoe-pairs")
-    add_track.required_int("--hourly-cents --deposit-cents")
     add_track.optional_int(
         "--sled-cents --helmet-cents --glove-cents --suit-cents --spike-shoe-cents"
     )
@@ -29,4 +28,3 @@ def add_bobsleigh_commands(commands: Subparsers) -> None:
     book_track.flag("--ice-prepared")
     book_track.optional_int("--sleds-used --helmets-used --gloves-used --suits-used")
     book_track.optional_int("--spike-shoes-used")
-    booking_leaves(actions, "bobsleigh")

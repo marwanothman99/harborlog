@@ -22,7 +22,7 @@ from datetime import date
 from moorwise import job_bookings, jobs_common, store, validate
 from moorwise.errors import ConflictError, StateError
 
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 
 _JOB_SELECT = (
     "SELECT j.*, p.code AS package_code, p.name AS package_name, "

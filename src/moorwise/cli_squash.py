@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import squash
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_squash_commands(commands: Subparsers) -> None:
@@ -15,7 +15,6 @@ def add_squash_commands(commands: Subparsers) -> None:
     add_court.optional_int("--spectator-seats")
     add_court.flag("--air-conditioned")
     add_court.optional_int("--racket-sets --eyewear-sets --balls-available")
-    add_court.required_int("--hourly-cents --deposit-cents")
     add_court.optional_int("--racket-cents --ball-cents --eyewear-cents")
     book_court.choice("--format", squash.COURT_KINDS, default="singles")
     book_court.choice("--purpose", squash.PURPOSES, default="match")
@@ -23,4 +22,3 @@ def add_squash_commands(commands: Subparsers) -> None:
     book_court.optional_int("--best-of", default=5)
     book_court.optional("--coach")
     book_court.optional_int("--youngest-age --rackets-used --eyewear-used --balls-used=1")
-    booking_leaves(actions, "squash")

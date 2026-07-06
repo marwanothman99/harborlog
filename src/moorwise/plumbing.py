@@ -26,7 +26,7 @@ from moorwise import job_bookings, jobs_common, store, validate
 from moorwise.errors import StateError, ValidationError
 
 JOB_KINDS = ("freshwater", "wastewater", "bilge", "seacock")
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 URGENT_SURCHARGE_BASIS_POINTS = 2500
 _KIND_LABELS = {
     "freshwater": "freshwater system",

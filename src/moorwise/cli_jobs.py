@@ -396,7 +396,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
         book_required_ints=("--youngest-age",),
     )
     choice(add_tub, "--kind", ["cedar", "acrylic", "inflatable"], default="acrylic")
-    required_int(add_tub, "--capacity --volume-litres --hourly-cents --deposit-cents")
+    required_int(add_tub, "--capacity --volume-litres")
     optional_int(add_tub, "--jet-seats --jets --towel-cents --max-temperature-c=38")
     choice(add_tub, "--cover", ["hard", "soft", "none"], default="hard")
     optional_int(book_tub, "--jets-used --towels --temperature-c=38")
@@ -414,7 +414,6 @@ def add_jobs_commands(commands: Subparsers) -> None:
         add_recording_studio, "--kind", ["live", "vocal", "podcast", "production"], default="live"
     )
     required_int(add_recording_studio, "--capacity --input-channels")
-    required_int(add_recording_studio, "--hourly-cents --deposit-cents")
     optional_int(
         add_recording_studio,
         "--headphone-mixes --isolation-booths --engineer-hourly-cents --mix-cents",
@@ -444,7 +443,7 @@ def add_jobs_commands(commands: Subparsers) -> None:
         default="ballet",
     )
     choice(add_dance_studio, "--floor", ["sprung", "marley", "parquet"], default="sprung")
-    required_int(add_dance_studio, "--capacity --hourly-cents --deposit-cents")
+    required_int(add_dance_studio, "--capacity")
     optional_int(add_dance_studio, "--barre-places --mirrors --shoe-cents")
     choice(
         book_dance,

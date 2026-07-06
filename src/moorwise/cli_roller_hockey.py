@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from moorwise import roller_hockey
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_roller_hockey_commands(commands: Subparsers) -> None:
-    actions, add_rink, book_rink = sport_leaves(commands, "roller-hockey", "rink")
+    actions, add_rink, book_rink = sport_leaves(commands, "roller-hockey", "rink", dimensions=True)
     add_rink.choice("--kind", roller_hockey.RINK_KINDS, default="indoor")
     add_rink.choice("--rink-size", roller_hockey.RINK_SIZES, default="championship")
     add_rink.choice(
@@ -15,14 +15,12 @@ def add_roller_hockey_commands(commands: Subparsers) -> None:
         roller_hockey.SURFACES,
         default="sport-court",
     )
-    add_rink.required_int("--capacity --length-cm --width-cm")
     add_rink.optional_int("--ceiling-cm --spectator-seats --changing-rooms --goals=2")
     add_rink.flag("--floodlit --scoreboard --goal-nets --boards --penalty-box")
     add_rink.optional_int(
         "--pucks-available --stick-sets --skate-pairs --helmet-sets "
         "--glove-sets --shin-guard-sets --keeper-kits",
     )
-    add_rink.required_int("--hourly-cents --deposit-cents")
     add_rink.optional_int(
         "--puck-cents --stick-cents --skate-cents --helmet-cents "
         "--glove-cents --shin-guard-cents --keeper-kit-cents",
@@ -42,4 +40,3 @@ def add_roller_hockey_commands(commands: Subparsers) -> None:
         "--goals-used=2 --pucks-used=1 --sticks-used --skates-used --helmets-used",
         "--gloves-used --shin-guards-used --keeper-kits-used",
     )
-    booking_leaves(actions, "roller-hockey")

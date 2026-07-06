@@ -25,7 +25,7 @@ from moorwise.errors import StateError
 from moorwise.lockers import add_months
 
 JOB_KINDS = ("install", "repair", "calibrate")
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 _KIND_LABELS = {
     "install": "installation",
     "repair": "repair",

@@ -231,7 +231,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         label="picnic area",
         list_filters=(),
     )
-    required_int(add_area, "--capacity --hourly-cents --deposit-cents")
+    required_int(add_area, "--capacity")
     optional_int(add_area, "--grills")
     booking_leaves(picnic, "picnic")
 
@@ -266,8 +266,9 @@ def add_leisure_commands(commands: Subparsers) -> None:
         label="gym room",
         guests="people",
         list_filters=(),
+        deposits=False,
     )
-    required_int(add_room, "--capacity --hourly-cents")
+    required_int(add_room, "--capacity")
     flag(add_room, "--members-only")
     add_equipment = gym.add_parser("add-equipment", help="add gym equipment")
     required_int(add_equipment, "--room --quantity")
@@ -323,7 +324,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         label="clubhouse room",
         list_filters=(),
     )
-    required_int(add_room, "--capacity --hourly-cents --deposit-cents")
+    required_int(add_room, "--capacity")
     list_action(clubhouse, "list", "list clubhouse bookings")
     id_leaf(clubhouse, "show", "show one clubhouse booking")
     id_leaf(clubhouse, "cancel", "cancel a clubhouse booking")
@@ -358,7 +359,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         label="observatory deck",
         list_filters=(),
     )
-    required_int(add_deck, "--capacity --hourly-cents --guide-hourly-cents --deposit-cents")
+    required_int(add_deck, "--capacity --guide-hourly-cents")
     optional_int(add_deck, "--telescopes")
     choice(
         book_deck,
@@ -368,7 +369,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
     )
     optional_int(book_deck, "--telescopes")
     flag(book_deck, "--guide")
-    booking_leaves(observatory, "observatory", article="an")
+    booking_leaves(observatory, "observatory")
 
     sauna, add_sauna_room, book_sauna = venue_group(
         commands,
@@ -380,7 +381,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         status_label="sauna room",
     )
     choice(add_sauna_room, "--kind", ["sauna", "steam"], default="sauna")
-    required_int(add_sauna_room, "--temperature-c --capacity --hourly-cents --deposit-cents")
+    required_int(add_sauna_room, "--temperature-c --capacity")
     booking_leaves(sauna, "sauna")
 
     pool, add_pool_lane, book_pool = venue_group(
@@ -392,10 +393,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         status_label="pool lane",
         list_filters=("--status",),
     )
-    required_int(
-        add_pool_lane,
-        "--length-m --depth-cm --temperature-c --capacity --hourly-cents " "--deposit-cents",
-    )
+    required_int(add_pool_lane, "--length-m --depth-cm --temperature-c --capacity")
     booking_leaves(pool, "pool lane", deposit_label="pool", report_label="pool")
 
     court, add_court, book_court = venue_group(
@@ -417,7 +415,6 @@ def add_leisure_commands(commands: Subparsers) -> None:
         default="hard",
     )
     flag(add_court, "--floodlit")
-    required_int(add_court, "--hourly-cents --deposit-cents")
     optional_int(add_court, "--racket-cents --ball-cents")
     optional_int(book_court, "--rackets --ball-tubes")
     booking_leaves(court, "court")
@@ -434,7 +431,6 @@ def add_leisure_commands(commands: Subparsers) -> None:
     choice(add_bowling_lane, "--kind", ["tenpin", "duckpin"], default="tenpin")
     choice(add_bowling_lane, "--pinsetter", ["freefall", "string"], default="freefall")
     flag(add_bowling_lane, "--bumpers")
-    required_int(add_bowling_lane, "--hourly-cents --deposit-cents")
     optional_int(add_bowling_lane, "--shoe-cents")
     optional_int(book_bowling, "--games=1 --shoes")
     flag(book_bowling, "--bumpers")
@@ -452,7 +448,7 @@ def add_leisure_commands(commands: Subparsers) -> None:
         book_required_ints=("--youngest-age",),
     )
     choice(add_arcade_room, "--kind", ["arcade", "games", "vr"], default="arcade")
-    required_int(add_arcade_room, "--capacity --machines --hourly-cents --deposit-cents")
+    required_int(add_arcade_room, "--capacity --machines")
     optional_int(add_arcade_room, "--minimum-age --token-pack-cents")
     optional_int(book_arcade, "--token-packs")
     booking_leaves(arcade, "arcade")
@@ -467,7 +463,6 @@ def add_leisure_commands(commands: Subparsers) -> None:
     )
     choice(add_karaoke_room, "--kind", ["standard", "party", "vip"], default="standard")
     required_int(add_karaoke_room, "--capacity --microphones")
-    required_int(add_karaoke_room, "--hourly-cents --deposit-cents")
     optional_int(add_karaoke_room, "--screens=1 --songs --refreshment-cents")
     flag(add_karaoke_room, "--soundproof")
     optional_int(book_karaoke, "--microphones-used=1 --song-requests --refreshment-packs")

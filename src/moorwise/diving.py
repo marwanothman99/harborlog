@@ -21,7 +21,7 @@ from moorwise import job_bookings, jobs_common, store, validate
 from moorwise.errors import StateError
 
 JOB_KINDS = ("hull_clean", "propeller", "anode", "inspection")
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 _KIND_LABELS = {
     "hull_clean": "hull clean",
     "propeller": "propeller work",

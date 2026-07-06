@@ -433,10 +433,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
         book_required_ints=("--desks-used",),
     )
     choice(add_library_room, "--kind", ["silent", "group", "children"], default="silent")
-    required_int(
-        add_library_room,
-        "--capacity --desks --outlets --collection-items " "--hourly-cents --deposit-cents",
-    )
+    required_int(add_library_room, "--capacity --desks --outlets --collection-items")
     optional_int(add_library_room, "--printing-cents")
     choice(
         book_library,
@@ -458,10 +455,7 @@ def add_facilities_commands(commands: Subparsers) -> None:
         book_required_ints=("--desks-used",),
     )
     choice(add_zone, "--kind", ["open", "focus", "team"], default="open")
-    required_int(
-        add_zone,
-        "--capacity --desks --monitors --phone-booths --lockers " "--hourly-cents --deposit-cents",
-    )
+    required_int(add_zone, "--capacity --desks --monitors --phone-booths --lockers")
     optional_int(add_zone, "--monitor-cents --locker-cents")
     choice(book_zone, "--purpose", ["solo", "team", "calls"], default="solo")
     optional_int(book_zone, "--monitors-used --booths-used --lockers-used")

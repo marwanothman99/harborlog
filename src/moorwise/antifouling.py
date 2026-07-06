@@ -20,7 +20,7 @@ from datetime import date
 
 from moorwise import job_bookings, jobs_common, store, validate
 
-JOB_STATUSES = ("scheduled", "done", "cancelled")
+JOB_STATUSES = job_bookings.JOB_STATUSES
 
 _JOB_SELECT = (
     "SELECT j.*, v.name AS vessel_name, c.name AS customer_name "

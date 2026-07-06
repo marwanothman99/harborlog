@@ -93,7 +93,7 @@ docstring stating its invariants; that docstring is the contract.
 
 - `cli.py` — Command-line entry point: parse, call a handler, format, exit.
 - `config.py` — Optional TOML config file for the global options.
-- `cli_common.py` — Shared helpers for building the command-line parser; a venue family's own parser module takes the bound add/book leaves from `venue_leaves` (match-sport families from `sport_leaves`, which derives the labels from the command and unit) and declares only its options on them, choice lists single-sourced from the domain module's constants.
+- `cli_common.py` — Shared helpers for building the command-line parser; the venue shell (`venue_group`) declares the add leaf's code/name and hourly/deposit options once for every venue family (the gym declares no deposit), a venue family's own parser module takes the bound add/book leaves from `venue_leaves` (match-sport families from `sport_leaves`, which derives the labels from the command and unit, carries the shared booking tail, and declares the measured-rectangle add options for families that opt in) and declares only its own options on them, choice lists single-sourced from the domain module's constants.
 - `cli_runtime.py` — CLI runtime support: structured logging, error log, config resolution.
 - `cli_readonly.py` — Read-only command classification: which leaves open the database `mode=ro`.
 - `cli_core.py` — Core marina operations: customers, vessels, berths, bookings, billing, crew.

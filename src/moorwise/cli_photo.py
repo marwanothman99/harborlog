@@ -25,7 +25,7 @@ def add_photo_commands(commands: Subparsers) -> None:
         photo.STUDIO_KINDS,
         default="studio",
     )
-    add_studio.required_int("--capacity --hourly-cents --deposit-cents")
+    add_studio.required_int("--capacity")
     add_studio.optional_int(
         "--backdrops --strobes --changing-rooms --photographer-hourly-cents", "--retouch-cents"
     )

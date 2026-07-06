@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import dodgeball
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_dodgeball_commands(commands: Subparsers) -> None:
@@ -17,7 +17,6 @@ def add_dodgeball_commands(commands: Subparsers) -> None:
     add_court.optional_int("--ceiling-cm --spectator-seats")
     add_court.flag("--floodlit")
     add_court.optional_int("--balls-available --knee-pads --bib-sets --shoe-pairs")
-    add_court.required_int("--hourly-cents --deposit-cents")
     add_court.optional_int("--ball-cents --knee-pad-cents --bib-cents --shoe-cents")
     book_court.choice("--format", dodgeball.FORMATS, default="sixes")
     book_court.purpose_choice()
@@ -28,4 +27,3 @@ def add_dodgeball_commands(commands: Subparsers) -> None:
     book_court.optional_int(
         "--youngest-age --wind-knots --balls-used=5 --knee-pads-used --bibs-used", "--shoes-used"
     )
-    booking_leaves(actions, "dodgeball")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from moorwise import softball
-from moorwise.cli_common import Subparsers, booking_leaves, sport_leaves
+from moorwise.cli_common import Subparsers, sport_leaves
 
 
 def add_softball_commands(commands: Subparsers) -> None:
@@ -14,7 +14,6 @@ def add_softball_commands(commands: Subparsers) -> None:
     add_diamond.optional_int("--spectator-seats")
     add_diamond.flag("--floodlit --scoreboard --backstop")
     add_diamond.optional_int("--dugouts=2 --bat-sets --glove-pairs --helmet-sets --balls-available")
-    add_diamond.required_int("--hourly-cents --deposit-cents")
     add_diamond.optional_int("--bat-cents --glove-cents --helmet-cents --ball-cents")
     book_diamond.match_choices(
         softball.FORMATS, softball.DIVISIONS, format_default="ten-a-side", division_default="mixed"
@@ -23,4 +22,3 @@ def add_softball_commands(commands: Subparsers) -> None:
     book_diamond.optional_int("--innings=7 --youngest-age --wind-knots")
     book_diamond.choice("--ball-size", softball.BALL_SIZES, default="12-inch")
     book_diamond.optional_int("--bats-used --gloves-used --helmets-used --balls-used=1")
-    booking_leaves(actions, "softball")
