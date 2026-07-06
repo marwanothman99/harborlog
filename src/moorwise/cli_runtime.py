@@ -15,6 +15,7 @@ import sys
 from datetime import datetime, timezone
 
 from moorwise.config import choose_config_path, load_config
+from moorwise.errors import EnvironmentProblem, ValidationError
 
 
 class JsonLogFormatter(logging.Formatter):
@@ -143,3 +144,55 @@ def _resolve_config(args: argparse.Namespace) -> None:
     if args.error_log is None:
         env_error_log = os.environ.get("MOORWISE_ERROR_LOG")
         args.error_log = env_error_log if env_error_log is not None else (config.error_log or "")
+    _resolve_actor_token(args)
+
+
+def _resolve_actor_token(args: argparse.Namespace) -> None:
+    """Resolve the actor token without putting it on argv.
+
+    Precedence: ``--actor-token-file`` (a private file, the preferred
+    route), then ``--actor-token``, then ``$MOORWISE_ACTOR_TOKEN``.
+    The file must be a regular file with no group/other permissions
+    and hold one non-empty line; anything else is a typed exit-2
+    error and the token value is never echoed in the message.
+    """
+    token_file = getattr(args, "actor_token_file", None)
+    if token_file:
+        if args.actor_token is not None:
+            raise ValidationError(
+                "actor_token_conflict",
+                "--actor-token and --actor-token-file cannot be combined",
+            )
+        args.actor_token = _read_token_file(token_file)
+    elif args.actor_token is None:
+        args.actor_token = os.environ.get("MOORWISE_ACTOR_TOKEN", "")
+
+
+def _read_token_file(path: str) -> str:
+    try:
+        info = os.stat(path)
+    except OSError as exc:
+        raise EnvironmentProblem(
+            "actor_token_file_unusable", f"cannot read actor token file {path}: {exc.strerror}"
+        ) from exc
+    if not os.path.isfile(path) or info.st_size > 4096:
+        raise EnvironmentProblem(
+            "actor_token_file_unusable", f"actor token file {path} is not a small regular file"
+        )
+    if info.st_mode & 0o077:
+        raise EnvironmentProblem(
+            "actor_token_file_permissions",
+            f"actor token file {path} must have mode 0600 or stricter",
+        )
+    try:
+        with open(path, encoding="utf-8") as handle:
+            token = handle.read().rstrip("\r\n")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise EnvironmentProblem(
+            "actor_token_file_unusable", f"cannot read actor token file {path}"
+        ) from exc
+    if not token.strip() or "\n" in token or "\r" in token:
+        raise ValidationError(
+            "actor_token_file_invalid", f"actor token file {path} must hold one token line"
+        )
+    return token

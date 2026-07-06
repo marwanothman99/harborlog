@@ -10,9 +10,11 @@ appends one JSON line per failed command (timestamp, `code`, `message`,
 token is scrubbed from the message) to a local file, created mode `0600`;
 successful commands write nothing, and an unwritable log only warns.
 
-`--version` prints the version and exits. `--actor-token TOKEN` (or
-`$MOORWISE_ACTOR_TOKEN`) supplies the actor token strict mode requires
-when the actor has one set.
+`--version` prints the version and exits. `--actor-token-file PATH`
+(preferred: a regular file with mode `0600` or stricter holding one
+token line), `--actor-token TOKEN`, or `$MOORWISE_ACTOR_TOKEN`
+supplies the actor token strict mode requires when the actor has one
+set; the file and argv forms cannot be combined.
 
 `--config PATH` (or `$MOORWISE_CONFIG`, else
 `~/.config/moorwise/config.toml` when present) loads global-option
@@ -50,7 +52,11 @@ wrong state), `2` unusable input or environment.
   reachable, schema version vs expected, `quick_check` integrity.
   Exit `0` healthy, `1` unhealthy (uninitialised or schema behind),
   `2` database missing. Never creates or migrates the database.
-- `metrics` — read-only operational snapshot in one set-based query:
+- `metrics [--format text|prometheus]` — read-only operational
+  snapshot in one set-based query (the `prometheus` format emits
+  `moorwise_<key>` gauges in Prometheus text exposition format for a
+  scraper or textfile collector, and cannot be combined with
+  `--json`):
   counts per major entity (customers, vessels, berths, reservations,
   contracts, invoices, payments, work orders) with active/open subsets,
   open-invoice count and balance in cents, audit events, schema version

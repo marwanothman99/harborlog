@@ -445,5 +445,5 @@ docstring stating its invariants; that docstring is the contract.
 - `schema_migrations_27.py` — Append-only migrations 170-171.
 - `schema_migrations_28.py` — Append-only migrations 172 onwards.
 
-`metrics.py` is the read-only operational snapshot (counts, balances, schema version).
+`metrics.py` is the read-only operational snapshot (counts, balances, schema version), renderable as Prometheus text exposition gauges.
 - `courtesy.py` / `courtesy_reports.py` — Marina courtesy cars: licence-checked bookings, fuel and odometer settlement.

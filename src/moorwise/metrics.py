@@ -77,6 +77,20 @@ SELECT
 )
 
 
+def prometheus(snapshot: dict[str, object]) -> str:
+    """Render a snapshot in Prometheus text exposition format.
+
+    Every value is a gauge named ``moorwise_<key>``; keys are already
+    valid metric-name suffixes, so no relabelling is needed and a
+    scraper (or a textfile collector) can consume the output as-is.
+    """
+    lines = []
+    for key in sorted(snapshot):
+        lines.append(f"# TYPE moorwise_{key} gauge")
+        lines.append(f"moorwise_{key} {snapshot[key]}")
+    return "\n".join(lines)
+
+
 def metrics(conn: sqlite3.Connection) -> dict[str, object]:
     """Return the metrics snapshot for an initialised database."""
     present = {

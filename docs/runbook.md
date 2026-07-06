@@ -62,7 +62,9 @@ to inspect data; use backup/restore for disaster recovery.
   structured JSON log line per command outcome on stderr.
 - `metrics` is the read-only numbers snapshot (entity counts, open
   invoice balance, audit events, schema version, database bytes) for
-  dashboards and capacity checks; it never creates or migrates.
+  dashboards and capacity checks; `--format prometheus` emits
+  `moorwise_<key>` gauges for a scraper/textfile collector. It never
+  creates or migrates.
 - Shell completions for bash, zsh, and fish are generated from the
   parser by the `completions` command (no database needed); redirect
   its output to your shell's completion directory, as each script's

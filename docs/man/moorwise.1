@@ -45,7 +45,10 @@ who is making this change (recorded in the audit trail; default: $MOORWISE_ACTOR
 append one JSON line per failed command to PATH (or $MOORWISE_ERROR_LOG or config error_log; code/message/command only, no secrets)
 .TP
 \fB--actor-token\fR \fIACTOR_TOKEN\fR
-actor token, required in strict mode when the actor has one set (prefer $MOORWISE_ACTOR_TOKEN over the command line)
+actor token, required in strict mode when the actor has one set (prefer --actor-token-file or $MOORWISE_ACTOR_TOKEN: argv is visible in shell history and the process list)
+.TP
+\fB--actor-token-file\fR \fIPATH\fR
+read the actor token from a private file (mode 0600 or stricter, one line); cannot be combined with --actor-token
 .SH COMMANDS
 .TP
 \fBmoorwise init\fR
@@ -67,6 +70,11 @@ read-only health probe.
 .TP
 \fBmoorwise metrics\fR
 read-only operational metrics snapshot.
+.RS
+.TP
+\fB--format\fR \fIFORMAT\fR
+One of: text, prometheus.
+.RE
 .TP
 \fBmoorwise completions\fR
 print a shell completion script.
