@@ -236,7 +236,20 @@ def test_venue_group_builds_the_shared_shell_and_level_choice() -> None:
     )
     cli_common.level_choice(book)
     cli_common.booking_leaves(group, "arcade")
-    args = parser.parse_args(["arcade", "add-room", "--code", "A1", "--name", "Arcade One"])
+    args = parser.parse_args(
+        [
+            "arcade",
+            "add-room",
+            "--code",
+            "A1",
+            "--name",
+            "Arcade One",
+            "--hourly-cents",
+            "5000",
+            "--deposit-cents",
+            "10000",
+        ]
+    )
     assert (args.code, args.name) == ("A1", "Arcade One")
     args = parser.parse_args(["arcade", "rooms", "--status", "available", "--kind", "vr"])
     assert (args.status, args.kind, args.limit) == ("available", "vr", 500)
@@ -294,7 +307,20 @@ def test_venue_leaves_bind_the_option_helpers() -> None:
     book.optional_int("--wind-knots")
     cli_common.booking_leaves(group, "baseball")
     args = parser.parse_args(
-        ["baseball", "add-diamond", "--code", "D1", "--name", "One", "--capacity", "30"]
+        [
+            "baseball",
+            "add-diamond",
+            "--code",
+            "D1",
+            "--name",
+            "One",
+            "--capacity",
+            "30",
+            "--hourly-cents",
+            "6000",
+            "--deposit-cents",
+            "12000",
+        ]
     )
     assert (args.kind, args.capacity, args.surface, args.dugouts) == (
         "regulation",
@@ -366,6 +392,10 @@ def test_space_separated_leaf_declarations_keep_order_and_defaults() -> None:
             "R1",
             "--name",
             "North",
+            "--hourly-cents",
+            "7000",
+            "--deposit-cents",
+            "14000",
             "--code2",
             "X",
             "--name2",
