@@ -5,6 +5,12 @@ Keep a Changelog, and versions follow Semantic Versioning.
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-24
+
+### Added
+
+- Prometheus metrics and token file.
+
 ## [0.77.0] - 2026-12-23
 
 ### Changed

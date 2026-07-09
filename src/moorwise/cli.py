@@ -11,7 +11,6 @@ read-only classification lives in ``cli_readonly``).
 from __future__ import annotations
 
 import argparse
-import os
 import sqlite3
 import sys
 from collections.abc import Sequence
@@ -141,9 +140,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--actor-token",
-        default=os.environ.get("MOORWISE_ACTOR_TOKEN", ""),
+        default=None,
         help="actor token, required in strict mode when the actor has one "
-        "set (prefer $MOORWISE_ACTOR_TOKEN over the command line)",
+        "set (prefer --actor-token-file or $MOORWISE_ACTOR_TOKEN: argv "
+        "is visible in shell history and the process list)",
+    )
+    parser.add_argument(
+        "--actor-token-file",
+        default=None,
+        metavar="PATH",
+        help="read the actor token from a private file (mode 0600 or "
+        "stricter, one line); cannot be combined with --actor-token",
     )
     parser.set_defaults(action="")
     commands = parser.add_subparsers(dest="command", required=True)

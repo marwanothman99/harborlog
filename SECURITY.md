@@ -69,7 +69,8 @@ An admin can also give an actor a token with
 passphrase is fine). Only the token's SHA-256 hash is stored, and the
 token is never written to the audit trail or printed. While strict mode
 is on, an actor with a token must present it on every command, via
-`$MOORWISE_ACTOR_TOKEN` (preferred) or `--actor-token`; a missing or
+`--actor-token-file PATH` (preferred: mode `0600` or stricter, one
+token line), `$MOORWISE_ACTOR_TOKEN`, or `--actor-token`; a missing or
 wrong token is refused before the command runs. Actors without a token
 keep the claimed-name behaviour, so tokens can be rolled out one person
 at a time -- but until every actor has one, anyone who can run the CLI
@@ -84,7 +85,7 @@ expired tokens so they can be chased before they lock someone out.
 
 Limits, plainly: a token is a bearer secret, not a signature. Passing it
 with `--actor-token` exposes it in shell history and the process list,
-which is why the environment variable is preferred; `actor set-token`
+which is why the token file (or environment variable) is preferred; `actor set-token`
 takes the new token as an argument, so rotate it afterwards if that
 exposure matters, or set it from a shell that does not record history.
 Token hashes are part of the database and of JSON exports, so protect
