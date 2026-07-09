@@ -151,4 +151,4 @@ def test_job_statuses_are_single_sourced() -> None:
 
 def test_metrics_is_documented_once() -> None:
     commands = pathlib.Path("docs/commands.md").read_text(encoding="utf-8")
-    assert commands.count("- `metrics` —") == 1
+    assert commands.count("- `metrics") == 1
