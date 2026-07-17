@@ -126,24 +126,20 @@ def list_items(
     spec: FleetSpec,
     *,
     limit: int,
-    filters: tuple[tuple[str, object, tuple[str, ...] | None], ...],
+    filters: tuple[tuple[str, int | str, tuple[str, ...] | None], ...],
 ) -> list[Row]:
     """Fleet rows by code; filters validated in the order given."""
     options = tuple(
         (str(value), column, choices) for column, value, choices in filters if choices is not None
     )
     store.require_list_options(limit, *options)
-    clauses: list[str] = []
-    params: list[object] = []
-    for column, value, _choices in filters:
-        blank = 0 if isinstance(value, int) else ""
-        clauses.append(f"(? = {blank!r} OR {_col(column)} = ?)")
-        params.extend((value, value))
-    return store.fetch_all(
+    checked = [(_col(column), value) for column, value, _choices in filters]
+    return store.list_filtered(
         conn,
-        f"SELECT * FROM {_fleet(spec)} WHERE {' AND '.join(clauses)} "  # noqa: S608
-        "ORDER BY code LIMIT ?",
-        (*params, limit),
+        f"SELECT * FROM {_fleet(spec)}",  # noqa: S608
+        checked,
+        "code",
+        limit,
     )
 
 
@@ -171,6 +167,39 @@ def set_manual_status(
             guard(conn, item)
         conn.execute(f"UPDATE {_fleet(spec)} SET status = ? WHERE id = ?", (status, item_id))  # noqa: S608
         store.audit(conn, actor, "status", spec.entity, item_id, status)
+
+
+def manual_status(
+    conn: Conn,
+    actor: str,
+    spec: FleetSpec,
+    item_id: int,
+    status: str,
+    get: Callable[[Conn, int], Row],
+    *,
+    out_message: str = "",
+    choices: tuple[str, ...] = MANUAL_FLEET_STATUSES,
+    guard: Callable[[Conn, Row], None] | None = None,
+) -> Row:
+    """A family's manual status move, returning the fresh row.
+
+    Id field, out status and refusal code derive from the spec;
+    families guarded by live work instead pass no ``out_message``.
+    """
+    set_manual_status(
+        conn,
+        actor,
+        spec,
+        item_id,
+        spec.hire_fk,
+        status,
+        choices=choices,
+        out_status=spec.out_status if out_message else "",
+        out_code=f"{spec.entity}_{spec.out_status}" if out_message else "",
+        out_message=out_message,
+        guard=guard,
+    )
+    return get(conn, item_id)
 
 
 def require_no_active(

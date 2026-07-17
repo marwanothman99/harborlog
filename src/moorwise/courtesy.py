@@ -46,14 +46,6 @@ _BOOKING_SELECT = (
 )
 
 
-def _require_fuel_percent(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
-        raise ValidationError(
-            "invalid_fuel_percent", f"{field} must be a whole percent between 0 and 100"
-        )
-    return value
-
-
 def normalise_plate(plate: str) -> str:
     """Upper-case plate with spaces and hyphens stripped, validated."""
     clean = plate.strip().upper().replace(" ", "").replace("-", "")
@@ -74,8 +66,8 @@ def normalise_licence(licence: str) -> str:
 
 def fuel_charge_cents(fuel_out_percent: int, fuel_in_percent: int) -> int:
     """Fuel burned between check-out and return, at the fixed rate."""
-    _require_fuel_percent(fuel_out_percent, "fuel_out_percent")
-    _require_fuel_percent(fuel_in_percent, "fuel_in_percent")
+    validate.require_fuel_percent(fuel_out_percent, "fuel_out_percent")
+    validate.require_fuel_percent(fuel_in_percent, "fuel_in_percent")
     return FUEL_CENTS_PER_PERCENT * max(0, fuel_out_percent - fuel_in_percent)
 
 
@@ -93,7 +85,7 @@ def create_car(
     clean_code = validate.require_code(code, "code")
     clean_plate = normalise_plate(plate)
     validate.require_amounts(locals(), "+seats hourly_cents")
-    _require_fuel_percent(fuel_percent, "fuel_percent")
+    validate.require_fuel_percent(fuel_percent, "fuel_percent")
     validate.require_non_negative(odometer_km, "odometer_km")
     with store.write_transaction(conn):
         window_common.require_code_free(
@@ -169,7 +161,7 @@ def refuel_car(
     conn: sqlite3.Connection, actor: str, car_id: int, fuel_percent: int
 ) -> dict[str, object]:
     """Record the tank level after refuelling; only ever raises it."""
-    _require_fuel_percent(fuel_percent, "fuel_percent")
+    validate.require_fuel_percent(fuel_percent, "fuel_percent")
     with store.write_transaction(conn):
         car = get_car(conn, car_id)
         if car["status"] == "out":
@@ -362,7 +354,7 @@ def return_car(
     at: str = "",
 ) -> dict[str, object]:
     """Take the car back and fix its time-plus-fuel charge."""
-    _require_fuel_percent(fuel_in_percent, "fuel_in_percent")
+    validate.require_fuel_percent(fuel_in_percent, "fuel_in_percent")
     validate.require_non_negative(odometer_km, "odometer_km")
     moment = hire_common.moment(at, "at")
     with store.write_transaction(conn):

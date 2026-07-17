@@ -17,7 +17,7 @@ in-service totals as of any date on or after disposal.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
 from moorwise import store, validate
 from moorwise.errors import ConflictError, ValidationError
@@ -26,20 +26,10 @@ from moorwise.lockers import add_months, whole_months
 ASSET_STATUSES = ("in_service", "disposed")
 
 
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
 def _require_day(value: date | str, field: str) -> date:
     if isinstance(value, str):
         return validate.parse_date(value, field)
-    # datetime is a date subclass; a timestamp where a day is meant would
-    # silently compare against the wrong boundary.
-    if isinstance(value, datetime) or not isinstance(value, date):
-        raise ValidationError("invalid_date", f"{field} must be a date")
-    return value
+    return validate.require_day(value, field)
 
 
 def register_asset(
@@ -59,12 +49,14 @@ def register_asset(
     clean_name = validate.require_text(name, "name")
     clean_category = validate.require_text(category, "category", max_length=64)
     purchased = validate.parse_date(purchased_on, "purchased_on")
-    cost = validate.require_non_negative(_require_int(cost_cents, "cost_cents"), "cost_cents")
+    cost = validate.require_non_negative(
+        validate.require_int(cost_cents, "cost_cents"), "cost_cents"
+    )
     life = validate.require_positive(
-        _require_int(useful_life_months, "useful_life_months"), "useful_life_months"
+        validate.require_int(useful_life_months, "useful_life_months"), "useful_life_months"
     )
     salvage = validate.require_non_negative(
-        _require_int(salvage_cents, "salvage_cents"), "salvage_cents"
+        validate.require_int(salvage_cents, "salvage_cents"), "salvage_cents"
     )
     if salvage > cost:
         raise ValidationError(

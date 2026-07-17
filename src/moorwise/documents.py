@@ -14,7 +14,7 @@ reservation interval convention used across Moorwise.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from moorwise import store, validate
 from moorwise.errors import StateError, ValidationError
@@ -30,12 +30,6 @@ _SELECT = (
     "LEFT JOIN customers c ON d.owner_kind = 'customer' AND c.id = d.owner_id "
     "LEFT JOIN vessels v ON d.owner_kind = 'vessel' AND v.id = d.owner_id "
 )
-
-
-def _require_today(today: date) -> date:
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date")
-    return today
 
 
 def _check_owner(conn: sqlite3.Connection, owner_kind: str, owner_id: int) -> None:
@@ -164,7 +158,7 @@ def expiring_documents(
     conn: sqlite3.Connection, today: date, within_days: int = 30
 ) -> list[dict[str, object]]:
     """Active documents expiring after ``today`` within the window."""
-    day = _require_today(today)
+    day = validate.require_day(today, "today")
     validate.require_non_negative(within_days, "within_days")
     horizon = (day + timedelta(days=within_days)).isoformat()
     return store.fetch_all(
@@ -177,7 +171,7 @@ def expiring_documents(
 
 def expired_documents(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Active documents whose expiry date has been reached."""
-    day = _require_today(today)
+    day = validate.require_day(today, "today")
     return store.fetch_all(
         conn,
         _SELECT + "WHERE d.status = 'active' AND d.expires_on <= ? " "ORDER BY d.expires_on, d.id",
@@ -186,7 +180,7 @@ def expired_documents(conn: sqlite3.Connection, today: date) -> list[dict[str, o
 
 
 def documents_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
-    day = _require_today(today)
+    day = validate.require_day(today, "today")
     horizon = (day + timedelta(days=30)).isoformat()
     rows = store.fetch_all(
         conn,
@@ -225,7 +219,7 @@ def documents_report(conn: sqlite3.Connection, today: date) -> dict[str, object]
 
 def vessel_compliance(conn: sqlite3.Connection, vessel_id: int, today: date) -> dict[str, object]:
     """Insurance and registration present and unexpired means compliant."""
-    day = _require_today(today)
+    day = validate.require_day(today, "today")
     get_vessel(conn, validate.require_positive(vessel_id, "vessel_id"))
     rows = store.fetch_all(
         conn,

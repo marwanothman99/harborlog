@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import cast
 
 from moorwise.errors import ValidationError
@@ -73,6 +73,34 @@ def require_int_range(
     return checked
 
 
+def require_int(value: int, field: str) -> int:
+    """A true integer under the shared ``invalid_integer`` refusal."""
+    return require_whole_number(value, "invalid_integer", f"{field} must be an integer")
+
+
+def require_cents(value: int, field: str, *, positive: bool = False) -> int:
+    """An integer amount of cents; bools are not amounts."""
+    checked = require_int(value, field)
+    return require_positive(checked, field) if positive else require_non_negative(checked, field)
+
+
+def require_int_between(value: int, field: str, low: int, high: int, code: str) -> int:
+    """An integer inside ``low..high``, refused under the family's code."""
+    checked = require_int(value, field)
+    if not low <= checked <= high:
+        raise ValidationError(code, f"{field} must be between {low} and {high}")
+    return checked
+
+
+def require_fuel_percent(value: int, field: str) -> int:
+    """A whole fuel percentage, 0 (empty) to 100 (full)."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
+        raise ValidationError(
+            "invalid_fuel_percent", f"{field} must be a whole percent between 0 and 100"
+        )
+    return value
+
+
 def require_positive(value: int, field: str) -> int:
     if isinstance(value, bool) or value <= 0:
         raise ValidationError("not_positive", f"{field} must be a positive integer")
@@ -129,6 +157,40 @@ def parse_date(value: str, field: str) -> date:
             "invalid_date", f"{field} must be an ISO date (YYYY-MM-DD): {value!r}"
         )
     return parsed
+
+
+def require_day(value: date, field: str, *, iso_hint: bool = False) -> date:
+    """A calendar day, never a datetime.
+
+    ``datetime`` is a ``date`` subclass; a timestamp where a day is
+    meant would silently compare against the wrong boundary, so it
+    is refused whole. ``iso_hint`` spells the expected format in
+    the refusal, for fields the caller supplies as a day.
+    """
+    if isinstance(value, datetime) or not isinstance(value, date):
+        hint = " (YYYY-MM-DD)" if iso_hint else ""
+        raise ValidationError("invalid_date", f"{field} must be a date{hint}")
+    return value
+
+
+def require_today(today: date | None = None, field: str = "today") -> date:
+    """Validate an injectable ``today``, defaulting to the real one."""
+    return date.today() if today is None else require_day(today, field, iso_hint=True)
+
+
+def coerce_day(value: date | str | None, field: str) -> date:
+    """A calendar day from a date or ISO string; datetimes are refused.
+
+    ``None`` means today, matching the optional day arguments the
+    families expose.
+    """
+    if value is None:
+        return date.today()
+    if isinstance(value, datetime):
+        raise ValidationError("invalid_date", f"{field} must be a date, not a datetime")
+    if isinstance(value, date):
+        return value
+    return parse_date(value, field)
 
 
 def require_interval(start: date, end: date, *, start_field: str = "start") -> None:

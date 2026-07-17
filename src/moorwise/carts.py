@@ -72,18 +72,15 @@ def set_cart_status(
     conn: sqlite3.Connection, actor: str, cart_id: int, status: str
 ) -> dict[str, object]:
     """Move a cart in/out of service by hand; refused while it is out."""
-    hire_common.set_manual_status(
+    return hire_common.manual_status(
         conn,
         actor,
         _SPEC,
         cart_id,
-        "cart_id",
         status,
-        out_status="in_use",
-        out_code="cart_in_use",
+        get_cart,
         out_message="cart {code} is out with a customer; return or lose the checkout first",
     )
-    return get_cart(conn, cart_id)
 
 
 def checkout_cart(

@@ -178,6 +178,11 @@ def get_stay(conn: sqlite3.Connection, stay_id: int) -> dict[str, object]:
     return storage_catalog.get_booking(conn, _STAY_SELECT, "s", stay_id, "stay_id", "mooring_stay")
 
 
+_MOVES = storage_common.StorageTransitions(
+    "mooring_stays", get_stay, "invalid_stay_transition", "mooring stay"
+)
+
+
 def list_stays(
     conn: sqlite3.Connection,
     *,
@@ -185,13 +190,13 @@ def list_stays(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", STAY_STATUSES))
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _STAY_LIST_SELECT,
         [("s.mooring_id", mooring_id), ("s.status", status)],
         "s.starts_on, s.id",
         limit,
+        choices=((status, "status", STAY_STATUSES),),
     )
 
 
@@ -205,17 +210,7 @@ def transition_stay(
         "cancelled": ("booked",),
         "booked": (),
     }[target]
-    return storage_common.transition(
-        conn,
-        actor,
-        "mooring_stays",
-        stay_id,
-        target,
-        get_stay,
-        allowed,
-        "invalid_stay_transition",
-        "mooring stay",
-    )
+    return _MOVES.transition(conn, actor, stay_id, target, allowed)
 
 
 def moorings_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:

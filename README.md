@@ -104,7 +104,8 @@ Global options come before the command:
 Exit codes, applied by every command: `0` answered, `1` negative or partial
 answer (not found, conflict, wrong state), `2` unusable input or
 environment. Errors carry stable codes such as `berth_occupied` and
-`overpayment`, safe to script against.
+`overpayment`, safe to script against (see
+[Error codes](docs/runbook.md#error-codes) for how they are formed).
 
 The full command list is in [docs/commands.md](docs/commands.md); day-to-day
 operation, backup, and restore are in [docs/runbook.md](docs/runbook.md).

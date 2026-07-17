@@ -51,14 +51,6 @@ def _require_year(year: int) -> int:
     return year
 
 
-def _require_cents(value: int, field: str, *, positive: bool) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    if positive:
-        return validate.require_positive(value, field)
-    return validate.require_non_negative(value, field)
-
-
 def _utilisation(actual_cents: int, budgeted_cents: int) -> int | None:
     if budgeted_cents == 0:
         return None
@@ -106,7 +98,7 @@ def set_budget(
     """Set or replace one category's ceiling for one month."""
     clean_category = _require_category(category)
     clean_month = _require_month(month)
-    amount = _require_cents(budgeted_cents, "budgeted_cents", positive=False)
+    amount = validate.require_cents(budgeted_cents, "budgeted_cents", positive=False)
     with store.write_transaction(conn):
         existing = store.fetch_first(
             conn,
@@ -160,12 +152,12 @@ def list_budgets(
     store.require_list_options(limit)
     clean_month = _require_month(month) if month else ""
     clean_category = _require_category(category) if category else ""
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        "SELECT * FROM budgets "
-        "WHERE (? = '' OR month = ?) AND (? = '' OR category = ?) "
-        "ORDER BY month, category LIMIT ?",
-        (clean_month, clean_month, clean_category, clean_category, limit),
+        "SELECT * FROM budgets",
+        [("month", clean_month), ("category", clean_category)],
+        "month, category",
+        limit,
     )
 
 
@@ -181,7 +173,7 @@ def record_expense(
     """Record one operating expense, budgeted or not."""
     clean_category = _require_category(category)
     spent = validate.parse_date(spent_on, "spent_on")
-    amount = _require_cents(amount_cents, "amount_cents", positive=True)
+    amount = validate.require_cents(amount_cents, "amount_cents", positive=True)
     clean_description = (
         validate.require_text(description, "description", max_length=500)
         if description.strip()

@@ -44,12 +44,6 @@ _ITEM_SELECT = (
 )
 
 
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
 def _item(row: dict[str, object]) -> dict[str, object]:
     row["low_stock"] = store.as_int(row["on_hand"]) <= store.as_int(row["reorder_level"])
     return row
@@ -77,9 +71,11 @@ def create_item(
     clean_name = validate.require_text(name, "name")
     clean_kind = validate.require_choice(kind, "kind", ITEM_KINDS)
     clean_unit = validate.require_text(unit, "unit", max_length=40)
-    price = validate.require_non_negative(_require_int(price_cents, "price_cents"), "price_cents")
+    price = validate.require_non_negative(
+        validate.require_int(price_cents, "price_cents"), "price_cents"
+    )
     reorder = validate.require_non_negative(
-        _require_int(reorder_level, "reorder_level"), "reorder_level"
+        validate.require_int(reorder_level, "reorder_level"), "reorder_level"
     )
     with store.write_transaction(conn):
         clash = store.fetch_first(conn, "SELECT id FROM bait_items WHERE code = ?", (clean_code,))
@@ -111,7 +107,7 @@ def get_item(
 ) -> dict[str, object]:
     """One item with sellable and expired units as of a date."""
     day = (as_of or date.today()).isoformat()
-    checked = validate.require_positive(_require_int(item_id, "item_id"), "item_id")
+    checked = validate.require_positive(validate.require_int(item_id, "item_id"), "item_id")
     row = store.fetch_first(conn, _ITEM_SELECT + " WHERE i.id = ?", (day, day, checked))
     if row is None:
         raise NotFoundError("bait_item_not_found", f"bait item {checked} does not exist")
@@ -158,7 +154,9 @@ def set_price(
     conn: sqlite3.Connection, actor: str, item_id: int, price_cents: int
 ) -> dict[str, object]:
     """Reprice an item; past sale lines keep their snapshot."""
-    price = validate.require_non_negative(_require_int(price_cents, "price_cents"), "price_cents")
+    price = validate.require_non_negative(
+        validate.require_int(price_cents, "price_cents"), "price_cents"
+    )
     with store.write_transaction(conn):
         get_item(conn, item_id)
         conn.execute("UPDATE bait_items SET price_cents = ? WHERE id = ?", (price, item_id))
@@ -179,7 +177,7 @@ def receive_batch(
 ) -> dict[str, object]:
     """Receive one dated delivery of an active item into stock."""
     clean_code = validate.require_code(batch_code, "batch_code").upper()
-    amount = validate.require_positive(_require_int(quantity, "quantity"), "quantity")
+    amount = validate.require_positive(validate.require_int(quantity, "quantity"), "quantity")
     received = validate.parse_date(received_on, "received_on")
     expires = validate.parse_date(expires_on, "expires_on")
     if expires < received:
@@ -187,7 +185,9 @@ def receive_batch(
             "batch_expires_before_received",
             f"batch expires {expires_on} before it is received {received_on}",
         )
-    cost = validate.require_non_negative(_require_int(cost_cents, "cost_cents"), "cost_cents")
+    cost = validate.require_non_negative(
+        validate.require_int(cost_cents, "cost_cents"), "cost_cents"
+    )
     with store.write_transaction(conn):
         item = get_item(conn, item_id, as_of=received)
         store.require_state(item, "active", "bait_item_discontinued", "bait item", item_id)
@@ -246,14 +246,14 @@ def list_batches(
     as_of: date | None = None,
 ) -> list[dict[str, object]]:
     """Batches earliest expiry first, optionally filtered."""
-    store.require_list_options(limit, (status, "status", BATCH_STATUSES))
-    rows = store.fetch_all(
+    rows = store.list_filtered(
         conn,
         "SELECT b.*, i.code AS item_code, i.name AS item_name, i.kind AS kind, "
-        "i.unit AS unit FROM bait_batches b JOIN bait_items i ON i.id = b.item_id "
-        "WHERE (? = 0 OR b.item_id = ?) AND (? = '' OR b.status = ?) "
-        "ORDER BY b.expires_on, b.received_on, b.id LIMIT ?",
-        (item_id, item_id, status, status, limit),
+        "i.unit AS unit FROM bait_batches b JOIN bait_items i ON i.id = b.item_id",
+        [("b.item_id", item_id), ("b.status", status)],
+        "b.expires_on, b.received_on, b.id",
+        limit,
+        choices=((status, "status", BATCH_STATUSES),),
     )
     day = as_of or date.today()
     return [_batch(row, day) for row in rows]

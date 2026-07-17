@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import secrets
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from moorwise import store, validate
 from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
@@ -41,23 +41,6 @@ _VOUCHER_SELECT = (
     "JOIN wifi_plans p ON p.id = v.plan_id "
     "LEFT JOIN customers cu ON cu.id = v.customer_id "
 )
-
-
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
-def _coerce_day(value: date | str | None, field: str) -> date:
-    """A calendar day from a date or ISO string; datetimes are refused."""
-    if value is None:
-        return date.today()
-    if isinstance(value, datetime):
-        raise ValidationError("invalid_date", f"{field} must be a date, not a datetime")
-    if isinstance(value, date):
-        return value
-    return validate.parse_date(value, field)
 
 
 def _generate_code(conn: sqlite3.Connection) -> str:
@@ -82,11 +65,11 @@ def create_plan(
 ) -> dict[str, object]:
     """Create a WiFi plan; codes are stored upper-case and unique."""
     clean_code = validate.require_code(code.strip().upper(), "code")
-    clean_days = validate.require_positive(_require_int(days, "days"), "days")
+    clean_days = validate.require_positive(validate.require_int(days, "days"), "days")
     clean_price = validate.require_non_negative(
-        _require_int(price_cents, "price_cents"), "price_cents"
+        validate.require_int(price_cents, "price_cents"), "price_cents"
     )
-    clean_data = validate.require_positive(_require_int(data_mb, "data_mb"), "data_mb")
+    clean_data = validate.require_positive(validate.require_int(data_mb, "data_mb"), "data_mb")
     with store.write_transaction(conn):
         # wifi_plans is not in store.require_unique's closed allowlist, so
         # the duplicate probe is written out here with the same semantics.
@@ -134,8 +117,8 @@ def issue_voucher(
     for the half-open window between the two. A named customer must
     exist and be active; ``customer_id=0`` issues a walk-up voucher.
     """
-    issued = _coerce_day(issued_on or None, "issued_on")
-    clean_customer = _require_int(customer_id, "customer_id")
+    issued = validate.coerce_day(issued_on or None, "issued_on")
+    clean_customer = validate.require_int(customer_id, "customer_id")
     if clean_customer < 0:
         raise ValidationError("negative_value", "customer_id must not be negative")
     clean_code = validate.require_code(code.strip().upper(), "code") if code.strip() else ""
@@ -228,7 +211,7 @@ def check_voucher(
     dates themselves, so the answer is correct even if the expiry sweep
     has not run yet.
     """
-    day = _coerce_day(on, "on")
+    day = validate.coerce_day(on, "on")
     voucher = get_voucher_by_code(conn, code)
     issued = validate.parse_date(str(voucher["issued_on"]), "issued_on")
     expires = validate.parse_date(str(voucher["expires_on"]), "expires_on")
@@ -266,8 +249,8 @@ def record_usage(
     Usage beyond the remaining allowance is refused whole rather than
     clamped; usage landing exactly on the cap exhausts the voucher.
     """
-    amount = validate.require_positive(_require_int(data_mb, "data_mb"), "data_mb")
-    day = _coerce_day(on, "on")
+    amount = validate.require_positive(validate.require_int(data_mb, "data_mb"), "data_mb")
+    day = validate.coerce_day(on, "on")
     with store.write_transaction(conn):
         voucher = get_voucher(conn, voucher_id)
         store.require_state(
@@ -327,7 +310,7 @@ def expire_vouchers(
     of its window and is swept; one expiring tomorrow is untouched.
     Returns the expired rows in id order.
     """
-    as_of = _coerce_day(today, "today")
+    as_of = validate.coerce_day(today, "today")
     with store.write_transaction(conn):
         rows = store.fetch_all(
             conn,

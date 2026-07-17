@@ -46,14 +46,6 @@ def _require_class(vessel_class: str) -> str:
     ).casefold()
 
 
-def _require_int(value: int, field: str, *, positive: bool) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    if positive:
-        return validate.require_positive(value, field)
-    return validate.require_non_negative(value, field)
-
-
 def charge_days(arrived_on: date, departed_on: date) -> int:
     """Billable days for a stay: half-open, with a one-day minimum."""
     return max(1, (departed_on - arrived_on).days)
@@ -90,7 +82,7 @@ def set_rate(
     already open; closed and invoiced amounts are frozen.
     """
     klass = _require_class(vessel_class)
-    rate = _require_int(cents_per_gt_per_day, "cents_per_gt_per_day", positive=False)
+    rate = validate.require_cents(cents_per_gt_per_day, "cents_per_gt_per_day", positive=False)
     with store.write_transaction(conn):
         existing = store.fetch_first(
             conn, "SELECT id FROM dues_rates WHERE vessel_class = ?", (klass,)
@@ -151,7 +143,7 @@ def open_charge(
     already hold an open charge.
     """
     klass = _require_class(vessel_class)
-    tonnage = _require_int(gross_tonnage, "gross_tonnage", positive=True)
+    tonnage = validate.require_cents(gross_tonnage, "gross_tonnage", positive=True)
     arrived = validate.parse_date(arrived_on, "arrived_on")
     with store.write_transaction(conn):
         vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)

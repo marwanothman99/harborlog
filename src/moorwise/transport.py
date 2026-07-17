@@ -94,6 +94,15 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
     return _with_quote(found)
 
 
+_MOVES = jobs_common.JobTransitions(
+    "transport_jobs",
+    "transport_job",
+    get_job,
+    code="invalid_transport_transition",
+    detail_is_target=True,
+)
+
+
 def list_jobs(
     conn: sqlite3.Connection,
     *,
@@ -130,53 +139,17 @@ def job_quote(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
 
 def start_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Mark a booked job as on its way."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "transport_jobs",
-        "transport_job",
-        job_id,
-        get_job,
-        "booked",
-        "in_transit",
-        "start",
-        code="invalid_transport_transition",
-        detail="in_transit",
-    )
+    return _MOVES.transition(conn, actor, job_id, "booked", "in_transit", "start")
 
 
 def deliver_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Mark an in-transit job delivered; only then can it be invoiced."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "transport_jobs",
-        "transport_job",
-        job_id,
-        get_job,
-        "in_transit",
-        "delivered",
-        "deliver",
-        code="invalid_transport_transition",
-        detail="delivered",
-    )
+    return _MOVES.transition(conn, actor, job_id, "in_transit", "delivered", "deliver")
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel a booked job; a job already in transit cannot be cancelled."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "transport_jobs",
-        "transport_job",
-        job_id,
-        get_job,
-        "booked",
-        "cancelled",
-        "cancel",
-        code="invalid_transport_transition",
-        detail="cancelled",
-    )
+    return _MOVES.transition(conn, actor, job_id, "booked", "cancelled", "cancel")
 
 
 def invoice_job(

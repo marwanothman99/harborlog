@@ -95,18 +95,15 @@ def set_board_status(
     conn: sqlite3.Connection, actor: str, board_id: int, status: str
 ) -> dict[str, object]:
     """Move a board in/out of service by hand; refused while it is out."""
-    hire_common.set_manual_status(
+    return hire_common.manual_status(
         conn,
         actor,
         _SPEC,
         board_id,
-        "board_id",
         status,
-        out_status="hired",
-        out_code="paddleboard_hired",
+        get_board,
         out_message="paddleboard {code} is out with a customer; return or lose the hire first",
     )
-    return get_board(conn, board_id)
 
 
 def set_board_rate(

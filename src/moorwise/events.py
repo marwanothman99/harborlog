@@ -148,14 +148,14 @@ def get_event(conn: sqlite3.Connection, event_id: int) -> dict[str, object]:
 def list_events(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", EVENT_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        "SELECT e.*, v.code AS venue_code, c.name AS customer_name "
-        "FROM event_bookings e JOIN venues v ON v.id = e.venue_id "
-        "JOIN customers c ON c.id = e.customer_id "
-        "WHERE (? = '' OR e.status = ?) ORDER BY e.starts_at, e.id LIMIT ?",
-        (status, status, limit),
+        "SELECT e.*, v.code AS venue_code, c.name AS customer_name FROM event_bookings e "
+        "JOIN venues v ON v.id = e.venue_id JOIN customers c ON c.id = e.customer_id",
+        [("e.status", status)],
+        "e.starts_at, e.id",
+        limit,
+        choices=((status, "status", EVENT_STATUSES),),
     )
 
 

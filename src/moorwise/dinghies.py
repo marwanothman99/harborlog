@@ -84,19 +84,16 @@ def set_dinghy_status(
                 f"dinghy {dinghy['code']} has {{active}} current/future hire(s)",
             )
 
-    hire_common.set_manual_status(
+    return hire_common.manual_status(
         conn,
         actor,
         _SPEC,
         dinghy_id,
-        "dinghy_id",
         status,
-        out_status="hired",
-        out_code="dinghy_hired",
+        get_dinghy,
         out_message="dinghy {code} is out on hire; return it first",
         guard=guard,
     )
-    return get_dinghy(conn, dinghy_id)
 
 
 def book_hire(

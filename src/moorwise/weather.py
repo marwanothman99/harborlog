@@ -15,7 +15,7 @@ day's statistics.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from moorwise import store, validate
 from moorwise.crew import parse_datetime
@@ -26,27 +26,6 @@ GALE_GUST_KNOTS = 34
 # anything smaller is steady, so instrument noise never reads as weather.
 _TREND_THRESHOLD_X10 = 10
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
-
-
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
-def _require_range(value: int, field: str, low: int, high: int, code: str) -> int:
-    checked = _require_int(value, field)
-    if not low <= checked <= high:
-        raise ValidationError(code, f"{field} must be between {low} and {high}")
-    return checked
-
-
-def _require_day(value: date, field: str) -> date:
-    # datetime is a date subclass; a timestamp where a day is meant would
-    # silently compare against the wrong boundary.
-    if isinstance(value, datetime) or not isinstance(value, date):
-        raise ValidationError("invalid_date", f"{field} must be a date")
-    return value
 
 
 def record_reading(
@@ -64,19 +43,27 @@ def record_reading(
 ) -> dict[str, object]:
     """Record one observation; a second reading for the minute is refused."""
     observed = parse_datetime(observed_at, "observed_at")
-    wind = validate.require_non_negative(_require_int(wind_knots, "wind_knots"), "wind_knots")
-    gust = validate.require_non_negative(_require_int(gust_knots, "gust_knots"), "gust_knots")
+    wind = validate.require_non_negative(
+        validate.require_int(wind_knots, "wind_knots"), "wind_knots"
+    )
+    gust = validate.require_non_negative(
+        validate.require_int(gust_knots, "gust_knots"), "gust_knots"
+    )
     if gust < wind:
         raise ValidationError(
             "gust_below_wind", f"gust_knots {gust} cannot be below wind_knots {wind}"
         )
-    direction = _require_range(direction_deg, "direction_deg", 0, 359, "invalid_direction")
-    pressure = _require_range(pressure_hpa_x10, "pressure_hpa_x10", 8000, 11000, "invalid_pressure")
-    temperature = _require_range(
+    direction = validate.require_int_between(
+        direction_deg, "direction_deg", 0, 359, "invalid_direction"
+    )
+    pressure = validate.require_int_between(
+        pressure_hpa_x10, "pressure_hpa_x10", 8000, 11000, "invalid_pressure"
+    )
+    temperature = validate.require_int_between(
         temperature_c_x10, "temperature_c_x10", -600, 600, "invalid_temperature"
     )
     visibility = validate.require_non_negative(
-        _require_int(visibility_m, "visibility_m"), "visibility_m"
+        validate.require_int(visibility_m, "visibility_m"), "visibility_m"
     )
     clean_notes = validate.require_text(notes, "notes", max_length=1000) if notes.strip() else ""
     stamp = observed.strftime(_DATETIME_FORMAT)
@@ -177,7 +164,7 @@ def daily_summary(conn: sqlite3.Connection, day: date) -> dict[str, object]:
     a move over 1.0 hPa is rising or falling, anything smaller is steady,
     and a missing day on either side is ``no_data`` rather than a guess.
     """
-    checked = _require_day(day, "day")
+    checked = validate.require_day(day, "day")
     today = _day_aggregate(conn, checked)
     count = store.as_int(today["reading_count"])
     average_pressure = _average(today["pressure_sum"], count, 1)
@@ -230,7 +217,7 @@ def gale_days(conn: sqlite3.Connection, month: str) -> list[dict[str, object]]:
 
 def weather_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
     """Extremes over the last 30 days, today included."""
-    end = _require_day(today, "today") if today is not None else date.today()
+    end = validate.require_day(today, "today") if today is not None else date.today()
     start = end - timedelta(days=29)
     rows = store.fetch_all(
         conn,

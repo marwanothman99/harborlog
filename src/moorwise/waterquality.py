@@ -54,23 +54,6 @@ _ALERTS_SQL = (
 )
 
 
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
-def _require_range(value: int, field: str, low: int, high: int, code: str) -> int:
-    checked = _require_int(value, field)
-    if not low <= checked <= high:
-        raise ValidationError(code, f"{field} must be between {low} and {high}")
-    return checked
-
-
-def _require_non_negative(value: int, field: str) -> int:
-    return validate.require_non_negative(_require_int(value, field), field)
-
-
 def compliance(sample: Mapping[str, object]) -> dict[str, object]:
     """Compliance flags for one sample row; boundaries pass.
 
@@ -118,11 +101,11 @@ def record_sample(
     """Record one sample exactly as measured; out-of-limit is data, not an error."""
     sampled = parse_datetime(sampled_at, "sampled_at")
     clean_location = validate.require_text(location, "location", max_length=120)
-    ph = _require_range(ph_x100, "ph_x100", 0, 1400, "invalid_ph")
-    oxygen = _require_non_negative(dissolved_oxygen_x10, "dissolved_oxygen_x10")
-    turbidity = _require_non_negative(turbidity_ntu_x10, "turbidity_ntu_x10")
-    ecoli = _require_non_negative(ecoli_cfu, "ecoli_cfu")
-    temperature = _require_range(
+    ph = validate.require_int_between(ph_x100, "ph_x100", 0, 1400, "invalid_ph")
+    oxygen = validate.require_cents(dissolved_oxygen_x10, "dissolved_oxygen_x10")
+    turbidity = validate.require_cents(turbidity_ntu_x10, "turbidity_ntu_x10")
+    ecoli = validate.require_cents(ecoli_cfu, "ecoli_cfu")
+    temperature = validate.require_int_between(
         temperature_c_x10, "temperature_c_x10", -600, 600, "invalid_temperature"
     )
     stamp = sampled.strftime(_DATETIME_FORMAT)

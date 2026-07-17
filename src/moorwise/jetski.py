@@ -36,14 +36,6 @@ _HIRE_SELECT = (
 )
 
 
-def _require_fuel_percent(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
-        raise ValidationError(
-            "invalid_fuel_percent", f"{field} must be a whole percent between 0 and 100"
-        )
-    return value
-
-
 def billed_hours(minutes: int) -> int:
     """Started hours in a hire, with a one-hour minimum."""
     return hire_common.billed_hours(minutes, validate_minutes=True)
@@ -51,8 +43,8 @@ def billed_hours(minutes: int) -> int:
 
 def fuel_charge_cents(fuel_out_percent: int, fuel_in_percent: int) -> int:
     """Fuel burned between hand-over and return, at the fixed rate."""
-    _require_fuel_percent(fuel_out_percent, "fuel_out_percent")
-    _require_fuel_percent(fuel_in_percent, "fuel_in_percent")
+    validate.require_fuel_percent(fuel_out_percent, "fuel_out_percent")
+    validate.require_fuel_percent(fuel_in_percent, "fuel_in_percent")
     return FUEL_CENTS_PER_PERCENT * max(0, fuel_out_percent - fuel_in_percent)
 
 
@@ -76,7 +68,7 @@ def create_jetski(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     validate.require_non_negative(hourly_cents, "hourly_cents")
-    _require_fuel_percent(fuel_percent, "fuel_percent")
+    validate.require_fuel_percent(fuel_percent, "fuel_percent")
     jetski_id = hire_common.create_item(
         conn,
         actor,
@@ -124,25 +116,22 @@ def set_jetski_status(
     conn: sqlite3.Connection, actor: str, jetski_id: int, status: str
 ) -> dict[str, object]:
     """Move a ski in/out of service by hand; refused while it is out."""
-    hire_common.set_manual_status(
+    return hire_common.manual_status(
         conn,
         actor,
         _SPEC,
         jetski_id,
-        "jetski_id",
         status,
-        out_status="hired",
-        out_code="jetski_hired",
+        get_jetski,
         out_message="jetski {code} is out with a customer; return or lose the hire first",
     )
-    return get_jetski(conn, jetski_id)
 
 
 def refuel_jetski(
     conn: sqlite3.Connection, actor: str, jetski_id: int, fuel_percent: int
 ) -> dict[str, object]:
     """Record the tank level after refuelling; only ever raises it."""
-    _require_fuel_percent(fuel_percent, "fuel_percent")
+    validate.require_fuel_percent(fuel_percent, "fuel_percent")
     with store.write_transaction(conn):
         jetski = get_jetski(conn, jetski_id)
         if jetski["status"] == "hired":
@@ -211,7 +200,7 @@ def return_jetski(
     returned_at: str = "",
 ) -> dict[str, object]:
     """Take a ski back, fix its charge, and return it to the pontoon."""
-    _require_fuel_percent(fuel_in_percent, "fuel_in_percent")
+    validate.require_fuel_percent(fuel_in_percent, "fuel_in_percent")
     end = hire_common.moment(returned_at, "returned_at")
     with store.write_transaction(conn):
         current = get_hire(conn, hire_id)

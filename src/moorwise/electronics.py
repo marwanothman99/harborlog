@@ -141,6 +141,8 @@ def schedule_job(
 
 get_job, list_jobs, _complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
 
+_MOVES = jobs_common.JobTransitions("electronics_jobs", "electronics_job", get_job)
+
 
 def complete_job(
     conn: sqlite3.Connection, actor: str, job_id: int, *, completed_on: str = ""
@@ -152,13 +154,10 @@ def complete_job(
     work finished late must not lose warranty days it never had.
     """
     completed = validate.parse_date(completed_on, "completed_on") if completed_on else date.today()
-    return jobs_common.transition(
+    return _MOVES.transition(
         conn,
         actor,
-        "electronics_jobs",
-        "electronics_job",
         job_id,
-        get_job,
         "scheduled",
         "done",
         "complete",

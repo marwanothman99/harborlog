@@ -73,13 +73,14 @@ def get_boat(conn: sqlite3.Connection, boat_id: int) -> dict[str, object]:
 def list_boats(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOAT_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
         "SELECT b.*, v.name AS vessel_name, v.registration AS registration "
-        "FROM charter_boats b JOIN vessels v ON v.id = b.vessel_id "
-        "WHERE (? = '' OR b.status = ?) ORDER BY b.id LIMIT ?",
-        (status, status, limit),
+        "FROM charter_boats b JOIN vessels v ON v.id = b.vessel_id",
+        [("b.status", status)],
+        "b.id",
+        limit,
+        choices=((status, "status", BOAT_STATUSES),),
     )
 
 
@@ -202,16 +203,15 @@ def list_bookings(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
         "SELECT c.*, v.name AS vessel_name, cu.name AS customer_name "
         "FROM charter_bookings c JOIN charter_boats b ON b.id = c.boat_id "
-        "JOIN vessels v ON v.id = b.vessel_id "
-        "JOIN customers cu ON cu.id = c.customer_id "
-        "WHERE (? = 0 OR c.boat_id = ?) AND (? = '' OR c.status = ?) "
-        "ORDER BY c.starts_at, c.id LIMIT ?",
-        (boat_id, boat_id, status, status, limit),
+        "JOIN vessels v ON v.id = b.vessel_id JOIN customers cu ON cu.id = c.customer_id",
+        [("c.boat_id", boat_id), ("c.status", status)],
+        "c.starts_at, c.id",
+        limit,
+        choices=((status, "status", BOOKING_STATUSES),),
     )
 
 

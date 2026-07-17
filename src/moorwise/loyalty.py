@@ -77,12 +77,13 @@ def list_accounts(
     conn: sqlite3.Connection, *, tier: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
     """Accounts that exist, richest balance first, optionally by tier."""
-    store.require_list_options(limit, (tier, "tier", TIERS))
-    rows = store.fetch_all(
+    rows = store.list_filtered(
         conn,
-        _SELECT_ACCOUNT + "WHERE (? = '' OR a.tier = ?) "
-        "ORDER BY a.points DESC, a.customer_id LIMIT ?",
-        (tier, tier, limit),
+        _SELECT_ACCOUNT,
+        [("a.tier", tier)],
+        "a.points DESC, a.customer_id",
+        limit,
+        choices=((tier, "tier", TIERS),),
     )
     for row in rows:
         row["is_default"] = False
@@ -100,11 +101,8 @@ def list_events(
     store.require_list_options(limit, (kind, "kind", EVENT_KINDS))
     if customer_id:
         validate.require_positive(customer_id, "customer_id")
-    return store.fetch_all(
-        conn,
-        _SELECT_EVENT + "WHERE (? = 0 OR e.customer_id = ?) "
-        "AND (? = '' OR e.kind = ?) ORDER BY e.id DESC LIMIT ?",
-        (customer_id, customer_id, kind, kind, limit),
+    return store.list_filtered(
+        conn, _SELECT_EVENT, [("e.customer_id", customer_id), ("e.kind", kind)], "e.id DESC", limit
     )
 
 

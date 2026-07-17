@@ -305,6 +305,55 @@ def transition(
     return get(conn, record_id)
 
 
+class StorageTransitions:
+    """Guarded transitions bound to one family's table and getter.
+
+    A family binds its table, getter, refusal code and label once;
+    each move then declares only its target and allowed-from set.
+    """
+
+    def __init__(
+        self,
+        table: str,
+        get: Getter,
+        code: str,
+        label: str,
+        *,
+        cannot_message: bool = False,
+    ) -> None:
+        self._table = table
+        self._get = get
+        self._code = code
+        self._label = label
+        self._cannot_message = cannot_message
+
+    def transition(
+        self,
+        conn: sqlite3.Connection,
+        actor: str,
+        record_id: int,
+        target: str,
+        allowed_from: Sequence[str],
+        *,
+        action: str | None = None,
+        before_set: Callable[[sqlite3.Connection, Record], None] | None = None,
+    ) -> Record:
+        return transition(
+            conn,
+            actor,
+            self._table,
+            record_id,
+            target,
+            self._get,
+            allowed_from,
+            self._code,
+            self._label,
+            action=action,
+            cannot_message=self._cannot_message,
+            before_set=before_set,
+        )
+
+
 def invoice_months(
     conn: sqlite3.Connection,
     actor: str,

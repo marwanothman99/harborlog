@@ -15,7 +15,7 @@ amount in the system.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
 from moorwise import store, validate
 from moorwise.errors import ConflictError, ValidationError
@@ -25,14 +25,6 @@ FUEL_TYPES = ("diesel", "petrol")
 
 def _require_fuel_type(fuel_type: str) -> str:
     return validate.require_choice(fuel_type, "fuel_type", FUEL_TYPES)
-
-
-def _require_day(value: date, field: str) -> date:
-    # datetime is a date subclass; a timestamp where a day is meant would
-    # silently compare against the wrong boundary.
-    if isinstance(value, datetime) or not isinstance(value, date):
-        raise ValidationError("invalid_date", f"{field} must be a date")
-    return value
 
 
 def set_price(
@@ -85,7 +77,7 @@ def get_price(conn: sqlite3.Connection, price_id: int) -> dict[str, object]:
 def price_on(conn: sqlite3.Connection, fuel_type: str, on: date) -> dict[str, object] | None:
     """The price in force on a day, or None before the first recorded price."""
     fuel = _require_fuel_type(fuel_type)
-    day = _require_day(on, "on").isoformat()
+    day = validate.require_day(on, "on").isoformat()
     row = store.fetch_first(
         conn,
         "SELECT * FROM fuel_prices WHERE fuel_type = ? AND effective_on <= ? "
@@ -179,8 +171,8 @@ def price_change_report(
     """
     if fuel_type:
         _require_fuel_type(fuel_type)
-    start = _require_day(from_on, "from_on") if from_on is not None else None
-    end = _require_day(to_on, "to_on") if to_on is not None else None
+    start = validate.require_day(from_on, "from_on") if from_on is not None else None
+    end = validate.require_day(to_on, "to_on") if to_on is not None else None
     if start is not None and end is not None and end < start:
         raise ValidationError(
             "invalid_interval",

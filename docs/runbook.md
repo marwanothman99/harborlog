@@ -83,5 +83,52 @@ to inspect data; use backup/restore for disaster recovery.
   reported as legacy and are not covered; deleting the newest entries
   is only detectable by comparing the reported `chain_head` with a
   value recorded elsewhere, so note it down after important changes.
-- Typed error codes (for example `berth_occupied`, `overpayment`) are stable
-  and safe to script against; messages are for humans and may change.
+## Error codes
+
+Every failure carries a typed error code (for example `berth_occupied`,
+`overpayment`) in the JSON `error` field and in the `--error-log` line.
+The code is the contract and is safe to script against; the message is
+for humans and may change. There is no separate registry file, because
+most codes are generated from a naming scheme rather than listed:
+
+- Outside the venue families, codes are literals at the raise site in
+  `src/moorwise/*.py`.
+- Each venue family binds once with `bind_venue(family, unit, ...)` in
+  its own module, and `venue_spec.py` derives its spec codes from those
+  two names: `duplicate_<family>_code`, `<entity>_occupied`,
+  `<entity>_not_available`, `<entity>_has_future_bookings`,
+  `invalid_<family>_transition`, `invalid_<family>_interval`,
+  `<family>_booking_too_long`, `<family>_booking_not_completed`,
+  `<family>_booking_already_invoiced`, and (where deposits apply)
+  `<family>_booking_not_finished`, `<family>_deposit_already_settled`
+  and `<family>_deposit_forfeit_needs_completed`. The entity is
+  `<family>_<unit>`, or just `<family>` when the two are the same, so
+  the arcade family (`bind_venue("arcade", "room", ...)`) raises
+  `duplicate_arcade_code` and `arcade_room_occupied`.
+- Booking-guard codes in `venue_guards.py` and the `venue_*_guards.py`
+  modules follow the same prefixing: `<family>_<suffix>` for a declared
+  requirement (for example `<family>_wind_too_strong`),
+  `invalid_<family>_<field>` for a bad field value, and
+  `<family>_<field>_exceed_<unit>` or `<family>_not_enough_<field>`
+  when a booking asks for more than the venue holds.
+- The few codes that break the pattern are passed explicitly at the
+  bind site, never derived differently in secret: clubhouse uses
+  `duplicate_room_code`, and gym uses `duplicate_gym_room_code` and
+  `gym_room_full`.
+
+Stability policy: within a major version a code is never renamed,
+removed, or reused for a different failure; new families, fields, and
+guards only add codes. Renaming a family or unit would rename its
+codes, so it is a breaking change for a major release, not a refactor.
+
+To enumerate the codes a checkout can raise, list the families, the
+generation templates, and the literal codes the tests pin:
+
+```
+grep -rn 'bind_venue(' src/moorwise/
+grep -rhoE 'f"[^"]*\{(spec\.family|self\.spec\.family|family|entity|prefix)[^"]*"' src/moorwise/venue_*.py | sort -u
+grep -rhoE 'code == "[a-z0-9_]+"' tests/ | sort -u
+```
+
+The template list also shows the derived table and entity names; the
+test list is the literal codes actually asserted, family by family.

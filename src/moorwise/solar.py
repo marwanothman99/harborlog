@@ -207,6 +207,9 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
     return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "solar_cleaning_job")
 
 
+_MOVES = jobs_common.JobTransitions("solar_cleaning_jobs", "solar_cleaning_job", get_job)
+
+
 def list_jobs(
     conn: sqlite3.Connection,
     *,
@@ -234,31 +237,11 @@ def list_jobs(
 
 
 def start_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    return jobs_common.transition(
-        conn,
-        actor,
-        "solar_cleaning_jobs",
-        "solar_cleaning_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "in_progress",
-        "start",
-    )
+    return _MOVES.transition(conn, actor, job_id, "scheduled", "in_progress", "start")
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    return jobs_common.transition(
-        conn,
-        actor,
-        "solar_cleaning_jobs",
-        "solar_cleaning_job",
-        job_id,
-        get_job,
-        "scheduled",
-        "cancelled",
-        "cancel",
-    )
+    return _MOVES.transition(conn, actor, job_id, "scheduled", "cancelled", "cancel")
 
 
 def complete_job(

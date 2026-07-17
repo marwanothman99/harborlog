@@ -40,14 +40,6 @@ def _require_height(value: int) -> int:
     return value
 
 
-def _require_day(value: date, field: str) -> date:
-    # datetime is a date subclass; a timestamp where a day is meant would
-    # silently compare against the wrong boundary.
-    if isinstance(value, datetime) or not isinstance(value, date):
-        raise ValidationError("invalid_date", f"{field} must be a date")
-    return value
-
-
 def _check_neighbour(
     neighbour: sqlite3.Row | None, kind: str, height: int, stamp: str, side: str
 ) -> None:
@@ -193,7 +185,7 @@ def tidal_range(conn: sqlite3.Connection, day: date) -> dict[str, object]:
     ``range_cm`` is ``None`` rather than a fabricated zero. Extremes
     are reported whenever at least one event exists.
     """
-    checked = _require_day(day, "day")
+    checked = validate.require_day(day, "day")
     rows = store.fetch_all(
         conn,
         "SELECT COUNT(*) AS event_count, "

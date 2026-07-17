@@ -145,14 +145,14 @@ def list_deposits(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", DEPOSIT_STATUSES))
-    rows = store.fetch_all(
+    rows = store.list_filtered(
         conn,
         "SELECT d.*, cu.name AS customer_name FROM deposits d "
-        "JOIN customers cu ON cu.id = d.customer_id "
-        "WHERE (? = 0 OR d.customer_id = ?) AND (? = '' OR d.status = ?) "
-        "ORDER BY d.id LIMIT ?",
-        (customer_id, customer_id, status, status, limit),
+        "JOIN customers cu ON cu.id = d.customer_id",
+        [("d.customer_id", customer_id), ("d.status", status)],
+        "d.id",
+        limit,
+        choices=((status, "status", DEPOSIT_STATUSES),),
     )
     return [_with_remaining(row) for row in rows]
 

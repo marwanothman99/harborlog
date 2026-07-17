@@ -177,6 +177,11 @@ def get_assignment(conn: sqlite3.Connection, assignment_id: int) -> dict[str, ob
     )
 
 
+_MOVES = storage_common.StorageTransitions(
+    "pedestal_assignments", get_assignment, "invalid_assignment_transition", "pedestal assignment"
+)
+
+
 def list_assignments(
     conn: sqlite3.Connection,
     *,
@@ -185,30 +190,20 @@ def list_assignments(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", ASSIGNMENT_STATUSES))
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _ASSIGNMENT_LIST_SELECT,
         [("a.pedestal_id", pedestal_id), ("a.vessel_id", vessel_id), ("a.status", status)],
         "a.starts_on, a.id",
         limit,
+        choices=((status, "status", ASSIGNMENT_STATUSES),),
     )
 
 
 def _transition_assignment(
     conn: sqlite3.Connection, actor: str, assignment_id: int, target: str
 ) -> dict[str, object]:
-    return storage_common.transition(
-        conn,
-        actor,
-        "pedestal_assignments",
-        assignment_id,
-        target,
-        get_assignment,
-        ("active",),
-        "invalid_assignment_transition",
-        "pedestal assignment",
-    )
+    return _MOVES.transition(conn, actor, assignment_id, target, ("active",))
 
 
 def end_assignment(conn: sqlite3.Connection, actor: str, assignment_id: int) -> dict[str, object]:

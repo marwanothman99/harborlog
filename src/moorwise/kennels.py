@@ -246,6 +246,11 @@ def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
     )
 
 
+_MOVES = storage_common.StorageTransitions(
+    "kennel_bookings", get_booking, "invalid_kennel_transition", "kennel booking"
+)
+
+
 def list_bookings(
     conn: sqlite3.Connection,
     *,
@@ -254,13 +259,13 @@ def list_bookings(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    rows = storage_catalog.list_bookings(
+    rows = store.list_filtered(
         conn,
         _BOOKING_SELECT,
         [("b.run_id", run_id), ("b.customer_id", customer_id), ("b.status", status)],
         "b.starts_on, b.id",
         limit,
+        choices=((status, "status", BOOKING_STATUSES),),
     )
     return [_decorate(row) for row in rows]
 
@@ -272,19 +277,7 @@ def _transition(
     target: str,
     allowed_from: tuple[str, ...],
 ) -> dict[str, object]:
-    return _decorate(
-        storage_common.transition(
-            conn,
-            actor,
-            "kennel_bookings",
-            booking_id,
-            target,
-            get_booking,
-            allowed_from,
-            "invalid_kennel_transition",
-            "kennel booking",
-        )
-    )
+    return _decorate(_MOVES.transition(conn, actor, booking_id, target, allowed_from))
 
 
 def check_in(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
@@ -451,11 +444,11 @@ def list_care_logs(
     kind: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (kind, "kind", CARE_KINDS))
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _CARE_SELECT,
         [("t.booking_id", booking_id), ("t.kind", kind)],
         "t.recorded_at, t.id",
         limit,
+        choices=((kind, "kind", CARE_KINDS),),
     )
