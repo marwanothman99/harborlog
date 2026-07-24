@@ -9,6 +9,12 @@ changes) are omitted.
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-24
+
+### Changed
+
+- Shared validation guards; changelog consolidated.
+
 ## [0.78.0] - 2026-12-24
 
 ### Added
