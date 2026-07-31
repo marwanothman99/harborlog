@@ -249,6 +249,9 @@ def get_lift(conn: sqlite3.Connection, lift_id: int) -> dict[str, object]:
     return _with_lift_figures(found)
 
 
+_MOVES = jobs_common.JobTransitions("crane_lifts", "crane_lift", get_lift, detail_is_target=True)
+
+
 def list_lifts(
     conn: sqlite3.Connection,
     *,
@@ -298,53 +301,17 @@ def lift_quote(conn: sqlite3.Connection, lift_id: int) -> dict[str, object]:
 
 def start_lift(conn: sqlite3.Connection, actor: str, lift_id: int) -> dict[str, object]:
     """Take a scheduled lift onto the hook."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "crane_lifts",
-        "crane_lift",
-        lift_id,
-        get_lift,
-        "scheduled",
-        "in_progress",
-        "start",
-        code="invalid_crane_lift_transition",
-        detail="in_progress",
-    )
+    return _MOVES.transition(conn, actor, lift_id, "scheduled", "in_progress", "start")
 
 
 def complete_lift(conn: sqlite3.Connection, actor: str, lift_id: int) -> dict[str, object]:
     """Set the vessel down; only then can the lift be invoiced."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "crane_lifts",
-        "crane_lift",
-        lift_id,
-        get_lift,
-        "in_progress",
-        "completed",
-        "complete",
-        code="invalid_crane_lift_transition",
-        detail="completed",
-    )
+    return _MOVES.transition(conn, actor, lift_id, "in_progress", "completed", "complete")
 
 
 def cancel_lift(conn: sqlite3.Connection, actor: str, lift_id: int) -> dict[str, object]:
     """Cancel a scheduled lift; a vessel on the hook cannot cancel."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "crane_lifts",
-        "crane_lift",
-        lift_id,
-        get_lift,
-        "scheduled",
-        "cancelled",
-        "cancel",
-        code="invalid_crane_lift_transition",
-        detail="cancelled",
-    )
+    return _MOVES.transition(conn, actor, lift_id, "scheduled", "cancelled", "cancel")
 
 
 def invoice_lift(

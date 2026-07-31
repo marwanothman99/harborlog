@@ -281,24 +281,5 @@ def get_booking(
     return store.fetch_by_id(conn, select + f" WHERE {alias}.id = ?", record_id, field, entity)
 
 
-def list_bookings(
-    conn: sqlite3.Connection,
-    select: str,
-    filters: Sequence[tuple[str, int | str]],
-    order_by: str,
-    limit: int,
-) -> list[Record]:
-    """List booking rows with sentinel filters (0/"" means no filter).
-
-    Select, columns, and ordering come from the calling module's own
-    literals, never from input.
-    """
-    store.require_list_options(limit)
-    clauses = []
-    params: list[object] = []
-    for column, value in filters:
-        sentinel = 0 if isinstance(value, int) else ""
-        clauses.append(f"(? = {sentinel!r} OR {column} = ?)")
-        params.extend((value, value))
-    query = f"{select} WHERE {' AND '.join(clauses)} ORDER BY {order_by} LIMIT ?"
-    return store.fetch_all(conn, query, (*params, limit))
+# Booking lists are the sentinel-filter shape in ``store``.
+list_bookings = store.list_filtered

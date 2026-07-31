@@ -19,14 +19,15 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date
 
 from moorwise import billing, store, validate
-from moorwise.errors import ConflictError, EnvironmentProblem, StateError, ValidationError
+from moorwise.errors import ConflictError, EnvironmentProblem, StateError
 from moorwise.registry import get_customer, get_vessel
 from moorwise.window_common import get_record, list_filtered
 
 __all__ = [
+    "JobTransitions",
     "aggregate",
     "breakdown_totals",
     "get_record",
@@ -83,25 +84,10 @@ def _require_table(table: str) -> str:
     return table
 
 
-def require_today(today: date | None = None, field: str = "today") -> date:
-    """Validate an injectable ``today``, defaulting to the real one.
-
-    A ``datetime`` is refused even though it is a ``date`` subclass:
-    silently dropping its time component would shift overdue
-    boundaries by up to a day.
-    """
-    if today is None:
-        return date.today()
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", f"{field} must be a date (YYYY-MM-DD)")
-    return today
-
-
-def require_cents(value: int, field: str) -> int:
-    """A non-negative integer amount of cents; bools are not amounts."""
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return validate.require_non_negative(value, field)
+# The day and cents guards live in ``validate``; re-exported here
+# because the job families reach them through this module.
+require_today = validate.require_today
+require_cents = validate.require_cents
 
 
 def require_active_customer(conn: sqlite3.Connection, customer_id: int) -> Record:
@@ -232,6 +218,60 @@ def transition(
             extra=extra,
         )
     return get(conn, record_id)
+
+
+class JobTransitions:
+    """Guarded transitions bound to one family's table, entity, getter.
+
+    A family binds these once and each move then declares only its
+    allowed-from status, target and audit action. ``code`` defaults
+    to ``invalid_<entity>_transition``; ``detail_is_target`` audits
+    the target as the detail, as those families always did.
+    """
+
+    def __init__(
+        self,
+        table: str,
+        entity: str,
+        get: Getter,
+        *,
+        code: str | None = None,
+        detail_is_target: bool = False,
+    ) -> None:
+        self._table = table
+        self._entity = entity
+        self._get = get
+        self._code = code
+        self._detail_is_target = detail_is_target
+
+    def transition(
+        self,
+        conn: sqlite3.Connection,
+        actor: str,
+        record_id: int,
+        allowed: str | tuple[str, ...],
+        target: str,
+        action: str,
+        *,
+        detail: str | Callable[[Record], str] | None = None,
+        extra: dict[str, object] | None = None,
+    ) -> Record:
+        if detail is None:
+            detail = target if self._detail_is_target else ""
+        return transition(
+            conn,
+            actor,
+            self._table,
+            self._entity,
+            record_id,
+            self._get,
+            allowed,
+            target,
+            action,
+            code=self._code,
+            detail=detail,
+            extra=extra,
+        )
 
 
 @contextmanager

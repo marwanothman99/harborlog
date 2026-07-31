@@ -195,6 +195,11 @@ def get_permit(conn: sqlite3.Connection, permit_id: int) -> dict[str, object]:
     return permit
 
 
+_MOVES = storage_common.StorageTransitions(
+    "parking_permits", get_permit, "invalid_permit_transition", "permit"
+)
+
+
 def list_permits(
     conn: sqlite3.Connection,
     *,
@@ -206,7 +211,7 @@ def list_permits(
 ) -> list[dict[str, object]]:
     store.require_list_options(limit, (status, "status", PERMIT_STATUSES))
     clean_plate = _normalise_plate(plate) if plate else ""
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _PERMIT_SELECT,
         [
@@ -223,17 +228,7 @@ def list_permits(
 def _transition_permit(
     conn: sqlite3.Connection, actor: str, permit_id: int, target: str
 ) -> dict[str, object]:
-    return storage_common.transition(
-        conn,
-        actor,
-        "parking_permits",
-        permit_id,
-        target,
-        get_permit,
-        ("active",),
-        "invalid_permit_transition",
-        "permit",
-    )
+    return _MOVES.transition(conn, actor, permit_id, target, ("active",))
 
 
 def end_permit(conn: sqlite3.Connection, actor: str, permit_id: int) -> dict[str, object]:

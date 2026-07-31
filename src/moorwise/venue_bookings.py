@@ -192,17 +192,14 @@ class VenueBookings(BoundGuards, GateGuards, venue_reports.VenueReports):
             (status, "status", venue_common.VENUE_STATUSES),
             *((value, column, choices) for column, value, choices in bound),
         )
-        clauses = ["(? = '' OR status = ?)"]
-        params: list[object] = [status, status]
-        for column, value, _choices in bound:
-            clauses.append(f"(? = '' OR {column} = ?)")
-            params.extend((value, value))
-        query = (
-            f"SELECT * FROM {self.spec.venue_table} WHERE "  # noqa: S608
-            + " AND ".join(clauses)
-            + " ORDER BY code LIMIT ?"
+        bound_filters = [("status", status), *((c, v) for c, v, _choices in bound)]
+        return store.list_filtered(
+            conn,
+            f"SELECT * FROM {self.spec.venue_table}",  # noqa: S608
+            bound_filters,
+            "code",
+            limit,
         )
-        return store.fetch_all(conn, query, (*params, limit))
 
     def set_venue_status(
         self,

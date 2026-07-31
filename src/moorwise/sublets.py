@@ -20,7 +20,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date
 
-from moorwise import storage_catalog, storage_common, store, validate
+from moorwise import storage_common, store, validate
 from moorwise.bookings import check_fit
 from moorwise.contracts import get_contract
 from moorwise.errors import ValidationError
@@ -144,6 +144,11 @@ def get_sublet(conn: sqlite3.Connection, sublet_id: int) -> dict[str, object]:
     return store.fetch_by_id(conn, _SELECT + "WHERE s.id = ?", sublet_id, "sublet_id", "sublet")
 
 
+_MOVES = storage_common.StorageTransitions(
+    "sublets", get_sublet, "invalid_sublet_transition", "sublet"
+)
+
+
 def list_sublets(
     conn: sqlite3.Connection,
     *,
@@ -151,13 +156,13 @@ def list_sublets(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", SUBLET_STATUSES))
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _SELECT,
         [("s.contract_id", contract_id), ("s.status", status)],
         "s.starts_on, s.id",
         limit,
+        choices=((status, "status", SUBLET_STATUSES),),
     )
 
 
@@ -188,18 +193,7 @@ def _transition_sublet(
                 exclude_sublet=sublet_id,
             )
 
-    return storage_common.transition(
-        conn,
-        actor,
-        "sublets",
-        sublet_id,
-        target,
-        get_sublet,
-        allowed,
-        "invalid_sublet_transition",
-        "sublet",
-        before_set=guard,
-    )
+    return _MOVES.transition(conn, actor, sublet_id, target, allowed, before_set=guard)
 
 
 def approve_sublet(conn: sqlite3.Connection, actor: str, sublet_id: int) -> dict[str, object]:

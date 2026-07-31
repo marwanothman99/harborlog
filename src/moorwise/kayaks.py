@@ -91,18 +91,15 @@ def set_kayak_status(
     conn: sqlite3.Connection, actor: str, kayak_id: int, status: str
 ) -> dict[str, object]:
     """Move a kayak in/out of service by hand; refused while it is out."""
-    hire_common.set_manual_status(
+    return hire_common.manual_status(
         conn,
         actor,
         _SPEC,
         kayak_id,
-        "kayak_id",
         status,
-        out_status="hired",
-        out_code="kayak_hired",
+        get_kayak,
         out_message="kayak {code} is out with a customer; return or lose the hire first",
     )
-    return get_kayak(conn, kayak_id)
 
 
 def hire_kayak(

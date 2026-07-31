@@ -12,7 +12,7 @@ time, so later payments never rewrite what the customer was told.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from moorwise import store, validate
 from moorwise.billing import invoice_paid_sql, invoice_total_sql
@@ -34,12 +34,6 @@ def dunning_stage(days_overdue: int) -> int:
     return 0
 
 
-def _require_today(today: date) -> date:
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
-
-
 def dunning_candidates(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Overdue issued/partial invoices whose current stage is unsent.
 
@@ -47,7 +41,7 @@ def dunning_candidates(conn: sqlite3.Connection, today: date) -> list[dict[str, 
     invoices whose computed stage already has a notice are excluded.
     Oldest due date first, so a run chases the stalest debt first.
     """
-    checked = _require_today(today)
+    checked = validate.require_day(today, "today", iso_hint=True)
     # Stage 1 starts at 7 days overdue, so nothing due after this
     # cutoff can be a candidate.
     cutoff = (checked - timedelta(days=7)).isoformat()
@@ -85,7 +79,7 @@ def run_dunning(conn: sqlite3.Connection, actor: str, today: date) -> list[dict[
     concurrent run. Rerunning on the same day (or any day before the
     next stage threshold) creates nothing.
     """
-    checked = _require_today(today)
+    checked = validate.require_day(today, "today", iso_hint=True)
     clean_actor = validate.require_actor(actor)
     created: list[dict[str, object]] = []
     with store.write_transaction(conn):
@@ -147,18 +141,14 @@ def list_notices(
         validate.require_positive(customer_id, "customer_id")
     if stage and stage not in DUNNING_STAGES:
         raise ValidationError("invalid_stage", f"stage must be one of {DUNNING_STAGES}")
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
         "SELECT n.*, c.name AS customer_name, i.due_date, "
-        "i.status AS invoice_status "
-        "FROM dunning_notices n "
-        "JOIN customers c ON c.id = n.customer_id "
-        "JOIN invoices i ON i.id = n.invoice_id "
-        "WHERE (? = 0 OR n.invoice_id = ?) "
-        "AND (? = 0 OR n.customer_id = ?) "
-        "AND (? = 0 OR n.stage = ?) "
-        "ORDER BY n.sent_on, n.id LIMIT ?",
-        (invoice_id, invoice_id, customer_id, customer_id, stage, stage, limit),
+        "i.status AS invoice_status FROM dunning_notices n "
+        "JOIN customers c ON c.id = n.customer_id JOIN invoices i ON i.id = n.invoice_id",
+        [("n.invoice_id", invoice_id), ("n.customer_id", customer_id), ("n.stage", stage)],
+        "n.sent_on, n.id",
+        limit,
     )
 
 

@@ -72,14 +72,14 @@ def list_credits(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", CREDIT_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
         "SELECT c.*, cu.name AS customer_name FROM credit_notes c "
-        "JOIN customers cu ON cu.id = c.customer_id "
-        "WHERE (? = 0 OR c.customer_id = ?) AND (? = '' OR c.status = ?) "
-        "ORDER BY c.id LIMIT ?",
-        (customer_id, customer_id, status, status, limit),
+        "JOIN customers cu ON cu.id = c.customer_id",
+        [("c.customer_id", customer_id), ("c.status", status)],
+        "c.id",
+        limit,
+        choices=((status, "status", CREDIT_STATUSES),),
     )
 
 

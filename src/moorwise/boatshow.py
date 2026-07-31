@@ -25,7 +25,7 @@ and billing routinely finish after the gates close.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime
+from datetime import date
 
 from moorwise import billing, store, validate
 from moorwise.errors import StateError, ValidationError
@@ -39,20 +39,6 @@ _STAND_SELECT = (
     "FROM exhibitor_stands s JOIN boat_shows b ON b.id = s.show_id "
     "LEFT JOIN customers c ON c.id = s.customer_id"
 )
-
-
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
-def _require_today(today: date | None) -> date:
-    if today is None:
-        return date.today()
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
 
 
 def _require_show_not_ended(show: dict[str, object], today: date) -> None:
@@ -129,12 +115,14 @@ def reserve_stand(
     """
     clean_exhibitor = validate.require_text(exhibitor, "exhibitor")
     clean_code = validate.require_code(stand_code, "stand_code").upper()
-    area = validate.require_positive(_require_int(area_m2, "area_m2"), "area_m2")
-    price = validate.require_non_negative(_require_int(price_cents, "price_cents"), "price_cents")
-    _require_int(customer_id, "customer_id")
+    area = validate.require_positive(validate.require_int(area_m2, "area_m2"), "area_m2")
+    price = validate.require_non_negative(
+        validate.require_int(price_cents, "price_cents"), "price_cents"
+    )
+    validate.require_int(customer_id, "customer_id")
     if customer_id < 0:
         raise ValidationError("negative_value", "customer_id must not be negative")
-    checked_today = _require_today(today)
+    checked_today = validate.require_today(today)
     with store.write_transaction(conn):
         show = get_show(conn, show_id)
         _require_show_not_ended(show, checked_today)
@@ -188,13 +176,13 @@ def list_stands(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", STAND_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        _STAND_SELECT + " WHERE (? = 0 OR s.show_id = ?) "
-        "AND (? = 0 OR s.customer_id = ?) AND (? = '' OR s.status = ?) "
-        "ORDER BY s.show_id, s.stand_code, s.id LIMIT ?",
-        (show_id, show_id, customer_id, customer_id, status, status, limit),
+        _STAND_SELECT,
+        [("s.show_id", show_id), ("s.customer_id", customer_id), ("s.status", status)],
+        "s.show_id, s.stand_code, s.id",
+        limit,
+        choices=((status, "status", STAND_STATUSES),),
     )
 
 
@@ -206,7 +194,7 @@ def confirm_stand(
     today: date | None = None,
 ) -> dict[str, object]:
     """Confirm a reserved stand; only confirmed stands can be invoiced."""
-    checked_today = _require_today(today)
+    checked_today = validate.require_today(today)
     with store.write_transaction(conn):
         stand = get_stand(conn, stand_id)
         store.require_state(

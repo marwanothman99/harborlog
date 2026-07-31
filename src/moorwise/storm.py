@@ -98,12 +98,13 @@ def get_event(conn: sqlite3.Connection, event_id: int) -> dict[str, object]:
 def list_events(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", EVENT_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        "SELECT * FROM storm_events WHERE (? = '' OR status = ?) "
-        "ORDER BY forecast_landfall, id LIMIT ?",
-        (status, status, limit),
+        "SELECT * FROM storm_events",
+        [("status", status)],
+        "forecast_landfall, id",
+        limit,
+        choices=((status, "status", EVENT_STATUSES),),
     )
 
 
@@ -169,17 +170,15 @@ def list_actions(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", ACTION_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
         "SELECT a.*, v.name AS vessel_name, v.registration AS vessel_registration, "
-        "e.name AS event_name "
-        "FROM storm_actions a "
-        "JOIN vessels v ON v.id = a.vessel_id "
-        "JOIN storm_events e ON e.id = a.event_id "
-        "WHERE (? = 0 OR a.event_id = ?) AND (? = '' OR a.status = ?) "
-        "ORDER BY a.priority, a.id LIMIT ?",
-        (event_id, event_id, status, status, limit),
+        "e.name AS event_name FROM storm_actions a JOIN vessels v ON v.id = a.vessel_id "
+        "JOIN storm_events e ON e.id = a.event_id",
+        [("a.event_id", event_id), ("a.status", status)],
+        "a.priority, a.id",
+        limit,
+        choices=((status, "status", ACTION_STATUSES),),
     )
 
 

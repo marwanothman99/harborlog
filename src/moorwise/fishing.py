@@ -25,7 +25,7 @@ a revoked permit is treated as refunded and earns nothing.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from moorwise import store, validate
 from moorwise.errors import StateError, ValidationError
@@ -48,23 +48,6 @@ _CATCH_SELECT = (
 )
 
 
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
-def _coerce_day(value: date | str | None, field: str) -> date:
-    """A calendar day from a date or ISO string; datetimes are refused."""
-    if value is None:
-        return date.today()
-    if isinstance(value, datetime):
-        raise ValidationError("invalid_date", f"{field} must be a date, not a datetime")
-    if isinstance(value, date):
-        return value
-    return validate.parse_date(value, field)
-
-
 def issue_permit(
     conn: sqlite3.Connection,
     actor: str,
@@ -81,9 +64,9 @@ def issue_permit(
     """
     clean_type = validate.require_choice(permit_type, "permit_type", PERMIT_TYPES)
     clean_customer = validate.require_positive(
-        _require_int(customer_id, "customer_id"), "customer_id"
+        validate.require_int(customer_id, "customer_id"), "customer_id"
     )
-    starts = _coerce_day(starts_on or None, "starts_on")
+    starts = validate.coerce_day(starts_on or None, "starts_on")
     ends = starts + timedelta(days=PERMIT_DURATIONS[clean_type])
     price = PERMIT_PRICES[clean_type]
     with store.write_transaction(conn):
@@ -163,7 +146,7 @@ def check_permit(
     themselves, so the answer is correct even if the expiry sweep has
     not run yet.
     """
-    day = _coerce_day(on, "on")
+    day = validate.coerce_day(on, "on")
     permit = get_permit(conn, permit_id)
     starts = validate.parse_date(str(permit["starts_on"]), "starts_on")
     ends = validate.parse_date(str(permit["ends_on"]), "ends_on")
@@ -209,7 +192,7 @@ def expire_permits(
     its window and is swept; one ending tomorrow is untouched.
     Returns the expired rows in id order.
     """
-    as_of = _coerce_day(today, "today")
+    as_of = validate.coerce_day(today, "today")
     with store.write_transaction(conn):
         rows = store.fetch_all(
             conn,
@@ -242,11 +225,11 @@ def log_catch(
     """
     clean_species = validate.require_text(species, "species", max_length=80)
     clean_weight = validate.require_positive(
-        _require_int(weight_grams, "weight_grams"), "weight_grams"
+        validate.require_int(weight_grams, "weight_grams"), "weight_grams"
     )
     if not isinstance(released, bool):
         raise ValidationError("invalid_boolean", "released must be a boolean")
-    caught = _coerce_day(caught_on or None, "caught_on")
+    caught = validate.coerce_day(caught_on or None, "caught_on")
     with store.write_transaction(conn):
         permit = get_permit(conn, permit_id)
         store.require_state(

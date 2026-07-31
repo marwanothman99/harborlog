@@ -21,7 +21,6 @@ import sqlite3
 from datetime import datetime, timedelta
 
 from moorwise import hire_bookings, hire_common, store, validate
-from moorwise.errors import ValidationError
 
 BIKE_KINDS = ("city", "mountain", "electric")
 BIKE_STATUSES = hire_common.FLEET_STATUSES
@@ -35,12 +34,6 @@ _HIRE_SELECT = (
     "FROM bike_hires h JOIN bikes b ON b.id = h.bike_id "
     "JOIN customers c ON c.id = h.customer_id "
 )
-
-
-def _require_cents(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return validate.require_non_negative(value, field)
 
 
 _FLEET = hire_bookings.FleetBookings(
@@ -58,7 +51,7 @@ def create_bike(
 ) -> dict[str, object]:
     clean_code = validate.require_code(code, "code")
     validate.require_choice(kind, "kind", BIKE_KINDS)
-    rate = _require_cents(hourly_cents, "hourly_cents")
+    rate = validate.require_cents(hourly_cents, "hourly_cents")
     bike_id = hire_common.create_item(
         conn,
         actor,
@@ -89,18 +82,15 @@ def set_bike_status(
     conn: sqlite3.Connection, actor: str, bike_id: int, status: str
 ) -> dict[str, object]:
     """Move a bike in/out of service by hand; refused while it is out."""
-    hire_common.set_manual_status(
+    return hire_common.manual_status(
         conn,
         actor,
         _SPEC,
         bike_id,
-        "bike_id",
         status,
-        out_status="hired",
-        out_code="bike_hired",
+        get_bike,
         out_message="bike {code} is out on hire; return or lose the hire first",
     )
-    return get_bike(conn, bike_id)
 
 
 def hire_bike(

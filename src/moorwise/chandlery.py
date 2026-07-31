@@ -26,12 +26,6 @@ PRODUCT_STATUSES = ("active", "discontinued")
 SALE_STATUSES = ("completed", "refunded")
 
 
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
 def _product(row: dict[str, object]) -> dict[str, object]:
     row["low_stock"] = store.as_int(row["stock"]) <= store.as_int(row["reorder_level"])
     return row
@@ -50,10 +44,12 @@ def create_product(
     """Stock a new product; SKUs are stored upper-case and must be unique."""
     clean_sku = validate.require_code(sku, "sku").upper()
     clean_name = validate.require_text(name, "name")
-    price = validate.require_non_negative(_require_int(price_cents, "price_cents"), "price_cents")
-    opening = validate.require_non_negative(_require_int(stock, "stock"), "stock")
+    price = validate.require_non_negative(
+        validate.require_int(price_cents, "price_cents"), "price_cents"
+    )
+    opening = validate.require_non_negative(validate.require_int(stock, "stock"), "stock")
     reorder = validate.require_non_negative(
-        _require_int(reorder_level, "reorder_level"), "reorder_level"
+        validate.require_int(reorder_level, "reorder_level"), "reorder_level"
     )
     with store.write_transaction(conn):
         # store.require_unique's allowlist does not cover this table yet.
@@ -111,7 +107,9 @@ def set_price(
     conn: sqlite3.Connection, actor: str, product_id: int, price_cents: int
 ) -> dict[str, object]:
     """Reprice a product; past sale lines keep their snapshot."""
-    price = validate.require_non_negative(_require_int(price_cents, "price_cents"), "price_cents")
+    price = validate.require_non_negative(
+        validate.require_int(price_cents, "price_cents"), "price_cents"
+    )
     with store.write_transaction(conn):
         get_product(conn, product_id)
         conn.execute("UPDATE products SET price_cents = ? WHERE id = ?", (price, product_id))
@@ -123,7 +121,7 @@ def restock(
     conn: sqlite3.Connection, actor: str, product_id: int, quantity: int
 ) -> dict[str, object]:
     """Add stock to an active product."""
-    amount = validate.require_positive(_require_int(quantity, "quantity"), "quantity")
+    amount = validate.require_positive(validate.require_int(quantity, "quantity"), "quantity")
     with store.write_transaction(conn):
         product = get_product(conn, product_id)
         store.require_state(product, "active", "product_discontinued", "product", product_id)
@@ -163,8 +161,10 @@ def sell(
     seen: set[int] = set()
     basket: list[tuple[int, int]] = []
     for product_id, quantity in lines:
-        checked_id = validate.require_positive(_require_int(product_id, "product_id"), "product_id")
-        amount = validate.require_positive(_require_int(quantity, "quantity"), "quantity")
+        checked_id = validate.require_positive(
+            validate.require_int(product_id, "product_id"), "product_id"
+        )
+        amount = validate.require_positive(validate.require_int(quantity, "quantity"), "quantity")
         if checked_id in seen:
             raise ValidationError(
                 "duplicate_sale_line", f"product {checked_id} appears twice in the basket"

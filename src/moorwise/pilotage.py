@@ -126,6 +126,9 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
     return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "pilot_job")
 
 
+_MOVES = jobs_common.JobTransitions("pilot_jobs", "pilot_job", get_job)
+
+
 def list_jobs(
     conn: sqlite3.Connection,
     *,
@@ -151,32 +154,12 @@ def list_jobs(
 
 def complete_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Record the movement as done; only then can it be invoiced."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "pilot_jobs",
-        "pilot_job",
-        job_id,
-        get_job,
-        "booked",
-        "completed",
-        "complete",
-    )
+    return _MOVES.transition(conn, actor, job_id, "booked", "completed", "complete")
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel a booked job; it is never billed and frees the pilot."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "pilot_jobs",
-        "pilot_job",
-        job_id,
-        get_job,
-        "booked",
-        "cancelled",
-        "cancel",
-    )
+    return _MOVES.transition(conn, actor, job_id, "booked", "cancelled", "cancel")
 
 
 def invoice_job(

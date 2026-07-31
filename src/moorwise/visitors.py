@@ -119,16 +119,21 @@ def get_visitor(conn: sqlite3.Connection, visitor_id: int) -> dict[str, object]:
     return _with_totals(found)
 
 
+_MOVES = storage_common.StorageTransitions(
+    "visitors", get_visitor, "invalid_visitor_transition", "visitor"
+)
+
+
 def list_visitors(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", VISITOR_STATUSES))
-    rows = store.fetch_all(
+    rows = store.list_filtered(
         conn,
-        "SELECT v.*, b.code AS berth_code FROM visitors v "
-        "LEFT JOIN berths b ON b.id = v.berth_id "
-        "WHERE (? = '' OR v.status = ?) ORDER BY v.arrived_on, v.id LIMIT ?",
-        (status, status, limit),
+        "SELECT v.*, b.code AS berth_code FROM visitors v LEFT JOIN berths b ON b.id = v.berth_id",
+        [("v.status", status)],
+        "v.arrived_on, v.id",
+        limit,
+        choices=((status, "status", VISITOR_STATUSES),),
     )
     return [_with_totals(row) for row in rows]
 
@@ -255,18 +260,7 @@ def depart(
 
 
 def cancel_visitor(conn: sqlite3.Connection, actor: str, visitor_id: int) -> dict[str, object]:
-    return storage_common.transition(
-        conn,
-        actor,
-        "visitors",
-        visitor_id,
-        "cancelled",
-        get_visitor,
-        ("expected",),
-        "invalid_visitor_transition",
-        "visitor",
-        action="cancel",
-    )
+    return _MOVES.transition(conn, actor, visitor_id, "cancelled", ("expected",), action="cancel")
 
 
 def invoice_visitor(

@@ -109,17 +109,9 @@ def set_machine_status(
                 f"machine {machine_id} has {{active}} running cycle(s)",
             )
 
-    hire_common.set_manual_status(
-        conn,
-        actor,
-        _SPEC,
-        machine_id,
-        "machine_id",
-        status,
-        choices=MACHINE_STATUSES,
-        guard=guard,
+    return hire_common.manual_status(
+        conn, actor, _SPEC, machine_id, status, get_machine, choices=MACHINE_STATUSES, guard=guard
     )
-    return get_machine(conn, machine_id)
 
 
 def start_cycle(

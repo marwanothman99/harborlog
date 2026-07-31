@@ -25,14 +25,6 @@ from moorwise.errors import StateError, ValidationError
 STATUSES = ("planned", "in_progress", "completed", "cancelled")
 
 
-def _require_int(value: int, field: str) -> int:
-    # bool is an int subclass and floats slip past comparison checks;
-    # volumes and cents are whole units or they are refused.
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
 def _decorate(project: dict[str, object]) -> dict[str, object]:
     planned = store.as_int(project["planned_volume_m3"])
     removed = store.as_int(project["removed_volume_m3"])
@@ -60,10 +52,10 @@ def create_project(
     checked_name = validate.require_text(name, "name")
     checked_area = validate.require_text(area, "area")
     planned = validate.require_positive(
-        _require_int(planned_volume_m3, "planned_volume_m3"), "planned_volume_m3"
+        validate.require_int(planned_volume_m3, "planned_volume_m3"), "planned_volume_m3"
     )
     budget = validate.require_non_negative(
-        _require_int(budget_cents, "budget_cents"), "budget_cents"
+        validate.require_int(budget_cents, "budget_cents"), "budget_cents"
     )
     start = validate.parse_date(starts_on, "starts_on")
     end = validate.parse_date(ends_on, "ends_on") if ends_on else None
@@ -98,12 +90,13 @@ def list_projects(
     conn: sqlite3.Connection, *, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
     """Projects earliest start first, optionally filtered by status."""
-    store.require_list_options(limit, (status, "status", STATUSES))
-    rows = store.fetch_all(
+    rows = store.list_filtered(
         conn,
-        "SELECT * FROM dredging_projects WHERE (? = '' OR status = ?) "
-        "ORDER BY starts_on, id LIMIT ?",
-        (status, status, limit),
+        "SELECT * FROM dredging_projects",
+        [("status", status)],
+        "starts_on, id",
+        limit,
+        choices=((status, "status", STATUSES),),
     )
     return [_decorate(row) for row in rows]
 
@@ -231,8 +224,10 @@ def log_dredging(
     so a concurrent completion cannot slip a log in after the fact.
     """
     day = validate.parse_date(logged_on, "logged_on")
-    volume = validate.require_positive(_require_int(volume_m3, "volume_m3"), "volume_m3")
-    cost = validate.require_non_negative(_require_int(cost_cents, "cost_cents"), "cost_cents")
+    volume = validate.require_positive(validate.require_int(volume_m3, "volume_m3"), "volume_m3")
+    cost = validate.require_non_negative(
+        validate.require_int(cost_cents, "cost_cents"), "cost_cents"
+    )
     with store.write_transaction(conn):
         project = get_project(conn, project_id)
         store.require_state(
@@ -281,13 +276,10 @@ def list_logs(
     """Logs oldest first, optionally for one project."""
     store.require_list_options(limit)
     if project_id:
-        validate.require_positive(_require_int(project_id, "project_id"), "project_id")
+        validate.require_positive(validate.require_int(project_id, "project_id"), "project_id")
         get_project(conn, project_id)
-    return store.fetch_all(
-        conn,
-        "SELECT * FROM dredging_logs WHERE (? = 0 OR project_id = ?) "
-        "ORDER BY logged_on, id LIMIT ?",
-        (project_id, project_id, limit),
+    return store.list_filtered(
+        conn, "SELECT * FROM dredging_logs", [("project_id", project_id)], "logged_on, id", limit
     )
 
 

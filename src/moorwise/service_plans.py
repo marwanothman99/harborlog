@@ -12,7 +12,7 @@ invoiced once, only after completion, at the plan's price.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from moorwise import billing, store, validate
 from moorwise.errors import StateError, ValidationError
@@ -35,12 +35,6 @@ _VISIT_SELECT = (
     "FROM plan_visits pv JOIN plans p ON p.id = pv.plan_id "
     "JOIN vessels v ON v.id = p.vessel_id"
 )
-
-
-def _require_today(today: date) -> date:
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
 
 
 def create_plan(
@@ -273,7 +267,7 @@ def invoice_visit(
 
 def due_visits(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Scheduled visits due on or before ``today``, oldest first."""
-    checked = _require_today(today)
+    checked = validate.require_day(today, "today", iso_hint=True)
     return store.fetch_all(
         conn,
         "SELECT pv.*, p.name AS plan_name, p.price_cents AS price_cents, "
@@ -293,7 +287,7 @@ def service_plans_report(conn: sqlite3.Connection, today: date) -> dict[str, obj
     Overdue means scheduled with a due date strictly before ``today``;
     a visit due today is due, not yet overdue.
     """
-    checked = _require_today(today)
+    checked = validate.require_day(today, "today", iso_hint=True)
     plan_counts = store.counts_by(conn, "plans", "status", PLAN_STATUSES)
     visit_counts = store.counts_by(conn, "plan_visits", "status", VISIT_STATUSES)
     uninvoiced_where = (

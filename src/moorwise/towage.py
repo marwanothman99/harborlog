@@ -122,6 +122,11 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
     return _with_quote(found)
 
 
+_MOVES = jobs_common.JobTransitions(
+    "tow_jobs", "tow_job", get_job, code="invalid_tow_transition", detail_is_target=True
+)
+
+
 def list_jobs(
     conn: sqlite3.Connection,
     *,
@@ -173,53 +178,17 @@ def job_quote(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
 
 def start_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Take a booked tow under way."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "tow_jobs",
-        "tow_job",
-        job_id,
-        get_job,
-        "booked",
-        "in_tow",
-        "start",
-        code="invalid_tow_transition",
-        detail="in_tow",
-    )
+    return _MOVES.transition(conn, actor, job_id, "booked", "in_tow", "start")
 
 
 def deliver_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Mark an in-tow job delivered; only then can it be invoiced."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "tow_jobs",
-        "tow_job",
-        job_id,
-        get_job,
-        "in_tow",
-        "delivered",
-        "deliver",
-        code="invalid_tow_transition",
-        detail="delivered",
-    )
+    return _MOVES.transition(conn, actor, job_id, "in_tow", "delivered", "deliver")
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel a booked tow; a vessel already in tow cannot be cancelled."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "tow_jobs",
-        "tow_job",
-        job_id,
-        get_job,
-        "booked",
-        "cancelled",
-        "cancel",
-        code="invalid_tow_transition",
-        detail="cancelled",
-    )
+    return _MOVES.transition(conn, actor, job_id, "booked", "cancelled", "cancel")
 
 
 def invoice_job(

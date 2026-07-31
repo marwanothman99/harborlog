@@ -38,14 +38,6 @@ _SELECT = (
 _DATETIME_FORMAT = "%Y-%m-%dT%H:%M"
 
 
-def _require_day(value: date, field: str) -> date:
-    # datetime is a date subclass; a timestamp where a day is meant would
-    # silently compare against the wrong boundary.
-    if isinstance(value, datetime) or not isinstance(value, date):
-        raise ValidationError("invalid_date", f"{field} must be a date")
-    return value
-
-
 def log_comm(
     conn: sqlite3.Connection,
     actor: str,
@@ -120,22 +112,17 @@ def list_comms(
     )
     if customer_id:
         validate.require_positive(customer_id, "customer_id")
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        _SELECT + "WHERE (? = 0 OR c.customer_id = ?) AND (? = '' OR c.status = ?) "
-        "AND (? = '' OR c.channel = ?) AND (? = '' OR c.direction = ?) "
-        "ORDER BY c.occurred_at DESC, c.id DESC LIMIT ?",
-        (
-            customer_id,
-            customer_id,
-            status,
-            status,
-            channel,
-            channel,
-            direction,
-            direction,
-            limit,
-        ),
+        _SELECT,
+        [
+            ("c.customer_id", customer_id),
+            ("c.status", status),
+            ("c.channel", channel),
+            ("c.direction", direction),
+        ],
+        "c.occurred_at DESC, c.id DESC",
+        limit,
     )
 
 
@@ -155,7 +142,7 @@ def due_follow_ups(conn: sqlite3.Connection, today: date) -> list[dict[str, obje
     A follow-up due exactly today is due; one already marked done never
     appears, however overdue it was.
     """
-    day = _require_day(today, "today")
+    day = validate.require_day(today, "today")
     return store.fetch_all(
         conn,
         _SELECT + "WHERE c.status = 'open' AND c.follow_up_on IS NOT NULL "
@@ -231,7 +218,7 @@ def comms_report(conn: sqlite3.Connection, today: date | None = None) -> dict[st
     every open communication carrying a follow-up date, future ones
     included.
     """
-    day = _require_day(today, "today") if today is not None else date.today()
+    day = validate.require_day(today, "today") if today is not None else date.today()
 
     by_status = store.counts_by(conn, "comms", "status", COMM_STATUSES)
     follow_ups = store.fetch_all(

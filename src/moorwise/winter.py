@@ -168,6 +168,15 @@ def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
     )
 
 
+_MOVES = storage_common.StorageTransitions(
+    "winter_bookings",
+    get_booking,
+    "invalid_winter_booking_transition",
+    "winter booking",
+    cannot_message=True,
+)
+
+
 def list_bookings(
     conn: sqlite3.Connection,
     *,
@@ -176,13 +185,13 @@ def list_bookings(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _BOOKING_SELECT,
         [("b.space_id", space_id), ("b.vessel_id", vessel_id), ("b.status", status)],
         "b.starts_on, b.id",
         limit,
+        choices=((status, "status", BOOKING_STATUSES),),
     )
 
 
@@ -190,17 +199,12 @@ def transition_booking(
     conn: sqlite3.Connection, actor: str, booking_id: int, target: str
 ) -> dict[str, object]:
     validate.require_choice(target, "status", BOOKING_STATUSES)
-    return storage_common.transition(
+    return _MOVES.transition(
         conn,
         actor,
-        "winter_bookings",
         booking_id,
         target,
-        get_booking,
         tuple(status for status, targets in _TRANSITIONS.items() if target in targets),
-        "invalid_winter_booking_transition",
-        "winter booking",
-        cannot_message=True,
     )
 
 

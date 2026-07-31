@@ -15,7 +15,7 @@ callers, mirroring ``store`` and ``booking_common``.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 
 from moorwise import store, validate
 from moorwise.billing import create_invoice
@@ -264,29 +264,6 @@ def get_record(
     return store.fetch_by_id(conn, select + f" WHERE {alias}.id = ?", record_id, field, entity)
 
 
-def list_filtered(
-    conn: sqlite3.Connection,
-    select: str,
-    filters: Sequence[tuple[str, int | str]],
-    order_by: str,
-    limit: int | None,
-) -> list[dict[str, object]]:
-    """List rows with the sentinel-filter shape every module uses.
-
-    Each filter is ``(column, value)``; a zero id or empty string
-    means "no filter", matching the CLI's optional flags. Columns
-    come from the calling module's own literals, never from input.
-    """
-    if limit is not None:
-        store.require_list_options(limit)
-    clauses = []
-    params: list[object] = []
-    for column, value in filters:
-        sentinel = 0 if isinstance(value, int) else ""
-        clauses.append(f"(? = {sentinel!r} OR {column} = ?)")
-        params.extend((value, value))
-    where = " AND ".join(clauses)
-    query = f"{select} WHERE {where} ORDER BY {order_by}"
-    if limit is None:
-        return store.fetch_all(conn, query, tuple(params))
-    return store.fetch_all(conn, query + " LIMIT ?", (*params, limit))
+# The sentinel-filter list shape lives in ``store``; re-exported
+# here because the window families reach it through this module.
+list_filtered = store.list_filtered

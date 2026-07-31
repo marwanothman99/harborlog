@@ -373,21 +373,18 @@ def depart_booking(
     return get_booking(conn, booking_id)
 
 
+_MOVES = jobs_common.JobTransitions(
+    "helipad_bookings",
+    "helipad_booking",
+    get_booking,
+    code="invalid_helipad_transition",
+    detail_is_target=True,
+)
+
+
 def cancel_booking(conn: sqlite3.Connection, actor: str, booking_id: int) -> dict[str, object]:
     """Cancel a booked slot; a landed aircraft cannot cancel."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "helipad_bookings",
-        "helipad_booking",
-        booking_id,
-        get_booking,
-        "booked",
-        "cancelled",
-        "cancel",
-        code="invalid_helipad_transition",
-        detail="cancelled",
-    )
+    return _MOVES.transition(conn, actor, booking_id, "booked", "cancelled", "cancel")
 
 
 def invoice_booking(

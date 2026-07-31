@@ -345,12 +345,13 @@ def list_booking_rows(
     limit: int = 500,
     extra_select: str = "",
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        _booking_select(spec, extra_select)
-        + "WHERE (? = '' OR b.status = ?) ORDER BY b.starts_at, b.id LIMIT ?",
-        (status, status, limit),
+        _booking_select(spec, extra_select),
+        [("b.status", status)],
+        "b.starts_at, b.id",
+        limit,
+        choices=((status, "status", BOOKING_STATUSES),),
     )
 
 

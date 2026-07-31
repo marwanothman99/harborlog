@@ -28,19 +28,6 @@ WORK_KINDS = ("inspection", "repair", "replacement", "cleaning", "battery")
 OPEN_DEFECT_STATUSES = ("open", "in_progress")
 
 
-def _require_int(value: int, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValidationError("invalid_integer", f"{field} must be an integer")
-    return value
-
-
-def _require_range(value: int, field: str, low: int, high: int, code: str) -> int:
-    checked = _require_int(value, field)
-    if not low <= checked <= high:
-        raise ValidationError(code, f"{field} must be between {low} and {high}")
-    return checked
-
-
 def _today(today: date | None) -> date:
     return date.today() if today is None else today
 
@@ -103,14 +90,14 @@ def create_buoy(
     clean_code = validate.require_code(code, "code").upper()
     clean_name = validate.require_text(name, "name", max_length=120)
     clean_kind = validate.require_choice(kind, "kind", BUOY_KINDS)
-    latitude = _require_range(
+    latitude = validate.require_int_between(
         latitude_e6, "latitude_e6", -90_000_000, 90_000_000, "invalid_latitude"
     )
-    longitude = _require_range(
+    longitude = validate.require_int_between(
         longitude_e6, "longitude_e6", -180_000_000, 180_000_000, "invalid_longitude"
     )
     interval = validate.require_positive(
-        _require_int(inspection_interval_days, "inspection_interval_days"),
+        validate.require_int(inspection_interval_days, "inspection_interval_days"),
         "inspection_interval_days",
     )
     installed = validate.parse_date(installed_on, "installed_on") if installed_on else _today(today)

@@ -19,7 +19,6 @@ from moorwise.buoys import (
     SEVERITIES,
     WORK_KINDS,
     _require_buoy,
-    _require_int,
     _require_not_future,
     _require_serviceable,
     _today,
@@ -43,7 +42,7 @@ def schedule_work(
     clean_kind = validate.require_choice(kind, "kind", WORK_KINDS)
     scheduled = validate.parse_date(scheduled_on, "scheduled_on")
     estimated = validate.require_non_negative(
-        _require_int(estimated_cents, "estimated_cents"), "estimated_cents"
+        validate.require_int(estimated_cents, "estimated_cents"), "estimated_cents"
     )
     with store.write_transaction(conn):
         buoy = _require_buoy(conn, buoy_id)
@@ -100,14 +99,13 @@ def get_work(conn: sqlite3.Connection, work_id: int) -> dict[str, object]:
 def list_work(
     conn: sqlite3.Connection, *, buoy_id: int = 0, status: str = "", limit: int = 500
 ) -> list[dict[str, object]]:
-    store.require_list_options(
-        limit, (status, "status", ("scheduled", "in_progress", "completed", "cancelled"))
-    )
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        "SELECT * FROM buoy_work WHERE (? = 0 OR buoy_id = ?) "
-        "AND (? = '' OR status = ?) ORDER BY scheduled_on, id LIMIT ?",
-        (buoy_id, buoy_id, status, status, limit),
+        "SELECT * FROM buoy_work",
+        [("buoy_id", buoy_id), ("status", status)],
+        "scheduled_on, id",
+        limit,
+        choices=((status, "status", ("scheduled", "in_progress", "completed", "cancelled")),),
     )
 
 
@@ -135,7 +133,7 @@ def complete_work(
     completed = validate.parse_date(completed_on, "completed_on") if completed_on else _today(today)
     _require_not_future(completed, "completed_on", _today(today))
     actual = validate.require_non_negative(
-        _require_int(actual_cents, "actual_cents"), "actual_cents"
+        validate.require_int(actual_cents, "actual_cents"), "actual_cents"
     )
     with store.write_transaction(conn):
         work = get_work(conn, work_id)

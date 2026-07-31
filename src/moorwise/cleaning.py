@@ -16,7 +16,7 @@ the vessel's owner.
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from moorwise import billing, store, validate
 from moorwise.errors import StateError, ValidationError
@@ -36,12 +36,6 @@ _JOB_SELECT = (
     "SELECT j.*, v.name AS vessel_name, v.customer_id AS customer_id "
     "FROM cleaning_jobs j JOIN vessels v ON v.id = j.vessel_id"
 )
-
-
-def _require_today(today: date) -> date:
-    if isinstance(today, datetime) or not isinstance(today, date):
-        raise ValidationError("invalid_date", "today must be a date (YYYY-MM-DD)")
-    return today
 
 
 def _require_active_vessel(conn: sqlite3.Connection, vessel_id: int) -> dict[str, object]:
@@ -307,7 +301,7 @@ def invoice_job(
 
 def overdue_jobs(conn: sqlite3.Connection, today: date) -> list[dict[str, object]]:
     """Scheduled jobs whose date is strictly before ``today``, oldest first."""
-    checked = _require_today(today)
+    checked = validate.require_day(today, "today", iso_hint=True)
     return store.fetch_all(
         conn,
         "SELECT j.*, v.name AS vessel_name, v.customer_id AS customer_id, "
@@ -327,7 +321,7 @@ def cleaning_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
     invoice lines jobs link to, so a voided or repriced invoice is
     reflected as billed rather than as originally quoted.
     """
-    checked = _require_today(today)
+    checked = validate.require_day(today, "today", iso_hint=True)
     plan_counts = store.counts_by(conn, "cleaning_plans", "status", PLAN_STATUSES)
     job_counts = store.counts_by(conn, "cleaning_jobs", "status", JOB_STATUSES)
     uninvoiced_where = "FROM cleaning_jobs WHERE status = 'done' AND invoiced_invoice_id IS NULL"

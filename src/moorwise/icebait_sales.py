@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from moorwise import store, validate
 from moorwise.billing import create_invoice
 from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.icebait import BATCH_STATUSES, ITEM_STATUSES, _require_int, get_item
+from moorwise.icebait import BATCH_STATUSES, ITEM_STATUSES, get_item
 from moorwise.registry import get_customer
 
 SALE_STATUSES = ("completed", "refunded")
@@ -37,8 +37,8 @@ def sell(
     seen: set[int] = set()
     basket: list[tuple[int, int]] = []
     for item_id, quantity in lines:
-        checked_id = validate.require_positive(_require_int(item_id, "item_id"), "item_id")
-        amount = validate.require_positive(_require_int(quantity, "quantity"), "quantity")
+        checked_id = validate.require_positive(validate.require_int(item_id, "item_id"), "item_id")
+        amount = validate.require_positive(validate.require_int(quantity, "quantity"), "quantity")
         if checked_id in seen:
             raise ValidationError(
                 "duplicate_sale_line", f"bait item {checked_id} appears twice in the basket"
@@ -135,16 +135,15 @@ def list_sales(
     limit: int = 500,
 ) -> list[dict[str, object]]:
     """Sales newest day first, optionally filtered."""
-    store.require_list_options(limit, (status, "status", SALE_STATUSES))
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
         "SELECT s.*, c.name AS customer_name, "
-        "(SELECT COALESCE(SUM(quantity), 0) FROM bait_sale_lines "
-        "WHERE sale_id = s.id) AS units "
-        "FROM bait_sales s LEFT JOIN customers c ON c.id = s.customer_id "
-        "WHERE (? = '' OR s.status = ?) AND (? = 0 OR s.customer_id = ?) "
-        "ORDER BY s.sold_on DESC, s.id DESC LIMIT ?",
-        (status, status, customer_id, customer_id, limit),
+        "(SELECT COALESCE(SUM(quantity), 0) FROM bait_sale_lines WHERE sale_id = s.id) "
+        "AS units FROM bait_sales s LEFT JOIN customers c ON c.id = s.customer_id",
+        [("s.status", status), ("s.customer_id", customer_id)],
+        "s.sold_on DESC, s.id DESC",
+        limit,
+        choices=((status, "status", SALE_STATUSES),),
     )
 
 

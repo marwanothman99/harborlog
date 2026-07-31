@@ -136,6 +136,11 @@ def get_rental(conn: sqlite3.Connection, rental_id: int) -> dict[str, object]:
     )
 
 
+_MOVES = storage_common.StorageTransitions(
+    "locker_rentals", get_rental, "invalid_rental_transition", "rental"
+)
+
+
 def list_rentals(
     conn: sqlite3.Connection,
     *,
@@ -144,30 +149,20 @@ def list_rentals(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", RENTAL_STATUSES))
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _RENTAL_SELECT,
         [("r.locker_id", locker_id), ("r.customer_id", customer_id), ("r.status", status)],
         "r.starts_on, r.id",
         limit,
+        choices=((status, "status", RENTAL_STATUSES),),
     )
 
 
 def _transition_rental(
     conn: sqlite3.Connection, actor: str, rental_id: int, target: str
 ) -> dict[str, object]:
-    return storage_common.transition(
-        conn,
-        actor,
-        "locker_rentals",
-        rental_id,
-        target,
-        get_rental,
-        ("active",),
-        "invalid_rental_transition",
-        "rental",
-    )
+    return _MOVES.transition(conn, actor, rental_id, target, ("active",))
 
 
 def end_rental(conn: sqlite3.Connection, actor: str, rental_id: int) -> dict[str, object]:

@@ -93,6 +93,9 @@ def get_job(conn: sqlite3.Connection, job_id: int) -> dict[str, object]:
     return jobs_common.get_record(conn, _JOB_SELECT, job_id, "job_id", "sail_job")
 
 
+_MOVES = jobs_common.JobTransitions("sail_jobs", "sail_job", get_job)
+
+
 def list_jobs(
     conn: sqlite3.Connection,
     *,
@@ -111,17 +114,7 @@ def list_jobs(
 
 
 def start_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    return jobs_common.transition(
-        conn,
-        actor,
-        "sail_jobs",
-        "sail_job",
-        job_id,
-        get_job,
-        ("received",),
-        "in_progress",
-        "start",
-    )
+    return _MOVES.transition(conn, actor, job_id, ("received",), "in_progress", "start")
 
 
 def complete_job(
@@ -129,13 +122,10 @@ def complete_job(
 ) -> dict[str, object]:
     """Mark a job ready, fixing the final price charged for the work."""
     jobs_common.require_cents(final_cents, "final_cents")
-    return jobs_common.transition(
+    return _MOVES.transition(
         conn,
         actor,
-        "sail_jobs",
-        "sail_job",
         job_id,
-        get_job,
         ("in_progress",),
         "ready",
         "ready",
@@ -145,31 +135,13 @@ def complete_job(
 
 
 def collect_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
-    return jobs_common.transition(
-        conn,
-        actor,
-        "sail_jobs",
-        "sail_job",
-        job_id,
-        get_job,
-        ("ready",),
-        "collected",
-        "collect",
-    )
+    return _MOVES.transition(conn, actor, job_id, ("ready",), "collected", "collect")
 
 
 def cancel_job(conn: sqlite3.Connection, actor: str, job_id: int) -> dict[str, object]:
     """Cancel before the work is done; a ready sail must be collected."""
-    return jobs_common.transition(
-        conn,
-        actor,
-        "sail_jobs",
-        "sail_job",
-        job_id,
-        get_job,
-        ("received", "in_progress"),
-        "cancelled",
-        "cancel",
+    return _MOVES.transition(
+        conn, actor, job_id, ("received", "in_progress"), "cancelled", "cancel"
     )
 
 

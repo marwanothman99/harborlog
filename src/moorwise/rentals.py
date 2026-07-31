@@ -106,17 +106,16 @@ def set_equipment_status(
                 f"equipment {equipment_id} has {{active}} current/future rental(s)",
             )
 
-    hire_common.set_manual_status(
+    return hire_common.manual_status(
         conn,
         actor,
         _SPEC,
         equipment_id,
-        "equipment_id",
         status,
+        get_equipment,
         choices=EQUIPMENT_STATUSES,
         guard=guard,
     )
-    return get_equipment(conn, equipment_id)
 
 
 def book_rental(

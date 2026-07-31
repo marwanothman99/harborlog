@@ -176,6 +176,15 @@ def get_booking(conn: sqlite3.Connection, booking_id: int) -> dict[str, object]:
     )
 
 
+_MOVES = storage_common.StorageTransitions(
+    "stack_bookings",
+    get_booking,
+    "invalid_stack_booking_transition",
+    "stack booking",
+    cannot_message=True,
+)
+
+
 def list_bookings(
     conn: sqlite3.Connection,
     *,
@@ -184,13 +193,13 @@ def list_bookings(
     status: str = "",
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit, (status, "status", BOOKING_STATUSES))
-    return storage_catalog.list_bookings(
+    return store.list_filtered(
         conn,
         _BOOKING_SELECT,
         [("b.slot_id", slot_id), ("b.vessel_id", vessel_id), ("b.status", status)],
         "b.starts_on, b.id",
         limit,
+        choices=((status, "status", BOOKING_STATUSES),),
     )
 
 
@@ -198,17 +207,12 @@ def transition_booking(
     conn: sqlite3.Connection, actor: str, booking_id: int, target: str
 ) -> dict[str, object]:
     validate.require_choice(target, "status", BOOKING_STATUSES)
-    return storage_common.transition(
+    return _MOVES.transition(
         conn,
         actor,
-        "stack_bookings",
         booking_id,
         target,
-        get_booking,
         tuple(status for status, targets in _TRANSITIONS.items() if target in targets),
-        "invalid_stack_booking_transition",
-        "stack booking",
-        cannot_message=True,
     )
 
 
@@ -293,16 +297,14 @@ def list_moves(
     booking_id: int = 0,
     limit: int = 500,
 ) -> list[dict[str, object]]:
-    store.require_list_options(limit)
-    return store.fetch_all(
+    return store.list_filtered(
         conn,
-        "SELECT m.*, b.slot_id AS slot_id, s.code AS slot_code, "
-        "s.level AS level FROM stack_moves m "
-        "JOIN stack_bookings b ON b.id = m.booking_id "
-        "JOIN stack_slots s ON s.id = b.slot_id "
-        "WHERE (? = 0 OR m.booking_id = ?) "
-        "ORDER BY m.moved_at, m.id LIMIT ?",
-        (booking_id, booking_id, limit),
+        "SELECT m.*, b.slot_id AS slot_id, s.code AS slot_code, s.level AS level "
+        "FROM stack_moves m JOIN stack_bookings b ON b.id = m.booking_id "
+        "JOIN stack_slots s ON s.id = b.slot_id",
+        [("m.booking_id", booking_id)],
+        "m.moved_at, m.id",
+        limit,
     )
 
 

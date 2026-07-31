@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,6 +46,7 @@ __all__ = [
     "health",
     "insert_row",
     "integrity_ok",
+    "list_filtered",
     "mark_invoiced",
     "migrate",
     "require_active_customer",
@@ -309,12 +310,43 @@ def fetch_by_id(
     return fetch_one(conn, query, require_positive(record_id, field), label)
 
 
-def require_list_options(limit: int, *filters: tuple[str, str, tuple[str, ...]]) -> None:
+def require_list_options(limit: int | None, *filters: tuple[str, str, tuple[str, ...]]) -> None:
     """Validate a list limit and any non-empty choice filters."""
-    require_positive(limit, "limit")
+    if limit is not None:
+        require_positive(limit, "limit")
     for value, field, choices in filters:
         if value:
             require_choice(value, field, choices)
+
+
+def list_filtered(
+    conn: sqlite3.Connection,
+    select: str,
+    filters: Sequence[tuple[str, int | str]],
+    order_by: str,
+    limit: int | None,
+    *,
+    choices: Sequence[tuple[str, str, tuple[str, ...]]] = (),
+) -> list[dict[str, object]]:
+    """List rows with the sentinel-filter shape every module uses.
+
+    Each filter is ``(column, value)``; a zero id or empty string
+    means "no filter", matching the CLI's optional flags. Columns
+    come from the calling module's own literals, never from input.
+    ``choices`` validates choice filters with the limit, in order.
+    """
+    require_list_options(limit, *choices)
+    clauses = []
+    params: list[object] = []
+    for column, value in filters:
+        sentinel = 0 if isinstance(value, int) else ""
+        clauses.append(f"(? = {sentinel!r} OR {column} = ?)")
+        params.extend((value, value))
+    where = " AND ".join(clauses)
+    query = f"{select} WHERE {where} ORDER BY {order_by}"
+    if limit is None:
+        return fetch_all(conn, query, tuple(params))
+    return fetch_all(conn, query + " LIMIT ?", (*params, limit))
 
 
 def fetch_record(
