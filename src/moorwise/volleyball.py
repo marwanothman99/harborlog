@@ -191,7 +191,6 @@ def book_court(
     _VENUE.require_junior_division(clean_division, youngest_age, 1)
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
     _VENUE.require_used_from(players, "players", locals(), "knee_pads shoes")
-    _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:
         if clean_format == "pairs" and court["kind"] != "beach":

@@ -1,4 +1,4 @@
-"""Branch coverage for the round 32 modules."""
+"""Branch tests for pilates, escape, recording and hot tubs."""
 
 import sqlite3
 

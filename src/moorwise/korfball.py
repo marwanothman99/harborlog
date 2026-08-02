@@ -316,8 +316,7 @@ def book_court(
             "korfball_tournament_needs_shot_clock",
             "a korfball tournament plays to the 25-second shot clock",
         )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
-    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
     _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
     _VENUE.require_window(
         locals(),

@@ -1,4 +1,4 @@
-"""Branch coverage for the round 45 modules."""
+"""Boundary tests for ski jumping, luge, skeleton and bobsleigh."""
 
 import sqlite3
 

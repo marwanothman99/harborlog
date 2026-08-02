@@ -221,9 +221,8 @@ def book_rink(
         "short_track_technique_not_competitive",
         f"technique practice is not a {clean_purpose}; declare individual, " "relay or mixed-relay",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
-        locals(), "referee starter timekeeper:championship", purposes=COMPETITIVE
+        locals(), "referee starter timekeeper:championship", purposes=COMPETITIVE, coach=True
     )
     _VENUE.require_tournament_level(
         clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"

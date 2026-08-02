@@ -244,13 +244,10 @@ def book_pitch(
             f"a junior half is at most 30 minutes, not {half_minutes}",
         )
     _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 10, 20))
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(
         clean_format, goals_used, None if clean_format == "skills-practice" else 2, noun="hails"
     )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
-    _VENUE.require_match_balls(clean_purpose, balls_used)
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
     _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "skills-practice")
     _VENUE.require_used_from(players, "players", locals(), "camans helmets bibs boots")
     # Every competitive player carries a caman, and every

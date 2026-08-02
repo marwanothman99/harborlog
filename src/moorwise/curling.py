@@ -240,9 +240,12 @@ def book_sheet(
         "curling_match_needs_prepared_ice",
         f"a curling {clean_purpose} is played on prepared, pebbled ice",
     )
-    _VENUE.require_range(houses_used, 1, 2, "houses_used")
     _VENUE.require_goals_used(
-        clean_format, houses_used, 1 if clean_format == "delivery-practice" else 2, noun="house(s)"
+        clean_format,
+        houses_used,
+        1 if clean_format == "delivery-practice" else 2,
+        noun="house(s)",
+        field="houses_used",
     )
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), stones_used=(1, MAX_STONES))
     if clean_purpose in {"match", "tournament"} and stones_used != COMPETITIVE_STONES.get(

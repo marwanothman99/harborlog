@@ -254,11 +254,8 @@ def book_rink(
             f"under-{JUNIOR_AGE} periods are at most 15 minutes, not {period_minutes}",
         )
     _VENUE.require_extra_time_shootout(locals(), EXTRA_TIME_MINUTES)
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
-    _VENUE.require_range(balls_used, 1, MAX_BALLS_USED, "balls_used")
-    _VENUE.require_match_balls(clean_purpose, balls_used)
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED, wind=False)
     _VENUE.require_keeper_kits(
         clean_purpose,
         clean_format,

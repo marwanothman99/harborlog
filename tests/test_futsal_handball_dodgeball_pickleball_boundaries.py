@@ -1,4 +1,4 @@
-"""Branch coverage for the round 37 modules."""
+"""Boundary tests for futsal, handball, dodgeball and pickleball."""
 
 import sqlite3
 

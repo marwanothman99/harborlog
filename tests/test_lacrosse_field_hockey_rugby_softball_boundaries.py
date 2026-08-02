@@ -1,4 +1,4 @@
-"""Branch coverage for the round 38 modules."""
+"""Boundary tests for lacrosse, field hockey, rugby and softball."""
 
 import sqlite3
 

@@ -280,11 +280,8 @@ def book_rink(
             f"a junior half is at most 20 minutes, not {half_minutes}",
         )
     _VENUE.require_extra_time_shootout(locals(), (0, 5, 10))
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
-    _VENUE.require_match_balls(clean_purpose, balls_used)
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
     _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalkeeper-practice")
     _VENUE.require_used_from(players, "players", locals(), "sticks skates helmets gloves")
     # Every competitive player carries a stick and wears quad

@@ -214,9 +214,8 @@ def book_hill(
         "ski_jumping_mixed_team_division",
         "fields two women and two men",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
-        locals(), "referee judge technical_delegate:championship", purposes=COMPETITIVE
+        locals(), "referee judge technical_delegate:championship", purposes=COMPETITIVE, coach=True
     )
     _VENUE.require_tournament_level(
         clean_purpose, clean_level, code="beginner_championship", top="championship", noun="jumping"

@@ -1,4 +1,4 @@
-"""Branch coverage for the round 41 modules."""
+"""Boundary tests for bandy, rink hockey, floorball and tchoukball."""
 
 import sqlite3
 

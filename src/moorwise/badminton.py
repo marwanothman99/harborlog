@@ -148,7 +148,6 @@ def book_court(
     )
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), shuttles_used=(1, MAX_SHUTTLES))
     _VENUE.require_used_from(players, "players", locals(), "rackets shoes")
-    _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:
         if court["kind"] == "indoor" and wind_knots:

@@ -1,4 +1,4 @@
-"""Branch coverage for the round 35 modules."""
+"""Boundary tests for fencing, archery, rowing and badminton."""
 
 import sqlite3
 

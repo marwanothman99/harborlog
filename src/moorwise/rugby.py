@@ -165,8 +165,7 @@ def book_pitch(
         locals(), "coach referee touch_judge"
     )
     _VENUE.require_flag(lineouts_used, "lineouts_used")
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(locals(), "referee touch_judge:tournament")
+    _VENUE.require_officials_from(locals(), "referee touch_judge:tournament", coach=True)
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_format == "touch" and clean_scrums != "none":
         raise ValidationError(

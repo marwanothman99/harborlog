@@ -217,7 +217,6 @@ def book_pitch(
             f"the youngest player is {youngest_age}; under-{JUNIOR_AGE} "
             "quarters run at most 12 minutes",
         )
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     expected_goals = GOALS_USED.get(clean_format)
     _VENUE.require_goals_used(clean_format, goals_used, expected_goals)
     _VENUE.require_extra_time(

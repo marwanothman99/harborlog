@@ -154,7 +154,6 @@ def book_court(
             f"the youngest player is {youngest_age}; with a junior on court "
             f"all {players} players wear protective eyewear",
         )
-    _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
     with _VENUE.bookable(conn, court_id, customer_id) as court:
         if clean_format == "doubles" and court["kind"] != "doubles":

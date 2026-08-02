@@ -183,9 +183,8 @@ def book_oval(
         locals(), "coach field_umpire boundary_umpire goal_umpire timekeeper"
     )
     _VENUE.require_flags_from(locals(), "send_off")
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
-        locals(), "field_umpire boundary_umpire:tournament goal_umpire:tournament"
+        locals(), "field_umpire boundary_umpire:tournament goal_umpire:tournament", coach=True
     )
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_purpose == "tournament" and clean_format not in {"18-a-side", "16-a-side"}:

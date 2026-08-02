@@ -312,8 +312,9 @@ class SportGuards:
     def require_best_of_window(
         self, starts_at: str, ends_at: str, best_of: int, needed_best: int, minimum: timedelta
     ) -> None:
-        """A best-of-five or best-of-seven match gets its minimum
-        window."""
+        """Bound the window, then a best-of-five or best-of-seven
+        match gets its minimum window."""
+        venue_common.parse_booking_window(self.spec, starts_at, ends_at)
         if best_of != needed_best:
             return
         word = {5: "five", 7: "seven"}[needed_best]

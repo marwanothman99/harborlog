@@ -1,4 +1,4 @@
-"""Branch coverage for the round 36 modules."""
+"""Boundary tests for table tennis, volleyball, basketball and golf."""
 
 import sqlite3
 

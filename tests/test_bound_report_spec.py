@@ -1,4 +1,4 @@
-"""Direct tests for the grade round 30 report spec binding.
+"""Direct tests for the bound report spec.
 
 A family declares its report head once at ``bind_venue`` and
 re-exports the bound ``report`` under its own name; explicit

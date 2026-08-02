@@ -260,11 +260,8 @@ def book_rink(
     ):
         if bad:
             raise ValidationError(error_code, message)
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), rings_used=(1, MAX_RINGS_USED))
-    _VENUE.require_match_balls(clean_purpose, rings_used, item="rings")
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_RINGS_USED, item="rings")
     _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalkeeper-practice")
     _VENUE.require_used_from(players, "players", locals(), "sticks skates helmets gloves bibs")
     _VENUE.require_player_equipment(

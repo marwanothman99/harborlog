@@ -1,4 +1,4 @@
-"""Branch coverage for the round-29 subsystems."""
+"""Branch tests for bowling, cinema and pressure washing."""
 
 import sqlite3
 from datetime import datetime

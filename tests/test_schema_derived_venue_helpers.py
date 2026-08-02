@@ -1,4 +1,4 @@
-"""Direct tests for the grade round 28 shared helpers.
+"""Direct tests for the schema-derived venue helpers.
 
 Schema-derived create/book fields, the generalised match guards,
 the sport-choice binding, CLI option defaults, storage creation

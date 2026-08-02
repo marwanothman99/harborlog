@@ -304,8 +304,7 @@ def book_ground(
             "cricket_nets_stumps",
             "nets practice hires at most one set of stumps",
         )
-    _VENUE.require_range(balls_used, 1, MAX_BALLS, "balls_used")
-    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS, wind=False)
     if clean_purpose == "tournament" and balls_used < 4:
         raise ValidationError(
             "cricket_tournament_needs_balls",

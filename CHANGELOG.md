@@ -38,7 +38,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venue report specs declared once at binding; behaviour unchanged.
 
 ## [0.74.0] - 2026-12-23
 
@@ -47,10 +47,6 @@ changes) are omitted.
 - Exported names type-check cleanly under mypy.
 
 ## [0.73.0] - 2026-12-23
-
-### Changed
-
-- Internal refactoring; no behaviour change.
 
 ### Fixed
 
@@ -70,7 +66,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Match bundles and CLI declarations consolidated; behaviour unchanged.
 
 ## [0.70.0] - 2026-12-23
 
@@ -87,7 +83,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Match guards and locals-string variants consolidated; behaviour unchanged.
 
 ## [0.68.0] - 2026-12-23
 
@@ -99,7 +95,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venue routes and choice cleaning derived; behaviour unchanged.
 
 ## [0.66.0] - 2026-12-23
 
@@ -111,7 +107,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Hire shorthand and venue modules reorganised; behaviour unchanged.
 
 ## [0.64.0] - 2026-12-23
 
@@ -123,7 +119,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Bound leaves and field forwarding consolidated; behaviour unchanged.
 
 ## [0.62.0] - 2026-12-23
 
@@ -140,7 +136,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Sport guard bundles consolidated; behaviour unchanged.
 
 ## [0.60.0] - 2026-12-23
 
@@ -152,7 +148,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venue report and guard bundles consolidated; behaviour unchanged.
 
 ## [0.58.0] - 2026-12-23
 
@@ -164,7 +160,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Handler and venue bundles consolidated; behaviour unchanged.
 
 ## [0.56.0] - 2026-12-23
 
@@ -176,7 +172,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venue and store bundles consolidated; behaviour unchanged.
 
 ## [0.54.0] - 2026-12-23
 
@@ -188,7 +184,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venue guard and CLI bundles consolidated; behaviour unchanged.
 
 ## [0.52.0] - 2026-12-23
 
@@ -200,7 +196,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venue shell parameter objects and report helpers; behaviour unchanged.
 
 ## [0.50.0] - 2026-12-23
 
@@ -212,7 +208,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Facade bound-method tuples and venue tables split; behaviour unchanged.
 
 ## [0.48.0] - 2026-12-23
 
@@ -224,7 +220,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Facade list and invoice bindings consolidated; behaviour unchanged.
 
 ## [0.46.0] - 2026-12-23
 
@@ -236,7 +232,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venue spec factory, routes and shared facades; behaviour unchanged.
 
 ## [0.44.0] - 2026-12-23
 
@@ -248,7 +244,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Compact routes and booking leaves; behaviour unchanged.
 
 ## [0.42.0] - 2026-12-23
 
@@ -260,7 +256,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Venues and seats routed through shared facades; behaviour unchanged.
 
 ## [0.40.0] - 2026-12-22
 
@@ -279,7 +275,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Modules routed through shared venue/window helpers; behaviour unchanged.
 
 ## [0.37.0] - 2026-12-22
 
@@ -311,10 +307,6 @@ changes) are omitted.
 ### Added
 
 - Actor token expiry and `actor clear-token` rotation support.
-
-### Changed
-
-- Internal refactoring; no behaviour change.
 
 ## [0.33.0] - 2026-12-22
 
@@ -386,7 +378,7 @@ changes) are omitted.
 
 ### Changed
 
-- Internal refactoring; no behaviour change.
+- Booking, hire and job helpers shared across modules; behaviour unchanged.
 
 ## [0.26.0] - 2026-12-22
 

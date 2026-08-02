@@ -1,4 +1,4 @@
-"""Branch coverage for the round 44 modules."""
+"""Boundary tests for synchronized skating, ice dance, short track and figure skating."""
 
 import sqlite3
 
