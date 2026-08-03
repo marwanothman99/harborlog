@@ -198,8 +198,7 @@ def book_diamond(
             "softball_adult_ball_size",
             f"players from {JUNIOR_AGE} play with the 12-inch ball, not {clean_ball}",
         )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
-    _VENUE.require_match_balls(clean_purpose, balls_used, 3)
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS, 3)
     if clean_purpose in ("match", "tournament") and helmets_used < 2:
         raise ValidationError(
             "softball_match_needs_helmets",

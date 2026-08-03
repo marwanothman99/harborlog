@@ -250,12 +250,10 @@ def book_court(
             f"under-{JUNIOR_AGE} quarters are at most 12 minutes, not {quarter_minutes}",
         )
     _VENUE.require_extra_time(clean_purpose, extra_time_minutes, (0, 5))
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(
         clean_format, goals_used, POSTS_USED[clean_format], noun="goal post(s)"
     )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
-    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
     _VENUE.require_used_from(players, "players", locals(), "bibs shoes")
     _VENUE.require_window(
         locals(),

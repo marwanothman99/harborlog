@@ -1,4 +1,4 @@
-"""Branch coverage for the round 43 modules."""
+"""Boundary tests for sledge hockey, curling, ice stock and speed skating."""
 
 import sqlite3
 

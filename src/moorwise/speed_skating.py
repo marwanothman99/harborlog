@@ -237,9 +237,8 @@ def book_oval(
         f"technique practice is not a {clean_purpose}; declare long-track, "
         "short-track, mass-start or team-pursuit",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
-        locals(), "referee timekeeper starter:championship", purposes=COMPETITIVE
+        locals(), "referee timekeeper starter:championship", purposes=COMPETITIVE, coach=True
     )
     _VENUE.require_tournament_level(
         clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"

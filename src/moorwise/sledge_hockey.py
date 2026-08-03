@@ -225,13 +225,10 @@ def book_rink(
         locals(), (0, 5, 10), minutes="overtime_minutes", kind="overtime", flags=""
     )
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced)
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(
         clean_format, goals_used, 1 if clean_format == "goalie-practice" else 2
     )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), pucks_used=(1, MAX_PUCKS_USED))
-    _VENUE.require_match_balls(clean_purpose, pucks_used, 3, item="pucks")
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_PUCKS_USED, 3, item="pucks")
     _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalie-practice")
     _VENUE.require_used_from(
         players, "players", locals(), "sledges stick_pairs helmets gloves pads"

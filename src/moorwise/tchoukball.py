@@ -314,8 +314,7 @@ def book_court(
             f"a tchoukball {clean_purpose} allows {MAX_PASSES} passes "
             f"before the shot, not {max_passes}",
         )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
-    _VENUE.require_match_balls(clean_purpose, balls_used)
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
     _VENUE.require_used_from(players, "players", locals(), "bibs knee_pads shoes")
     _VENUE.require_window(
         locals(),

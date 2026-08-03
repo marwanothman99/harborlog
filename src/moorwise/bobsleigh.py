@@ -190,9 +190,8 @@ def book_track(
             "bobsleigh_four_man_division",
             f"four-man bobsleigh is not raced in the {clean_division} division",
         )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
-        locals(), "referee starter jury_president:championship", purposes=COMPETITIVE
+        locals(), "referee starter jury_president:championship", purposes=COMPETITIVE, coach=True
     )
     _VENUE.require_tournament_level(
         clean_purpose, clean_level, code="beginner_championship", top="championship", noun="sliding"

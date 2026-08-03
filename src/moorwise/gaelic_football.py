@@ -161,8 +161,7 @@ def book_pitch(
         locals(), "coach referee linesman timekeeper"
     )
     _VENUE.require_flags_from(locals(), "advanced_mark sin_bin")
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
-    _VENUE.require_officials_from(locals(), "referee linesman:tournament")
+    _VENUE.require_officials_from(locals(), "referee linesman:tournament", coach=True)
     _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
     if clean_purpose == "tournament" and clean_format not in {"15-a-side", "13-a-side"}:
         raise ValidationError(

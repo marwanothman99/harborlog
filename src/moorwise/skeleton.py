@@ -171,9 +171,8 @@ def book_track(
         "skeleton_mixed_team_division",
         "fields a woman and a man",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
-        locals(), "referee starter jury_president:championship", purposes=COMPETITIVE
+        locals(), "referee starter jury_president:championship", purposes=COMPETITIVE, coach=True
     )
     _VENUE.require_tournament_level(
         clean_purpose, clean_level, code="beginner_championship", top="championship", noun="sliding"

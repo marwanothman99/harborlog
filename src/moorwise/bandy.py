@@ -287,13 +287,10 @@ def book_rink(
             f"a sin bin is served in a match or tournament, not a {clean_purpose}",
         )
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced)
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(
         clean_format, goals_used, None if clean_format == "skills-practice" else 2
     )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
-    _VENUE.require_match_balls(clean_purpose, balls_used)
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
     _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "skills-practice")
     _VENUE.require_used_from(players, "players", locals(), "sticks helmets bibs skates")
     # Every outfield player carries a stick and the two

@@ -1,4 +1,4 @@
-"""Branch coverage for the round 39 modules."""
+"""Boundary tests for cricket, baseball, netball and gaelic football."""
 
 import sqlite3
 

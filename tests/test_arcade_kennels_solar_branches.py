@@ -1,4 +1,4 @@
-"""Branch coverage for the round 30 modules."""
+"""Branch tests for arcade, kennels and solar cleaning."""
 
 import sqlite3
 from datetime import datetime

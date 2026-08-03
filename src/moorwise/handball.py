@@ -245,7 +245,6 @@ def book_court(
             "invalid_handball_period_minutes",
             "a ten-minute period is the beach game; declare beach-4v4",
         )
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     expected_goals = GOALS_USED.get(clean_format)
     _VENUE.require_goals_used(clean_format, goals_used, expected_goals)
     _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))

@@ -182,8 +182,7 @@ def book_court(
             "dodgeball_beginner_needs_foam",
             f"beginners learn with a foam ball, not a {clean_ball} one",
         )
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS))
-    _VENUE.require_match_balls(clean_purpose, balls_used, 3)
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS, 3)
     if clean_format in ("sixes", "eights") and balls_used < 5:
         raise ValidationError(
             "dodgeball_sixes_needs_balls",

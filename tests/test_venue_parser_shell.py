@@ -1,4 +1,4 @@
-"""Grade round 32: the venue parser shell owns its shared options.
+"""The venue parser shell owns its shared options.
 
 The hourly rate and deposit every venue table carries, the sport
 booking tail, and the measured-rectangle add options used to be

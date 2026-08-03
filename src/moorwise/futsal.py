@@ -216,7 +216,6 @@ def book_court(
             f"the youngest player is {youngest_age}; under-{JUNIOR_COACH_AGE} "
             "halves run at most 15 minutes",
         )
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     expected_goals = GOALS_USED[clean_format]
     _VENUE.require_goals_used(clean_format, goals_used, expected_goals)
     _VENUE.require_range(foul_limit, 0, 5, "foul_limit")

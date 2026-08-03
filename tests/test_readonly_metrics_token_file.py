@@ -1,4 +1,4 @@
-"""Grade round 33: read-only policy tables, Prometheus metrics, token file."""
+"""Read-only policy tables, Prometheus metrics, token file."""
 
 from __future__ import annotations
 

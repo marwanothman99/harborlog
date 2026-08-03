@@ -197,7 +197,6 @@ def book_hall(
             "table_tennis_robot_needs_practice",
             "a ball robot feeds practice and coaching, never a match",
         )
-    _VENUE.parse_booking_window(starts_at, ends_at)
     _VENUE.require_best_of_window(starts_at, ends_at, best_of, 7, BEST_OF_SEVEN_MINIMUM)
     with _VENUE.bookable(conn, hall_id, customer_id) as hall:
         _VENUE.require_wind(hall, wind_knots, MAX_WIND_KNOTS)

@@ -1,4 +1,4 @@
-"""Branch coverage for the round 34 modules."""
+"""Boundary tests for martial arts, boxing, spinning and squash."""
 
 import sqlite3
 

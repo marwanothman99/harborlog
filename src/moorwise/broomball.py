@@ -274,11 +274,8 @@ def book_rink(
     # A competitive game is played on fresh ice: the sheet is
     # resurfaced before the first half, never left cut up.
     _VENUE.require_resurfaced_ice(clean_purpose, ice_resurfaced)
-    _VENUE.require_range(goals_used, 1, 2, "goals_used")
     _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
-    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
-    _VENUE.require_match_balls(clean_purpose, balls_used)
-    _VENUE.require_range(keeper_kits_used, 0, MAX_KEEPER_KITS, "keeper_kits_used")
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
     _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalkeeper-practice")
     _VENUE.require_used_from(players, "players", locals(), "brooms shoes helmets bibs")
     # Every competitive player carries a broom, wears

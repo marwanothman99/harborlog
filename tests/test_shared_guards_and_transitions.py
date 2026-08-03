@@ -1,4 +1,4 @@
-"""Grade round 34: shared guards, transition binders, sentinel lists.
+"""Shared guards, transition binders, sentinel lists.
 
 The extraction must preserve every error code, message and audit
 detail the per-family copies produced, so these tests pin those

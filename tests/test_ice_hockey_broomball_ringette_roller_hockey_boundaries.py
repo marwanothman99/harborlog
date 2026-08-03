@@ -1,4 +1,4 @@
-"""Branch coverage for the round 42 modules."""
+"""Boundary tests for ice hockey, broomball, ringette and roller hockey."""
 
 import sqlite3
 

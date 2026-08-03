@@ -222,11 +222,11 @@ def book_rink(
         f"technique practice is not a {clean_purpose}; declare rhythm-dance, "
         "free-dance, pattern-dance or solo-dance",
     )
-    _VENUE.require_coach(clean_purpose, clean_level, clean_coach)
     _VENUE.require_officials_from(
         locals(),
         "referee technical_specialist technical_controller:championship",
         purposes=COMPETITIVE,
+        coach=True,
     )
     _VENUE.require_tournament_level(
         clean_purpose, clean_level, code="beginner_championship", top="championship", noun="dancing"

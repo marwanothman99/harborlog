@@ -1,4 +1,4 @@
-"""Branch coverage for the round 33 modules."""
+"""Boundary tests for dance, photo, massage and climbing."""
 
 import sqlite3
 

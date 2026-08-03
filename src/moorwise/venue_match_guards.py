@@ -161,10 +161,19 @@ class MatchGuards(SegmentGuards):
             self.require_masters_division(division, youngest_age, masters_age)
 
     def require_goals_used(
-        self, format_name: str, goals_used: int, expected: int | None, *, noun: str = "goal(s)"
+        self,
+        format_name: str,
+        goals_used: int,
+        expected: int | None,
+        *,
+        noun: str = "goal(s)",
+        field: str = "goals_used",
     ) -> None:
-        """The goals the format uses; ``expected`` is ``None``
-        where the format may use either goal count."""
+        """The goals the format uses, checked together: one or
+        two goals (houses, on the curling sheet) declared
+        first, then the format's own count; ``expected`` is
+        ``None`` where the format may use either count."""
+        require_range(self.spec, goals_used, 1, 2, field)
         if expected is not None and goals_used != expected:
             raise ValidationError(
                 f"invalid_{self.spec.family}_goals_used",
@@ -178,12 +187,16 @@ class MatchGuards(SegmentGuards):
         used: int,
         practice_format: str,
         *,
+        maximum: int = 4,
         match_code: str = "match_needs_keeper_kits",
         practice_code: str = "",
     ) -> None:
-        """Both goalkeepers kitted in a competitive game, and
-        practice at one goal kits at most the two goalkeepers
-        it can field."""
+        """The keeper kits declared, checked together: a whole
+        count inside ``0..maximum`` (four, every family's cap)
+        first, then both goalkeepers kitted in a competitive
+        game, and practice at one goal kits at most the two
+        goalkeepers it can field."""
+        require_range(self.spec, used, 0, maximum, "keeper_kits_used")
         if purpose in {"match", "tournament"} and used < 2:
             self._refuse(
                 match_code,
@@ -230,10 +243,26 @@ class MatchGuards(SegmentGuards):
                 )
 
     def require_match_balls(
-        self, purpose: str, used: int, minimum: int = 2, *, item: str = "balls"
+        self,
+        purpose: str,
+        values: Mapping[str, object],
+        maximum: int,
+        minimum: int = 2,
+        *,
+        item: str = "balls",
+        wind: bool = True,
     ) -> None:
-        """A competitive game keeps its balls (or pucks) in
-        play, never a single ball chased out of the rink."""
+        """The declared wind and balls, checked together in
+        the order the leaves declared them: the wind inside
+        ``0..60`` knots (where the family declares wind), the
+        balls (pucks, rings) used inside ``1..maximum``, then
+        a competitive game keeps at least ``minimum`` in
+        play, never a single ball chased out of the rink. The
+        counts ride in the book leaf's own locals."""
+        ranges: dict[str, tuple[int, int]] = {"wind_knots": (0, 60)} if wind else {}
+        ranges[f"{item}_used"] = (1, maximum)
+        self.require_ranges_from(values, **ranges)
+        used = cast(int, values[f"{item}_used"])
         if purpose in {"match", "tournament"} and used < minimum:
             self._refuse(
                 f"match_needs_{item}",
@@ -276,6 +305,7 @@ class MatchGuards(SegmentGuards):
         *,
         distinct: bool = True,
         distinct_code: str = "",
+        coach: bool = False,
     ) -> None:
         """The officials a competitive game names, from locals.
 
@@ -286,8 +316,14 @@ class MatchGuards(SegmentGuards):
         like); a bare role is required for every competitive
         purpose, ``role:purpose`` only for that one. Order,
         distinctness and codes are :meth:`require_officials`'.
+        A family declaring ``coach`` names its coach for a
+        coaching or advanced session first, as its leaf did.
         """
         picked = self._picked(values, "clean_purpose", "require_officials_from()")
+        if coach:
+            coaching = self._picked(values, "clean_level clean_coach", "require_officials_from()")
+            level, name = cast(str, coaching["clean_level"]), cast(str, coaching["clean_coach"])
+            self.require_coach(cast(str, picked["clean_purpose"]), level, name)
         declared: dict[str, str | tuple[str, tuple[str, ...]]] = {}
         for token in officials.split():
             role, _, only = token.partition(":")

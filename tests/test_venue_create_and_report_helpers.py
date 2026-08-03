@@ -1,4 +1,4 @@
-"""Direct tests for the grade round 29 shared helpers.
+"""Direct tests for venue create and report helpers.
 
 Report groupings derived from the bound choices, inventory
 counts held at create time, and the explicit re-export of the

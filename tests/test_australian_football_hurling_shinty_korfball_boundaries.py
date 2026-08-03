@@ -1,4 +1,4 @@
-"""Branch coverage for the round 40 modules."""
+"""Boundary tests for Australian football, hurling, shinty and korfball."""
 
 import sqlite3
 
