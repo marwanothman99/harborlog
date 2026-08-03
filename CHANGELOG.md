@@ -9,6 +9,12 @@ changes) are omitted.
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-24
+
+### Changed
+
+- Equipment guard bundles; descriptive test names.
+
 ## [0.79.0] - 2026-12-24
 
 ### Changed
