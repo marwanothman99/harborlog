@@ -506,10 +506,13 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         == 0
     )
     assert run("--actor", "ada-admin", "actor", "strict", "on") == 0
-    # Missing and wrong tokens are refused; the right one (flag or env) works.
+    # Missing and wrong tokens are refused; the right one works. The
+    # token is never accepted on argv (shell history, process list):
+    # the old flag is an unknown-argument exit 2 now.
     assert run("--actor", "oliver", "actor", "list") == 1
-    assert run("--actor", "oliver", "--actor-token", "wrong horse battery!", "actor", "list") == 1
-    assert run("--actor", "oliver", "--actor-token", "correct horse battery", "actor", "list") == 0
+    assert run("--actor", "oliver", "--actor-token", "correct horse battery", "actor", "list") == 2
+    monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "wrong horse battery!")
+    assert run("--actor", "oliver", "actor", "list") == 1
     monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "correct horse battery")
     assert run("--actor", "oliver", "actor", "list") == 0
     monkeypatch.delenv("MOORWISE_ACTOR_TOKEN")
@@ -517,12 +520,11 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert run("--actor", "ada-admin", "actor", "list") == 0
     # set-token is an admin action in strict mode: an operator cannot do it,
     # even authenticated.
+    monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "correct horse battery")
     assert (
         run(
             "--actor",
             "oliver",
-            "--actor-token",
-            "correct horse battery",
             "actor",
             "set-token",
             "--name",
@@ -532,6 +534,7 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         )
         == 1
     )
+    monkeypatch.delenv("MOORWISE_ACTOR_TOKEN")
     # Rotation with an expiry: the old token dies at once, the new one
     # works; a past expiry is unusable input (exit 2).
     assert (
@@ -549,8 +552,11 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         )
         == 0
     )
-    assert run("--actor", "oliver", "--actor-token", "correct horse battery", "actor", "list") == 1
-    assert run("--actor", "oliver", "--actor-token", "a brand new phrase", "actor", "list") == 0
+    monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "correct horse battery")
+    assert run("--actor", "oliver", "actor", "list") == 1
+    monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "a brand new phrase")
+    assert run("--actor", "oliver", "actor", "list") == 0
+    monkeypatch.delenv("MOORWISE_ACTOR_TOKEN")
     assert (
         run(
             "--actor",
@@ -568,12 +574,11 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     )
     # clear-token is admin-only too; afterwards the claimed name works
     # again, and clearing a second time is a state refusal (exit 1).
+    monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "a brand new phrase")
     assert (
         run(
             "--actor",
             "oliver",
-            "--actor-token",
-            "a brand new phrase",
             "actor",
             "clear-token",
             "--name",
@@ -581,6 +586,7 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
         )
         == 1
     )
+    monkeypatch.delenv("MOORWISE_ACTOR_TOKEN")
     assert run("--actor", "ada-admin", "actor", "clear-token", "--name", "oliver") == 0
     assert run("--actor", "oliver", "actor", "list") == 0
     assert run("--actor", "ada-admin", "actor", "clear-token", "--name", "oliver") == 1

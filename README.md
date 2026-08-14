@@ -95,9 +95,9 @@ Global options come before the command:
   one structured object per line for log collectors)
 - `--version` — print the version and exit
 - `--actor-token-file PATH` — read the actor token from a private
-  (mode `0600`) file; preferred over `--actor-token TOKEN` and
-  `$MOORWISE_ACTOR_TOKEN`, which strict mode requires when the actor
-  has a token set
+  (mode `0600`) file, or set `$MOORWISE_ACTOR_TOKEN`; strict mode
+  requires the token when the actor has one set, and it is never
+  accepted on argv, where it would leak into shell history
 - `--error-log PATH` — append one JSON line per failed command to PATH
   (or `$MOORWISE_ERROR_LOG`; code/message/command only, no secrets)
 

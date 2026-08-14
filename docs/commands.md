@@ -12,9 +12,10 @@ successful commands write nothing, and an unwritable log only warns.
 
 `--version` prints the version and exits. `--actor-token-file PATH`
 (preferred: a regular file with mode `0600` or stricter holding one
-token line), `--actor-token TOKEN`, or `$MOORWISE_ACTOR_TOKEN`
-supplies the actor token strict mode requires when the actor has one
-set; the file and argv forms cannot be combined.
+token line) or `$MOORWISE_ACTOR_TOKEN` supplies the actor token
+strict mode requires when the actor has one set; the token is never
+accepted on argv, where it would leak into shell history and the
+process list.
 
 `--config PATH` (or `$MOORWISE_CONFIG`, else
 `~/.config/moorwise/config.toml` when present) loads global-option

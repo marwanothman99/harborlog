@@ -151,20 +151,18 @@ def _resolve_actor_token(args: argparse.Namespace) -> None:
     """Resolve the actor token without putting it on argv.
 
     Precedence: ``--actor-token-file`` (a private file, the preferred
-    route), then ``--actor-token``, then ``$MOORWISE_ACTOR_TOKEN``.
+    route), then ``$MOORWISE_ACTOR_TOKEN``. There is deliberately no
+    argv route: a token on the command line lands in shell history
+    and the process list.
+
     The file must be a regular file with no group/other permissions
     and hold one non-empty line; anything else is a typed exit-2
     error and the token value is never echoed in the message.
     """
     token_file = getattr(args, "actor_token_file", None)
     if token_file:
-        if args.actor_token is not None:
-            raise ValidationError(
-                "actor_token_conflict",
-                "--actor-token and --actor-token-file cannot be combined",
-            )
         args.actor_token = _read_token_file(token_file)
-    elif args.actor_token is None:
+    else:
         args.actor_token = os.environ.get("MOORWISE_ACTOR_TOKEN", "")
 
 

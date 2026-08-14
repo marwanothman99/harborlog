@@ -20,7 +20,7 @@ Actor names match exactly, including case: ``Ada`` and ``ada`` are two
 different actors. Authorization over a claimed name alone is not
 authentication, so an actor may also be given a token
 (``set_actor_token``): only its SHA-256 hash is stored, and while strict
-mode is on an actor with a token must present it (``--actor-token`` or
+mode is on an actor with a token must present it (``--actor-token-file`` or
 ``$MOORWISE_ACTOR_TOKEN``) before any command runs. A token may carry an
 expiry date (valid through that date); setting a token again rotates it
 and replaces the expiry, while ``clear_actor_token`` removes both.
@@ -392,7 +392,8 @@ def authorize(
         if not token:
             raise StateError(
                 "actor_token_required",
-                f"actor {caller} must present a token (--actor-token or " "$MOORWISE_ACTOR_TOKEN)",
+                f"actor {caller} must present a token (--actor-token-file or "
+                "$MOORWISE_ACTOR_TOKEN)",
             )
         if not hmac.compare_digest(_token_hash(token), str(stored_hash)):
             raise StateError(

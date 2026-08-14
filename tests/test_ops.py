@@ -254,21 +254,20 @@ def test_error_log_appends_one_json_line_per_failure(
 
 
 def test_error_log_never_contains_actor_token(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db = tmp_path / "marina.db"
     log = tmp_path / "errors.jsonl"
     marker = "s3cr3t-token-value-123456"
     assert main(["--db", str(db), "init"]) == 0
     capsys.readouterr()
+    monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", marker)
     code = main(
         [
             "--db",
             str(db),
             "--error-log",
             str(log),
-            "--actor-token",
-            marker,
             "customer",
             "show",
             "99",
