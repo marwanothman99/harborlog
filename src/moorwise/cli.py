@@ -139,18 +139,12 @@ def build_parser() -> argparse.ArgumentParser:
         "code/message/command only, no secrets)",
     )
     parser.add_argument(
-        "--actor-token",
-        default=None,
-        help="actor token, required in strict mode when the actor has one "
-        "set (prefer --actor-token-file or $MOORWISE_ACTOR_TOKEN: argv "
-        "is visible in shell history and the process list)",
-    )
-    parser.add_argument(
         "--actor-token-file",
         default=None,
         metavar="PATH",
         help="read the actor token from a private file (mode 0600 or "
-        "stricter, one line); cannot be combined with --actor-token",
+        "stricter, one line); the token is never accepted on argv, "
+        "where it would leak into shell history and the process list",
     )
     parser.set_defaults(action="")
     commands = parser.add_subparsers(dest="command", required=True)

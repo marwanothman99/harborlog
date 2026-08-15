@@ -70,7 +70,7 @@ passphrase is fine). Only the token's SHA-256 hash is stored, and the
 token is never written to the audit trail or printed. While strict mode
 is on, an actor with a token must present it on every command, via
 `--actor-token-file PATH` (preferred: mode `0600` or stricter, one
-token line), `$MOORWISE_ACTOR_TOKEN`, or `--actor-token`; a missing or
+token line) or `$MOORWISE_ACTOR_TOKEN`; a missing or
 wrong token is refused before the command runs. Actors without a token
 keep the claimed-name behaviour, so tokens can be rolled out one person
 at a time -- but until every actor has one, anyone who can run the CLI
@@ -83,9 +83,9 @@ claimed-name behaviour). Rotating without `--expires-on` clears the
 previous expiry rather than inheriting it, and `actor report` counts
 expired tokens so they can be chased before they lock someone out.
 
-Limits, plainly: a token is a bearer secret, not a signature. Passing it
-with `--actor-token` exposes it in shell history and the process list,
-which is why the token file (or environment variable) is preferred; `actor set-token`
+Limits, plainly: a token is a bearer credential, not a signature. It is
+never accepted on argv, where it would leak into shell history and the
+process list; `actor set-token`
 takes the new token as an argument, so rotate it afterwards if that
 exposure matters, or set it from a shell that does not record history.
 Token hashes are part of the database and of JSON exports, so protect

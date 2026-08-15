@@ -97,10 +97,11 @@ def test_actor_token_file(
     base = ["--db", str(db), "--actor-token-file", str(token_file)]
     assert main([*base, "health"]) == 0
     capsys.readouterr()
-    # Conflict with argv token, loose permissions, and a missing file
+    # The token is never accepted on argv: the old flag is an
+    # unknown-argument exit 2. Loose permissions and a missing file
     # are typed exit-2 errors that never echo the token.
     assert main([*base, "--actor-token", "x", "health"]) == 2
-    assert "actor_token_conflict" in capsys.readouterr().err
+    assert "unrecognized arguments" in capsys.readouterr().err
     os.chmod(token_file, 0o644)
     assert main([*base, "health"]) == 2
     err = capsys.readouterr().err

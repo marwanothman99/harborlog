@@ -269,3 +269,19 @@ def test_source_has_no_local_imports_or_markers() -> None:
                     if isinstance(inner, ast.Import | ast.ImportFrom):
                         offenders.append(f"{path.name}:{inner.lineno}: import inside {node.name}")
     assert offenders == []
+
+
+def test_lockfile_version_matches_package_version() -> None:
+    # uv.lock records the editable moorwise package version; when it
+    # drifts from pyproject.toml, `uv sync --locked` (CI, Dockerfile,
+    # release) refuses to install at all. Pin the two together so a
+    # release bump that forgets `uv lock` fails here instead.
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    declared = re.search(r'^version = "([^"]+)"', pyproject, flags=re.MULTILINE)
+    assert declared is not None
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    locked = re.search(
+        r'\[\[package\]\]\nname = "moorwise"\nversion = "([^"]+)"', lock
+    )
+    assert locked is not None
+    assert locked.group(1) == declared.group(1)
