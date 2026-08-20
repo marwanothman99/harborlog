@@ -1173,11 +1173,11 @@ def test_match_shape_guards() -> None:
         venue.require_junior_helmets(16, 18, 11, 12)
     assert exc.value.code == "ice_hockey_junior_needs_helmets"
     venue.require_match_balls(
-        "match", {"wind_knots": 10, "pucks_used": 3}, 3, item="pucks"
+        "match", {"wind_knots": 10, "pucks_used": 3}, 3, 3, item="pucks"
     )
     with pytest.raises(MoorwiseError) as exc:
         venue.require_match_balls(
-            "match", {"wind_knots": 10, "pucks_used": 2}, 3, item="pucks"
+            "match", {"wind_knots": 10, "pucks_used": 2}, 3, 3, item="pucks"
         )
     assert exc.value.code == "ice_hockey_match_needs_pucks"
     venue.require_resurfaced_ice("practice", False)
