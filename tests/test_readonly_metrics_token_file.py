@@ -100,8 +100,10 @@ def test_actor_token_file(
     # The token is never accepted on argv: the old flag is an
     # unknown-argument exit 2. Loose permissions and a missing file
     # are typed exit-2 errors that never echo the token.
-    assert main([*base, "--actor-token", "x", "health"]) == 2
-    assert "unrecognized arguments" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exit_info:
+        main([*base, "--actor-token", "x", "health"])
+    assert exit_info.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
     os.chmod(token_file, 0o644)
     assert main([*base, "health"]) == 2
     err = capsys.readouterr().err
