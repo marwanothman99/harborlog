@@ -89,7 +89,9 @@ from moorwise.store import connect
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="moorwise", description="Marina berth and vessel operations."
+        prog="moorwise",
+        description="Marina berth and vessel operations.",
+        allow_abbrev=False,
     )
     parser.add_argument("--version", action="version", version=__version__)
     # Global options default to None so main can tell a supplied flag
