@@ -510,7 +510,9 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     # token is never accepted on argv (shell history, process list):
     # the old flag is an unknown-argument exit 2 now.
     assert run("--actor", "oliver", "actor", "list") == 1
-    assert run("--actor", "oliver", "--actor-token", "correct horse battery", "actor", "list") == 2
+    with pytest.raises(SystemExit) as exit_info:
+        run("--actor", "oliver", "--actor-token", "correct horse battery", "actor", "list")
+    assert exit_info.value.code == 2
     monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "wrong horse battery!")
     assert run("--actor", "oliver", "actor", "list") == 1
     monkeypatch.setenv("MOORWISE_ACTOR_TOKEN", "correct horse battery")
