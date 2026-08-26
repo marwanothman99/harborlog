@@ -193,14 +193,8 @@ def book_track(
     _VENUE.require_officials_from(
         locals(), "referee starter jury_president:championship", purposes=COMPETITIVE, coach=True
     )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="sliding"
-    )
-    _VENUE.require_players(
-        athletes,
-        clean_format,
-        minimum=MINIMUM_ATHLETES[clean_format],
-        maximum=MAXIMUM_ATHLETES[clean_format],
+    _VENUE.require_championship_field(
+        locals(), athletes, "sliding", MINIMUM_ATHLETES, MAXIMUM_ATHLETES
     )
     if clean_format in CREW_SIZE and athletes % CREW_SIZE[clean_format]:
         raise ValidationError(

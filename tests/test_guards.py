@@ -280,8 +280,6 @@ def test_lockfile_version_matches_package_version() -> None:
     declared = re.search(r'^version = "([^"]+)"', pyproject, flags=re.MULTILINE)
     assert declared is not None
     lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
-    locked = re.search(
-        r'\[\[package\]\]\nname = "moorwise"\nversion = "([^"]+)"', lock
-    )
+    locked = re.search(r'\[\[package\]\]\nname = "moorwise"\nversion = "([^"]+)"', lock)
     assert locked is not None
     assert locked.group(1) == declared.group(1)

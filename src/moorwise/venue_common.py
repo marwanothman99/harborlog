@@ -165,10 +165,9 @@ def create_venue(
 ) -> dict[str, object]:
     """Add one venue; codes are unique, stored as validated.
 
-    ``extra`` carries venue-specific columns as ``(column, value,
-    validation)`` where validation is ``non_negative``, ``flag``
-    (stored unvalidated, e.g. a boolean) or ``checked`` (the caller
-    has already validated the value, e.g. a kind-dependent range).
+    ``extra`` carries venue-specific columns as ``(column, value, validation)`` where
+    validation is ``non_negative``, ``flag`` (stored unvalidated, e.g. a boolean) or
+    ``checked`` (the caller has already validated the value, e.g. a kind-dependent range).
     Validation order matches the modules: code, name, capacity,
     extras, hourly rate, deposit.
     """
@@ -179,7 +178,9 @@ def create_venue(
         if column not in _EXTRA_COLUMNS:
             raise _unknown(column)
         if validation == "non_negative":
-            validate.require_non_negative(value, column)  # type: ignore[arg-type]
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise ValidationError("negative_value", f"{column} must not be negative")
+            validate.require_non_negative(value, column)
         elif validation not in ("flag", "checked"):
             raise _unknown(f"{column} validation {validation}")
     validate.require_non_negative(shell.hourly_cents, "hourly_cents")

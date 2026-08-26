@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from moorwise.cli import main
-from moorwise.encrypted_backup import MAGIC, is_encrypted_backup
+from moorwise.encrypted_backup import MAGIC, _xor, is_encrypted_backup
 from moorwise.errors import EnvironmentProblem
 from moorwise.registry import create_customer, list_customers
 from moorwise.store import connect
@@ -136,3 +136,10 @@ def test_cli_encrypt_reads_passphrase_from_environment(
     # The passphrase never appears in the backup file itself.
     assert PASSPHRASE.encode() not in backup.read_bytes()
     assert os.environ["MOORWISE_BACKUP_PASSPHRASE"] != PASSPHRASE
+
+
+def test_xor_is_byte_exact_and_strict_about_length() -> None:
+    assert _xor(b"", b"") == b""
+    assert _xor(b"\x00\xff\x0f", b"\xff\x0f\xf0") == b"\xff\xf0\xff"
+    with pytest.raises(ValueError, match="differ in length"):
+        _xor(b"ab", b"a")

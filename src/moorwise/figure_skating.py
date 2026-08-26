@@ -204,14 +204,8 @@ def book_rink(
     _VENUE.require_officials_from(
         locals(), "referee judge technical_specialist:championship", purposes=COMPETITIVE
     )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"
-    )
-    _VENUE.require_players(
-        skaters,
-        clean_format,
-        minimum=MINIMUM_SKATERS[clean_format],
-        maximum=MAXIMUM_SKATERS[clean_format],
+    _VENUE.require_championship_field(
+        locals(), skaters, "skating", MINIMUM_SKATERS, MAXIMUM_SKATERS
     )
     _VENUE.refuse_if(
         clean_format in {"pairs", "ice-dance"} and skaters % 2 == 1,

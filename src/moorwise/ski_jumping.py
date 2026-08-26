@@ -217,14 +217,8 @@ def book_hill(
     _VENUE.require_officials_from(
         locals(), "referee judge technical_delegate:championship", purposes=COMPETITIVE, coach=True
     )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="jumping"
-    )
-    _VENUE.require_players(
-        jumpers,
-        clean_format,
-        minimum=MINIMUM_JUMPERS[clean_format],
-        maximum=MAXIMUM_JUMPERS[clean_format],
+    _VENUE.require_championship_field(
+        locals(), jumpers, "jumping", MINIMUM_JUMPERS, MAXIMUM_JUMPERS
     )
     if clean_format in {"team", "mixed-team"} and jumpers % 4:
         raise ValidationError(

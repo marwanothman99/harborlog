@@ -6,7 +6,7 @@ guards and the generic writers' refusal behaviour.
 """
 
 import sqlite3
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -238,8 +238,91 @@ def test_bound_methods_reexport_in_order(seeded: sqlite3.Connection) -> None:
     assert list_rooms(seeded, kind="arcade") == []
     get_booking, list_bookings, transition, settle, invoice = venue.bookings()
     assert list_bookings(seeded) == []
-    for method in (get_room, set_room_status, get_booking, transition, settle, invoice):
-        assert callable(method)
+    # The re-exported order is exercised, not just inspected: a room
+    # created through the arcade facade is read, listed, booked,
+    # completed, invoiced and settled through the bound methods.
+    created = arcade.create_room(
+        seeded,
+        ACTOR,
+        code="ARC1",
+        name="Bound arcade",
+        kind="vr",
+        capacity=8,
+        machines=6,
+        hourly_cents=3000,
+        deposit_cents=5000,
+        token_pack_cents=600,
+    )
+    room_id = int(created["id"])
+    room = get_room(seeded, room_id)
+    assert (room["code"], room["kind"], room["status"]) == ("ARC1", "vr", "available")
+    with pytest.raises(MoorwiseError) as exc:
+        get_room(seeded, 999)
+    assert exc.value.code == "arcade_room_not_found"
+    assert [row["code"] for row in list_rooms(seeded, kind="vr")] == ["ARC1"]
+    assert list_rooms(seeded, kind="arcade") == []
+    booked = arcade.book_room(
+        seeded,
+        ACTOR,
+        room_id=room_id,
+        customer_id=1,
+        starts_at="2027-03-01T10:00",
+        ends_at="2027-03-01T12:00",
+        players=2,
+        youngest_age=20,
+        token_packs=3,
+    )
+    booking_id = int(booked["id"])
+    booking = get_booking(seeded, booking_id)
+    assert (booking["room_code"], booking["status"], booking["deposit_status"]) == (
+        "ARC1",
+        "booked",
+        "held",
+    )
+    assert (booking["guests"], booking["hourly_cents"], booking["deposit_cents"]) == (
+        2,
+        3000,
+        5000,
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        get_booking(seeded, 999)
+    assert exc.value.code == "arcade_booking_not_found"
+    assert [row["id"] for row in list_bookings(seeded, status="booked")] == [booking_id]
+    assert list_bookings(seeded, status="completed") == []
+    refusals = [
+        (lambda: settle(seeded, ACTOR, booking_id, "returned"), "arcade_booking_not_finished"),
+        (
+            lambda: invoice(seeded, ACTOR, booking_id=booking_id, due_date="2027-03-15"),
+            "arcade_booking_not_completed",
+        ),
+        (
+            lambda: set_room_status(seeded, ACTOR, room_id, "maintenance", datetime(2027, 2, 1)),
+            "arcade_room_has_future_bookings",
+        ),
+    ]
+    for call, code in refusals:
+        with pytest.raises(MoorwiseError) as exc:
+            call()
+        assert exc.value.code == code
+    assert transition(seeded, ACTOR, booking_id, "completed")["status"] == "completed"
+    with pytest.raises(MoorwiseError) as exc:
+        transition(seeded, ACTOR, booking_id, "cancelled")
+    assert exc.value.code == "invalid_arcade_transition"
+    # This bound venue declares no priced lines, so its invoice is
+    # the two started hours at the snapshotted rate alone.
+    assert (
+        invoice(seeded, ACTOR, booking_id=booking_id, due_date="2027-03-15")["total_cents"] == 6000
+    )
+    with pytest.raises(MoorwiseError) as exc:
+        invoice(seeded, ACTOR, booking_id=booking_id, due_date="2027-03-15")
+    assert exc.value.code == "arcade_booking_already_invoiced"
+    assert settle(seeded, ACTOR, booking_id, "returned")["deposit_status"] == "returned"
+    with pytest.raises(MoorwiseError) as exc:
+        settle(seeded, ACTOR, booking_id, "forfeited")
+    assert exc.value.code == "arcade_deposit_already_settled"
+    assert set_room_status(seeded, ACTOR, room_id, "maintenance")["status"] == "maintenance"
+    assert [row["code"] for row in list_rooms(seeded, status="maintenance", kind="vr")] == ["ARC1"]
+    assert set_room_status(seeded, ACTOR, room_id, "available")["status"] == "available"
 
 
 def test_report_helpers_refuse_unknown_columns(seeded: sqlite3.Connection) -> None:
@@ -1172,13 +1255,9 @@ def test_match_shape_guards() -> None:
     with pytest.raises(MoorwiseError) as exc:
         venue.require_junior_helmets(16, 18, 11, 12)
     assert exc.value.code == "ice_hockey_junior_needs_helmets"
-    venue.require_match_balls(
-        "match", {"wind_knots": 10, "pucks_used": 3}, 3, 3, item="pucks"
-    )
+    venue.require_match_balls("match", {"wind_knots": 10, "pucks_used": 3}, 3, 3, item="pucks")
     with pytest.raises(MoorwiseError) as exc:
-        venue.require_match_balls(
-            "match", {"wind_knots": 10, "pucks_used": 2}, 3, 3, item="pucks"
-        )
+        venue.require_match_balls("match", {"wind_knots": 10, "pucks_used": 2}, 3, 3, item="pucks")
     assert exc.value.code == "ice_hockey_match_needs_pucks"
     venue.require_resurfaced_ice("practice", False)
     with pytest.raises(MoorwiseError) as exc:
