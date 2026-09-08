@@ -9,6 +9,12 @@ changes) are omitted.
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-24
+
+### Changed
+
+- Championship gate helper; store queries split.
+
 ## [0.80.0] - 2026-12-24
 
 ### Changed
