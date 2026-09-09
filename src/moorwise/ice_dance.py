@@ -228,10 +228,7 @@ def book_rink(
         purposes=COMPETITIVE,
         coach=True,
     )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="dancing"
-    )
-    _VENUE.require_players(dancers, clean_format, minimum=MINIMUM_DANCERS[clean_format])
+    _VENUE.require_championship_field(locals(), dancers, "dancing", MINIMUM_DANCERS)
     # Couple formats field couples: an even party in the
     # mixed, junior or masters division, never a men's or
     # women's field.

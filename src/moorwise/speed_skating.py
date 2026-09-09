@@ -240,10 +240,7 @@ def book_oval(
     _VENUE.require_officials_from(
         locals(), "referee timekeeper starter:championship", purposes=COMPETITIVE, coach=True
     )
-    _VENUE.require_tournament_level(
-        clean_purpose, clean_level, code="beginner_championship", top="championship", noun="skating"
-    )
-    _VENUE.require_players(skaters, clean_format, minimum=MINIMUM_SKATERS[clean_format])
+    _VENUE.require_championship_field(locals(), skaters, "skating", MINIMUM_SKATERS)
     _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
     _VENUE.require_range(distance_m, 500, 10000, "distance_m")
     if distance_m not in DISTANCES_M[clean_format]:

@@ -17,6 +17,9 @@ its own.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import cast
+
 from moorwise.errors import ValidationError
 from moorwise.venue_guards import require_range
 from moorwise.venue_match_guards import MatchGuards
@@ -130,4 +133,40 @@ class GateGuards(MatchGuards):
             f"{self.spec.family}_championship_needs_top_start",
             f"a {self._sport} championship {phrase} from the top "
             f"start, not the {start_position} start",
+        )
+
+    def require_championship_field(
+        self,
+        values: Mapping[str, object],
+        party: int,
+        noun: str,
+        minimum: Mapping[str, int],
+        maximum: Mapping[str, int] | None = None,
+    ) -> None:
+        """The championship field gates together, in the usual order.
+
+        The cleaned purpose, level and format ride in the book
+        leaf's own locals: a championship is not beginner play
+        (``noun`` names the play, as in sliding or skating), and
+        the format fields its party, at least the declared
+        minimum and, where the family declares one, at most the
+        maximum. Families with a gate of their own between the
+        two keep the separate calls.
+        """
+        picked = self._picked(
+            values, "clean_purpose clean_level clean_format", "require_championship_field()"
+        )
+        self.require_tournament_level(
+            cast(str, picked["clean_purpose"]),
+            cast(str, picked["clean_level"]),
+            code="beginner_championship",
+            top="championship",
+            noun=noun,
+        )
+        format_name = cast(str, picked["clean_format"])
+        self.require_players(
+            party,
+            format_name,
+            minimum=minimum[format_name],
+            maximum=maximum[format_name] if maximum is not None else None,
         )

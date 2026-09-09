@@ -64,7 +64,13 @@ def _keystream(enc_key: bytes, nonce: bytes, counter: int, length: int) -> bytes
 
 
 def _xor(data: bytes, stream: bytes) -> bytes:
-    return bytes(a ^ b for a, b in zip(data, stream, strict=True))
+    # Whole-buffer integer XOR: byte-for-byte the per-byte result,
+    # without a Python-level loop over every backup byte. The length
+    # check keeps the strict pairing the zip form enforced.
+    if len(data) != len(stream):
+        raise ValueError("xor operands differ in length")
+    mixed = int.from_bytes(data, "big") ^ int.from_bytes(stream, "big")
+    return mixed.to_bytes(len(data), "big")
 
 
 def require_passphrase(passphrase: str | None, *, creating: bool) -> str:
