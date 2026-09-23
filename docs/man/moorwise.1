@@ -4015,8 +4015,8 @@ Required.
 .RE
 .RS
 .TP
-\fB--token\fR \fITOKEN\fR
-new token, 16-256 characters (only its SHA-256 hash is stored) Required.
+\fB--token-file\fR \fIPATH\fR
+private file (mode 0600 or stricter, one line) holding the new token, 16-256 characters; the token is never accepted on argv, where it would leak into shell history and the process list, and only its SHA-256 hash is stored Required.
 .RE
 .RS
 .TP

@@ -132,3 +132,5 @@ SUM_COLUMNS = frozenset(
     "deposit_cents estimated_cents estimated_wh fare_cents fee_cents litres "
     "panel_count people price_cents sale_cents seats session_cents total_cents".split()
 )
+
+SUM_INVOICE_COLUMNS = frozenset("invoice_id invoiced_invoice_id".split())

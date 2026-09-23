@@ -17,6 +17,11 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
         out = capsys.readouterr().out
         return code, out
 
+    # set-token reads the new token from a private file, never argv.
+    token_file = tmp_path / "sweep-token"
+    token_file.write_text("sweep-token-passphrase\n", encoding="utf-8")
+    token_file.chmod(0o600)
+
     steps: list[tuple[tuple[str, ...], int]] = [
         (("init",), 0),
         (("doctor",), 0),
@@ -15063,8 +15068,8 @@ def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
                 "set-token",
                 "--name",
                 "token-user",
-                "--token",
-                "sweep-token-passphrase",
+                "--token-file",
+                str(token_file),
                 "--expires-on",
                 "2999-01-01",
             ),

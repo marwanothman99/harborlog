@@ -200,11 +200,7 @@ def book_room(
                 )
         capacity = store.as_int(room["capacity"])
         booked_people = store.sum_column(
-            conn,
-            "gym_bookings",
-            "people",
-            "room_id = ? AND status = 'booked' AND starts_at < ? AND ? < ends_at",
-            (room_id, ends_at, starts_at),
+            conn, "gym_bookings", "people", room_window=(room_id, starts_at, ends_at)
         )
         if booked_people + people > capacity:
             raise ConflictError(

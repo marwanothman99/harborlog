@@ -61,7 +61,7 @@ def courtesy_report(conn: sqlite3.Connection, now: datetime | None = None) -> di
         "fuel_used_percent": fuel_used,
         "fuel_revenue_cents": fuel_used * FUEL_CENTS_PER_PERCENT,
         "revenue_cents": store.sum_column(
-            conn, "courtesy_bookings", "charge_cents", "status = 'returned'"
+            conn, "courtesy_bookings", "charge_cents", status="returned"
         ),
         "distance_km": store.fetch_count(
             conn,

@@ -301,7 +301,7 @@ def fishing_report(conn: sqlite3.Connection) -> dict[str, object]:
     """Permit revenue (revoked excluded) and the catch recorded against them."""
     by_status = store.counts_by(conn, "fishing_permits", "status", PERMIT_STATUSES)
     by_type = store.counts_by(conn, "fishing_permits", "permit_type", PERMIT_TYPES)
-    revenue = store.sum_column(conn, "fishing_permits", "price_cents", "status != 'revoked'")
+    revenue = store.sum_column(conn, "fishing_permits", "price_cents", status_not="revoked")
     catch = store.fetch_first(
         conn,
         "SELECT COUNT(*) AS catches, "

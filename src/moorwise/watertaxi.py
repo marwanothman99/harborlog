@@ -358,8 +358,8 @@ def taxi_report(conn: sqlite3.Connection) -> dict[str, object]:
     trips_by_status = booking_common.status_counts(conn, "taxi_trips", TRIP_STATUSES)
     bookings_by_status = booking_common.status_counts(conn, "taxi_bookings", BOOKING_STATUSES)
     held = booking_common.held_totals(conn, "taxi_bookings")
-    capacity_offered = store.sum_column(conn, "taxi_trips", "capacity", "status != 'cancelled'")
-    invoiced = store.sum_column(conn, "taxi_bookings", "fare_cents", "invoice_id IS NOT NULL")
+    capacity_offered = store.sum_column(conn, "taxi_trips", "capacity", status_not="cancelled")
+    invoiced = store.sum_column(conn, "taxi_bookings", "fare_cents", invoice_column="invoice_id")
     return {
         "boats_by_status": boats_by_status,
         "trips_by_status": trips_by_status,

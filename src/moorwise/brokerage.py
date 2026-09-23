@@ -345,8 +345,8 @@ def brokerage_report(conn: sqlite3.Connection) -> dict[str, object]:
         "by_status": counts,
         "total_listings": sum(counts.values()),
         "sold_count": counts["sold"],
-        "total_sale_cents": store.sum_column(conn, "listings", "sale_cents", "status = 'sold'"),
+        "total_sale_cents": store.sum_column(conn, "listings", "sale_cents", status="sold"),
         "commission_invoiced_cents": store.sum_column(
-            conn, "listings", "commission_cents", "status = 'sold'"
+            conn, "listings", "commission_cents", status="sold"
         ),
     }

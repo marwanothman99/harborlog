@@ -484,24 +484,50 @@ def test_set_token_expiry_refusals(conn: sqlite3.Connection) -> None:
     assert get_actor(conn, "oliver-operator")["token_expires_on"] == expiry
 
 
-def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_token_flow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     db = str(tmp_path / "marina.db")
     monkeypatch.delenv("MOORWISE_ACTOR_TOKEN", raising=False)
 
     def run(*argv: str) -> int:
         return cli_main(["--db", db, *argv])
 
+    def token_file(token: str) -> str:
+        # set-token reads the new token from a private file, never argv.
+        path = tmp_path / "new-token"
+        path.write_text(token + "\n", encoding="utf-8")
+        path.chmod(0o600)
+        return str(path)
+
     assert run("init") == 0
     assert run("actor", "register", "--name", "ada-admin", "--role", "admin") == 0
     assert run("actor", "register", "--name", "oliver", "--role", "operator") == 0
+    # The old --token flag put the secret on argv (shell history,
+    # process list); it is an unknown-argument exit 2 now.
+    with pytest.raises(SystemExit) as exit_info:
+        run("actor", "set-token", "--name", "oliver", "--token", "correct horse battery")
+    assert exit_info.value.code == 2
+    capsys.readouterr()
+    # A group/other-readable or missing token file is a typed exit 2,
+    # and the token value is never echoed.
+    loose = tmp_path / "loose-token"
+    loose.write_text("correct horse battery\n", encoding="utf-8")
+    loose.chmod(0o644)
+    assert run("actor", "set-token", "--name", "oliver", "--token-file", str(loose)) == 2
+    err = capsys.readouterr().err
+    assert "actor_token_file_permissions" in err
+    assert "correct horse battery" not in err
+    assert run("actor", "set-token", "--name", "oliver", "--token-file", str(tmp_path / "no")) == 2
+    assert "actor_token_file_unusable" in capsys.readouterr().err
     assert (
         run(
             "actor",
             "set-token",
             "--name",
             "oliver",
-            "--token",
-            "correct horse battery",
+            "--token-file",
+            token_file("correct horse battery"),
         )
         == 0
     )
@@ -531,8 +557,8 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
             "set-token",
             "--name",
             "oliver",
-            "--token",
-            "a brand new phrase",
+            "--token-file",
+            token_file("a brand new phrase"),
         )
         == 1
     )
@@ -547,8 +573,8 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
             "set-token",
             "--name",
             "oliver",
-            "--token",
-            "a brand new phrase",
+            "--token-file",
+            token_file("a brand new phrase"),
             "--expires-on",
             "2999-01-01",
         )
@@ -567,8 +593,8 @@ def test_cli_token_flow(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
             "set-token",
             "--name",
             "oliver",
-            "--token",
-            "third phrase here",
+            "--token-file",
+            token_file("third phrase here"),
             "--expires-on",
             "2000-01-01",
         )
