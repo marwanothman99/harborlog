@@ -9,6 +9,12 @@ changes) are omitted.
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-24
+
+### Changed
+
+- Actor tokens are set from a private token file, never argv.
+
 ## [0.81.0] - 2026-12-24
 
 ### Changed

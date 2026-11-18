@@ -456,7 +456,7 @@ def ramp_report(conn: sqlite3.Connection) -> dict[str, object]:
             statuses,
         )
 
-    capacity_offered = store.sum_column(conn, "ramp_slots", "capacity", "status = 'scheduled'")
+    capacity_offered = store.sum_column(conn, "ramp_slots", "capacity", status="scheduled")
     permits_booked = store.fetch_count(
         conn,
         "SELECT COUNT(*) FROM ramp_permits p JOIN ramp_slots s ON s.id = p.slot_id "
@@ -468,7 +468,9 @@ def ramp_report(conn: sqlite3.Connection) -> dict[str, object]:
         "JOIN ramp_slots s ON s.id = p.slot_id "
         "WHERE p.status IN ('booked', 'checked_in', 'launched') AND s.status = 'scheduled'",
     )
-    invoiced_cents = store.sum_column(conn, "ramp_permits", "fee_cents", "invoice_id IS NOT NULL")
+    invoiced_cents = store.sum_column(
+        conn, "ramp_permits", "fee_cents", invoice_column="invoice_id"
+    )
     return {
         "lanes_by_status": counts("ramp_lanes", LANE_STATUSES),
         "slots_by_status": counts("ramp_slots", SLOT_STATUSES),

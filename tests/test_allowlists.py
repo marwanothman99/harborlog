@@ -76,6 +76,7 @@ def test_store_table_allowlists_match_schema(conn: sqlite3.Connection) -> None:
     every_column = set().union(*schema.values())
     assert every_column >= store_tables.COUNT_COLUMNS
     assert every_column >= store_tables.SUM_COLUMNS
+    assert every_column >= store_tables.SUM_INVOICE_COLUMNS
 
 
 def test_booking_table_allowlists_match_schema(conn: sqlite3.Connection) -> None:

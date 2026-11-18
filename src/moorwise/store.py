@@ -37,6 +37,7 @@ from moorwise.store_tables import (
     RECORD_TABLES,
     STATUS_TABLES,
     SUM_COLUMNS,
+    SUM_INVOICE_COLUMNS,
     UNIQUE_TABLES,
 )
 from moorwise.validate import require_actor
@@ -296,26 +297,61 @@ def sum_column(
     conn: sqlite3.Connection,
     table: str,
     column: str,
-    where: str = "",
-    params: tuple[object, ...] = (),
+    *,
+    status: str | None = None,
+    status_not: str | None = None,
+    status_in: Iterable[str] | None = None,
+    deposit_status: str | None = None,
+    invoice_column: str | None = None,
+    room_window: tuple[int, str, str] | None = None,
 ) -> int:
     """Sum one column over a table, zero when nothing matches.
 
-    ``where`` is a literal fragment written at the call site, never
-    caller input; its values ride in ``params`` as bound parameters.
+    Conditions are structured, never caller-supplied SQL: each given
+    condition adds one fixed clause here and every value rides as a
+    bound parameter. ``invoice_column`` names the invoice link that
+    must be non-null and is restricted to ``SUM_INVOICE_COLUMNS``.
+    ``room_window`` is ``(room_id, starts_at, ends_at)`` and matches
+    booked rows for that room overlapping the half-open window.
     """
     if table not in RECORD_TABLES or column not in SUM_COLUMNS:
         raise EnvironmentProblem("unknown_table", f"no sum reader for {table}.{column}")
+    if invoice_column is not None and invoice_column not in SUM_INVOICE_COLUMNS:
+        raise EnvironmentProblem("unknown_table", f"no sum reader for {table}.{invoice_column}")
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(status)
+    if status_not is not None:
+        clauses.append("status != ?")
+        params.append(status_not)
+    if status_in is not None:
+        statuses = tuple(status_in)
+        if statuses:
+            clauses.append(f"status IN ({', '.join('?' for _ in statuses)})")
+            params.extend(statuses)
+        else:
+            clauses.append("1 = 0")
+    if deposit_status is not None:
+        clauses.append("deposit_status = ?")
+        params.append(deposit_status)
+    if invoice_column is not None:
+        clauses.append(f"{invoice_column} IS NOT NULL")
+    if room_window is not None:
+        room_id, starts_at, ends_at = room_window
+        clauses.append("room_id = ? AND status = 'booked' AND starts_at < ? AND ? < ends_at")
+        params.extend((room_id, ends_at, starts_at))
     query = f"SELECT COALESCE(SUM({column}), 0) FROM {table}"  # noqa: S608
-    if where:
-        query += f" WHERE {where}"
-    return fetch_count(conn, query, params)
+    if clauses:
+        query += " WHERE " + " AND ".join(clauses)
+    return fetch_count(conn, query, tuple(params))
 
 
 def deposit_sums(conn: sqlite3.Connection, table: str, statuses: Iterable[str]) -> dict[str, int]:
     """Deposit cents held under each deposit status, zero-filled."""
     return {
-        status: sum_column(conn, table, "deposit_cents", "deposit_status = ?", (status,))
+        status: sum_column(conn, table, "deposit_cents", deposit_status=status)
         for status in statuses
     }
 

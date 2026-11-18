@@ -65,9 +65,11 @@ Registering actors with roles (`admin`, `operator`, `viewer`) and enabling
 read-only, operators may write, and only admins manage actors.
 
 An admin can also give an actor a token with
-`actor set-token --name NAME --token TOKEN` (16-256 characters; a
-passphrase is fine). Only the token's SHA-256 hash is stored, and the
-token is never written to the audit trail or printed. While strict mode
+`actor set-token --name NAME --token-file PATH`, reading the new token
+(16-256 characters; a passphrase is fine) from a private file (mode
+`0600` or stricter, one token line). Only the token's SHA-256 hash is
+stored, and the token is never written to the audit trail or printed.
+While strict mode
 is on, an actor with a token must present it on every command, via
 `--actor-token-file PATH` (preferred: mode `0600` or stricter, one
 token line) or `$MOORWISE_ACTOR_TOKEN`; a missing or
@@ -85,9 +87,12 @@ expired tokens so they can be chased before they lock someone out.
 
 Limits, plainly: a token is a bearer credential, not a signature. It is
 never accepted on argv, where it would leak into shell history and the
-process list; `actor set-token`
-takes the new token as an argument, so rotate it afterwards if that
-exposure matters, or set it from a shell that does not record history.
+process list -- neither when presenting it (`--actor-token-file` or
+`$MOORWISE_ACTOR_TOKEN`) nor when setting it (`actor set-token
+--token-file PATH`; breaking change: the former `--token TOKEN` flag
+is removed, so scripts must write the new token to a private file
+first, and any token previously set via argv should be rotated if
+that exposure matters).
 Token hashes are part of the database and of JSON exports, so protect
 exports like the database itself (both are created `0600`); the minimum
 token length makes offline guessing of a leaked hash expensive, not

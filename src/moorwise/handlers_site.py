@@ -24,6 +24,7 @@ from moorwise import (
     visitors,
     waste,
 )
+from moorwise.cli_runtime import _read_token_file
 from moorwise.errors import ValidationError
 from moorwise.handlers_common import UNROUTED, dispatch_route, route, route_commands
 
@@ -170,9 +171,6 @@ _ROUTES = {
     ("actor", "role"): route(actors.set_actor_role, "@actor", "name", "role"),
     ("actor", "deactivate"): route(actors.deactivate_actor, "@actor", "name"),
     ("actor", "reactivate"): route(actors.reactivate_actor, "@actor", "name"),
-    ("actor", "set-token"): route(
-        actors.set_actor_token, "@actor", "name", "token", same="expires_on"
-    ),
     ("actor", "clear-token"): route(actors.clear_actor_token, "@actor", "name"),
     ("actor", "report"): route(actors.actors_report),
     ("survey", "add"): route(
@@ -280,6 +278,19 @@ def dispatch_site(conn: sqlite3.Connection, actor: str, args: argparse.Namespace
         if action == "overdue":
             now = datetime.now(timezone.utc).replace(tzinfo=None)
             return incidents.overdue_critical(conn, now)
+
+    if command == "actor" and action == "set-token":
+        # The new token comes from a private file, never argv (shell
+        # history, process list); _read_token_file enforces mode 0600
+        # or stricter and one line, with the same typed errors as the
+        # presenting-token route, and never echoes the token.
+        return actors.set_actor_token(
+            conn,
+            actor,
+            args.name,
+            _read_token_file(args.token_file),
+            expires_on=args.expires_on,
+        )
 
     if command == "actor" and action == "strict":
         return actors.set_strict_mode(conn, actor, args.state == "on")

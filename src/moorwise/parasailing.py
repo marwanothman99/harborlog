@@ -290,7 +290,7 @@ def parasailing_report(conn: sqlite3.Connection) -> dict[str, object]:
         "WHERE b.status IN ('booked', 'boarded') AND s.status != 'cancelled'",
     )
     seats_boarded = booking_common.boarded_seats(conn, "parasail_bookings")
-    capacity_offered = store.sum_column(conn, "parasail_slots", "capacity", "status != 'cancelled'")
+    capacity_offered = store.sum_column(conn, "parasail_slots", "capacity", status_not="cancelled")
     revenue_cents = store.fetch_count(
         conn,
         "SELECT COALESCE(SUM(b.fare_cents), 0) FROM parasail_bookings b "

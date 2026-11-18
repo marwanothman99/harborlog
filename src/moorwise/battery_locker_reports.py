@@ -194,11 +194,9 @@ def battery_lockers_report(conn: sqlite3.Connection) -> dict[str, object]:
         "lockers_by_connector": store.counts_by(conn, "battery_lockers", "connector", CONNECTORS),
         "sessions_by_status": store.counts_by(conn, "battery_sessions", "status", SESSION_STATUSES),
         "estimated_wh": store.sum_column(
-            conn, "battery_sessions", "estimated_wh", "status IN ('booked', 'charging')"
+            conn, "battery_sessions", "estimated_wh", status_in=("booked", "charging")
         ),
-        "delivered_wh": store.sum_column(
-            conn, "battery_sessions", "actual_wh", "status = 'completed'"
-        ),
+        "delivered_wh": store.sum_column(conn, "battery_sessions", "actual_wh", status="completed"),
         "readings": store.fetch_count(conn, "SELECT COUNT(*) FROM battery_readings", ()),
         "alerts": store.fetch_count(
             conn, "SELECT COUNT(*) FROM battery_readings WHERE alert = 1", ()
@@ -207,9 +205,9 @@ def battery_lockers_report(conn: sqlite3.Connection) -> dict[str, object]:
         "deposits_returned_cents": deposits["returned"],
         "deposits_forfeited_cents": deposits["forfeited"],
         "pipeline_cents": store.sum_column(
-            conn, "battery_sessions", "session_cents", "status IN ('booked', 'charging')"
+            conn, "battery_sessions", "session_cents", status_in=("booked", "charging")
         ),
         "invoiced_cents": store.sum_column(
-            conn, "battery_sessions", "total_cents", "invoiced_invoice_id IS NOT NULL"
+            conn, "battery_sessions", "total_cents", invoice_column="invoiced_invoice_id"
         ),
     }

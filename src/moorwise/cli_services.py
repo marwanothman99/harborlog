@@ -181,12 +181,20 @@ def add_services_commands(commands: Subparsers) -> None:
     for name in ("deactivate", "reactivate"):
         item = actor.add_parser(name, help=f"{name} an actor")
         required(item, "--name")
-    set_token = actor.add_parser("set-token", help="set or rotate an actor token")
+    # allow_abbrev=False: otherwise --token would abbreviate
+    # --token-file and take the secret itself as the path on argv.
+    set_token = actor.add_parser(
+        "set-token", help="set or rotate an actor token", allow_abbrev=False
+    )
     required(set_token, "--name")
     set_token.add_argument(
-        "--token",
+        "--token-file",
         required=True,
-        help="new token, 16-256 characters (only its SHA-256 hash is stored)",
+        metavar="PATH",
+        help="private file (mode 0600 or stricter, one line) holding the "
+        "new token, 16-256 characters; the token is never accepted on "
+        "argv, where it would leak into shell history and the process "
+        "list, and only its SHA-256 hash is stored",
     )
     set_token.add_argument(
         "--expires-on",

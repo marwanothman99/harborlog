@@ -209,10 +209,14 @@ Dimensions are centimetres. A vessel fits a berth when length and beam plus
 - `visitor register|list|show|assign|arrive|depart|cancel|invoice|report`
 
 - `actor register|list|show|role|deactivate|reactivate|set-token|clear-token|strict|report`
-  — `set-token --name NAME --token TOKEN [--expires-on YYYY-MM-DD]`
-  sets or rotates a token (only its hash is stored); the expiry is the
-  last date it is valid, and rotating without one clears the previous
-  expiry. `clear-token --name NAME` removes the token and expiry.
+  — `set-token --name NAME --token-file PATH [--expires-on YYYY-MM-DD]`
+  sets or rotates a token (only its hash is stored), reading the new
+  token from a private file (mode `0600` or stricter, one line), never
+  from argv (breaking change: the former flag that took the token
+  itself on argv, exposing the secret in shell history and the
+  process list, is removed). The expiry is the last date it is
+  valid, and rotating without one clears the previous expiry.
+  `clear-token --name NAME` removes the token and expiry.
   Both are admin actions in strict mode, and an expired token is
   refused with `actor_token_expired` until an admin rotates or clears
   it. `actor report` counts `tokens_set` and `tokens_expired`.

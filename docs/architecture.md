@@ -412,7 +412,7 @@ docstring stating its invariants; that docstring is the contract.
 
 ### Persistence
 
-- `store.py` — SQLite persistence: migrations, transactions, and the audit trail, plus the generic record/count/sum readers (`fetch_record`, `counts_by`, `sum_column`, `deposit_sums`) over the closed allowlists in `store_tables.py`; re-exports the query helpers from `store_queries.py`.
+- `store.py` — SQLite persistence: migrations, transactions, and the audit trail, plus the generic record/count/sum readers (`fetch_record`, `counts_by`, `sum_column`, `deposit_sums`) over the closed allowlists in `store_tables.py`, with `sum_column` taking structured, bound-value conditions (status, invoice link, room window) rather than caller-supplied SQL fragments; re-exports the query helpers from `store_queries.py`.
 - `store_queries.py` — Generic query and row helpers (`fetch_one`, `fetch_all`, `list_filtered`, …), split out of `store`.
 - `store_tables.py` — Closed allowlists for the generic writers in `store`.
 - `audit_chain.py` — SHA-256 hash-chain mechanics and verification for the audit trail.

@@ -244,6 +244,6 @@ def keys_report(conn: sqlite3.Connection, today: date) -> dict[str, object]:
             (today.isoformat(),),
         ),
         "deposits_held_cents": store.sum_column(
-            conn, "key_issues", "deposit_cents", "status = 'issued'"
+            conn, "key_issues", "deposit_cents", status="issued"
         ),
     }

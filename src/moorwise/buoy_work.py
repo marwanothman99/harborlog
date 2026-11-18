@@ -252,9 +252,9 @@ def buoys_report(
             conn, "SELECT COUNT(*) FROM buoy_work WHERE status = 'completed'"
         ),
         "completed_cost_cents": store.sum_column(
-            conn, "buoy_work", "actual_cents", "status = 'completed'"
+            conn, "buoy_work", "actual_cents", status="completed"
         ),
         "estimated_open_cost_cents": store.sum_column(
-            conn, "buoy_work", "estimated_cents", "status IN ('scheduled', 'in_progress')"
+            conn, "buoy_work", "estimated_cents", status_in=("scheduled", "in_progress")
         ),
     }

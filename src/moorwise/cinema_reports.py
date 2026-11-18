@@ -71,7 +71,7 @@ def cinema_report(conn: sqlite3.Connection) -> dict[str, object]:
         "FROM cinema_bookings WHERE status IN ('booked', 'admitted')",
     )[0]
     capacity_offered = store.sum_column(
-        conn, "cinema_screenings", "capacity", "status != 'cancelled'"
+        conn, "cinema_screenings", "capacity", status_not="cancelled"
     )
     return {
         "rooms_by_status": store.counts_by(conn, "cinema_rooms", "status", ROOM_STATUSES),
@@ -82,13 +82,13 @@ def cinema_report(conn: sqlite3.Connection) -> dict[str, object]:
         "bookings_by_status": store.counts_by(conn, "cinema_bookings", "status", BOOKING_STATUSES),
         "seats_booked": store.as_int(totals["seats_booked"]),
         "accessible_seats_booked": store.as_int(totals["accessible_booked"]),
-        "seats_admitted": store.sum_column(conn, "cinema_bookings", "seats", "status = 'admitted'"),
+        "seats_admitted": store.sum_column(conn, "cinema_bookings", "seats", status="admitted"),
         "capacity_offered": capacity_offered,
         "occupancy_basis_points": booking_common.occupancy_basis_points(
             store.as_int(totals["seats_booked"]), capacity_offered
         ),
         "revenue_cents": store.as_int(totals["revenue_cents"]),
         "invoiced_cents": store.sum_column(
-            conn, "cinema_bookings", "fare_cents", "invoice_id IS NOT NULL"
+            conn, "cinema_bookings", "fare_cents", invoice_column="invoice_id"
         ),
     }
