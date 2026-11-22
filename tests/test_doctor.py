@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+import sys
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -198,6 +199,7 @@ def test_doctor_backup_recency(tmp_path: Path) -> None:
         conn.close()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Unix file permissions")
 def test_doctor_backup_cli_and_permissions(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

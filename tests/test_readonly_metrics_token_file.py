@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -86,6 +87,7 @@ def test_metrics_prometheus_via_cli(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert json.loads(capsys.readouterr().err)["error"] == "invalid_metrics_format"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Unix file permissions")
 def test_actor_token_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

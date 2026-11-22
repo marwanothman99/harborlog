@@ -3,6 +3,7 @@
 import os
 import sqlite3
 import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -34,7 +35,8 @@ def test_encrypted_backup_round_trip(tmp_path: Path) -> None:
     assert is_encrypted_backup(backup)
     assert backup.read_bytes().startswith(MAGIC)
     assert b"ada@example.com" not in backup.read_bytes()
-    assert stat.S_IMODE(backup.stat().st_mode) == 0o600
+    if sys.platform != "win32":
+        assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     # No plaintext temp file is left behind.
     assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".moorwise")] == []
 

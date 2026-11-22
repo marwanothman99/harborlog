@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import sys
 from pathlib import Path
 
 import pytest
@@ -250,7 +251,8 @@ def test_error_log_appends_one_json_line_per_failure(
     assert record["action"] == "show"
     assert record["exit_status"] == 1
     assert "timestamp" in record and "message" in record
-    assert log.stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":
+        assert log.stat().st_mode & 0o777 == 0o600
 
 
 def test_error_log_never_contains_actor_token(

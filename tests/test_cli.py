@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -294,6 +295,7 @@ def test_import_integrity_failure_is_typed_exit_2(
     assert "Traceback" not in err
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Unix file permissions")
 def test_export_file_is_0600_and_import_size_bounded(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

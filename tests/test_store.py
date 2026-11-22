@@ -1,5 +1,6 @@
 import sqlite3
 import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,7 @@ def test_migrations_contiguous_and_idempotent() -> None:
     assert integrity_ok(conn)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Unix file permissions")
 def test_database_file_created_0600(tmp_path: Path) -> None:
     path = tmp_path / "marina.db"
     conn = connect(path)

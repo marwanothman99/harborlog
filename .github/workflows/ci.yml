@@ -38,8 +38,10 @@ jobs:
             cat duplication.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Export dev requirements
+        run: uv export --no-hashes --only-group dev > requirements-dev.txt
       - name: Dependency audit
-        run: uv run pip-audit
+        run: uv run pip-audit --strict -r requirements-dev.txt
 
   test:
     strategy:

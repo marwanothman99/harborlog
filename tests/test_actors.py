@@ -1,4 +1,5 @@
 import sqlite3
+import sys
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -484,6 +485,7 @@ def test_set_token_expiry_refusals(conn: sqlite3.Connection) -> None:
     assert get_actor(conn, "oliver-operator")["token_expires_on"] == expiry
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Unix file permissions")
 def test_cli_token_flow(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

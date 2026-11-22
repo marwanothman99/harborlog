@@ -177,7 +177,7 @@ def _read_token_file(path: str) -> str:
         raise EnvironmentProblem(
             "actor_token_file_unusable", f"actor token file {path} is not a small regular file"
         )
-    if info.st_mode & 0o077:
+    if os.name != "nt" and info.st_mode & 0o077:
         raise EnvironmentProblem(
             "actor_token_file_permissions",
             f"actor token file {path} must have mode 0600 or stricter",

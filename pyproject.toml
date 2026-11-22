@@ -17,12 +17,12 @@ dependencies = []
 moorwise = "moorwise.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/marwanothman99"
-Repository = "https://github.com/marwanothman99"
+Homepage = "https://github.com/marwanothman99/moorwise"
+Repository = "https://github.com/marwanothman99/moorwise"
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3,<8.4",
+    "pytest>=9.2,<9.3",
     "coverage>=7.6,<7.7",
     "ruff>=0.8,<0.9",
     "mypy>=1.14,<1.15",
@@ -30,14 +30,14 @@ dev = [
 ]
 
 [tool.uv]
-exclude-newer = "2024-12-31T23:59:59Z"
+exclude-newer = "2026-12-01T23:59:59Z"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/moorwise"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 
 [tool.ruff]
 line-length = 100
