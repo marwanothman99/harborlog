@@ -8,7 +8,7 @@ updates:
     # December-2024-or-earlier release line (see SECURITY.md).
     ignore:
       - dependency-name: pytest
-        versions: [">=8.4"]
+        versions: [">=9.3"]
       - dependency-name: coverage
         versions: [">=7.7"]
       - dependency-name: ruff
