@@ -1,6 +1,7 @@
 """Config file: parsing, validation, precedence, and CLI integration."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,10 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+
+
+def _toml_path(p: Path) -> str:
+    return str(p).replace("\\", "/") if sys.platform == "win32" else str(p)
 
 
 def write_config(tmp_path: Path, text: str) -> Path:
@@ -144,7 +149,7 @@ def test_config_supplies_db_actor_and_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     db = tmp_path / "marina.db"
-    config = write_config(tmp_path, f'db = "{db}"\nactor = "front-desk"\njson = true\n')
+    config = write_config(tmp_path, f'db = "{_toml_path(db)}"\nactor = "front-desk"\njson = true\n')
     assert main(["--config", str(config), "init"]) == 0
     capsys.readouterr()
     assert (
@@ -177,7 +182,7 @@ def test_flag_and_environment_override_config(
     config_db = tmp_path / "config.db"
     env_db = tmp_path / "env.db"
     flag_db = tmp_path / "flag.db"
-    config = write_config(tmp_path, f'db = "{config_db}"\njson = true\n')
+    config = write_config(tmp_path, f'db = "{_toml_path(config_db)}"\njson = true\n')
 
     monkeypatch.setenv("MOORWISE_DB", str(env_db))
     assert main(["--config", str(config), "init"]) == 0
@@ -199,7 +204,7 @@ def test_config_error_log_and_log_format(
     log = tmp_path / "errors.jsonl"
     config = write_config(
         tmp_path,
-        f'db = "{db}"\nerror_log = "{log}"\nlog_format = "json"\n',
+        f'db = "{_toml_path(db)}"\nerror_log = "{_toml_path(log)}"\nlog_format = "json"\n',
     )
     assert main(["--config", str(config), "--verbose", "init"]) == 0
     outcome = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
@@ -224,13 +229,13 @@ def test_default_location_and_env_location_are_read(
     db = tmp_path / "marina.db"
     default = tmp_path / "xdg" / "moorwise" / "config.toml"
     default.parent.mkdir(parents=True)
-    default.write_text(f'db = "{db}"\n', encoding="utf-8")
+    default.write_text(f'db = "{_toml_path(db)}"\n', encoding="utf-8")
     assert main(["init"]) == 0
     assert db.exists()
     capsys.readouterr()
 
     env_db = tmp_path / "env-config.db"
-    env_config = write_config(tmp_path, f'db = "{env_db}"\n')
+    env_config = write_config(tmp_path, f'db = "{_toml_path(env_db)}"\n')
     monkeypatch.setenv("MOORWISE_CONFIG", str(env_config))
     assert main(["init"]) == 0
     assert env_db.exists()
