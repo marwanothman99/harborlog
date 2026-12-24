@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from moorwise import ski_jumping
-from moorwise.cli import main
-from moorwise.errors import MoorwiseError
+from harborlog import ski_jumping
+from harborlog.cli import main
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

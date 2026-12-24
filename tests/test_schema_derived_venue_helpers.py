@@ -10,7 +10,7 @@ import sqlite3
 
 import pytest
 
-from moorwise import (
+from harborlog import (
     bandy,
     broomball,
     cli_common,
@@ -20,7 +20,7 @@ from moorwise import (
     venue_bookings,
     venue_spec,
 )
-from moorwise.errors import MoorwiseError
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

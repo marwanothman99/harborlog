@@ -13,7 +13,7 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise import (
+from harborlog import (
     buoy_work,
     buoys,
     catering,
@@ -26,7 +26,7 @@ from moorwise import (
     picnic,
     ramp,
 )
-from moorwise.errors import MoorwiseError
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

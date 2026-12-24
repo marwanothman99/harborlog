@@ -1,0 +1,96 @@
+"""Marina arcade and game room bookings.
+
+A room is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most four hours, so one party ending
+at 20:00 and another starting at 20:00 do not clash. Rooms are
+arcade, table-games or virtual-reality rooms with a stated machine
+count and a minimum player age; a booking declares its players and
+the youngest player's age, and a party below the room's minimum --
+or larger than the room -- is refused whole rather than trimmed.
+
+Token packs are priced per pack on the room and snapshotted at
+booking time alongside the hourly rate and deposit; the deposit is
+held outside the invoice and settled explicitly, returned or
+forfeited, never netted against the bill. The shared venue
+mechanics live in ``venue_common``; this module carries the arcade
+names, codes, the player/age/token gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, validate, venue_bookings
+from harborlog.errors import ValidationError
+
+ROOM_KINDS = ("arcade", "games", "vr")
+MAX_MACHINES = 200
+MAX_MINIMUM_AGE = 21
+MAX_TOKEN_PACKS = 100
+
+
+_VENUE = venue_bookings.bind_venue(
+    "arcade",
+    "room",
+    4,
+    priced_lines=(("Token packs", "token_packs", "token_pack_cents"),),
+    kinds=ROOM_KINDS,
+    venue_sums="machines",
+    booking_sums="players:guests token_packs_sold:token_packs",
+)
+
+
+def create_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    machines: int,
+    minimum_age: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    token_pack_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
+    _VENUE.require_ranges_from(
+        locals(), machines=(1, MAX_MACHINES), minimum_age=(0, MAX_MINIMUM_AGE)
+    )
+    return _VENUE.create_from(locals())
+
+
+get_room, list_rooms, set_room_status = _VENUE.venues()
+
+
+def book_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    room_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    players: int,
+    youngest_age: int,
+    token_packs: int = 0,
+) -> dict[str, object]:
+    validate.require_positive(players, "players")
+    _VENUE.require_ranges_from(locals(), youngest_age=(0, 120), token_packs=(0, MAX_TOKEN_PACKS))
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, room_id, customer_id) as room:
+        _VENUE.require_room_for(room, players, "players")
+        if youngest_age < store.as_int(room["minimum_age"]):
+            raise ValidationError(
+                "arcade_player_too_young",
+                f"youngest player is {youngest_age}, arcade room {room['code']} "
+                f"is for ages {room['minimum_age']} and over",
+            )
+        return _VENUE.book_from(locals(), room, players)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+arcade_report = _VENUE.report

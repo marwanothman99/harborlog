@@ -6,10 +6,10 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import get_invoice
-from moorwise.errors import StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel
-from moorwise.service_plans import (
+from harborlog.billing import get_invoice
+from harborlog.errors import StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel
+from harborlog.service_plans import (
     cancel_plan,
     complete_visit,
     create_plan,
@@ -24,7 +24,7 @@ from moorwise.service_plans import (
     service_plans_report,
     skip_visit,
 )
-from moorwise.store import connect
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

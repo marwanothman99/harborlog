@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from moorwise.assets import (
+from harborlog.assets import (
     accumulated_depreciation,
     assets_report,
     book_value,
@@ -15,8 +15,8 @@ from moorwise.assets import (
     monthly_depreciation,
     register_asset,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

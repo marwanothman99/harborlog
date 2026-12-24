@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.carts import (
+from harborlog.carts import (
     carts_report,
     checkout_cart,
     create_cart,
@@ -17,9 +17,9 @@ from moorwise.carts import (
     return_cart,
     set_cart_status,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

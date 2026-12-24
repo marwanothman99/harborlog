@@ -7,8 +7,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import icebait, icebait_sales
-from moorwise.errors import MoorwiseError
+from harborlog import icebait, icebait_sales
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

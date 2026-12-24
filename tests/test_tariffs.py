@@ -4,9 +4,9 @@ from datetime import date, timedelta
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, ValidationError
-from moorwise.store import connect
-from moorwise.tariffs import (
+from harborlog.errors import ConflictError, NotFoundError, ValidationError
+from harborlog.store import connect
+from harborlog.tariffs import (
     create_rate,
     delete_rate,
     list_rates,

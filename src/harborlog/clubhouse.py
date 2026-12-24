@@ -1,0 +1,133 @@
+"""Clubhouse room hire with catering add-ons.
+
+A room is hired for a half-open window ``[starts_at, ends_at)``, so a
+party ending at 18:00 and another starting at 18:00 do not clash. The
+hourly rate and the refundable deposit are snapshotted at booking time;
+the deposit is held outside the invoice and settled explicitly, either
+returned or forfeited, never silently netted against the bill. The
+shared venue mechanics live in ``venue_common``; this module carries
+the clubhouse names, codes, catering lines and report shape.
+
+Catering is ordered from a small catalog of add-ons (buffets, drinks
+packages, equipment). Each add-on line snapshots the catalog price when
+it is added, so repricing the catalog never rewrites a booking that is
+already made. Lines can only change while the booking is still
+``booked``; once it completes, the invoice is the room hire per started
+hour plus one line per catering add-on, created exactly once.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, venue_bookings, venue_common
+
+CATERING_STATUSES = ("active", "discontinued")
+
+
+_CATERING_TOTAL = (
+    ", COALESCE((SELECT SUM(l.quantity * l.unit_cents) "
+    "FROM clubhouse_catering_lines l WHERE l.booking_id = b.id), 0) AS catering_cents "
+)
+
+
+def _with_catering(conn: sqlite3.Connection, booking: dict[str, object]) -> dict[str, object]:
+    catering = list_catering_lines(conn, booking_id=store.as_int(booking["id"]))
+    booking["catering"] = catering
+    booking["catering_cents"] = sum(
+        store.as_int(line["quantity"]) * store.as_int(line["unit_cents"]) for line in catering
+    )
+    return booking
+
+
+def list_catering_lines(
+    conn: sqlite3.Connection, *, booking_id: int, limit: int = 500
+) -> list[dict[str, object]]:
+    store.require_list_options(limit)
+    return store.fetch_all(
+        conn,
+        "SELECT l.*, i.code AS item_code, i.name AS item_name, i.unit AS item_unit "
+        "FROM clubhouse_catering_lines l JOIN catering_items i ON i.id = l.item_id "
+        "WHERE l.booking_id = ? ORDER BY l.id LIMIT ?",
+        (booking_id, limit),
+    )
+
+
+def _catering_lines(
+    conn: sqlite3.Connection, booking: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    return [
+        (
+            f"Catering {line['item_name']} ({line['item_unit']})",
+            store.as_int(line["quantity"]),
+            store.as_int(line["unit_cents"]),
+        )
+        for line in list_catering_lines(conn, booking_id=store.as_int(booking["id"]))
+    ]
+
+
+_VENUE = venue_bookings.bind_venue(
+    "clubhouse",
+    "room",
+    12,
+    decorate_booking=_with_catering,
+    list_extra_select=_CATERING_TOTAL,
+    invoice_extra_lines=_catering_lines,
+    duplicate_code="duplicate_room_code",
+)
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+def create_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    capacity: int,
+    hourly_cents: int,
+    deposit_cents: int,
+) -> dict[str, object]:
+    return _VENUE.create_from(
+        locals(),
+    )
+
+
+get_room, list_rooms, set_room_status = _VENUE.venues()
+
+
+def book_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    room_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    guests: int,
+) -> dict[str, object]:
+    return _VENUE.book(
+        conn,
+        actor,
+        venue_common.BookingShell(room_id, customer_id, starts_at, ends_at, guests),
+    )
+
+
+def clubhouse_report(conn: sqlite3.Connection) -> dict[str, object]:
+    catering = store.fetch_first(
+        conn,
+        "SELECT COALESCE(SUM(l.quantity * l.unit_cents), 0) AS ordered "
+        "FROM clubhouse_catering_lines l "
+        "JOIN clubhouse_bookings b ON b.id = l.booking_id WHERE b.status != 'cancelled'",
+    )
+    return _VENUE.report(
+        conn,
+        {
+            "rooms": _VENUE.venue_count(conn),
+            "catering_items": store.fetch_count(
+                conn, "SELECT COUNT(*) FROM catering_items WHERE status = 'active'"
+            ),
+            "catering_ordered_cents": store.as_int(catering["ordered"]) if catering else 0,
+        },
+    )

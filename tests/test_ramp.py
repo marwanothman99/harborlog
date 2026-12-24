@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.ramp import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.ramp import (
     book_permit,
     cancel_permit,
     cancel_slot,
@@ -22,8 +22,8 @@ from moorwise.ramp import (
     schedule_slot,
     set_lane_status,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

@@ -3,7 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.chandlery import (
+from harborlog.chandlery import (
     create_product,
     get_product,
     get_sale,
@@ -17,9 +17,9 @@ from moorwise.chandlery import (
     set_price,
     set_product_status,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

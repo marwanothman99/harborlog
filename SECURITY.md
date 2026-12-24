@@ -47,14 +47,13 @@ Do not open a public issue for an unpatched vulnerability.
 ## Dependency freeze policy
 
 Every library, direct and transitive, is capped at its last release line of
-December 2024 or earlier. `pyproject.toml` sets
-`exclude-newer = "2024-12-31T23:59:59Z"` for uv, the lockfile is committed,
+December 2026 or earlier. `pyproject.toml` sets
+`exclude-newer = "2026-12-01T23:59:59Z"` for uv, the lockfile is committed,
 CI installs with `uv sync --locked`, and Dependabot is configured to ignore
 versions past the caps. The runtime itself has no third-party dependencies;
 the freeze applies to the development toolchain.
 
-This is a deliberate policy choice with a real cost: security fixes released
-after December 2024 are not taken. `pip-audit` runs in CI so known
+`pip-audit --strict` runs in CI against exported dev requirements so known
 advisories against the frozen set are visible rather than silent.
 
 

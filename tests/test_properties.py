@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
-from moorwise.errors import ValidationError
-from moorwise.pricing import format_money, parse_money, prorate_monthly, split_cents
-from moorwise.scheduling import Booking, merge_busy, occupied_nights
+from harborlog.cli import main
+from harborlog.errors import ValidationError
+from harborlog.pricing import format_money, parse_money, prorate_monthly, split_cents
+from harborlog.scheduling import Booking, merge_busy, occupied_nights
 
 EPOCH = date(2026, 1, 1)
 MONEY_SHAPE = re.compile(r"\$\d{1,3}(?:,\d{3})*\.\d{2}")

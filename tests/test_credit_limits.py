@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice, record_payment, void_invoice
-from moorwise.credit_limits import (
+from harborlog.billing import create_invoice, issue_invoice, record_payment, void_invoice
+from harborlog.credit_limits import (
     assert_credit,
     check_credit,
     credit_report,
@@ -14,9 +14,9 @@ from moorwise.credit_limits import (
     release_hold,
     set_credit_limit,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

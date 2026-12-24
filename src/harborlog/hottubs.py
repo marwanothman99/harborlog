@@ -1,0 +1,141 @@
+"""Marina hot tub bookings.
+
+A tub is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most four hours, so one party ending
+at 18:00 and another starting at 18:00 do not clash. Each tub
+records what it is made of, how many guests it seats, how many of
+those seats have jets, its water volume and the hottest temperature
+it may be run at. The shape is checked as a whole: jet seats cannot
+outnumber seats, every jet seat needs at least one jet, and the
+volume must leave a sensible amount of water per guest, so a
+transposed capacity is refused rather than stored.
+
+A booking declares its guests, the youngest guest's age, the jet
+seats and towels it will use and the water temperature it wants.
+Children under five are not booked into a hot tub at all, the
+requested temperature may not pass the tub's own maximum, and jet
+seats or towels beyond the guests -- or beyond the tub -- are
+refused whole rather than trimmed. The hourly rate, deposit and
+per-towel hire price are snapshotted at booking time; the deposit
+is held outside the invoice and settled explicitly, returned or
+forfeited, never netted against the bill. The shared venue
+mechanics live in ``venue_common``; this module carries the hot
+tub names, codes, shape and booking gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, validate, venue_bookings
+from harborlog.errors import ValidationError
+
+TUB_KINDS = ("cedar", "acrylic", "inflatable")
+COVER_KINDS = ("hard", "soft", "none")
+MAX_JETS = 200
+MIN_VOLUME_LITRES = 200
+MAX_VOLUME_LITRES = 10000
+# Water each seated guest displaces room for; a tub claiming more
+# seats than its volume supports is a data error, not a big tub.
+LITRES_PER_GUEST = 150
+# Safe soaking range in whole degrees Celsius. Forty is the
+# recognised ceiling for a hot tub, so nothing here runs hotter.
+TEMPERATURE_C = (32, 40)
+MINIMUM_AGE = 5
+
+
+_VENUE = venue_bookings.bind_venue(
+    "hottub",
+    "tub",
+    4,
+    priced_lines=(("Towel hire", "towels", "towel_cents"),),
+    kinds=TUB_KINDS,
+    venue_table="hot_tubs",
+    booking_table="hot_tub_bookings",
+    label="hot tub",
+    choices={"cover": COVER_KINDS},
+    venue_by="kind cover",
+    venue_sums="jet_seats jets volume_litres",
+    booking_sums="guests jets_used towels",
+)
+
+
+def create_tub(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str = "acrylic",
+    capacity: int,
+    jet_seats: int = 0,
+    jets: int = 0,
+    volume_litres: int,
+    max_temperature_c: int = 38,
+    cover: str = "hard",
+    hourly_cents: int,
+    deposit_cents: int,
+    towel_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind, clean_cover = _VENUE.clean_choices(locals(), "kind cover")
+    validate.require_positive(capacity, "capacity")
+    _VENUE.require_ranges(
+        jet_seats=(jet_seats, 0, capacity),
+        jets=(jets, jet_seats, MAX_JETS),
+        volume_litres=(volume_litres, MIN_VOLUME_LITRES, MAX_VOLUME_LITRES),
+    )
+    if volume_litres < capacity * LITRES_PER_GUEST:
+        raise ValidationError(
+            "invalid_hottub_volume_litres",
+            f"{volume_litres} litres is under {LITRES_PER_GUEST} litres per guest "
+            f"for a hot tub seating {capacity}",
+        )
+    low, high = TEMPERATURE_C
+    _VENUE.require_range(max_temperature_c, low, high, "max_temperature_c")
+    return _VENUE.create_from(locals())
+
+
+get_tub, list_tubs, set_tub_status = _VENUE.venues()
+
+
+def book_tub(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    tub_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    guests: int,
+    youngest_age: int,
+    jets_used: int = 0,
+    towels: int = 0,
+    temperature_c: int = 38,
+) -> dict[str, object]:
+    validate.require_positive(guests, "guests")
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    if youngest_age < MINIMUM_AGE:
+        raise ValidationError(
+            "hottub_youngest_too_young",
+            f"children under {MINIMUM_AGE} are not booked into a hot tub, "
+            f"youngest guest is {youngest_age}",
+        )
+    _VENUE.require_ranges_from(locals(), jets_used=(0, guests), towels=(0, guests))
+    low, high = TEMPERATURE_C
+    _VENUE.require_range(temperature_c, low, high, "temperature_c")
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, tub_id, customer_id, guests, "guests") as tub:
+        if temperature_c > store.as_int(tub["max_temperature_c"]):
+            raise ValidationError(
+                "hottub_temperature_exceeds_tub",
+                f"{temperature_c} C for hot tub {tub['code']} "
+                f"limited to {tub['max_temperature_c']} C",
+            )
+        _VENUE.require_held_from(tub, locals(), "jets:jet_seats=jet_seats")
+        return _VENUE.book_from(locals(), tub, guests)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+hot_tub_report = _VENUE.report

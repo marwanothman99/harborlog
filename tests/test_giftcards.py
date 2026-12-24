@@ -5,9 +5,9 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import create_invoice, get_invoice, issue_invoice
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.giftcards import (
+from harborlog.billing import create_invoice, get_invoice, issue_invoice
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.giftcards import (
     cancel_gift_card,
     expire_gift_cards,
     get_gift_card,
@@ -18,8 +18,8 @@ from moorwise.giftcards import (
     list_redemptions,
     redeem_gift_card,
 )
-from moorwise.registry import create_customer
-from moorwise.store import connect
+from harborlog.registry import create_customer
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 TODAY = date(2027, 1, 1)

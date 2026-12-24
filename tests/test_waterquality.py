@@ -3,9 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import NotFoundError, ValidationError
-from moorwise.store import connect
-from moorwise.waterquality import (
+from harborlog.errors import NotFoundError, ValidationError
+from harborlog.store import connect
+from harborlog.waterquality import (
     alerts,
     compliance,
     get_sample,

@@ -1,6 +1,6 @@
 import json
 
-from moorwise.render import render_json, render_text
+from harborlog.render import render_json, render_text
 
 
 def test_render_dict_sorted_with_nested() -> None:

@@ -403,7 +403,7 @@ wheels = [
 ]
 
 [[package]]
-name = "moorwise"
+name = "harborlog"
 version = "0.82.0"
 source = { editable = "." }
 

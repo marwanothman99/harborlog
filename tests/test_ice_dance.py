@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import ice_dance
-from moorwise.errors import MoorwiseError
+from harborlog import ice_dance
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

@@ -86,7 +86,7 @@ by `schema.py`. New migrations append to the last chunk.
 
 ## Module map
 
-Every module in `src/moorwise`, grouped by area. Each module opens with a
+Every module in `src/harborlog`, grouped by area. Each module opens with a
 docstring stating its invariants; that docstring is the contract.
 
 ### Entry and presentation
@@ -118,7 +118,7 @@ docstring stating its invariants; that docstring is the contract.
 - `handlers_leisure_sports.py` — Match-sport venue routes (court, pitch, field and diamond families) merged by the leisure dispatcher.
 - `render.py` — Text rendering for CLI results. Formatting only; no derivations.
 - `completions.py` — Shell completion scripts generated from the argument parser.
-- `manpage.py` — The moorwise(1) manual page generated from the argument parser.
+- `manpage.py` — The harborlog(1) manual page generated from the argument parser.
 - `doctor.py` — Deep read-only operational checks behind `doctor`.
 
 ### Core marina

@@ -1,0 +1,193 @@
+"""Marina recording studio bookings.
+
+A studio is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most twelve hours, so one session
+ending at 18:00 and another starting at 18:00 do not clash.
+Studios are live, vocal, podcast or production rooms with a stated
+input-channel count, headphone mixes and isolation booths; a
+booking declares its musicians, purpose, the channels, mixes and
+booths it will use, whether a house engineer is booked and how
+many finished tracks it will take away, and a session asking for
+more of anything than the studio holds is refused whole rather
+than trimmed.
+
+Mastering runs only in a production studio, and mixing or
+mastering sessions must book the house engineer and declare at
+least one finished track; finished tracks are not sold on a
+tracking, overdub or podcast session. The hourly rate, deposit,
+engineer rate and per-track mix price are snapshotted at booking
+time; the engineer bills per started hour alongside the studio
+hire and each finished track bills once. The deposit is held
+outside the invoice and settled explicitly, returned or forfeited,
+never netted against the bill. The shared venue mechanics live in
+``venue_common``; this module carries the recording names, codes,
+the channel/mix/booth/purpose gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import booking_common, store, validate, venue_bookings
+from harborlog.crew import parse_datetime
+from harborlog.errors import ValidationError
+
+STUDIO_KINDS = ("live", "vocal", "podcast", "production")
+PURPOSES = ("tracking", "overdub", "mixing", "mastering", "podcast")
+MAX_CHANNELS = 64
+MAX_MIXES = 16
+MAX_BOOTHS = 8
+MAX_TRACKS = 50
+
+
+def _session_lines(
+    conn: sqlite3.Connection, booking: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """Engineer line per started hour, plus one line per track batch."""
+    del conn  # the snapshotted booking row carries everything needed
+    lines: list[tuple[str, int, int]] = []
+    if store.as_int(booking["engineer"]):
+        start = parse_datetime(str(booking["starts_at"]), "starts_at")
+        end = parse_datetime(str(booking["ends_at"]), "ends_at")
+        lines.append(
+            (
+                f"Recording engineer {booking['studio_code']} "
+                f"{booking['starts_at']}..{booking['ends_at']}",
+                booking_common.billable_hours(start, end),
+                store.as_int(booking["engineer_hourly_cents"]),
+            )
+        )
+    if store.as_int(booking["tracks"]):
+        lines.append(
+            (
+                "Finished tracks",
+                store.as_int(booking["tracks"]),
+                store.as_int(booking["mix_cents"]),
+            )
+        )
+    return lines
+
+
+_VENUE = venue_bookings.bind_venue(
+    "recording",
+    "studio",
+    12,
+    invoice_extra_lines=_session_lines,
+    kinds=STUDIO_KINDS,
+    purposes=PURPOSES,
+    venue_sums="input_channels isolation_booths",
+    booking_sums="musicians:guests channels_used tracks_finished:tracks "
+    "engineer_sessions:engineer",
+    booking_by="purpose",
+)
+
+
+def create_studio(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    input_channels: int,
+    headphone_mixes: int = 0,
+    isolation_booths: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    engineer_hourly_cents: int = 0,
+    mix_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
+    validate.require_positive(capacity, "capacity")
+    _VENUE.require_ranges_from(
+        locals(), input_channels=(1, MAX_CHANNELS), headphone_mixes=(0, MAX_MIXES)
+    )
+    if headphone_mixes > capacity:
+        raise ValidationError(
+            "recording_mixes_exceed_capacity",
+            f"{headphone_mixes} headphone mixes for a studio holding {capacity}",
+        )
+    _VENUE.require_range(isolation_booths, 0, MAX_BOOTHS, "isolation_booths")
+    return _VENUE.create_from(locals(), prices="engineer_hourly_cents mix_cents")
+
+
+get_studio, list_studios, set_studio_status = _VENUE.venues()
+
+
+def book_studio(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    studio_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    musicians: int,
+    purpose: str = "tracking",
+    channels_used: int = 1,
+    mixes_used: int = 0,
+    booths_used: int = 0,
+    engineer: bool = False,
+    tracks: int = 0,
+) -> dict[str, object]:
+    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
+    validate.require_positive(musicians, "musicians")
+    _VENUE.require_range(channels_used, 1, MAX_CHANNELS, "channels_used")
+    validate.require_amounts(locals(), "mixes_used booths_used")
+    _VENUE.require_range(tracks, 0, MAX_TRACKS, "tracks")
+    _VENUE.require_flag(engineer, "engineer")
+    if mixes_used > musicians:
+        raise ValidationError(
+            "recording_mixes_exceed_musicians",
+            f"{mixes_used} headphone mixes for {musicians} musicians",
+        )
+    if booths_used > musicians:
+        raise ValidationError(
+            "recording_booths_exceed_musicians",
+            f"{booths_used} isolation booths for {musicians} musicians",
+        )
+    if clean_purpose in {"mixing", "mastering"}:
+        if not engineer:
+            raise ValidationError(
+                "recording_mix_needs_engineer",
+                f"a {clean_purpose} session must book the house engineer",
+            )
+        if not tracks:
+            raise ValidationError(
+                "recording_mix_needs_tracks",
+                f"a {clean_purpose} session must declare its finished tracks",
+            )
+    elif tracks:
+        raise ValidationError(
+            "recording_tracks_need_mix_session",
+            "finished tracks are sold on mixing or mastering sessions only",
+        )
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, studio_id, customer_id) as studio:
+        _VENUE.require_room_for(studio, musicians, "musicians")
+        _VENUE.require_asked_from(
+            studio,
+            locals(),
+            "channels:input_channels mixes:headphone_mixes=headphone_mixes "
+            "booths:isolation_booths=isolation_booths",
+        )
+        if clean_purpose == "mastering" and studio["kind"] != "production":
+            raise ValidationError(
+                "recording_mastering_needs_production_studio",
+                f"mastering runs in a production studio, not {studio['code']} "
+                f"({studio['kind']})",
+            )
+        return _VENUE.book_from(
+            locals(),
+            studio,
+            musicians,
+            engineer_hourly_cents=store.as_int(studio["engineer_hourly_cents"]),
+            mix_cents=store.as_int(studio["mix_cents"]),
+        )
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+recording_report = _VENUE.report

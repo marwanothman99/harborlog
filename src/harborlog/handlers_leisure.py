@@ -1,0 +1,167 @@
+"""CLI handlers: tours, boat show, jet ski, parasailing, picnic and gym."""
+
+from __future__ import annotations
+
+import argparse
+import sqlite3
+
+from harborlog import (
+    boatshow,
+    catering,
+    clubhouse,
+    courtesy,
+    courtesy_reports,
+    gym,
+    handlers_leisure_sports,
+    handlers_leisure_venues,
+    jetski,
+    parasailing,
+    ramp,
+    tours,
+)
+from harborlog.errors import ValidationError
+from harborlog.handlers_common import UNROUTED, dispatch_route, route, route_commands
+
+_ROUTES = {
+    ("tour", "add"): route(
+        tours.create_tour, "@actor", same="code name duration_minutes capacity price_cents"
+    ),
+    ("tour", "list"): route(tours.list_tours, same="limit"),
+    ("tour", "show"): route(tours.get_tour, "id"),
+    ("tour", "schedule"): route(
+        tours.schedule_departure, "@actor", same="tour_id:tour departs_at:departs"
+    ),
+    ("tour", "departures"): route(tours.list_departures, same="limit"),
+    ("tour", "book"): route(
+        tours.book_ticket, "@actor", same="departure_id:departure passenger_name:passenger seats"
+    ),
+    ("tour", "tickets"): route(tours.list_tickets, same="limit"),
+    ("tour", "board"): route(tours.board_ticket, "@actor", "id"),
+    ("tour", "depart"): route(tours.depart_departure, "@actor", "id"),
+    ("tour", "report"): route(tours.tour_report),
+    ("boat-show", "create"): route(
+        boatshow.create_show, "@actor", same="name starts_on:starts ends_on:ends"
+    ),
+    ("boat-show", "list"): route(boatshow.list_shows, same="limit"),
+    ("boat-show", "show"): route(boatshow.get_show, "id"),
+    ("boat-show", "reserve"): route(
+        boatshow.reserve_stand,
+        "@actor",
+        same="exhibitor area_m2 price_cents show_id:show stand_code:stand customer_id:customer",
+    ),
+    ("boat-show", "stands"): route(boatshow.list_stands, same="limit"),
+    ("boat-show", "confirm"): route(boatshow.confirm_stand, "@actor", "id"),
+    ("boat-show", "invoice"): route(
+        boatshow.invoice_stand, "@actor", same="stand_id:id due_date:due"
+    ),
+    ("boat-show", "cancel-stand"): route(boatshow.cancel_stand, "@actor", "id"),
+    ("boat-show", "report"): route(boatshow.boat_show_report),
+    ("jetski", "add"): route(jetski.create_jetski, "@actor", same="code hourly_cents fuel_percent"),
+    ("jetski", "list"): route(jetski.list_jetskis, same="limit"),
+    ("jetski", "show"): route(jetski.get_jetski, "id"),
+    ("jetski", "hire"): route(
+        jetski.hire_jetski, "@actor", same="jetski_id:jetski customer_id:customer hired_at:at"
+    ),
+    ("jetski", "hires"): route(jetski.list_hires, same="limit"),
+    ("jetski", "return"): route(
+        jetski.return_jetski, "@actor", "id", same="fuel_in_percent returned_at:at"
+    ),
+    ("jetski", "refuel"): route(jetski.refuel_jetski, "@actor", "id", "fuel_percent"),
+    ("jetski", "status"): route(jetski.set_jetski_status, "@actor", "id", "status"),
+    ("jetski", "overdue"): route(jetski.overdue_hires),
+    ("jetski", "report"): route(jetski.jetski_report),
+    ("parasail", "schedule"): route(
+        parasailing.schedule_slot, "@actor", same="capacity price_cents departs_at:departs"
+    ),
+    ("parasail", "list"): route(parasailing.list_slots, same="limit"),
+    ("parasail", "show"): route(parasailing.get_slot, "id"),
+    ("parasail", "book"): route(
+        parasailing.book_seats, "@actor", same="slot_id:slot passenger_name:passenger seats"
+    ),
+    ("parasail", "bookings"): route(parasailing.list_bookings, same="limit"),
+    ("parasail", "board"): route(parasailing.board_booking, "@actor", "id"),
+    ("parasail", "depart"): route(parasailing.depart_slot, "@actor", "id"),
+    ("parasail", "report"): route(parasailing.parasailing_report),
+    **handlers_leisure_venues.ROUTES,
+    ("ramp", "add"): route(ramp.create_lane, "@actor", same="code name max_length_cm fee_cents"),
+    ("ramp", "list"): route(ramp.list_lanes, same="limit"),
+    ("ramp", "show"): route(ramp.get_lane, "id"),
+    ("ramp", "status"): route(ramp.set_lane_status, "@actor", "id", "status"),
+    ("ramp", "schedule"): route(
+        ramp.schedule_slot, "@actor", same="lane_id:lane starts_at:starts ends_at:ends capacity"
+    ),
+    ("ramp", "slots"): route(ramp.list_slots, same="limit"),
+    ("ramp", "book"): route(
+        ramp.book_permit, "@actor", same="plate boat_length_cm slot_id:slot customer_id:customer"
+    ),
+    ("ramp", "permits"): route(ramp.list_permits, same="limit"),
+    ("ramp", "check-in"): route(ramp.check_in_permit, "@actor", "id"),
+    ("ramp", "launch"): route(ramp.launch_permit, "@actor", "id"),
+    ("ramp", "cancel"): route(ramp.cancel_permit, "@actor", "id"),
+    ("ramp", "cancel-slot"): route(ramp.cancel_slot, "@actor", "id"),
+    ("ramp", "invoice"): route(ramp.invoice_permit, "@actor", same="permit_id:id due_date:due"),
+    ("ramp", "report"): route(ramp.ramp_report),
+    ("gym", "add-equipment"): route(
+        gym.add_equipment, "@actor", same="code name kind quantity room_id:room"
+    ),
+    ("gym", "equipment"): route(gym.list_equipment, same="room_id:room limit"),
+    ("gym", "show-equipment"): route(gym.get_equipment, "id"),
+    ("gym", "equipment-status"): route(gym.set_equipment_status, "@actor", "id", "status"),
+    ("courtesy", "add"): route(
+        courtesy.create_car, "@actor", same="code plate seats hourly_cents fuel_percent odometer_km"
+    ),
+    ("courtesy", "list"): route(courtesy.list_cars, same="limit"),
+    ("courtesy", "show"): route(courtesy.get_car, "id"),
+    ("courtesy", "status"): route(courtesy.set_car_status, "@actor", "id", "status"),
+    ("courtesy", "refuel"): route(courtesy.refuel_car, "@actor", "id", "fuel_percent"),
+    ("courtesy", "book"): route(
+        courtesy.book_car,
+        "@actor",
+        same="car_id:car customer_id:customer starts_at:starts ends_at:ends licence "
+        "licence_expires_on:licence_expires",
+    ),
+    ("courtesy", "bookings"): route(courtesy.list_bookings, same="limit"),
+    ("courtesy", "show-booking"): route(courtesy.get_booking, "id"),
+    ("courtesy", "check-out"): route(courtesy.check_out, "@actor", "id", same="at"),
+    ("courtesy", "return"): route(
+        courtesy.return_car, "@actor", "id", same="fuel_in_percent odometer_km at"
+    ),
+    ("courtesy", "cancel"): route(courtesy.cancel_booking, "@actor", "id"),
+    ("courtesy", "invoice"): route(
+        courtesy.invoice_booking, "@actor", same="booking_id:id due_date:due"
+    ),
+    ("courtesy", "overdue"): route(courtesy_reports.overdue_bookings),
+    ("courtesy", "report"): route(courtesy_reports.courtesy_report),
+    ("clubhouse", "add-catering-item"): route(
+        catering.create_catering_item, "@actor", same="code name unit unit_cents"
+    ),
+    ("clubhouse", "catering-items"): route(catering.list_catering_items, same="limit"),
+    ("clubhouse", "show-catering-item"): route(catering.get_catering_item, "id"),
+    ("clubhouse", "catering-status"): route(catering.set_catering_status, "@actor", "id", "status"),
+    ("clubhouse", "reprice-catering"): route(
+        catering.reprice_catering_item, "@actor", "id", "unit_cents"
+    ),
+    ("clubhouse", "add-catering"): route(
+        catering.add_catering, "@actor", same="booking_id:booking item_id:item quantity"
+    ),
+    ("clubhouse", "remove-catering"): route(
+        catering.remove_catering, "@actor", same="booking_id:booking item_id:item"
+    ),
+    ("clubhouse", "catering-lines"): route(
+        clubhouse.list_catering_lines, same="booking_id:booking limit"
+    ),
+    **handlers_leisure_sports.ROUTES,
+}
+
+
+COMMANDS = route_commands(_ROUTES)
+
+
+def dispatch_leisure(conn: sqlite3.Connection, actor: str, args: argparse.Namespace) -> object:
+    command = args.command
+    action = args.action
+    payload = dispatch_route(_ROUTES, conn, actor, args)
+    if payload is not UNROUTED:
+        return payload
+
+    raise ValidationError("unknown_command", f"unknown command: {command} {action}")

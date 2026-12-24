@@ -7,10 +7,10 @@ These pin the surfaces that drift silently as commands are added:
   docs; ``--help`` is their reference, so flags are guarded the other way:
   every flag the docs mention must exist, and every global flag must be
   documented);
-- every runnable ``moorwise`` example block in README.md and docs/*.md
+- every runnable ``harborlog`` example block in README.md and docs/*.md
   actually runs, in order, against a fresh database;
-- docs/man/moorwise.1 lists every leaf command and is byte-identical
-  to the page ``moorwise man`` generates from the parser;
+- docs/man/harborlog.1 lists every leaf command and is byte-identical
+  to the page ``harborlog man`` generates from the parser;
 - every list command caps at 500 rows by default and accepts
   ``--limit`` to lift or lower the cap, as docs/commands.md states;
 - src/ has no function-local imports and no TODO/FIXME markers.
@@ -26,10 +26,10 @@ from pathlib import Path
 
 import pytest
 
-from moorwise import manpage
-from moorwise.cli import build_parser, main
-from moorwise.registry import create_customer, list_customers
-from moorwise.store import connect
+from harborlog import manpage
+from harborlog.cli import build_parser, main
+from harborlog.registry import create_customer, list_customers
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -37,7 +37,7 @@ DOC_FILES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 
 # Flags in the docs that belong to other tools (uv, docker, ruff,
 # scripts/check_dependency_dates.py), not to
-# the moorwise parser. Each must still appear in the docs, so this list
+# the harborlog parser. Each must still appear in the docs, so this list
 # cannot rot into a blanket exemption.
 EXTERNAL_FLAGS = {"--locked", "--rm", "--check", "--markdown", "--strict"}
 
@@ -98,13 +98,13 @@ def test_every_leaf_command_is_documented_and_vice_versa() -> None:
 
 
 def test_man_page_lists_every_leaf_and_matches_generated_page() -> None:
-    page = (ROOT / "docs" / "man" / "moorwise.1").read_text(encoding="utf-8")
+    page = (ROOT / "docs" / "man" / "harborlog.1").read_text(encoding="utf-8")
     for leaf in sorted(_leaves(build_parser())):
-        heading = f"\\fBmoorwise {' '.join(leaf)}\\fR"
+        heading = f"\\fBharborlog {' '.join(leaf)}\\fR"
         assert heading in page, f"man page missing leaf {' '.join(leaf)}"
     assert page == manpage.generate(build_parser()), (
-        "docs/man/moorwise.1 drifted from the parser; regenerate with "
-        "`moorwise man > docs/man/moorwise.1`"
+        "docs/man/harborlog.1 drifted from the parser; regenerate with "
+        "`harborlog man > docs/man/harborlog.1`"
     )
 
 
@@ -144,10 +144,10 @@ def _bash_blocks(path: Path) -> list[list[str]]:
 def test_runnable_doc_examples_execute(
     path: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Bash blocks made only of moorwise commands run verbatim, in order.
+    """Bash blocks made only of harborlog commands run verbatim, in order.
 
     Blocks for other tools (uv, docker, environment assignments) are
-    skipped, but a block that mentions moorwise without being runnable
+    skipped, but a block that mentions harborlog without being runnable
     must be one of the known install/container forms, so a new example
     cannot silently go unexecuted.
     """
@@ -157,21 +157,21 @@ def test_runnable_doc_examples_execute(
     # start creates its own, so only pre-create where no init is shown.
     blocks = _bash_blocks(path)
 
-    def is_moorwise(line: str) -> bool:
+    def is_harborlog(line: str) -> bool:
         # A line may carry leading MOORWISE_* environment assignments,
         # as the encrypted-backup example does for its passphrase.
         tokens = shlex.split(line)
         while tokens and re.fullmatch(r"MOORWISE_[A-Z_]+=.*", tokens[0]):
             tokens = tokens[1:]
-        return bool(tokens) and tokens[0] == "moorwise"
+        return bool(tokens) and tokens[0] == "harborlog"
 
-    runnable = [block for block in blocks if block and all(is_moorwise(line) for line in block)]
+    runnable = [block for block in blocks if block and all(is_harborlog(line) for line in block)]
     for block in blocks:
-        if block in runnable or not any("moorwise" in line for line in block):
+        if block in runnable or not any("harborlog" in line for line in block):
             continue
         assert all(
             line.startswith(("uv ", "docker ", "#")) for line in block
-        ), f"{path.name}: unexecuted moorwise example block: {block}"
+        ), f"{path.name}: unexecuted harborlog example block: {block}"
     if runnable and not any(" init" in line for block in runnable for line in block):
         assert main(["--db", "marina.db", "init"]) == 0
     for block in runnable:
@@ -257,7 +257,7 @@ def test_every_list_leaf_accepts_limit(tmp_path: Path, capsys: pytest.CaptureFix
 
 def test_source_has_no_local_imports_or_markers() -> None:
     offenders: list[str] = []
-    for path in sorted((ROOT / "src" / "moorwise").glob("*.py")):
+    for path in sorted((ROOT / "src" / "harborlog").glob("*.py")):
         text = path.read_text(encoding="utf-8")
         for marker in ("TODO", "FIXME"):
             if marker in text:
@@ -272,7 +272,7 @@ def test_source_has_no_local_imports_or_markers() -> None:
 
 
 def test_lockfile_version_matches_package_version() -> None:
-    # uv.lock records the editable moorwise package version; when it
+    # uv.lock records the editable harborlog package version; when it
     # drifts from pyproject.toml, `uv sync --locked` (CI, Dockerfile,
     # release) refuses to install at all. Pin the two together so a
     # release bump that forgets `uv lock` fails here instead.
@@ -280,6 +280,6 @@ def test_lockfile_version_matches_package_version() -> None:
     declared = re.search(r'^version = "([^"]+)"', pyproject, flags=re.MULTILINE)
     assert declared is not None
     lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
-    locked = re.search(r'\[\[package\]\]\nname = "moorwise"\nversion = "([^"]+)"', lock)
+    locked = re.search(r'\[\[package\]\]\nname = "harborlog"\nversion = "([^"]+)"', lock)
     assert locked is not None
     assert locked.group(1) == declared.group(1)

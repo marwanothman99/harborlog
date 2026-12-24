@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice
-from moorwise.deposits import (
+from harborlog.billing import create_invoice, issue_invoice
+from harborlog.deposits import (
     apply_deposit_to_invoice,
     deposits_report,
     forfeit_deposit,
@@ -13,9 +13,9 @@ from moorwise.deposits import (
     list_deposits,
     return_deposit,
 )
-from moorwise.errors import ConflictError, ValidationError
-from moorwise.registry import create_customer
-from moorwise.store import connect
+from harborlog.errors import ConflictError, ValidationError
+from harborlog.registry import create_customer
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

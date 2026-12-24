@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from moorwise import booking_common, store
-from moorwise.errors import ConflictError, StateError, ValidationError
+from harborlog import booking_common, store
+from harborlog.errors import ConflictError, StateError, ValidationError
 from tests.conftest import ACTOR
 
 RUN_SELECT = "SELECT r.* FROM shuttle_runs r "

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
+from harborlog.cli import main
 
 
 def run(db: Path, *argv: str, capsys: pytest.CaptureFixture[str]) -> tuple[int, str, str]:
@@ -251,7 +251,7 @@ def test_verbose_logging_goes_to_stderr(
     import logging
 
     db = tmp_path / "marina.db"
-    with caplog.at_level(logging.INFO, logger="moorwise.cli"):
+    with caplog.at_level(logging.INFO, logger="harborlog.cli"):
         code = main(["--db", str(db), "--verbose", "init"])
     capsys.readouterr()
     assert code == 0

@@ -5,14 +5,14 @@ from datetime import datetime
 
 import pytest
 
-from moorwise import (
+from harborlog import (
     battery_locker_reports,
     battery_lockers,
     battery_sessions,
     karaoke,
     yoga,
 )
-from moorwise.errors import MoorwiseError
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.pedestals import (
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.pedestals import (
     assign_pedestal,
     cancel_assignment,
     create_pedestal,
@@ -18,8 +18,8 @@ from moorwise.pedestals import (
     pedestals_report,
     set_pedestal_status,
 )
-from moorwise.registry import create_berth, create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.registry import create_berth, create_customer, create_vessel
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.actors import register_actor, set_actor_token, set_strict_mode
-from moorwise.cli import main
-from moorwise.doctor import doctor
-from moorwise.errors import ValidationError
-from moorwise.registry import create_customer
-from moorwise.schema import MIGRATIONS
-from moorwise.store import connect
+from harborlog.actors import register_actor, set_actor_token, set_strict_mode
+from harborlog.cli import main
+from harborlog.doctor import doctor
+from harborlog.errors import ValidationError
+from harborlog.registry import create_customer
+from harborlog.schema import MIGRATIONS
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 TODAY = date(2026, 12, 22)

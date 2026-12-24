@@ -3,15 +3,15 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice, record_payment
-from moorwise.csv_io import (
+from harborlog.billing import create_invoice, issue_invoice, record_payment
+from harborlog.csv_io import (
     export_berths_csv,
     export_customers_csv,
     import_berths_csv,
     import_customers_csv,
 )
-from moorwise.errors import ValidationError
-from moorwise.statements import customer_statement, insurance_alerts
+from harborlog.errors import ValidationError
+from harborlog.statements import customer_statement, insurance_alerts
 from tests.conftest import ACTOR
 
 

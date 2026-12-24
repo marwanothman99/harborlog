@@ -1,0 +1,220 @@
+"""Marina rowing erg studio bookings.
+
+A studio is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most two hours, so one crew
+finishing at 09:00 and another starting at 09:00 do not clash.
+Studios are air, water or mixed rooms, and the kind is held to
+the ergs actually installed: an air studio carries only air
+ergs, a water studio only water ergs, and a mixed studio at
+least one of each, so a transposed kind is refused rather than
+recorded. A booking declares its rowers, format and level, and
+the ergs, sliders, heart-rate monitors and seat pads it will
+use: every rower rows an erg, so the ergs used must equal the
+rowers, and sliders, monitors or seat pads beyond the rowers --
+or beyond the studio's inventory -- are refused whole rather
+than trimmed.
+
+The format carries the session's discipline. A steady piece is
+rowed at no more than 24 strokes a minute, intervals at 24 or
+more and a race at 28 or more; a declared target rate outside
+its format is refused whole. A test or race piece declares the
+target 500-metre split it is chasing, and no other format may
+declare one. A race is a crew piece of at least two rowers,
+never a beginner session, rowed under a named coach in front
+of a studio screen; a technique session likewise names its
+coach, and an advanced session always does. Nobody under ten
+rows.
+
+The hourly rate, deposit and per-monitor and per-seat-pad hire
+prices are snapshotted at booking time; the deposit is held
+outside the invoice and settled explicitly, returned or
+forfeited, never netted against the bill. The shared venue
+mechanics live in ``venue_common``; this module carries the
+rowing names, codes, the studio-shape and booking gates and
+the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, validate, venue_bookings
+from harborlog.errors import ValidationError
+
+STUDIO_KINDS = ("air", "water", "mixed")
+FORMATS = ("steady", "intervals", "test", "race", "technique")
+
+
+_VENUE = venue_bookings.bind_venue(
+    "rowing",
+    "studio",
+    2,
+    hire="monitor=Heart-rate_monitor_hire seat_pad",
+    kinds=STUDIO_KINDS,
+    formats=FORMATS,
+    venue_sums="air_ergs water_ergs sliders screens heart_monitors seat_pads",
+    booking_sums="rowers:guests ergs_used sliders_used monitors_used seat_pads_used",
+    booking_by="format level",
+)
+
+
+def create_studio(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    air_ergs: int = 0,
+    water_ergs: int = 0,
+    sliders: int = 0,
+    screens: int = 0,
+    heart_monitors: int = 0,
+    seat_pads: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    monitor_cents: int = 0,
+    seat_pad_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
+    validate.require_positive(capacity, "capacity")
+    _VENUE.require_inventories_from(capacity, locals(), "air_ergs water_ergs")
+    if not 1 <= air_ergs + water_ergs <= capacity:
+        raise ValidationError(
+            "invalid_rowing_ergs",
+            f"a rowing studio of capacity {capacity} takes 1..{capacity} ergs in all, "
+            f"not {air_ergs + water_ergs}",
+        )
+    if clean_kind == "air" and water_ergs:
+        raise ValidationError(
+            "rowing_air_studio_has_water_ergs",
+            "an air rowing studio carries only air ergs",
+        )
+    if clean_kind == "water" and air_ergs:
+        raise ValidationError(
+            "rowing_water_studio_has_air_ergs",
+            "a water rowing studio carries only water ergs",
+        )
+    if clean_kind == "mixed" and not (air_ergs and water_ergs):
+        raise ValidationError(
+            "rowing_mixed_studio_needs_both_ergs",
+            "a mixed rowing studio carries at least one air and one water erg",
+        )
+    _VENUE.require_inventory(sliders, air_ergs + water_ergs, "sliders")
+    _VENUE.require_range(screens, 0, 12, "screens")
+    return _VENUE.create_from(locals(), inventories="heart_monitors seat_pads")
+
+
+get_studio, list_studios, set_studio_status = _VENUE.venues()
+
+
+def book_studio(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    studio_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    rowers: int,
+    format: str = "steady",
+    level: str = "all-levels",
+    coach: str = "",
+    youngest_age: int = 0,
+    target_rate_spm: int = 0,
+    target_split_seconds: int = 0,
+    ergs_used: int = 0,
+    sliders_used: int = 0,
+    monitors_used: int = 0,
+    seat_pads_used: int = 0,
+) -> dict[str, object]:
+    clean_format, clean_level = _VENUE.clean_choices(locals(), "format level")
+    clean_coach = _VENUE.optional_name(coach, "coach")
+    _VENUE.require_advanced_instructor("rowing", clean_coach, needed=clean_level == "advanced")
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    if 0 < youngest_age < 10:
+        raise ValidationError(
+            "rowing_youngest_too_young",
+            "nobody under ten rows in the erg studio",
+        )
+    _VENUE.require_range(target_rate_spm, 0, 42, "target_rate_spm")
+    if target_rate_spm and target_rate_spm < 14:
+        raise ValidationError(
+            "invalid_rowing_target_rate_spm",
+            f"a declared target rate is at least 14 strokes a minute, not {target_rate_spm}",
+        )
+    if clean_format == "steady" and target_rate_spm > 24:
+        raise ValidationError(
+            "rowing_steady_rate_too_high",
+            f"a steady piece is rowed at no more than 24 strokes a minute, "
+            f"not {target_rate_spm}",
+        )
+    if clean_format == "intervals" and 0 < target_rate_spm < 24:
+        raise ValidationError(
+            "rowing_intervals_rate_too_low",
+            f"an intervals piece is rowed at 24 or more strokes a minute, "
+            f"not {target_rate_spm}",
+        )
+    if clean_format == "race" and 0 < target_rate_spm < 28:
+        raise ValidationError(
+            "rowing_race_rate_too_low",
+            f"a race piece is rowed at 28 or more strokes a minute, not {target_rate_spm}",
+        )
+    _VENUE.require_range(target_split_seconds, 0, 240, "target_split_seconds")
+    if clean_format in {"test", "race"} and not 70 <= target_split_seconds <= 240:
+        raise ValidationError(
+            "rowing_test_or_race_needs_target_split",
+            f"a {clean_format} piece declares a target split of 70..240 seconds " "per 500 metres",
+        )
+    if clean_format not in {"test", "race"} and target_split_seconds:
+        raise ValidationError(
+            "rowing_split_needs_test_or_race",
+            f"only a test or race piece declares a target split, not a {clean_format} piece",
+        )
+    if clean_format == "race" and clean_level == "beginner":
+        raise ValidationError(
+            "rowing_race_needs_experience",
+            "a race piece is never a beginner session",
+        )
+    if clean_format in {"race", "technique"} and not clean_coach:
+        raise ValidationError(
+            f"rowing_{clean_format}_needs_coach",
+            f"a {clean_format} rowing session must name its coach",
+        )
+    validate.require_positive(rowers, "rowers")
+    if clean_format == "race" and rowers < 2:
+        raise ValidationError(
+            "rowing_race_needs_crew",
+            f"a race piece is a crew piece of at least two rowers, not {rowers}",
+        )
+    _VENUE.require_used_from(rowers, "rowers", locals(), "ergs sliders monitors seat_pads")
+    if ergs_used != rowers:
+        raise ValidationError(
+            "rowing_each_rower_needs_an_erg",
+            f"each of the {rowers} rowers rows an erg, not {ergs_used} ergs",
+        )
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, studio_id, customer_id, rowers, "rowers") as studio:
+        held_ergs = store.as_int(studio["air_ergs"]) + store.as_int(studio["water_ergs"])
+        if ergs_used > held_ergs:
+            raise ValidationError(
+                "rowing_ergs_exceed_studio",
+                f"{ergs_used} ergs for rowing studio {studio['code']} with {held_ergs} ergs",
+            )
+        if clean_format == "race" and not store.as_int(studio["screens"]):
+            raise ValidationError(
+                "rowing_race_needs_screen",
+                f"a race piece is rowed in front of a studio screen, and rowing "
+                f"studio {studio['code']} carries none",
+            )
+        _VENUE.require_held_from(
+            studio, locals(), "sliders:sliders monitors:heart_monitors seat_pads:seat_pads"
+        )
+        return _VENUE.book_from(locals(), studio, rowers)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+rowing_report = _VENUE.report

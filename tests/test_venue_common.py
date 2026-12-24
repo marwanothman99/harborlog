@@ -10,8 +10,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from moorwise import arcade, picnic, validate, venue_bookings, venue_common, window_common
-from moorwise.errors import MoorwiseError
+from harborlog import arcade, picnic, validate, venue_bookings, venue_common, window_common
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 
@@ -1058,7 +1058,7 @@ def test_kind_ranges_coach_fittings_and_outdoor_bundles() -> None:
 def test_game_window_bookable_and_report_count_derivation(
     seeded: sqlite3.Connection,
 ) -> None:
-    from moorwise import bandy
+    from harborlog import bandy
 
     venue = bandy._VENUE
     starts_at = "2027-01-01T10:00"
@@ -1103,13 +1103,13 @@ def test_game_window_bookable_and_report_count_derivation(
     report = venue.report(seeded)
     assert report["rinks"] == 1
     assert next(iter(report)) == "rinks"
-    from moorwise import rugby
+    from harborlog import rugby
 
     assert rugby._VENUE.report(seeded)["pitches"] == 0
 
 
 def test_venue_routes_derive_forwarding_from_signatures() -> None:
-    from moorwise import bandy, handlers_common
+    from harborlog import bandy, handlers_common
 
     routes = handlers_common.venue_routes("bandy", bandy, "rink")
     create = routes[("bandy", "add-rink")]
@@ -1131,7 +1131,7 @@ def test_venue_routes_derive_forwarding_from_signatures() -> None:
 
 
 def test_venue_routes_carry_transitions_and_deposits() -> None:
-    from moorwise import bandy, gym, handlers_common
+    from harborlog import bandy, gym, handlers_common
 
     routes = handlers_common.venue_routes("bandy", bandy, "rink")
     assert routes[("bandy", "cancel")].positional == ("@actor", "id", "=cancelled")
@@ -1303,7 +1303,7 @@ def test_bind_venue_standard_choice_kwargs_merge_with_choices() -> None:
 
 
 def test_age_divisions_bundle_order_and_masters_gate() -> None:
-    from moorwise import bandy
+    from harborlog import bandy
 
     venue = bandy._VENUE
     venue.require_age_divisions(
@@ -1331,7 +1331,7 @@ def test_age_divisions_bundle_order_and_masters_gate() -> None:
 
 
 def test_venue_shell_bundle_order() -> None:
-    from moorwise import bandy
+    from harborlog import bandy
 
     venue = bandy._VENUE
     venue.require_venue_shell(
@@ -1363,7 +1363,7 @@ def test_venue_shell_bundle_order() -> None:
 
 
 def test_match_opening_bundle_order_and_player_bounds() -> None:
-    from moorwise import bandy
+    from harborlog import bandy
 
     venue = bandy._VENUE
     base = {
@@ -1395,7 +1395,7 @@ def test_match_opening_bundle_order_and_player_bounds() -> None:
 
 
 def test_segment_shape_and_extra_time_shootout_bundles() -> None:
-    from moorwise import bandy
+    from harborlog import bandy
 
     venue = bandy._VENUE
     venue.require_segment_shape("practice", 1, "halves", 2, 45, (45,), maximum=4)

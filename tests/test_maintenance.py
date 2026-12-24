@@ -1,11 +1,11 @@
-"""Exact-value tests for moorwise.maintenance."""
+"""Exact-value tests for harborlog.maintenance."""
 
 from datetime import date, timedelta
 
 import pytest
 
-from moorwise.errors import ValidationError
-from moorwise.maintenance import (
+from harborlog.errors import ValidationError
+from harborlog.maintenance import (
     PRIORITY_WEIGHT,
     Priority,
     WorkOrderView,

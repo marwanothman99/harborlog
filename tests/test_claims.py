@@ -3,7 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.claims import (
+from harborlog.claims import (
     approve_claim,
     claims_report,
     close_claim,
@@ -15,9 +15,9 @@ from moorwise.claims import (
     record_claim_payment,
     start_review,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

@@ -1,0 +1,191 @@
+"""Marina archery range bookings.
+
+A range is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most three hours, so one session
+ending at 18:00 and another starting at 18:00 do not clash.
+Ranges are indoor, outdoor or field, and the kind is held to the
+range actually built: an indoor hall shoots short distances, an
+outdoor range long ones, and a booking past the range's own
+maximum distance is refused rather than recorded. A booking
+declares its discipline, purpose and level, the distance it will
+shoot and the lanes, bows, arm guards and target faces it will
+use. Beginners and juniors shoot under a named instructor, a
+competition names its range officer, nobody under eight shoots,
+and an unlit outdoor or field range closes at 19:00; equipment
+beyond the archers, or beyond the range's inventory, is refused
+whole rather than trimmed.
+
+The hourly rate, deposit and per-bow, per-arm-guard and
+per-target-face hire prices are snapshotted at booking time; the
+deposit is held outside the invoice and settled explicitly,
+returned or forfeited, never netted against the bill. The shared
+venue mechanics live in ``venue_common``; this module carries the
+archery names, codes, the range-shape and booking gates and the
+report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, validate, venue_bookings
+from harborlog.errors import ValidationError
+
+RANGE_KINDS = ("indoor", "outdoor", "field")
+DISCIPLINES = ("recurve", "compound", "barebow", "longbow")
+PURPOSES = ("practice", "coaching", "competition")
+MAX_LANES = 24
+MAX_TARGET_FACES = 48
+MAX_ARCHERS = 64
+# An indoor hall shoots at most 25 m, a field course is walked
+# between 20 m and 60 m, and an outdoor range reaches the full
+# 70 m recurve distance and beyond; a transposed kind cannot pass
+# as a long indoor hall or a short outdoor range.
+MAX_DISTANCE_M = {"indoor": (10, 25), "field": (20, 60), "outdoor": (30, 90)}
+# Beginners shoot short while form is learned, whatever the range
+# could reach.
+BEGINNER_MAX_DISTANCE_M = 30
+# Nobody under eight shoots, and juniors under twelve shoot only
+# under a named instructor.
+MINIMUM_AGE = 8
+JUNIOR_AGE = 12
+# An unlit outdoor or field range is unusable after dusk; 19:00
+# is the marina's closing time for one.
+
+
+_VENUE = venue_bookings.bind_venue(
+    "archery",
+    "range",
+    3,
+    hire="bow arm_guard face=Target_faces",
+    kinds=RANGE_KINDS,
+    choices={"discipline": DISCIPLINES},
+    purposes=PURPOSES,
+    flagged="floodlit",
+    venue_sums="lanes target_faces bow_sets arm_guard_sets",
+    booking_sums="archers:guests lanes_used bows_used arm_guards_used faces_used",
+    booking_by="discipline purpose level",
+)
+
+
+def create_range(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    lanes: int,
+    max_distance_m: int,
+    target_faces: int = 0,
+    bow_sets: int = 0,
+    arm_guard_sets: int = 0,
+    floodlit: bool = False,
+    hourly_cents: int,
+    deposit_cents: int,
+    bow_cents: int = 0,
+    arm_guard_cents: int = 0,
+    face_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", RANGE_KINDS)
+    _VENUE.require_kind_range(clean_kind, "max_distance_m", max_distance_m, MAX_DISTANCE_M)
+    _VENUE.require_range(lanes, 1, MAX_LANES, "lanes")
+    _VENUE.require_inventory(lanes, capacity, "lanes")
+    _VENUE.require_range(target_faces, 0, MAX_TARGET_FACES, "target_faces")
+    _VENUE.require_inventories_from(capacity, locals(), "bow_sets arm_guard_sets")
+    _VENUE.require_floodlit(clean_kind, floodlit)
+    return _VENUE.create_from(locals())
+
+
+get_range, list_ranges, set_range_status = _VENUE.venues()
+
+
+def book_range(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    range_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    archers: int,
+    discipline: str = "recurve",
+    purpose: str = "practice",
+    level: str = "all-levels",
+    instructor: str = "",
+    distance_m: int = 18,
+    lanes_used: int = 1,
+    bows_used: int = 0,
+    arm_guards_used: int = 0,
+    faces_used: int = 1,
+    youngest_age: int = 0,
+) -> dict[str, object]:
+    clean_discipline, clean_purpose, clean_level = _VENUE.clean_choices(
+        locals(), "discipline purpose level"
+    )
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
+    _VENUE.require_ranges_from(locals(), archers=(1, MAX_ARCHERS), distance_m=(5, 90))
+    if clean_level == "beginner" and distance_m > BEGINNER_MAX_DISTANCE_M:
+        raise ValidationError(
+            "archery_beginner_distance_too_long",
+            f"beginners shoot at most {BEGINNER_MAX_DISTANCE_M} m, not {distance_m}",
+        )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    if youngest_age and youngest_age < MINIMUM_AGE:
+        raise ValidationError(
+            "archery_youngest_too_young",
+            f"the youngest archer is {youngest_age}; nobody under {MINIMUM_AGE} shoots",
+        )
+    if not clean_instructor:
+        if clean_purpose == "coaching":
+            raise ValidationError(
+                "archery_coaching_needs_instructor",
+                "an archery coaching session must name its instructor",
+            )
+        if clean_purpose == "competition":
+            raise ValidationError(
+                "archery_competition_needs_instructor",
+                "an archery competition must name its range officer",
+            )
+        if clean_level == "beginner":
+            raise ValidationError(
+                "archery_beginner_needs_instructor",
+                "beginner archers shoot under a named instructor",
+            )
+        if youngest_age and youngest_age < JUNIOR_AGE:
+            raise ValidationError(
+                "archery_junior_needs_instructor",
+                f"the youngest archer is {youngest_age}; juniors under "
+                f"{JUNIOR_AGE} shoot under a named instructor",
+            )
+    _VENUE.require_range(lanes_used, 1, archers, "lanes_used")
+    _VENUE.require_used_from(archers, "archers", locals(), "bows arm_guards")
+    _VENUE.require_range(faces_used, 0, lanes_used, "faces_used")
+    if clean_level == "beginner" and arm_guards_used != archers:
+        raise ValidationError(
+            "archery_beginner_needs_arm_guards",
+            f"all {archers} beginner archers wear an arm guard",
+        )
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, range_id, customer_id) as range_row:
+        _VENUE.require_room_for(range_row, archers, "archers")
+        if distance_m > store.as_int(range_row["max_distance_m"]):
+            raise ValidationError(
+                "archery_distance_exceeds_range",
+                f"{distance_m} m for range {range_row['code']} "
+                f"shooting at most {range_row['max_distance_m']} m",
+            )
+        _VENUE.require_daylight(range_row, starts_at, ends_at)
+        _VENUE.require_held_from(
+            range_row,
+            locals(),
+            "lanes:lanes bows:bow_sets arm_guards:arm_guard_sets faces:target_faces=target_faces",
+        )
+        return _VENUE.book_from(locals(), range_row, archers)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+archery_report = _VENUE.report

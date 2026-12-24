@@ -1,0 +1,94 @@
+"""Marina swimming pool lane bookings.
+
+A lane is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most four hours, so one party ending
+at 09:00 and another starting at 09:00 do not clash. Each lane
+records its length and depth and the water temperature it is kept
+at; implausible dimensions (a two-metre lane, water at sauna heat)
+are data errors, refused rather than stored. The hourly rate and
+refundable deposit are snapshotted at booking time; the deposit is
+held outside the invoice and settled explicitly, returned or
+forfeited, never netted against the bill. The shared venue
+mechanics live in ``venue_common``; this module carries the pool
+names, codes, dimension ranges and report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import validate, venue_bookings, venue_common
+
+# Plausible lane dimensions, inclusive: a training lane is at least
+# ten metres and no marina pool runs a lane past a hundred; depth
+# covers a shallow teaching lane through a diving end; water is
+# kept swimmable, well below sauna heat.
+LENGTH_RANGE_M = (10, 100)
+DEPTH_RANGE_CM = (80, 500)
+TEMPERATURE_RANGE_C = (20, 34)
+
+
+_VENUE = venue_bookings.bind_venue(
+    "pool",
+    "lane",
+    4,
+    choices={"status": venue_common.VENUE_STATUSES},
+    venue_by="status",
+)
+
+
+def _require_dimension(value: int, field: str, bounds: tuple[int, int], unit: str) -> None:
+    low, high = bounds
+    validate.require_int_range(
+        value,
+        low,
+        high,
+        f"invalid_pool_{field}",
+        f"{field} must be a whole number of {unit}",
+        f"a pool lane's {field} is {low}..{high} {unit}, not {value}",
+    )
+
+
+def create_lane(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    length_m: int,
+    depth_cm: int,
+    temperature_c: int,
+    capacity: int,
+    hourly_cents: int,
+    deposit_cents: int,
+) -> dict[str, object]:
+    _require_dimension(length_m, "length_m", LENGTH_RANGE_M, "metres")
+    _require_dimension(depth_cm, "depth_cm", DEPTH_RANGE_CM, "centimetres")
+    _require_dimension(temperature_c, "temperature_c", TEMPERATURE_RANGE_C, "degrees")
+    return _VENUE.create_from(locals())
+
+
+get_lane, list_lanes, set_lane_status = _VENUE.venues()
+
+
+def book_lane(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    lane_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    guests: int,
+) -> dict[str, object]:
+    return _VENUE.book(
+        conn,
+        actor,
+        venue_common.BookingShell(lane_id, customer_id, starts_at, ends_at, guests),
+    )
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+pool_report = _VENUE.report

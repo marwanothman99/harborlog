@@ -2,9 +2,9 @@ import sqlite3
 
 import pytest
 
-from moorwise.billing import record_meter_reading
-from moorwise.errors import StateError
-from moorwise.utility_billing import bill_berth_utilities, unbilled_consumption
+from harborlog.billing import record_meter_reading
+from harborlog.errors import StateError
+from harborlog.utility_billing import bill_berth_utilities, unbilled_consumption
 from tests.conftest import ACTOR
 
 

@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import curling, ice_stock, sledge_hockey, speed_skating
-from moorwise.errors import MoorwiseError
+from harborlog import curling, ice_stock, sledge_hockey, speed_skating
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

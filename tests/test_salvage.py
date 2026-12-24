@@ -3,9 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel, set_customer_status
-from moorwise.salvage import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel, set_customer_status
+from harborlog.salvage import (
     case_award,
     close_case,
     get_case,
@@ -15,7 +15,7 @@ from moorwise.salvage import (
     salvage_report,
     settle_case,
 )
-from moorwise.store import connect
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

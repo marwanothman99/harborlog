@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import ringette
-from moorwise.errors import MoorwiseError
+from harborlog import ringette
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

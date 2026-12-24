@@ -1,0 +1,35 @@
+"""Short track rink bookings parser leaves."""
+
+from __future__ import annotations
+
+from harborlog import short_track
+from harborlog.cli_common import Subparsers, sport_leaves
+
+
+def add_short_track_commands(commands: Subparsers) -> None:
+    actions, add_rink, book_rink = sport_leaves(
+        commands, "short-track", "rink", guests="skaters", dimensions=True
+    )
+    add_rink.choice("--kind", short_track.RINK_KINDS, default="indoor")
+    add_rink.choice("--rink-size", short_track.RINK_SIZES, default="championship")
+    add_rink.choice("--surface", short_track.SURFACES, default="artificial-ice")
+    add_rink.optional_int("--ceiling-cm --spectator-seats --changing-rooms --track-m=111")
+    add_rink.flag(
+        "--floodlit --scoreboard --timing-system --photo-finish --safety-mats --resurfacer"
+    )
+    add_rink.optional_int(
+        "--skate-pairs --helmet-sets --glove-sets --suit-sets --neck-guard-sets --timing-chips",
+    )
+    add_rink.optional_int(
+        "--skate-cents --helmet-cents --glove-cents --suit-cents --neck-guard-cents --chip-cents",
+    )
+    book_rink.choice("--format", short_track.FORMATS, default="individual")
+    book_rink.choice("--purpose", short_track.PURPOSES, default="race")
+    book_rink.choice("--division", short_track.DIVISIONS, default="men")
+    book_rink.level_choice()
+    book_rink.optional("--coach --referee --starter --timekeeper")
+    book_rink.optional_int("--youngest-age --wind-knots --distance-m=1000 --heats=1")
+    book_rink.flag("--ice-resurfaced")
+    book_rink.optional_int(
+        "--skates-used --helmets-used --gloves-used --suits-used --neck-guards-used --chips-used",
+    )

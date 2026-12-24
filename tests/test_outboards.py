@@ -6,16 +6,16 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.billing import get_invoice
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.outboard_motors import (
+from harborlog.billing import get_invoice
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.outboard_motors import (
     get_motor,
     list_motors,
     register_motor,
     set_motor_status,
 )
-from moorwise.outboard_reports import next_service_due, outboard_report, service_due_report
-from moorwise.outboards import (
+from harborlog.outboard_reports import next_service_due, outboard_report, service_due_report
+from harborlog.outboards import (
     cancel_job,
     collect_job,
     get_job,
@@ -27,8 +27,8 @@ from moorwise.outboards import (
     schedule_job,
     start_job,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

@@ -4,10 +4,10 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
-from moorwise.winter import (
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
+from harborlog.winter import (
     book_winter,
     create_space,
     get_booking,

@@ -55,28 +55,28 @@ Requires Python 3.10 or newer. The runtime has no third-party dependencies.
 
 ```bash
 uv sync --locked
-uv run moorwise --help
+uv run harborlog --help
 ```
 
 Or run it in a container:
 
 ```bash
-docker build -t moorwise .
-docker run --rm -v moorwise-data:/data moorwise init
+docker build -t harborlog .
+docker run --rm -v harborlog-data:/data harborlog init
 # or, with the database on a named Compose volume:
-docker compose run --rm moorwise init
-docker compose run --rm moorwise customer list
+docker compose run --rm harborlog init
+docker compose run --rm harborlog customer list
 ```
 
 ## Quick start
 
 ```bash
-moorwise --db marina.db init
-moorwise --db marina.db customer add --name "Ada Lovelace" --email ada@example.com
-moorwise --db marina.db berth add --code A1 --pontoon A --length-cm 1200 --beam-cm 450 --draft-cm 250 --nightly-cents 4500
-moorwise --db marina.db vessel add --customer-id 1 --name "Analytical" --registration REG-1 --length-cm 1000 --beam-cm 350 --draft-cm 180
-moorwise --db marina.db reservation book --vessel-id 1 --berth-id 1 --start 2027-01-10 --end 2027-01-17
-moorwise --db marina.db report occupancy --start 2027-01-01 --end 2027-02-01
+harborlog --db marina.db init
+harborlog --db marina.db customer add --name "Ada Lovelace" --email ada@example.com
+harborlog --db marina.db berth add --code A1 --pontoon A --length-cm 1200 --beam-cm 450 --draft-cm 250 --nightly-cents 4500
+harborlog --db marina.db vessel add --customer-id 1 --name "Analytical" --registration REG-1 --length-cm 1000 --beam-cm 350 --draft-cm 180
+harborlog --db marina.db reservation book --vessel-id 1 --berth-id 1 --start 2027-01-10 --end 2027-01-17
+harborlog --db marina.db report occupancy --start 2027-01-01 --end 2027-02-01
 ```
 
 ## Usage
@@ -84,8 +84,8 @@ moorwise --db marina.db report occupancy --start 2027-01-01 --end 2027-02-01
 Global options come before the command:
 
 - `--config PATH` — config file (or `$MOORWISE_CONFIG`; default
-  `~/.config/moorwise/config.toml` when present, see Configuration)
-- `--db PATH` — database file (or `$MOORWISE_DB`, default `moorwise.db`)
+  `~/.config/harborlog/config.toml` when present, see Configuration)
+- `--db PATH` — database file (or `$MOORWISE_DB`, default `harborlog.db`)
 - `--json` — machine-readable output; errors are JSON on stderr too
 - `--no-json` — human-readable output, overriding config `json = true`
 - `--actor NAME` — who is making the change, recorded in the audit trail
@@ -114,7 +114,7 @@ operation, backup, and restore are in [docs/runbook.md](docs/runbook.md).
 
 An optional TOML config file sets the global options so they do not
 have to be repeated on every command. It is read from `--config PATH`,
-else `$MOORWISE_CONFIG`, else `~/.config/moorwise/config.toml` when
+else `$MOORWISE_CONFIG`, else `~/.config/harborlog/config.toml` when
 that file exists (a missing default file is fine; a named file that
 does not exist is an error). Precedence, highest first: command-line
 flag, environment variable, config file, built-in default.
@@ -124,7 +124,7 @@ db = "marina.db"
 actor = "front-desk"
 json = false
 log_format = "text"
-error_log = "moorwise-errors.jsonl"
+error_log = "harborlog-errors.jsonl"
 ```
 
 Those five keys are the only ones accepted; unknown keys, wrong types,
@@ -209,11 +209,10 @@ write (`mode=ro`). Protect the host and the database file regardless; the
 full reasoning and limits are in [SECURITY.md](SECURITY.md).
 
 Every library, direct and transitive, is capped at its last release line of
-December 2024 or earlier (`exclude-newer = "2024-12-31T23:59:59Z"`), the
+December 2026 or earlier (`exclude-newer = "2026-12-01T23:59:59Z"`), the
 lockfile is committed, CI installs with `uv sync --locked`, and Dependabot
-ignores versions past the caps. The cost is real — post-2024 security fixes
-are not taken — so `pip-audit` runs in CI to keep known advisories visible
-rather than silent.
+ignores versions past the caps. `pip-audit --strict` runs in CI against the
+exported dev requirements to keep known advisories visible rather than silent.
 
 ## Contributing
 

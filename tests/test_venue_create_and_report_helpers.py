@@ -9,8 +9,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import bandy, venue_bookings, venue_constants
-from moorwise.errors import MoorwiseError
+from harborlog import bandy, venue_bookings, venue_constants
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

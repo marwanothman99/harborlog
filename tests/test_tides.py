@@ -4,9 +4,9 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, ValidationError
-from moorwise.store import connect
-from moorwise.tides import (
+from harborlog.errors import ConflictError, NotFoundError, ValidationError
+from harborlog.store import connect
+from harborlog.tides import (
     get_event,
     list_events,
     next_tide,

@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import (
     create_berth,
     create_customer,
     create_vessel,
@@ -121,7 +121,7 @@ def test_berth_status_change(seeded: sqlite3.Connection) -> None:
 
 
 def test_berth_with_active_contract_cannot_close(seeded: sqlite3.Connection) -> None:
-    from moorwise.contracts import create_contract
+    from harborlog.contracts import create_contract
 
     create_contract(
         seeded,

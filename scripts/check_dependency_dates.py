@@ -53,7 +53,7 @@ def earliest_upload(name: str, version: str) -> datetime | None:
     # The URL is built only from the constant https PyPI template above
     # plus a locked package name/version; no other scheme can occur.
     request = urllib.request.Request(  # noqa: S310
-        url, headers={"User-Agent": "moorwise-dependency-date-check"}
+        url, headers={"User-Agent": "harborlog-dependency-date-check"}
     )
     with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
         payload = json.load(response)

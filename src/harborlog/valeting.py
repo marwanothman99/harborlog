@@ -1,0 +1,257 @@
+"""Boat valeting: wash, polish, and detailing packages booked per vessel.
+
+A package is a priced menu item (a basic wash, a full detail) with a
+nominal duration in tenths of an hour, so half-hour jobs stay exact
+integers. Booking a job snapshots the package price onto the job:
+repricing the package afterwards never changes what an already
+booked customer owes. The vessel must belong to the billed customer
+at booking time, so an invoice can never land on the wrong account
+because ownership moved after the job was scheduled. A job is
+invoiced once, only after completion, as a single-line draft
+invoice at the snapshot price; a zero-price job (a courtesy wash,
+say) completes normally but has nothing to invoice and is refused
+rather than raising a zero invoice. Cancelling frees the vessel,
+package, and date for a replacement booking.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+from harborlog import job_bookings, jobs_common, store, validate
+from harborlog.errors import ConflictError, StateError
+
+JOB_STATUSES = job_bookings.JOB_STATUSES
+
+_JOB_SELECT = (
+    "SELECT j.*, p.code AS package_code, p.name AS package_name, "
+    "p.hours_x10 AS package_hours_x10, v.name AS vessel_name, "
+    "c.name AS customer_name "
+    "FROM valeting_jobs j "
+    "JOIN valeting_packages p ON p.id = j.package_id "
+    "JOIN vessels v ON v.id = j.vessel_id "
+    "JOIN customers c ON c.id = j.customer_id"
+)
+
+
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """One line at the snapshot price; a zero price is refused whole."""
+    del conn  # the snapshot price rides on the job row
+    price = store.as_int(job["price_cents"])
+    if price == 0:
+        raise StateError("no_valeting_fee", f"valeting job {job_id} has a zero price")
+    return [
+        (
+            f"Valeting {job['package_name']} {job['vessel_name']} {job['scheduled_on']}",
+            1,
+            price,
+        )
+    ]
+
+
+_JOBS = job_bookings.JobBookings(
+    "valeting_jobs",
+    "valeting_job",
+    _JOB_SELECT,
+    overdue_select=(
+        "SELECT j.*, p.code AS package_code, p.name AS package_name, "
+        "v.name AS vessel_name, c.name AS customer_name "
+        "FROM valeting_jobs j JOIN valeting_packages p ON p.id = j.package_id "
+        "JOIN vessels v ON v.id = j.vessel_id "
+        "JOIN customers c ON c.id = j.customer_id"
+    ),
+    extra_filter=("package_id", "j.package_id", "int"),
+    invoice_lines=_invoice_lines,
+)
+
+
+def create_package(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    price_cents: int,
+    hours_x10: int,
+) -> dict[str, object]:
+    """Add a valeting package to the menu; codes are unique."""
+    checked_code = validate.require_code(code, "code")
+    checked_name = validate.require_text(name, "name")
+    validate.require_amounts(locals(), "price_cents +hours_x10")
+    with store.write_transaction(conn):
+        # store.require_unique's allowlist does not cover this table yet.
+        clash = store.fetch_first(
+            conn, "SELECT id FROM valeting_packages WHERE code = ?", (checked_code,)
+        )
+        if clash is not None:
+            raise ConflictError(
+                "duplicate_valeting_package_code",
+                f"valeting package code {checked_code} already exists (package {clash[0]})",
+            )
+        package_id = store.insert_row(
+            conn,
+            "INSERT INTO valeting_packages (code, name, price_cents, hours_x10, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (checked_code, checked_name, price_cents, hours_x10, store.utc_now()),
+        )
+        store.audit(
+            conn,
+            actor,
+            "create",
+            "valeting_package",
+            package_id,
+            f"{checked_code} {checked_name} {price_cents} cents",
+        )
+    return get_package(conn, package_id)
+
+
+def get_package(conn: sqlite3.Connection, package_id: int) -> dict[str, object]:
+    return store.fetch_record(conn, "valeting_packages", package_id, "package_id")
+
+
+def list_packages(conn: sqlite3.Connection, *, limit: int = 500) -> list[dict[str, object]]:
+    store.require_list_options(limit)
+    return store.fetch_all(conn, "SELECT * FROM valeting_packages ORDER BY code LIMIT ?", (limit,))
+
+
+def set_package_price(
+    conn: sqlite3.Connection, actor: str, package_id: int, price_cents: int
+) -> dict[str, object]:
+    """Reprice a package; jobs already booked keep their snapshot."""
+    validate.require_non_negative(price_cents, "price_cents")
+    with store.write_transaction(conn):
+        package = get_package(conn, package_id)
+        conn.execute(
+            "UPDATE valeting_packages SET price_cents = ? WHERE id = ?",
+            (price_cents, package_id),
+        )
+        store.audit(
+            conn,
+            actor,
+            "price",
+            "valeting_package",
+            package_id,
+            f"{package['code']} {package['price_cents']} -> {price_cents} cents",
+        )
+    return get_package(conn, package_id)
+
+
+def book_job(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    package_id: int,
+    vessel_id: int,
+    customer_id: int,
+    scheduled_on: str,
+) -> dict[str, object]:
+    """Book a valeting job, snapshotting the package price.
+
+    The vessel must be active and owned by an active customer. A
+    second still-scheduled booking of the same package for the same
+    vessel on the same day is a double booking and is refused; a
+    different package that day, or a cancelled/completed booking,
+    does not block.
+    """
+    scheduled = validate.parse_date(scheduled_on, "scheduled_on")
+    with store.write_transaction(conn):
+        package = get_package(conn, package_id)
+        vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)
+        store.require_no_clash(
+            conn,
+            "SELECT id FROM valeting_jobs WHERE vessel_id = ? AND package_id = ? "
+            "AND scheduled_on = ? AND status = 'scheduled'",
+            (vessel_id, package_id, scheduled.isoformat()),
+            "duplicate_valeting_job",
+            f"vessel {vessel_id} already has a scheduled {package['code']} "
+            f"valeting job on {scheduled.isoformat()} (job {{clash}})",
+        )
+        job_id = store.insert_row(
+            conn,
+            "INSERT INTO valeting_jobs (package_id, vessel_id, customer_id, "
+            "scheduled_on, status, price_cents, invoice_id, created_at) "
+            "VALUES (?, ?, ?, ?, 'scheduled', ?, NULL, ?)",
+            (
+                package_id,
+                vessel_id,
+                customer_id,
+                scheduled.isoformat(),
+                store.as_int(package["price_cents"]),
+                store.utc_now(),
+            ),
+        )
+        store.audit(
+            conn,
+            actor,
+            "book",
+            "valeting_job",
+            job_id,
+            f"{package['code']} {vessel['name']} {scheduled.isoformat()}",
+        )
+    return get_job(conn, job_id)
+
+
+get_job, list_jobs, complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
+
+
+def valeting_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
+    """Job counts, overdue jobs, and revenue broken down by package.
+
+    Every package is reported, zero-filled, even with no jobs at
+    all. Invoiced revenue is summed from the invoice lines jobs
+    link to, so a voided or repriced invoice is reflected as billed
+    rather than as originally quoted; uninvoiced figures use the
+    snapshot prices booked on the jobs.
+    """
+    checked = jobs_common.require_today(today)
+    jobs_by_status = jobs_common.status_counts(conn, "valeting_jobs", JOB_STATUSES)
+    package_rows = store.fetch_all(
+        conn,
+        "SELECT p.id AS package_id, p.code AS code, p.name AS name, "
+        "COUNT(j.id) AS jobs, "
+        "COALESCE(SUM(j.status = 'done'), 0) AS done_jobs, "
+        "COALESCE(SUM(j.invoice_id IS NOT NULL), 0) AS invoiced_jobs, "
+        "COALESCE(SUM(CASE WHEN j.status = 'done' AND j.invoice_id IS NULL "
+        "THEN 1 ELSE 0 END), 0) AS uninvoiced_done_jobs, "
+        "COALESCE(SUM(CASE WHEN j.status = 'done' AND j.invoice_id IS NULL "
+        "THEN j.price_cents ELSE 0 END), 0) AS uninvoiced_done_cents, "
+        "COALESCE((SELECT SUM(il.quantity * il.unit_cents) FROM invoice_lines il "
+        "JOIN valeting_jobs j2 ON j2.invoice_id = il.invoice_id "
+        "WHERE j2.package_id = p.id), 0) AS invoiced_revenue_cents "
+        "FROM valeting_packages p "
+        "LEFT JOIN valeting_jobs j ON j.package_id = p.id "
+        "GROUP BY p.id ORDER BY p.code",
+    )
+    by_package: list[dict[str, object]] = []
+    for row in package_rows:
+        entry: dict[str, object] = {
+            "package_id": store.as_int(row["package_id"]),
+            "code": str(row["code"]),
+            "name": str(row["name"]),
+        }
+        for field in (
+            "jobs",
+            "done_jobs",
+            "invoiced_jobs",
+            "invoiced_revenue_cents",
+            "uninvoiced_done_jobs",
+            "uninvoiced_done_cents",
+        ):
+            entry[field] = store.as_int(row[field])
+        by_package.append(entry)
+
+    def total(field: str) -> int:
+        return sum(store.as_int(entry[field]) for entry in by_package)
+
+    return {
+        "jobs_by_status": jobs_by_status,
+        "by_package": by_package,
+        "overdue_jobs": jobs_common.overdue_count(conn, "valeting_jobs", checked),
+        "invoiced_jobs": total("invoiced_jobs"),
+        "invoiced_revenue_cents": total("invoiced_revenue_cents"),
+        "uninvoiced_done_jobs": total("uninvoiced_done_jobs"),
+        "uninvoiced_done_cents": total("uninvoiced_done_cents"),
+    }

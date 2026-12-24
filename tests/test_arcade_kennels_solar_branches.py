@@ -5,9 +5,9 @@ from datetime import datetime
 
 import pytest
 
-from moorwise import arcade, kennels, solar
-from moorwise.billing import get_invoice
-from moorwise.errors import MoorwiseError
+from harborlog import arcade, kennels, solar
+from harborlog.billing import get_invoice
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

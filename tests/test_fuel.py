@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError
-from moorwise.fuel import (
+from harborlog.errors import ConflictError, StateError
+from harborlog.fuel import (
     create_tank,
     fuel_status,
     invoice_sale,
@@ -12,8 +12,8 @@ from moorwise.fuel import (
     record_sale,
     sales_report,
 )
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

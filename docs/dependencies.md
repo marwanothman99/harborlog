@@ -32,7 +32,7 @@ hatchling `>=1.25,<1.26` (build-time only, not in `uv.lock`).
 against PyPI: for every package in `uv.lock` it fetches the locked
 version's upload times and fails if the earliest upload is after
 2026-12-01 (exit 1), or if PyPI/the lock cannot be read (exit 2).
-The editable `moorwise` entry itself is the only exclusion.
+The editable `harborlog` entry itself is the only exclusion.
 
 ```bash
 python3 scripts/check_dependency_dates.py
@@ -64,7 +64,7 @@ pip-audit 2.7.3.
 | license-expression | 30.4.4 | ok |
 | markdown-it-py | 4.3.0 | ok |
 | mdurl | 0.1.2 | ok |
-| moorwise | 0.82.0 | project itself, excluded |
+| harborlog | 0.82.0 | project itself, excluded |
 | msgpack | 1.2.4 | ok |
 | mypy | 1.14.1 | ok |
 | mypy-extensions | 1.2.0 | ok |

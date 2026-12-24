@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 
-from moorwise.documents import (
+from harborlog.documents import (
     add_document,
     documents_report,
     expired_documents,
@@ -18,9 +18,9 @@ from moorwise.documents import (
     vessel_compliance,
     void_document,
 )
-from moorwise.errors import NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.errors import NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 TODAY = date(2027, 1, 15)

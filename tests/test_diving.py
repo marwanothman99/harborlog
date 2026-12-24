@@ -6,8 +6,8 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.billing import get_invoice
-from moorwise.diving import (
+from harborlog.billing import get_invoice
+from harborlog.diving import (
     cancel_job,
     complete_job,
     diving_report,
@@ -17,9 +17,9 @@ from moorwise.diving import (
     overdue_jobs,
     schedule_job,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel, set_customer_status
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

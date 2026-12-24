@@ -1,0 +1,140 @@
+"""Diving services: hull cleans, propeller work, anodes, inspections.
+
+A dive job is booked against a vessel and the customer who will be
+billed for it, and the two must agree: the vessel has to belong to
+that customer at booking time, so an invoice can never land on the
+wrong account because ownership moved after the job was scheduled.
+The price is fixed when the job is scheduled and never repriced. A
+job is invoiced once, only after completion, as a single-line draft
+invoice; a zero-price job (a goodwill inspection, say) completes
+normally but has nothing to invoice and is refused rather than
+raising a zero invoice. Cancelling frees the vessel, kind, and date
+for a replacement booking.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
+from harborlog import job_bookings, jobs_common, store, validate
+from harborlog.errors import StateError
+
+JOB_KINDS = ("hull_clean", "propeller", "anode", "inspection")
+JOB_STATUSES = job_bookings.JOB_STATUSES
+_KIND_LABELS = {
+    "hull_clean": "hull clean",
+    "propeller": "propeller work",
+    "anode": "anode replacement",
+    "inspection": "underwater inspection",
+}
+
+_JOB_SELECT = (
+    "SELECT j.*, v.name AS vessel_name, c.name AS customer_name "
+    "FROM dive_jobs j JOIN vessels v ON v.id = j.vessel_id "
+    "JOIN customers c ON c.id = j.customer_id"
+)
+
+
+def _invoice_lines(
+    conn: sqlite3.Connection, job_id: int, job: dict[str, object]
+) -> list[tuple[str, int, int]]:
+    """One line at the booked price; a zero price is refused whole."""
+    del conn  # the booked price rides on the job row
+    price = store.as_int(job["price_cents"])
+    if price == 0:
+        raise StateError("no_dive_fee", f"dive job {job_id} has a zero price")
+    return [
+        (
+            f"Diving {_KIND_LABELS[str(job['kind'])]} {job['vessel_name']} {job['scheduled_on']}",
+            1,
+            price,
+        )
+    ]
+
+
+_JOBS = job_bookings.JobBookings(
+    "dive_jobs",
+    "dive_job",
+    _JOB_SELECT,
+    kinds=JOB_KINDS,
+    invoice_lines=_invoice_lines,
+)
+
+
+def schedule_job(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    vessel_id: int,
+    customer_id: int,
+    kind: str,
+    scheduled_on: str,
+    price_cents: int,
+) -> dict[str, object]:
+    """Book a dive job for an active vessel owned by an active customer.
+
+    A second still-scheduled job of the same kind for the same vessel
+    on the same day is a double booking and is refused; a cancelled
+    or completed one does not block a replacement.
+    """
+    validate.require_choice(kind, "kind", JOB_KINDS)
+    validate.require_non_negative(price_cents, "price_cents")
+    scheduled = validate.parse_date(scheduled_on, "scheduled_on")
+    with store.write_transaction(conn):
+        vessel = jobs_common.require_owned_vessel(conn, vessel_id, customer_id)
+        store.require_no_clash(
+            conn,
+            "SELECT id FROM dive_jobs WHERE vessel_id = ? AND kind = ? "
+            "AND scheduled_on = ? AND status = 'scheduled'",
+            (vessel_id, kind, scheduled.isoformat()),
+            "duplicate_dive_job",
+            f"vessel {vessel_id} already has a scheduled {kind} dive job "
+            f"on {scheduled.isoformat()} (job {{clash}})",
+        )
+        job_id = store.insert_row(
+            conn,
+            "INSERT INTO dive_jobs (vessel_id, customer_id, kind, scheduled_on, "
+            "status, price_cents, invoice_id, created_at) "
+            "VALUES (?, ?, ?, ?, 'scheduled', ?, NULL, ?)",
+            (
+                vessel_id,
+                customer_id,
+                kind,
+                scheduled.isoformat(),
+                price_cents,
+                store.utc_now(),
+            ),
+        )
+        store.audit(
+            conn,
+            actor,
+            "schedule",
+            "dive_job",
+            job_id,
+            f"{kind} {vessel['name']} {scheduled.isoformat()}",
+        )
+    return get_job(conn, job_id)
+
+
+get_job, list_jobs, complete_job, cancel_job, invoice_job, overdue_jobs = _JOBS.bound_methods()
+
+
+def diving_report(conn: sqlite3.Connection, today: date | None = None) -> dict[str, object]:
+    """Job counts, overdue jobs, and revenue broken down by kind.
+
+    Invoiced revenue is summed from the invoice lines jobs link to,
+    so a voided or repriced invoice is reflected as billed rather
+    than as originally quoted; uninvoiced figures use booked prices.
+    Every kind is reported, zero-filled, even with no jobs at all.
+    """
+    checked = jobs_common.require_today(today)
+    jobs_by_status = jobs_common.status_counts(conn, "dive_jobs", JOB_STATUSES)
+    by_kind = jobs_common.kind_breakdown(conn, "dive_jobs", JOB_KINDS, "j.price_cents")
+    return {
+        "jobs_by_status": jobs_by_status,
+        "jobs_by_kind": {kind: by_kind[kind]["jobs"] for kind in JOB_KINDS},
+        "by_kind": by_kind,
+        "overdue_jobs": jobs_common.overdue_count(conn, "dive_jobs", checked),
+        **jobs_common.invoice_totals(by_kind),
+    }

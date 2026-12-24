@@ -3,7 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.brokerage import (
+from harborlog.brokerage import (
     accept_offer,
     brokerage_report,
     complete_sale,
@@ -17,9 +17,9 @@ from moorwise.brokerage import (
     withdraw_listing,
     withdraw_offer,
 )
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel, get_vessel
-from moorwise.store import connect
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel, get_vessel
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 SELLER = 1

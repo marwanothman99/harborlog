@@ -3,17 +3,17 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice, record_meter_reading
-from moorwise.bookings import berth_availability, book_reservation
-from moorwise.contract_billing import (
+from harborlog.billing import create_invoice, issue_invoice, record_meter_reading
+from harborlog.bookings import berth_availability, book_reservation
+from harborlog.contract_billing import (
     invoice_from_contract,
     invoice_late_fee,
     split_draft_invoice,
 )
-from moorwise.contracts import create_contract
-from moorwise.errors import StateError
-from moorwise.operations import customers_report, recurring_report, sla_report
-from moorwise.registry import create_customer
+from harborlog.contracts import create_contract
+from harborlog.errors import StateError
+from harborlog.operations import customers_report, recurring_report, sla_report
+from harborlog.registry import create_customer
 from tests.conftest import ACTOR
 
 

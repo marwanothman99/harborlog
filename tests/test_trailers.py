@@ -3,8 +3,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import NotFoundError, StateError, ValidationError
-from moorwise.trailers import (
+from harborlog.errors import NotFoundError, StateError, ValidationError
+from harborlog.trailers import (
     billable_metres,
     book_trailer,
     create_bay,

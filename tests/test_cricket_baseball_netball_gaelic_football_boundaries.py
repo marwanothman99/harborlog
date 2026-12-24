@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import baseball, cricket, gaelic_football, netball
-from moorwise.errors import MoorwiseError
+from harborlog import baseball, cricket, gaelic_football, netball
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

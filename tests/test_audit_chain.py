@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
-from moorwise.store import AUDIT_GENESIS_HASH, audit, connect, verify_audit_chain, write_transaction
-from moorwise.transfer import export_data, import_data
+from harborlog.cli import main
+from harborlog.store import AUDIT_GENESIS_HASH, audit, connect, verify_audit_chain, write_transaction
+from harborlog.transfer import export_data, import_data
 from tests.conftest import ACTOR
 
 

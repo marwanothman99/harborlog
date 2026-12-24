@@ -4,13 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.actors import get_actor, register_actor, set_actor_token
-from moorwise.bookings import book_reservation
-from moorwise.courtesy import book_car, create_car, list_cars
-from moorwise.errors import EnvironmentProblem, ValidationError
-from moorwise.registry import list_customers
-from moorwise.store import connect
-from moorwise.transfer import (
+from harborlog.actors import get_actor, register_actor, set_actor_token
+from harborlog.bookings import book_reservation
+from harborlog.courtesy import book_car, create_car, list_cars
+from harborlog.errors import EnvironmentProblem, ValidationError
+from harborlog.registry import list_customers
+from harborlog.store import connect
+from harborlog.transfer import (
     backup_database,
     export_data,
     export_json,
@@ -80,7 +80,7 @@ def test_import_rolls_back_whole_file_on_bad_row(
 def test_backup_and_restore(tmp_path: Path) -> None:
     source = tmp_path / "marina.db"
     conn = connect(source)
-    from moorwise.registry import create_customer
+    from harborlog.registry import create_customer
 
     create_customer(conn, ACTOR, name="Ada", email="ada@example.com")
     backup = tmp_path / "backup.db"
@@ -113,8 +113,8 @@ def test_pre_expiry_export_imports_as_non_expiring(seeded: sqlite3.Connection) -
 
 
 def test_import_refuses_text_in_integer_column(seeded: sqlite3.Connection) -> None:
-    from moorwise.store import connect
-    from moorwise.transfer import export_data, import_data
+    from harborlog.store import connect
+    from harborlog.transfer import export_data, import_data
 
     payload = export_data(seeded)
     payload["tables"]["berths"][0]["length_cm"] = "wide"

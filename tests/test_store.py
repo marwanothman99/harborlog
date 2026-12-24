@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.errors import EnvironmentProblem, ValidationError
-from moorwise.store import (
+from harborlog.errors import EnvironmentProblem, ValidationError
+from harborlog.store import (
     MIGRATIONS,
     audit,
     connect,
@@ -116,10 +116,10 @@ def test_concurrent_booking_waits_then_conflicts(tmp_path: Path) -> None:
     occupancy inside the lock and conflicts instead of double-booking."""
     import threading
 
-    from moorwise.bookings import book_reservation
-    from moorwise.errors import ConflictError
-    from moorwise.registry import create_berth, create_customer, create_vessel
-    from moorwise.store import write_transaction
+    from harborlog.bookings import book_reservation
+    from harborlog.errors import ConflictError
+    from harborlog.registry import create_berth, create_customer, create_vessel
+    from harborlog.store import write_transaction
 
     path = tmp_path / "marina.db"
     setup = connect(path)

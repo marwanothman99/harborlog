@@ -3,10 +3,10 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
-from moorwise.surveys import (
+from harborlog.errors import NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
+from harborlog.surveys import (
     add_finding,
     amend_survey,
     create_survey,

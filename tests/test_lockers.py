@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError
-from moorwise.lockers import (
+from harborlog.errors import ConflictError, StateError
+from harborlog.lockers import (
     add_months,
     cancel_rental,
     create_locker,
@@ -19,8 +19,8 @@ from moorwise.lockers import (
     set_locker_status,
     whole_months,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

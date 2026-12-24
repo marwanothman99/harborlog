@@ -6,8 +6,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import storage_common, store
-from moorwise.errors import ConflictError, EnvironmentProblem, StateError, ValidationError
+from harborlog import storage_common, store
+from harborlog.errors import ConflictError, EnvironmentProblem, StateError, ValidationError
 from tests.conftest import ACTOR
 
 

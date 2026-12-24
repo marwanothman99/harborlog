@@ -1,0 +1,324 @@
+"""Marina rink hockey rink bookings.
+
+A rink is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most four hours, so one game
+ending at 18:00 and another starting at 18:00 do not clash.
+Rinks are indoor or outdoor and championship, standard or
+training sized, and the shape is held to the rink actually
+built: a championship rink runs about forty-four by
+twenty-two metres with a goal at each end and boards all
+round, a standard rink is a little smaller, and a training
+rink smaller again and may carry one goal. The length
+ranges do not overlap, so a transposed size is refused
+rather than recorded. Parquet is a hall floor, asphalt an
+outdoor surface never laid for a championship, and only an
+indoor rink records a ceiling. A booking declares its
+format -- five-a-side fields at least ten players on a
+championship or standard rink, four-a-side at least eight
+on a standard or training rink, three-a-side at least six
+on the training rink, while goalkeeper practice is a
+smaller party at one goal -- its purpose, division and
+level, halves and half length, and the balls, sticks, quad
+skates, helmets, gloves and goalkeeper kits it will hire.
+Coaching and advanced play name their coach, a match names
+its referee and a tournament a distinct second referee, a
+competitive game is played in front of a scoreboard inside
+boards and a tournament with a penalty box, a shootout
+follows tournament extra time, and the window must hold
+the game clock plus breaks. Nobody under six plays,
+under-twelves play shorter halves under a named coach,
+every under-eighteen player is helmeted, every competitive
+player carries a stick and wears skates, an unlit outdoor
+rink closes at 19:00, and equipment beyond the players,
+or beyond the rink's inventory, is refused whole rather
+than trimmed.
+
+The hourly rate, deposit and per-ball, per-stick,
+per-skate, per-helmet, per-glove and per-goalkeeper-kit
+hire prices are snapshotted at booking time; the deposit
+is held outside the invoice and settled explicitly,
+returned or forfeited, never netted against the bill. The
+shared venue mechanics live in ``venue_common``; this
+module carries the rink hockey names, codes, the
+rink-shape and booking gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import venue_bookings
+from harborlog.errors import ValidationError
+from harborlog.venue_constants import DIVISIONS as DIVISIONS
+from harborlog.venue_constants import MASTERS_AGE
+from harborlog.venue_constants import MATCH_PURPOSES as PURPOSES
+from harborlog.venue_constants import RINK_KINDS as RINK_KINDS
+from harborlog.venue_constants import RINK_SIZES as RINK_SIZES
+
+SURFACES = ("parquet", "sport-court", "polished-concrete", "asphalt")
+FORMATS = ("five-a-side", "four-a-side", "three-a-side", "goalkeeper-practice")
+MAX_SPECTATOR_SEATS = 2000
+MAX_CHANGING_ROOMS = 8
+MAX_BALLS = 24
+MAX_BALLS_USED = 12
+MAX_KEEPER_KITS = 4
+# A championship rink hockey rink runs 40..44 m by 20..22 m
+# with a goal at each end; a standard rink is a little
+# smaller, and a training rink smaller again. The length
+# ranges do not overlap, so a transposed size is refused.
+LENGTH_CM = {"championship": (4000, 4400), "standard": (3400, 3900), "training": (2000, 3000)}
+WIDTH_CM = {"championship": (2000, 2200), "standard": (1700, 1900), "training": (1000, 1500)}
+CAPACITY = {"championship": (20, 30), "standard": (14, 24), "training": (10, 20)}
+# A raised ball in a hall needs headroom; an outdoor rink
+# records no ceiling at all.
+INDOOR_CEILING_CM = (500, 1200)
+# Past this declared wind a hard ball on an outdoor rink
+# will not run true.
+MAX_WIND_KNOTS = 25
+# Nobody under six plays; under-twelves play shorter halves
+# under a named coach, and every under-eighteen player wears
+# a helmet. Zero declares no youngest player.
+MINIMUM_AGE = 6
+JUNIOR_AGE = 12
+HELMET_AGE = 18
+# A game window holds the game clock plus breaks and
+# warm-up: twenty minutes around a match, thirty around a
+# tournament.
+MINIMUM_PLAYERS = {
+    "five-a-side": 10,
+    "four-a-side": 8,
+    "three-a-side": 6,
+    "goalkeeper-practice": 1,
+}
+GOALS_USED = {"five-a-side": 2, "four-a-side": 2, "three-a-side": 2, "goalkeeper-practice": 1}
+HALF_MINUTES = (15, 20, 25)
+
+_VENUE = venue_bookings.bind_venue(
+    "rink_hockey",
+    "rink",
+    4,
+    hire="ball stick skate helmet glove keeper_kit=Goalkeeper_kit_hire",
+    kinds=RINK_KINDS,
+    choices={"rink_size": RINK_SIZES},
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard goal_nets boards penalty_box",
+    venue_sums="goals spectator_seats changing_rooms balls_available "
+    "stick_sets skate_pairs helmet_sets glove_sets keeper_kits",
+    booking_sums="players:guests balls_used sticks_used skates_used "
+    "helmets_used gloves_used keeper_kits_used",
+)
+
+
+def create_rink(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    rink_size: str = "championship",
+    surface: str = "parquet",
+    capacity: int,
+    length_cm: int,
+    width_cm: int,
+    ceiling_cm: int = 0,
+    goals: int = 2,
+    spectator_seats: int = 0,
+    changing_rooms: int = 0,
+    floodlit: bool = False,
+    scoreboard: bool = False,
+    goal_nets: bool = False,
+    boards: bool = False,
+    penalty_box: bool = False,
+    balls_available: int = 0,
+    stick_sets: int = 0,
+    skate_pairs: int = 0,
+    helmet_sets: int = 0,
+    glove_sets: int = 0,
+    keeper_kits: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    ball_cents: int = 0,
+    stick_cents: int = 0,
+    skate_cents: int = 0,
+    helmet_cents: int = 0,
+    glove_cents: int = 0,
+    keeper_kit_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind, clean_size, clean_surface = _VENUE.clean_choices(locals(), "kind rink_size surface")
+    # Parquet is a hall floor and asphalt is laid outdoors;
+    # a championship is played on parquet or sport-court,
+    # never on asphalt or polished concrete.
+    if clean_surface == "parquet" and clean_kind != "indoor":
+        raise ValidationError(
+            "rink_hockey_parquet_needs_indoor",
+            "a parquet rink hockey rink is an indoor rink",
+        )
+    if clean_surface == "asphalt" and clean_kind != "outdoor":
+        raise ValidationError(
+            "rink_hockey_asphalt_needs_outdoor",
+            "an asphalt rink hockey rink is an outdoor rink",
+        )
+    if clean_size == "championship" and clean_surface not in {"parquet", "sport-court"}:
+        raise ValidationError(
+            "rink_hockey_championship_surface",
+            f"a championship rink hockey rink is parquet or sport-court, not {clean_surface}",
+        )
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_pair(locals(), clean_size, "goals", "championship standard")
+    _VENUE.require_venue_shell(
+        locals(),
+        INDOOR_CEILING_CM,
+        MAX_SPECTATOR_SEATS,
+        MAX_CHANGING_ROOMS,
+        balls_available=MAX_BALLS,
+        keeper_kits=MAX_KEEPER_KITS,
+    )
+    _VENUE.require_flags_from(locals(), "scoreboard goal_nets boards penalty_box")
+    # The boards keep the ball in play: a championship or
+    # standard rink is boarded all round, and only a training
+    # rink may be bounded by its lines alone.
+    if clean_size != "training" and not boards:
+        raise ValidationError(
+            "rink_hockey_rink_needs_boards",
+            f"a {clean_size} rink hockey rink is boarded all round",
+        )
+    if penalty_box and not scoreboard:
+        raise ValidationError(
+            "rink_hockey_penalty_box_needs_scoreboard",
+            "a rink hockey penalty box is timed off a scoreboard",
+        )
+    return _VENUE.create_from(locals(), inventories="stick_sets skate_pairs helmet_sets glove_sets")
+
+
+get_rink, list_rinks, set_rink_status = _VENUE.venues()
+
+
+def book_rink(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    rink_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    players: int,
+    format: str = "five-a-side",
+    purpose: str = "match",
+    division: str = "men",
+    level: str = "all-levels",
+    coach: str = "",
+    referee: str = "",
+    second_referee: str = "",
+    youngest_age: int = 0,
+    halves: int = 2,
+    half_minutes: int = 25,
+    extra_time_minutes: int = 0,
+    penalty_shootout: bool = False,
+    goals_used: int = 2,
+    wind_knots: int = 0,
+    balls_used: int = 1,
+    sticks_used: int = 0,
+    skates_used: int = 0,
+    helmets_used: int = 0,
+    gloves_used: int = 0,
+    keeper_kits_used: int = 0,
+) -> dict[str, object]:
+    clean_format, clean_purpose, clean_division, clean_level = _VENUE.clean_choices(
+        locals(), "format purpose division level"
+    )
+    clean_coach, clean_referee, clean_second = _VENUE.optional_names_from(
+        locals(), "coach referee second_referee"
+    )
+    if clean_format == "goalkeeper-practice" and clean_purpose in {"match", "tournament"}:
+        raise ValidationError(
+            "rink_hockey_goalkeeper_practice_not_competitive",
+            f"goalkeeper practice is not a {clean_purpose}; "
+            "declare five-a-side, four-a-side or three-a-side",
+        )
+    _VENUE.require_match_opening(
+        locals(), MINIMUM_PLAYERS, None, "referee second_referee:tournament"
+    )
+    _VENUE.require_age_divisions(locals(), MINIMUM_AGE, JUNIOR_AGE, MASTERS_AGE)
+    _VENUE.require_segment_shape(clean_purpose, halves, "halves", 2, half_minutes, HALF_MINUTES)
+    # The senior five-a-side game plays twenty-five minute
+    # halves, the women's game twenty, the small formats and
+    # juniors shorter still.
+    if (
+        clean_format == "five-a-side"
+        and clean_division == "men"
+        and clean_purpose in {"match", "tournament"}
+        and half_minutes != 25
+    ):
+        raise ValidationError(
+            "invalid_rink_hockey_half_minutes",
+            f"a men's five-a-side {clean_purpose} plays 25 minute halves, not {half_minutes}",
+        )
+    if clean_division == "women" and clean_purpose in {"match", "tournament"} and half_minutes > 20:
+        raise ValidationError(
+            "invalid_rink_hockey_half_minutes",
+            f"a women's {clean_purpose} plays at most 20 minute halves, not {half_minutes}",
+        )
+    if clean_format == "four-a-side" and half_minutes > 20:
+        raise ValidationError(
+            "invalid_rink_hockey_half_minutes",
+            f"a four-a-side half is at most 20 minutes, not {half_minutes}",
+        )
+    if clean_format in {"three-a-side", "goalkeeper-practice"} and half_minutes > 15:
+        raise ValidationError(
+            "invalid_rink_hockey_half_minutes",
+            f"a {clean_format} half is at most 15 minutes, not {half_minutes}",
+        )
+    if 0 < youngest_age < JUNIOR_AGE and half_minutes > 15:
+        raise ValidationError(
+            "invalid_rink_hockey_half_minutes",
+            f"under-{JUNIOR_AGE} halves are at most 15 minutes, not {half_minutes}",
+        )
+    if clean_division == "junior" and half_minutes > 20:
+        raise ValidationError(
+            "invalid_rink_hockey_half_minutes",
+            f"a junior half is at most 20 minutes, not {half_minutes}",
+        )
+    _VENUE.require_extra_time_shootout(locals(), (0, 5, 10))
+    _VENUE.require_goals_used(clean_format, goals_used, GOALS_USED[clean_format])
+    _VENUE.require_match_balls(clean_purpose, locals(), MAX_BALLS_USED)
+    _VENUE.require_keeper_kits(clean_purpose, clean_format, keeper_kits_used, "goalkeeper-practice")
+    _VENUE.require_used_from(players, "players", locals(), "sticks skates helmets gloves")
+    # Every competitive player carries a stick and wears quad
+    # skates, and every under-eighteen player wears a helmet.
+    _VENUE.require_player_equipment(
+        clean_purpose, players, locals(), sticks="carries a stick", skates="wears skates"
+    )
+    _VENUE.require_junior_helmets(youngest_age, HELMET_AGE, helmets_used, players)
+    _VENUE.require_window(
+        locals(),
+        halves * half_minutes + extra_time_minutes,
+        f"{halves}x{half_minutes}-minute rink hockey",
+    )
+    with _VENUE.bookable(conn, rink_id, customer_id, players, "players") as rink:
+        _VENUE.require_format_size(
+            rink,
+            locals(),
+            "five-a-side:training:five_needs_full_rink:"
+            "five-a-side needs a championship or standard rink",
+            "four-a-side:championship:four_needs_small_rink:"
+            "four-a-side is played on a standard or training rink",
+            "three-a-side:championship standard:three_needs_training_rink:"
+            "three-a-side is played on the training rink",
+        )
+        _VENUE.require_carried(rink, locals(), "goals")
+        _VENUE.require_fittings(rink, clean_purpose, "scoreboard boards", tournament="penalty_box")
+        _VENUE.require_outdoor(
+            rink,
+            locals(),
+            MAX_WIND_KNOTS,
+            "balls:balls_available sticks:stick_sets skates:skate_pairs helmets:helmet_sets "
+            "gloves:glove_sets keeper_kits:keeper_kits",
+        )
+        return _VENUE.book_from(locals(), rink, players)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+rink_hockey_report = _VENUE.report

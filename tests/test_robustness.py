@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
-from moorwise.errors import EnvironmentProblem, ValidationError
-from moorwise.registry import create_customer
-from moorwise.store import (
+from harborlog.cli import main
+from harborlog.errors import EnvironmentProblem, ValidationError
+from harborlog.registry import create_customer
+from harborlog.store import (
     as_int,
     connect,
     health,
@@ -24,7 +24,7 @@ from moorwise.store import (
     require_unique,
     set_status,
 )
-from moorwise.transfer import (
+from harborlog.transfer import (
     backup_database,
     export_data,
     import_data,
@@ -167,9 +167,9 @@ def test_import_format_variants(seeded: sqlite3.Connection) -> None:
     for payload, code in [
         ("nope", "invalid_export_format"),
         ({"format": "other", "tables": {}}, "invalid_export_format"),
-        ({"format": "moorwise-export"}, "invalid_export_format"),
-        ({"format": "moorwise-export", "tables": {"customers": "x"}}, "invalid_export_format"),
-        ({"format": "moorwise-export", "tables": {"customers": ["x"]}}, "invalid_export_row"),
+        ({"format": "harborlog-export"}, "invalid_export_format"),
+        ({"format": "harborlog-export", "tables": {"customers": "x"}}, "invalid_export_format"),
+        ({"format": "harborlog-export", "tables": {"customers": ["x"]}}, "invalid_export_row"),
     ]:
         with pytest.raises(ValidationError) as exc:
             import_data(connect(":memory:"), ACTOR, payload)
@@ -206,7 +206,7 @@ def test_as_int_rejects_non_integers() -> None:
 def test_migrate_rejects_gap_and_incomplete(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import moorwise.store as store
+    import harborlog.store as store
 
     monkeypatch.setattr(store, "MIGRATIONS", ((2, "CREATE TABLE x (id INTEGER);"),))
     with pytest.raises(EnvironmentProblem) as exc:
@@ -226,7 +226,7 @@ def test_migrate_rejects_gap_and_incomplete(
 def test_backup_integrity_failure_deletes_backup(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import moorwise.transfer as transfer
+    import harborlog.transfer as transfer
 
     monkeypatch.setattr(transfer, "integrity_ok", lambda conn: False)
     dest = tmp_path / "backup.db"
@@ -239,7 +239,7 @@ def test_backup_integrity_failure_deletes_backup(
 def test_restore_write_failure_deletes_partial_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import moorwise.transfer as transfer
+    import harborlog.transfer as transfer
 
     source = tmp_path / "marina.db"
     connect(source).close()

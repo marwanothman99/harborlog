@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.bikehire import (
+from harborlog.bikehire import (
     bikehire_report,
     create_bike,
     get_bike,
@@ -17,9 +17,9 @@ from moorwise.bikehire import (
     return_bike,
     set_bike_status,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

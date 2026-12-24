@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.jetski import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.jetski import (
     billed_hours,
     create_jetski,
     fuel_charge_cents,
@@ -22,8 +22,8 @@ from moorwise.jetski import (
     return_jetski,
     set_jetski_status,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

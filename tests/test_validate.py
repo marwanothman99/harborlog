@@ -1,7 +1,7 @@
 import pytest
 
-from moorwise.errors import ValidationError
-from moorwise.validate import (
+from harborlog.errors import ValidationError
+from harborlog.validate import (
     escape_like,
     parse_date,
     require_choice,

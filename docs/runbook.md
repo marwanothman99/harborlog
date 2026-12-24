@@ -4,22 +4,22 @@
 
 The database is one file. Point `--db` (or `MOORWISE_DB`) at it and set
 `MOORWISE_ACTOR` per operator so the audit trail attributes changes.
-Per-operator defaults can live in `~/.config/moorwise/config.toml`
+Per-operator defaults can live in `~/.config/harborlog/config.toml`
 (keys `db`, `actor`, `json`, `log_format`, `error_log`; flags and
 environment variables override it), so daily commands stay short.
 
 ## Backup
 
 ```bash
-moorwise --db marina.db backup backups/marina-2026-12-22.db
+harborlog --db marina.db backup backups/marina-2026-12-22.db
 ```
 
 Backup refuses to overwrite, verifies integrity, and writes mode `0600`.
 Keep backups off the same disk. Test a restore before you need one:
 
 ```bash
-moorwise restore backups/marina-2026-12-22.db /tmp/restore-check.db
-moorwise --db /tmp/restore-check.db doctor
+harborlog restore backups/marina-2026-12-22.db /tmp/restore-check.db
+harborlog --db /tmp/restore-check.db doctor
 ```
 
 Restore refuses an existing target so a live database is never clobbered.
@@ -29,8 +29,8 @@ read only from the environment (at least 12 characters), never from a
 command-line flag:
 
 ```bash
-MOORWISE_BACKUP_PASSPHRASE='a long example passphrase' moorwise --db marina.db backup --encrypt backups/marina.enc
-MOORWISE_BACKUP_PASSPHRASE='a long example passphrase' moorwise restore backups/marina.enc restored-enc.db
+MOORWISE_BACKUP_PASSPHRASE='a long example passphrase' harborlog --db marina.db backup --encrypt backups/marina.enc
+MOORWISE_BACKUP_PASSPHRASE='a long example passphrase' harborlog restore backups/marina.enc restored-enc.db
 ```
 
 Restore detects the encrypted format itself; a wrong passphrase (or a
@@ -63,16 +63,16 @@ to inspect data; use backup/restore for disaster recovery.
 - `metrics` is the read-only numbers snapshot (entity counts, open
   invoice balance, audit events, schema version, database bytes) for
   dashboards and capacity checks; `--format prometheus` emits
-  `moorwise_<key>` gauges for a scraper/textfile collector. It never
+  `harborlog_<key>` gauges for a scraper/textfile collector. It never
   creates or migrates.
 - Shell completions for bash, zsh, and fish are generated from the
   parser by the `completions` command (no database needed); redirect
   its output to your shell's completion directory, as each script's
   header comment describes.
-- The manual page is likewise generated: `moorwise man` prints
-  moorwise(1) in roff (no database needed); redirect it into a
+- The manual page is likewise generated: `harborlog man` prints
+  harborlog(1) in roff (no database needed); redirect it into a
   manpath directory to install. The committed copy is
-  `docs/man/moorwise.1`.
+  `docs/man/harborlog.1`.
 - `--error-log PATH` (or `$MOORWISE_ERROR_LOG`) appends one JSON line
   per failed command to a local file — code, message, command, exit
   status, no secrets — for later review; successes write nothing.
@@ -92,7 +92,7 @@ for humans and may change. There is no separate registry file, because
 most codes are generated from a naming scheme rather than listed:
 
 - Outside the venue families, codes are literals at the raise site in
-  `src/moorwise/*.py`.
+  `src/harborlog/*.py`.
 - Each venue family binds once with `bind_venue(family, unit, ...)` in
   its own module, and `venue_spec.py` derives its spec codes from those
   two names: `duplicate_<family>_code`, `<entity>_occupied`,
@@ -125,8 +125,8 @@ To enumerate the codes a checkout can raise, list the families, the
 generation templates, and the literal codes the tests pin:
 
 ```
-grep -rn 'bind_venue(' src/moorwise/
-grep -rhoE 'f"[^"]*\{(spec\.family|self\.spec\.family|family|entity|prefix)[^"]*"' src/moorwise/venue_*.py | sort -u
+grep -rn 'bind_venue(' src/harborlog/
+grep -rhoE 'f"[^"]*\{(spec\.family|self\.spec\.family|family|entity|prefix)[^"]*"' src/harborlog/venue_*.py | sort -u
 grep -rhoE 'code == "[a-z0-9_]+"' tests/ | sort -u
 ```
 

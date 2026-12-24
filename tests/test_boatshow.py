@@ -6,8 +6,8 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.billing import get_invoice
-from moorwise.boatshow import (
+from harborlog.billing import get_invoice
+from harborlog.boatshow import (
     boat_show_report,
     cancel_stand,
     confirm_stand,
@@ -20,9 +20,9 @@ from moorwise.boatshow import (
     reserve_stand,
     show_report,
 )
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 BEFORE_SHOW = date(2027, 6, 1)

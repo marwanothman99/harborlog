@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
-from moorwise.config import (
+from harborlog.cli import main
+from harborlog.config import (
     FileConfig,
     _parse_flat_toml,
     choose_config_path,
     default_config_path,
     load_config,
 )
-from moorwise.errors import MoorwiseError
+from harborlog.errors import MoorwiseError
 
 
 @pytest.fixture(autouse=True)
@@ -141,8 +141,8 @@ def test_choose_config_path_precedence(tmp_path: Path) -> None:
     assert choose_config_path(None, {"MOORWISE_CONFIG": str(env)}) == (env, True)
     assert choose_config_path("", {"MOORWISE_CONFIG": ""})[1] is False
     xdg = tmp_path / "xdg"
-    assert default_config_path({"XDG_CONFIG_HOME": str(xdg)}) == (xdg / "moorwise" / "config.toml")
-    assert default_config_path({}) == Path.home() / ".config" / "moorwise" / "config.toml"
+    assert default_config_path({"XDG_CONFIG_HOME": str(xdg)}) == (xdg / "harborlog" / "config.toml")
+    assert default_config_path({}) == Path.home() / ".config" / "harborlog" / "config.toml"
 
 
 def test_config_supplies_db_actor_and_json(
@@ -227,7 +227,7 @@ def test_default_location_and_env_location_are_read(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     db = tmp_path / "marina.db"
-    default = tmp_path / "xdg" / "moorwise" / "config.toml"
+    default = tmp_path / "xdg" / "harborlog" / "config.toml"
     default.parent.mkdir(parents=True)
     default.write_text(f'db = "{_toml_path(db)}"\n', encoding="utf-8")
     assert main(["init"]) == 0

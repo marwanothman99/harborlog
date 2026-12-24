@@ -18,7 +18,7 @@ accepted on argv, where it would leak into shell history and the
 process list.
 
 `--config PATH` (or `$MOORWISE_CONFIG`, else
-`~/.config/moorwise/config.toml` when present) loads global-option
+`~/.config/harborlog/config.toml` when present) loads global-option
 defaults from a TOML file with keys `db`, `actor`, `json`,
 `log_format`, and `error_log`. Precedence is flag, then environment
 variable, then config file, then built-in default; `--no-json`
@@ -55,7 +55,7 @@ wrong state), `2` unusable input or environment.
   `2` database missing. Never creates or migrates the database.
 - `metrics [--format text|prometheus]` — read-only operational
   snapshot in one set-based query (the `prometheus` format emits
-  `moorwise_<key>` gauges in Prometheus text exposition format for a
+  `harborlog_<key>` gauges in Prometheus text exposition format for a
   scraper or textfile collector, and cannot be combined with
   `--json`):
   counts per major entity (customers, vessels, berths, reservations,
@@ -71,12 +71,12 @@ wrong state), `2` unusable input or environment.
   is returned as a `script` field instead of raw text. Install by
   redirecting the output to your shell's completion directory, as the
   header comment in each script describes.
-- `man` — print the moorwise(1) manual page in roff, generated from
+- `man` — print the harborlog(1) manual page in roff, generated from
   the argument parser itself: every leaf command with its flags,
   choices, and positionals, plus global options, exit status,
   environment, and files. Needs no database and works before `init`.
   With `--json` the page is returned as a `page` field instead of raw
-  text. The committed copy lives at `docs/man/moorwise.1`; install by
+  text. The committed copy lives at `docs/man/harborlog.1`; install by
   redirecting the output into a manpath directory, and regenerate it
   after any parser change (a guard test enforces the match).
 

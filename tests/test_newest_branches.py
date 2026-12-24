@@ -14,11 +14,11 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from moorwise import courts, helipads, outboards, pool, trailers, watertaxi
-from moorwise.billing import get_invoice
-from moorwise.errors import MoorwiseError
-from moorwise.outboard_motors import register_motor
-from moorwise.registry import create_customer
+from harborlog import courts, helipads, outboards, pool, trailers, watertaxi
+from harborlog.billing import get_invoice
+from harborlog.errors import MoorwiseError
+from harborlog.outboard_motors import register_motor
+from harborlog.registry import create_customer
 from tests.conftest import ACTOR
 
 

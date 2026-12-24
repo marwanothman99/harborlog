@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from moorwise.drystack import (
+from harborlog.drystack import (
     book_stack,
     create_slot,
     drystack_report,
@@ -17,9 +17,9 @@ from moorwise.drystack import (
     set_slot_status,
     transition_booking,
 )
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

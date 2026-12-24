@@ -3,7 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.crew import (
+from harborlog.crew import (
     create_staff,
     get_shift,
     get_staff,
@@ -16,8 +16,8 @@ from moorwise.crew import (
     transition_shift,
     weekly_hours,
 )
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.store import connect
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

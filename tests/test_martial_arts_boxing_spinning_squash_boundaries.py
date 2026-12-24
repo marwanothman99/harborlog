@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import boxing, martial_arts, spinning, squash
-from moorwise.errors import MoorwiseError
+from harborlog import boxing, martial_arts, spinning, squash
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

@@ -1,0 +1,24 @@
+"""Softball diamond bookings parser leaves."""
+
+from __future__ import annotations
+
+from harborlog import softball
+from harborlog.cli_common import Subparsers, sport_leaves
+
+
+def add_softball_commands(commands: Subparsers) -> None:
+    actions, add_diamond, book_diamond = sport_leaves(commands, "softball", "diamond")
+    add_diamond.choice("--kind", softball.DIAMOND_KINDS, default="slow-pitch")
+    add_diamond.required_int("--capacity --base-distance-m --fence-distance-m")
+    add_diamond.choice("--surface", softball.SURFACES, default="grass")
+    add_diamond.optional_int("--spectator-seats")
+    add_diamond.flag("--floodlit --scoreboard --backstop")
+    add_diamond.optional_int("--dugouts=2 --bat-sets --glove-pairs --helmet-sets --balls-available")
+    add_diamond.optional_int("--bat-cents --glove-cents --helmet-cents --ball-cents")
+    book_diamond.match_choices(
+        softball.FORMATS, softball.DIVISIONS, format_default="ten-a-side", division_default="mixed"
+    )
+    book_diamond.optional("--coach --umpire --scorekeeper")
+    book_diamond.optional_int("--innings=7 --youngest-age --wind-knots")
+    book_diamond.choice("--ball-size", softball.BALL_SIZES, default="12-inch")
+    book_diamond.optional_int("--bats-used --gloves-used --helmets-used --balls-used=1")

@@ -1,11 +1,11 @@
-"""Exact-value tests for moorwise.scheduling (half-open [start, end))."""
+"""Exact-value tests for harborlog.scheduling (half-open [start, end))."""
 
 from datetime import date
 
 import pytest
 
-from moorwise.errors import ValidationError
-from moorwise.scheduling import (
+from harborlog.errors import ValidationError
+from harborlog.scheduling import (
     Booking,
     Dimensions,
     FitResult,

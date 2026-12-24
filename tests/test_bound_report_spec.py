@@ -8,7 +8,7 @@ string declares no figures of that kind.
 
 import sqlite3
 
-from moorwise import archery, bandy, venue_bookings
+from harborlog import archery, bandy, venue_bookings
 
 
 def test_family_report_is_the_bound_report(seeded: sqlite3.Connection) -> None:

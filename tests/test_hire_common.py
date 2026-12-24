@@ -5,15 +5,15 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from moorwise import hire_common
-from moorwise.errors import (
+from harborlog import hire_common
+from harborlog.errors import (
     ConflictError,
     EnvironmentProblem,
     NotFoundError,
     StateError,
     ValidationError,
 )
-from moorwise.hire_common import FleetSpec
+from harborlog.hire_common import FleetSpec
 from tests.conftest import ACTOR
 
 BIKES = FleetSpec(

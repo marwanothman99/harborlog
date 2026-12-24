@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.parking import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.parking import (
     cancel_permit,
     create_zone,
     end_permit,
@@ -19,8 +19,8 @@ from moorwise.parking import (
     set_zone_status,
     zone_occupancy,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

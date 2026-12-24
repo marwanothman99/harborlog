@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
+from harborlog.cli import main
 
 
 def test_every_leaf_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

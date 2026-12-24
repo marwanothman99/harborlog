@@ -10,15 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import build_parser, main
-from moorwise.cli_readonly import (
+from harborlog.cli import build_parser, main
+from harborlog.cli_readonly import (
     READ_ONLY_ACTIONS,
     READ_ONLY_COMMANDS,
     REPORT_COMMANDS,
     STATUS_READ_COMMANDS,
     is_read_only,
 )
-from moorwise.metrics import prometheus
+from harborlog.metrics import prometheus
 
 
 def _leaves() -> set[tuple[str, str]]:
@@ -63,10 +63,10 @@ def test_readonly_collision_cases() -> None:
 def test_prometheus_rendering() -> None:
     out = prometheus({"customers": 2, "open_invoices": 1})
     assert out.splitlines() == [
-        "# TYPE moorwise_customers gauge",
-        "moorwise_customers 2",
-        "# TYPE moorwise_open_invoices gauge",
-        "moorwise_open_invoices 1",
+        "# TYPE harborlog_customers gauge",
+        "harborlog_customers 2",
+        "# TYPE harborlog_open_invoices gauge",
+        "harborlog_open_invoices 1",
     ]
 
 
@@ -81,8 +81,8 @@ def test_metrics_prometheus_via_cli(tmp_path: Path, capsys: pytest.CaptureFixtur
     db = _init(tmp_path, capsys)
     assert main(["--db", str(db), "metrics", "--format", "prometheus"]) == 0
     out = capsys.readouterr().out
-    assert "moorwise_customers 0" in out
-    assert "# TYPE moorwise_database_bytes gauge" in out
+    assert "harborlog_customers 0" in out
+    assert "# TYPE harborlog_database_bytes gauge" in out
     assert main(["--db", str(db), "--json", "metrics", "--format", "prometheus"]) == 2
     assert json.loads(capsys.readouterr().err)["error"] == "invalid_metrics_format"
 

@@ -11,16 +11,16 @@ import sqlite3
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice
-from moorwise.contract_billing import invoice_from_contract, split_draft_invoice
-from moorwise.contracts import create_contract
-from moorwise.credits import allocate_payment, apply_credit, issue_credit
-from moorwise.csv_io import import_customers_csv
-from moorwise.errors import MoorwiseError
-from moorwise.operations import create_work_order, transition_work_order
-from moorwise.registry import create_customer
-from moorwise.render import render_text
-from moorwise.waitlist import join_waitlist, transition_waitlist, waitlist_matches
+from harborlog.billing import create_invoice, issue_invoice
+from harborlog.contract_billing import invoice_from_contract, split_draft_invoice
+from harborlog.contracts import create_contract
+from harborlog.credits import allocate_payment, apply_credit, issue_credit
+from harborlog.csv_io import import_customers_csv
+from harborlog.errors import MoorwiseError
+from harborlog.operations import create_work_order, transition_work_order
+from harborlog.registry import create_customer
+from harborlog.render import render_text
+from harborlog.waitlist import join_waitlist, transition_waitlist, waitlist_matches
 from tests.conftest import ACTOR
 
 

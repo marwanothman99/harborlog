@@ -3,9 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.shuttle import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.shuttle import (
     board_booking,
     book_seats,
     cancel_booking,
@@ -19,7 +19,7 @@ from moorwise.shuttle import (
     schedule_run,
     shuttle_report,
 )
-from moorwise.store import connect
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

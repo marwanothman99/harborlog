@@ -7,8 +7,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import kennels
-from moorwise.errors import MoorwiseError
+from harborlog import kennels
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

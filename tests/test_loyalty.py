@@ -3,9 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice, record_payment
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.loyalty import (
+from harborlog.billing import create_invoice, issue_invoice, record_payment
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.loyalty import (
     adjust_points,
     earn_points,
     expire_points,
@@ -16,8 +16,8 @@ from moorwise.loyalty import (
     redeem_points,
     tier_for_lifetime,
 )
-from moorwise.registry import create_customer
-from moorwise.store import connect
+from harborlog.registry import create_customer
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

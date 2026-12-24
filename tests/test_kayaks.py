@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.kayaks import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.kayaks import (
     billed_hours,
     create_kayak,
     get_hire,
@@ -17,8 +17,8 @@ from moorwise.kayaks import (
     return_kayak,
     set_kayak_status,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

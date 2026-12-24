@@ -3,12 +3,12 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.bookings import book_reservation
-from moorwise.contracts import create_contract
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import create_berth, create_customer, create_vessel
-from moorwise.store import connect
-from moorwise.visitors import (
+from harborlog.bookings import book_reservation
+from harborlog.contracts import create_contract
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.registry import create_berth, create_customer, create_vessel
+from harborlog.store import connect
+from harborlog.visitors import (
     arrive,
     assign_berth,
     cancel_visitor,

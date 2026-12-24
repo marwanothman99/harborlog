@@ -1,11 +1,11 @@
-"""Exact-value tests for moorwise.reporting."""
+"""Exact-value tests for harborlog.reporting."""
 
 from datetime import date, timedelta
 
 import pytest
 
-from moorwise.errors import ValidationError
-from moorwise.reporting import (
+from harborlog.errors import ValidationError
+from harborlog.reporting import (
     InvoiceRow,
     arrears_buckets,
     balance_cents,

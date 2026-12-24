@@ -1,12 +1,12 @@
-"""Exact-value tests for moorwise.pricing (money is USD cents, int)."""
+"""Exact-value tests for harborlog.pricing (money is USD cents, int)."""
 
 from dataclasses import FrozenInstanceError
 from datetime import date, datetime
 
 import pytest
 
-from moorwise.errors import ValidationError
-from moorwise.pricing import (
+from harborlog.errors import ValidationError
+from harborlog.pricing import (
     StayQuote,
     TaxBreakdown,
     apply_tax,

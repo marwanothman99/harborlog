@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.regattas import (
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.regattas import (
     create_regatta,
     enter_regatta,
     get_entry,
@@ -20,8 +20,8 @@ from moorwise.regattas import (
     transition_regatta,
     withdraw_entry,
 )
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 BEFORE = date(2027, 6, 1)

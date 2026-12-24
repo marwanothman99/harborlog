@@ -7,8 +7,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import baitfreezers
-from moorwise.errors import MoorwiseError
+from harborlog import baitfreezers
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

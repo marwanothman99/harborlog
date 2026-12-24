@@ -4,8 +4,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import handball
-from moorwise.errors import MoorwiseError
+from harborlog import handball
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

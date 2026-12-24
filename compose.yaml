@@ -1,19 +1,19 @@
 # Moorwise is a CLI, not a daemon: this service exists so commands run
 # against a named volume with the database in one place, e.g.
-#   docker compose run --rm moorwise init
-#   docker compose run --rm moorwise customer list
-# The entrypoint initialises/migrates /data/moorwise.db once per run.
+#   docker compose run --rm harborlog init
+#   docker compose run --rm harborlog customer list
+# The entrypoint initialises/migrates /data/harborlog.db once per run.
 services:
-  moorwise:
+  harborlog:
     build: .
-    image: moorwise:local
+    image: harborlog:local
     environment:
-      MOORWISE_DB: /data/moorwise.db
+      MOORWISE_DB: /data/harborlog.db
     volumes:
-      - moorwise-data:/data
+      - harborlog-data:/data
     # Read-only probe: never creates or migrates the database.
     healthcheck:
-      test: ["CMD", "/app/.venv/bin/moorwise", "health"]
+      test: ["CMD", "/app/.venv/bin/harborlog", "health"]
       interval: 60s
       timeout: 10s
       retries: 3
@@ -21,4 +21,4 @@ services:
     command: ["--help"]
 
 volumes:
-  moorwise-data:
+  harborlog-data:

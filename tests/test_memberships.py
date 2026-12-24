@@ -4,9 +4,9 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import get_invoice
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.memberships import (
+from harborlog.billing import get_invoice
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.memberships import (
     cancel_membership,
     create_tier,
     expire_memberships,
@@ -19,8 +19,8 @@ from moorwise.memberships import (
     renew_membership,
     use_guest_pass,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

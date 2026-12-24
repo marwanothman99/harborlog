@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.inspections import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.inspections import (
     complete_inspection,
     due_inspections,
     get_inspection,
@@ -17,7 +17,7 @@ from moorwise.inspections import (
     resolve_item,
     schedule_inspection,
 )
-from moorwise.store import connect
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

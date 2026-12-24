@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.actors import (
+from harborlog.actors import (
     actors_report,
     authorize,
     clear_actor_token,
@@ -20,9 +20,9 @@ from moorwise.actors import (
     set_strict_mode,
     strict_mode,
 )
-from moorwise.cli import main as cli_main
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.store import connect
+from harborlog.cli import main as cli_main
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

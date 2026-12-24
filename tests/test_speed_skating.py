@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import speed_skating
-from moorwise.errors import MoorwiseError
+from harborlog import speed_skating
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

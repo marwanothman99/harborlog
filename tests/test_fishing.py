@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.fishing import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.fishing import (
     check_permit,
     expire_permits,
     fishing_report,
@@ -17,8 +17,8 @@ from moorwise.fishing import (
     log_catch,
     revoke_permit,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

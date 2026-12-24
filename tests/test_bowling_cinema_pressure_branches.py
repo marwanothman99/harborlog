@@ -5,12 +5,12 @@ from datetime import datetime
 
 import pytest
 
-from moorwise import bowling
-from moorwise.billing import get_invoice
-from moorwise.cinema import add_room, book_seats, schedule_screening
-from moorwise.cinema_reports import invoice_booking
-from moorwise.errors import MoorwiseError
-from moorwise.pressure import book_job, create_unit, list_units, overdue_jobs, set_unit_status
+from harborlog import bowling
+from harborlog.billing import get_invoice
+from harborlog.cinema import add_room, book_seats, schedule_screening
+from harborlog.cinema_reports import invoice_booking
+from harborlog.errors import MoorwiseError
+from harborlog.pressure import book_job, create_unit, list_units, overdue_jobs, set_unit_status
 from tests.conftest import ACTOR
 
 

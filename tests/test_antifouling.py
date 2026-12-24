@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.antifouling import (
+from harborlog.antifouling import (
     antifouling_report,
     cancel_job,
     complete_job,
@@ -16,10 +16,10 @@ from moorwise.antifouling import (
     overdue_jobs,
     schedule_job,
 )
-from moorwise.billing import get_invoice
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel, set_customer_status
-from moorwise.store import connect
+from harborlog.billing import get_invoice
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

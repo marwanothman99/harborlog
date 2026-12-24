@@ -12,7 +12,7 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise import (
+from harborlog import (
     bikehire,
     jobs_common,
     lockers,
@@ -22,7 +22,7 @@ from moorwise import (
     validate,
     window_common,
 )
-from moorwise.errors import StateError, ValidationError
+from harborlog.errors import StateError, ValidationError
 
 ACTOR = "test-operator"
 

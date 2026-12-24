@@ -4,15 +4,15 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, ValidationError
-from moorwise.fuelprices import (
+from harborlog.errors import ConflictError, NotFoundError, ValidationError
+from harborlog.fuelprices import (
     get_price,
     list_prices,
     price_change_report,
     price_on,
     set_price,
 )
-from moorwise.store import connect
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

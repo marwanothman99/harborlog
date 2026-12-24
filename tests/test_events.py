@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.events import (
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.events import (
     book_event,
     create_venue,
     events_report,
@@ -13,8 +13,8 @@ from moorwise.events import (
     set_venue_status,
     transition_event,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

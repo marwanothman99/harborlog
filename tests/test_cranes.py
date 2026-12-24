@@ -7,8 +7,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise import cranes
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog import cranes
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
 from tests.conftest import ACTOR
 
 

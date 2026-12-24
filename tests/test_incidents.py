@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.errors import NotFoundError, StateError, ValidationError
-from moorwise.incidents import (
+from harborlog.errors import NotFoundError, StateError, ValidationError
+from harborlog.incidents import (
     add_note,
     get_incident,
     incidents_report,
@@ -16,8 +16,8 @@ from moorwise.incidents import (
     report_incident,
     transition_incident,
 )
-from moorwise.registry import create_berth, create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.registry import create_berth, create_customer, create_vessel
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

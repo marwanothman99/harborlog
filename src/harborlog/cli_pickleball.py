@@ -1,0 +1,26 @@
+"""Pickleball court bookings parser leaves."""
+
+from __future__ import annotations
+
+from harborlog import pickleball
+from harborlog.cli_common import Subparsers, sport_leaves
+
+
+def add_pickleball_commands(commands: Subparsers) -> None:
+    actions, add_court, book_court = sport_leaves(commands, "pickleball", "court")
+    add_court.choice("--kind", pickleball.COURT_KINDS, default="indoor")
+    add_court.choice("--surface", pickleball.SURFACES, default="acrylic")
+    add_court.optional_int("--ceiling-cm --spectator-seats")
+    add_court.flag("--floodlit")
+    add_court.choice("--net-type", pickleball.NET_TYPES, default="portable")
+    add_court.optional_int("--paddle-sets --shoe-pairs --balls-available")
+    add_court.optional_int("--paddle-cents --ball-cents --shoe-cents")
+    book_court.choice("--format", pickleball.FORMATS, default="doubles")
+    book_court.purpose_choice()
+    book_court.choice("--scoring", pickleball.SCORING, default="rally-11")
+    book_court.optional_int("--best-of", default=3)
+    book_court.level_choice()
+    book_court.optional("--coach --referee")
+    book_court.optional_int("--youngest-age --wind-knots")
+    book_court.choice("--ball-type", pickleball.COURT_KINDS, default="indoor")
+    book_court.optional_int("--paddles-used --shoes-used --balls-used=1")

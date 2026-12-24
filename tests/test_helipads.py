@@ -7,8 +7,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise import helipads
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog import helipads
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
 from tests.conftest import ACTOR
 
 

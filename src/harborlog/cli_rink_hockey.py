@@ -1,0 +1,41 @@
+"""Rink hockey rink bookings parser leaves."""
+
+from __future__ import annotations
+
+from harborlog import rink_hockey
+from harborlog.cli_common import Subparsers, sport_leaves
+
+
+def add_rink_hockey_commands(commands: Subparsers) -> None:
+    actions, add_rink, book_rink = sport_leaves(commands, "rink-hockey", "rink", dimensions=True)
+    add_rink.choice("--kind", rink_hockey.RINK_KINDS, default="indoor")
+    add_rink.choice("--rink-size", rink_hockey.RINK_SIZES, default="championship")
+    add_rink.choice(
+        "--surface",
+        rink_hockey.SURFACES,
+        default="parquet",
+    )
+    add_rink.optional_int("--ceiling-cm --spectator-seats --changing-rooms --goals=2")
+    add_rink.flag("--floodlit --scoreboard --goal-nets --boards --penalty-box")
+    add_rink.optional_int(
+        "--balls-available --stick-sets --skate-pairs --helmet-sets " "--glove-sets --keeper-kits",
+    )
+    add_rink.optional_int(
+        "--ball-cents --stick-cents --skate-cents --helmet-cents "
+        "--glove-cents --keeper-kit-cents",
+    )
+    book_rink.match_choices(
+        rink_hockey.FORMATS,
+        rink_hockey.DIVISIONS,
+        format_default="five-a-side",
+        division_default="men",
+    )
+    book_rink.optional("--coach --referee --second-referee")
+    book_rink.optional_int(
+        "--youngest-age --extra-time-minutes --wind-knots --halves=2", "--half-minutes=25"
+    )
+    book_rink.flag("--penalty-shootout")
+    book_rink.optional_int(
+        "--goals-used=2 --balls-used=1 --sticks-used --skates-used --helmets-used",
+        "--gloves-used --keeper-kits-used",
+    )

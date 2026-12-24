@@ -1,0 +1,34 @@
+"""Korfball court bookings parser leaves."""
+
+from __future__ import annotations
+
+from harborlog import korfball
+from harborlog.cli_common import Subparsers, sport_leaves
+
+
+def add_korfball_commands(commands: Subparsers) -> None:
+    actions, add_court, book_court = sport_leaves(commands, "korfball", "court", dimensions=True)
+    add_court.choice("--kind", korfball.COURT_KINDS, default="indoor")
+    add_court.choice("--court-size", korfball.COURT_SIZES, default="full")
+    add_court.choice(
+        "--surface",
+        korfball.SURFACES,
+        default="synthetic",
+    )
+    add_court.optional_int("--ceiling-cm --spectator-seats --korfs=2 --korf-height-cm=350")
+    add_court.flag("--floodlit --scoreboard --shot-clock --post-padding")
+    add_court.optional_int("--balls-available --bib-sets --shoe-pairs")
+    add_court.optional_int("--ball-cents --bib-cents --shoe-cents")
+    book_court.match_choices(
+        korfball.FORMATS,
+        korfball.DIVISIONS,
+        format_default="eight-a-side",
+        division_default="mixed",
+    )
+    book_court.optional("--coach --referee --second-referee")
+    book_court.optional_int("--youngest-age --wind-knots --extra-time-minutes")
+    book_court.choice("--ball-size", korfball.BALL_SIZES, default="size-5")
+    book_court.optional_int(
+        "--halves=2 --half-minutes=25 --korfs-used=2 --shot-clock-seconds",
+        "--balls-used=1 --bibs-used --shoes-used",
+    )

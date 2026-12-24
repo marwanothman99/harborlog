@@ -3,8 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise import catering, clubhouse
-from moorwise.errors import MoorwiseError
+from harborlog import catering, clubhouse
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

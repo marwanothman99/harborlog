@@ -3,9 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice, record_payment
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.reconciliation import (
+from harborlog.billing import create_invoice, issue_invoice, record_payment
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.reconciliation import (
     auto_match,
     get_bank_line,
     ignore_line,
@@ -14,8 +14,8 @@ from moorwise.reconciliation import (
     manual_match,
     reconciliation_report,
 )
-from moorwise.registry import create_customer
-from moorwise.store import connect
+from harborlog.registry import create_customer
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

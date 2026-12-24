@@ -1,0 +1,177 @@
+"""Marina badminton court bookings.
+
+A court is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most three hours, so one match
+ending at 18:00 and another starting at 18:00 do not clash.
+Courts are indoor or outdoor, and the kind is held to the court
+actually built: an indoor court has a ceiling high enough for a
+clear and may be air-conditioned, while an outdoor court has no
+ceiling and no air conditioning to record. A booking declares
+its format -- singles is exactly two players, doubles and mixed
+doubles exactly four -- its purpose, rally scoring and best-of,
+the shuttle it will use and the rackets, shoes and shuttles it
+will hire. Feather shuttles fly indoors only; outdoors the wind
+is declared and play stops above the limit, while an indoor
+booking declaring wind is a data error. Coaching names its
+coach, a best-of-five is not squeezed into under an hour, and
+equipment beyond the players, or beyond the court's inventory,
+is refused whole rather than trimmed.
+
+The hourly rate, deposit and per-racket, per-shuttle and
+per-shoe hire prices are snapshotted at booking time; the
+deposit is held outside the invoice and settled explicitly,
+returned or forfeited, never netted against the bill. The
+shared venue mechanics live in ``venue_common``; this module
+carries the badminton names, codes, the court-shape and booking
+gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import timedelta
+
+from harborlog import venue_bookings
+from harborlog.errors import ValidationError
+
+COURT_KINDS = ("indoor", "outdoor")
+SURFACES = ("sprung-wood", "synthetic", "acrylic")
+FORMATS = ("singles", "doubles", "mixed-doubles")
+PURPOSES = ("match", "practice", "coaching")
+SCORING = ("rally-21", "rally-15")
+SHUTTLE_TYPES = ("feather", "nylon")
+MAX_PLAYERS = 4
+MAX_SPECTATOR_SEATS = 200
+MAX_SHUTTLES = 24
+# A badminton clear needs headroom: an indoor court under a
+# 7.6 m ceiling cannot be played on, and no hall here is taller
+# than 15 m. An outdoor court records no ceiling at all.
+INDOOR_CEILING_CM = (760, 1500)
+# Feather shuttles and outdoor wind do not mix, and past this
+# declared wind even a nylon shuttle will not fly true.
+MAX_WIND_KNOTS = 15
+# A best-of-five needs an hour on court; booking one into a
+# half-hour slot is a scheduling error, not a short match.
+BEST_OF_FIVE_MINIMUM = timedelta(minutes=60)
+
+
+_VENUE = venue_bookings.bind_venue(
+    "badminton",
+    "court",
+    3,
+    hire="racket shuttle=Shuttles shoe",
+    kinds=COURT_KINDS,
+    choices={"scoring": SCORING, "shuttle_type": SHUTTLE_TYPES},
+    sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
+    flagged="air_conditioned",
+    venue_sums="spectator_seats racket_sets shoe_pairs shuttles_available",
+    booking_sums="players:guests rackets_used shuttles_used shoes_used",
+    booking_by="format purpose scoring shuttle_type",
+)
+
+
+def create_court(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    surface: str = "synthetic",
+    ceiling_cm: int = 0,
+    spectator_seats: int = 0,
+    air_conditioned: bool = False,
+    racket_sets: int = 0,
+    shoe_pairs: int = 0,
+    shuttles_available: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    racket_cents: int = 0,
+    shuttle_cents: int = 0,
+    shoe_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
+    # Sprung wood is a hall floor; outdoors it would rot.
+    if clean_surface == "sprung-wood" and clean_kind != "indoor":
+        raise ValidationError(
+            "badminton_wood_floor_needs_indoor",
+            "a sprung-wood badminton court is an indoor court",
+        )
+    _VENUE.require_ceiling(clean_kind, ceiling_cm, *INDOOR_CEILING_CM)
+    _VENUE.require_range(spectator_seats, 0, MAX_SPECTATOR_SEATS, "spectator_seats")
+    _VENUE.require_flag(air_conditioned, "air_conditioned")
+    if air_conditioned and clean_kind != "indoor":
+        raise ValidationError(
+            "badminton_air_conditioning_needs_indoor",
+            "only an indoor badminton court is air-conditioned",
+        )
+    _VENUE.require_inventories_from(MAX_PLAYERS, locals(), "racket_sets shoe_pairs")
+    _VENUE.require_range(shuttles_available, 0, MAX_SHUTTLES, "shuttles_available")
+    return _VENUE.create_from(locals(), capacity=MAX_PLAYERS)
+
+
+get_court, list_courts, set_court_status = _VENUE.venues()
+
+
+def book_court(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    court_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    players: int,
+    format: str = "singles",
+    purpose: str = "match",
+    scoring: str = "rally-21",
+    best_of: int = 3,
+    coach: str = "",
+    shuttle_type: str = "nylon",
+    wind_knots: int = 0,
+    rackets_used: int = 0,
+    shuttles_used: int = 1,
+    shoes_used: int = 0,
+) -> dict[str, object]:
+    clean_format, clean_purpose, clean_scoring, clean_shuttle = _VENUE.clean_choices(
+        locals(), "format purpose scoring shuttle_type"
+    )
+    clean_coach = _VENUE.optional_name(coach, "coach")
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
+    _VENUE.require_range(best_of, 3, 5, "best_of")
+    if best_of == 4:
+        raise ValidationError(
+            "invalid_badminton_best_of", "a badminton match is best of 3 or 5, not 4"
+        )
+    _VENUE.require_players(
+        players, clean_format, exact=2 if clean_format == "singles" else MAX_PLAYERS
+    )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), shuttles_used=(1, MAX_SHUTTLES))
+    _VENUE.require_used_from(players, "players", locals(), "rackets shoes")
+    _VENUE.require_best_of_window(starts_at, ends_at, best_of, 5, BEST_OF_FIVE_MINIMUM)
+    with _VENUE.bookable(conn, court_id, customer_id) as court:
+        if court["kind"] == "indoor" and wind_knots:
+            raise ValidationError(
+                "badminton_indoor_wind",
+                f"court {court['code']} is indoors; it declares no wind",
+            )
+        if court["kind"] == "outdoor" and clean_shuttle == "feather":
+            raise ValidationError(
+                "badminton_feather_needs_indoor",
+                f"court {court['code']} is outdoors; feather shuttles fly indoors only",
+            )
+        if wind_knots > MAX_WIND_KNOTS:
+            raise ValidationError(
+                "badminton_wind_too_strong",
+                f"{wind_knots} knots of wind is over the {MAX_WIND_KNOTS}-knot limit",
+            )
+        _VENUE.require_held_from(
+            court, locals(), "rackets:racket_sets shoes:shoe_pairs shuttles:shuttles_available"
+        )
+        return _VENUE.book_from(locals(), court, players)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+badminton_report = _VENUE.report

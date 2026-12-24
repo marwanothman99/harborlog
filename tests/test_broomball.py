@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import broomball
-from moorwise.errors import MoorwiseError
+from harborlog import broomball
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

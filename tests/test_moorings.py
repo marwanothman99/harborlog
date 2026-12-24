@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.moorings import (
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.moorings import (
     book_mooring,
     create_mooring,
     list_moorings,
@@ -15,8 +15,8 @@ from moorwise.moorings import (
     set_mooring_status,
     transition_stay,
 )
-from moorwise.registry import create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.registry import create_customer, create_vessel
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

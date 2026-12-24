@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.registry import create_berth, create_customer, create_vessel
-from moorwise.store import connect
+from harborlog.registry import create_berth, create_customer, create_vessel
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

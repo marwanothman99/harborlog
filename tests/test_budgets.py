@@ -3,7 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.budgets import (
+from harborlog.budgets import (
     budget_vs_actual,
     get_budget,
     get_expense,
@@ -14,8 +14,8 @@ from moorwise.budgets import (
     set_budget,
     yearly_summary,
 )
-from moorwise.errors import NotFoundError, ValidationError
-from moorwise.store import connect
+from harborlog.errors import NotFoundError, ValidationError
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

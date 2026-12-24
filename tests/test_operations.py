@@ -3,10 +3,10 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice, record_payment
-from moorwise.bookings import book_reservation
-from moorwise.errors import StateError
-from moorwise.operations import (
+from harborlog.billing import create_invoice, issue_invoice, record_payment
+from harborlog.bookings import book_reservation
+from harborlog.errors import StateError
+from harborlog.operations import (
     arrears_report,
     create_work_order,
     occupancy_report,

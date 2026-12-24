@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import cricket
-from moorwise.errors import MoorwiseError
+from harborlog import cricket
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

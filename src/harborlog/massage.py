@@ -1,0 +1,157 @@
+"""Marina massage room bookings.
+
+A room is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most three hours, so one treatment
+ending at 11:00 and another starting at 11:00 do not clash. Rooms
+are single, couples or suite rooms with a stated table and shower
+inventory: a single room carries exactly one table, a couples room
+exactly two, and a suite at least two, so a transposed kind is
+refused rather than recorded. A booking declares its guests,
+treatment and pressure, and the tables and showers it will use:
+hot-stone work belongs on heated tables only, deep-tissue work is
+firm pressure only, prenatal work is never firm, and tables,
+showers or aromatherapy packs beyond the guests -- or beyond the
+room's inventory -- are refused whole rather than trimmed.
+
+The hourly rate, deposit and per-pack aromatherapy price are
+snapshotted at booking time; the deposit is held outside the
+invoice and settled explicitly, returned or forfeited, never
+netted against the bill. The shared venue mechanics live in
+``venue_common``; this module carries the massage names, codes,
+the room-shape and booking gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, validate, venue_bookings
+from harborlog.errors import ValidationError
+
+ROOM_KINDS = ("single", "couples", "suite")
+TREATMENTS = (
+    "swedish",
+    "deep-tissue",
+    "sports",
+    "hot-stone",
+    "prenatal",
+    "reflexology",
+)
+PRESSURES = ("light", "medium", "firm")
+TEMPERATURE_C = (20, 30)
+
+
+_VENUE = venue_bookings.bind_venue(
+    "massage",
+    "room",
+    3,
+    priced_lines=(("Aromatherapy packs", "aromatherapy_packs", "aromatherapy_cents"),),
+    kinds=ROOM_KINDS,
+    choices={"treatment": TREATMENTS, "pressure": PRESSURES},
+    venue_sums="heated_table_rooms:heated_tables " "aromatherapy_rooms:aromatherapy tables showers",
+    booking_sums="guests tables_used showers_used aromatherapy_packs",
+    booking_by="treatment pressure",
+)
+
+
+def create_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    tables: int,
+    showers: int = 0,
+    heated_tables: bool = False,
+    aromatherapy: bool = False,
+    temperature_c: int = 24,
+    hourly_cents: int,
+    deposit_cents: int,
+    aromatherapy_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
+    validate.require_positive(capacity, "capacity")
+    _VENUE.require_inventory(tables, capacity, "tables", low=1)
+    if clean_kind == "single" and tables != 1:
+        raise ValidationError(
+            "massage_single_room_tables",
+            f"a single massage room carries exactly one table, not {tables}",
+        )
+    if clean_kind == "couples" and tables != 2:
+        raise ValidationError(
+            "massage_couples_room_tables",
+            f"a couples massage room carries exactly two tables, not {tables}",
+        )
+    if clean_kind == "suite" and tables < 2:
+        raise ValidationError(
+            "massage_suite_room_tables",
+            f"a massage suite carries at least two tables, not {tables}",
+        )
+    _VENUE.require_inventory(showers, capacity, "showers")
+    for value, field in ((heated_tables, "heated_tables"), (aromatherapy, "aromatherapy")):
+        _VENUE.require_flag(value, field)
+    low, high = TEMPERATURE_C
+    _VENUE.require_range(temperature_c, low, high, "temperature_c")
+    return _VENUE.create_from(locals())
+
+
+get_room, list_rooms, set_room_status = _VENUE.venues()
+
+
+def book_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    room_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    guests: int,
+    treatment: str = "swedish",
+    pressure: str = "medium",
+    therapist: str = "",
+    tables_used: int = 1,
+    showers_used: int = 0,
+    aromatherapy_packs: int = 0,
+) -> dict[str, object]:
+    clean_treatment, clean_pressure = _VENUE.clean_choices(locals(), "treatment pressure")
+    clean_therapist = _VENUE.optional_name(therapist, "therapist")
+    validate.require_positive(guests, "guests")
+    _VENUE.require_ranges(
+        tables_used=(tables_used, 1, guests),
+        showers_used=(showers_used, 0, guests),
+        aromatherapy_packs=(aromatherapy_packs, 0, guests),
+    )
+    if clean_treatment == "deep-tissue" and clean_pressure != "firm":
+        raise ValidationError(
+            "massage_deep_tissue_needs_firm",
+            "deep-tissue massage is firm pressure only",
+        )
+    if clean_treatment == "prenatal" and clean_pressure == "firm":
+        raise ValidationError(
+            "massage_prenatal_pressure",
+            "prenatal massage is never firm pressure",
+        )
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, room_id, customer_id, guests, "guests") as room:
+        if clean_treatment == "hot-stone" and not store.as_int(room["heated_tables"]):
+            raise ValidationError(
+                "massage_hot_stone_needs_heated_tables",
+                f"massage room {room['code']} has no heated tables, "
+                "so it cannot host hot-stone work",
+            )
+        if aromatherapy_packs and not store.as_int(room["aromatherapy"]):
+            raise ValidationError(
+                "massage_aromatherapy_not_offered",
+                f"massage room {room['code']} does not offer aromatherapy",
+            )
+        _VENUE.require_held_from(room, locals(), "tables:tables showers:showers")
+        return _VENUE.book_from(locals(), room, guests)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+massage_report = _VENUE.report

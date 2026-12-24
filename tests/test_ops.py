@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
-from moorwise.schema import MIGRATIONS
+from harborlog.cli import main
+from harborlog.schema import MIGRATIONS
 
 
 def test_health_healthy_after_init(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -283,7 +283,7 @@ def test_error_log_never_contains_actor_token(
 def test_error_log_scrubs_token_from_message() -> None:
     import argparse
 
-    from moorwise.cli import _append_error_log
+    from harborlog.cli import _append_error_log
 
     marker = "s3cr3t-token-value-123456"
     args = argparse.Namespace(command="actor", action="set-token", actor_token=marker)

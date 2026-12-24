@@ -2,15 +2,15 @@ import sqlite3
 
 import pytest
 
-from moorwise.bookings import (
+from harborlog.bookings import (
     book_reservation,
     list_reservations,
     transition_reservation,
 )
-from moorwise.contracts import create_contract, transition_contract
-from moorwise.errors import ConflictError, StateError
-from moorwise.registry import create_berth, create_vessel
-from moorwise.waitlist import join_waitlist, waitlist_matches
+from harborlog.contracts import create_contract, transition_contract
+from harborlog.errors import ConflictError, StateError
+from harborlog.registry import create_berth, create_vessel
+from harborlog.waitlist import join_waitlist, waitlist_matches
 from tests.conftest import ACTOR
 
 
@@ -185,7 +185,7 @@ def test_list_reservations_window_filter(seeded: sqlite3.Connection) -> None:
 def test_contract_activation_checks_berth_and_insurance(
     seeded: sqlite3.Connection,
 ) -> None:
-    from moorwise.registry import set_berth_status
+    from harborlog.registry import set_berth_status
 
     contract = create_contract(
         seeded,

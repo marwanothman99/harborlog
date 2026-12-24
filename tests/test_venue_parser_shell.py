@@ -15,7 +15,7 @@ import pathlib
 
 import pytest
 
-from moorwise import (
+from harborlog import (
     antifouling,
     carpentry,
     cli_common,
@@ -27,7 +27,7 @@ from moorwise import (
     rigging,
     valeting,
 )
-from moorwise.cli import build_parser
+from harborlog.cli import build_parser
 
 
 def _parser() -> tuple[argparse.ArgumentParser, cli_common.Subparsers]:

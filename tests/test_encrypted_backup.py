@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
-from moorwise.encrypted_backup import MAGIC, _xor, is_encrypted_backup
-from moorwise.errors import EnvironmentProblem
-from moorwise.registry import create_customer, list_customers
-from moorwise.store import connect
-from moorwise.transfer import backup_database, restore_database
+from harborlog.cli import main
+from harborlog.encrypted_backup import MAGIC, _xor, is_encrypted_backup
+from harborlog.errors import EnvironmentProblem
+from harborlog.registry import create_customer, list_customers
+from harborlog.store import connect
+from harborlog.transfer import backup_database, restore_database
 from tests.conftest import ACTOR
 
 PASSPHRASE = "correct horse battery staple"  # noqa: S105 - test fixture
@@ -38,7 +38,7 @@ def test_encrypted_backup_round_trip(tmp_path: Path) -> None:
     if sys.platform != "win32":
         assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     # No plaintext temp file is left behind.
-    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".moorwise")] == []
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".harborlog")] == []
 
     restored = tmp_path / "restored.db"
     outcome = restore_database(backup, restored, PASSPHRASE)
@@ -46,7 +46,7 @@ def test_encrypted_backup_round_trip(tmp_path: Path) -> None:
     check = connect(restored)
     assert list_customers(check)[0]["name"] == "Ada"
     check.close()
-    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".moorwise")] == []
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".harborlog")] == []
 
 
 def test_wrong_passphrase_is_typed_and_writes_nothing(tmp_path: Path) -> None:

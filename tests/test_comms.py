@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.comms import (
+from harborlog.comms import (
     comms_report,
     due_follow_ups,
     get_comm,
@@ -14,9 +14,9 @@ from moorwise.comms import (
     mark_done,
     set_preference,
 )
-from moorwise.errors import NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer
-from moorwise.store import connect
+from harborlog.errors import NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

@@ -4,10 +4,10 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise.errors import NotFoundError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel, set_customer_status
-from moorwise.store import connect
-from moorwise.upholstery import (
+from harborlog.errors import NotFoundError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel, set_customer_status
+from harborlog.store import connect
+from harborlog.upholstery import (
     cancel_job,
     collect_job,
     complete_job,

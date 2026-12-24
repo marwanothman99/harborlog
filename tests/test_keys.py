@@ -4,8 +4,8 @@ from datetime import date
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.keys import (
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.keys import (
     create_key,
     get_issue,
     get_key,
@@ -18,8 +18,8 @@ from moorwise.keys import (
     retire_key,
     return_key,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

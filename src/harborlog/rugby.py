@@ -1,0 +1,284 @@
+"""Marina rugby pitch bookings.
+
+A pitch is hired exclusively for a half-open window ``[starts_at, ends_at)`` of at most
+five hours. Pitches are marked for union, league or sevens and held to the pitch actually
+built: a union pitch is the full rectangle, a league pitch is narrower, a sevens pitch is
+the smaller training rectangle that may carry a single set of posts, and the surface is
+grass, hybrid or artificial. A booking declares its format (15s at least thirty players on
+a union pitch, 13s at least twenty-six on a league pitch, 10s and 7s on a union or sevens
+pitch, touch anywhere with no scrums or lineouts), purpose, division, level, ball size,
+halves, scrum and lineout use and the balls, bibs, headguards, mouthguards and boots it
+will hire. Coaching and advanced play name their coach, a match names its referee, a
+tournament also names a distinct touch judge, is not beginner play and needs a scoreboard
+and padded posts, and the window must hold the game clock plus breaks. Nobody under six
+plays, juniors use the ball sized for them, contested scrums are never beginner or junior
+play, an unlit pitch closes at 19:00, and equipment beyond the players or the pitch's
+inventory is refused whole. Rates and hire prices are snapshotted at booking; the deposit
+is held outside the invoice and settled explicitly. Shared venue mechanics live in
+``venue_common``; this module carries the gates.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import venue_bookings
+from harborlog.errors import ValidationError
+from harborlog.venue_constants import DIVISIONS_WITHOUT_MASTERS
+from harborlog.venue_constants import MATCH_PURPOSES as PURPOSES
+
+DIVISIONS = DIVISIONS_WITHOUT_MASTERS
+
+PITCH_KINDS = ("union", "league", "sevens")
+SURFACES = ("grass", "hybrid", "artificial")
+FORMATS = ("15s", "13s", "10s", "7s", "touch")
+BALL_SIZES = ("size-3", "size-4", "size-5")
+SCRUMS = ("contested", "uncontested", "none")
+MAX_PLAYERS, MAX_SPECTATOR_SEATS, MAX_BALLS, MAX_BALLS_USED = 46, 2000, 24, 12
+MAX_CHANGING_ROOMS = 8
+# Union 94-100 m by 68-70 m, league 88-100 m by 64-67 m, sevens
+# 60-80 m by 45-60 m: the widths never overlap.
+LENGTH_CM = {"union": (9400, 10000), "league": (8800, 10000), "sevens": (6000, 8000)}
+WIDTH_CM = {"union": (6800, 7000), "league": (6400, 6700), "sevens": (4500, 6000)}
+CAPACITY = {"union": (30, 46), "league": (26, 40), "sevens": (14, 28)}
+MAX_WIND_KNOTS = 30
+MINIMUM_AGE, JUNIOR_BALL_AGE, SENIOR_BALL_AGE, CONTESTED_AGE = 6, 10, 15, 13
+MINIMUM_PLAYERS = {"15s": 30, "13s": 26, "10s": 20, "7s": 14, "touch": 10}
+# A format is played only on a pitch marked for its code.
+FORMAT_KINDS = {
+    "15s": {"union"},
+    "13s": {"league"},
+    "10s": {"union", "sevens"},
+    "7s": {"union", "sevens"},
+    "touch": {"union", "league", "sevens"},
+}
+HALF_MINUTES = {
+    "15s": {30, 35, 40},
+    "13s": {30, 35, 40},
+    "10s": {10, 15},
+    "7s": {7, 10},
+    "touch": {15, 20},
+}
+
+_VENUE = venue_bookings.bind_venue(
+    "rugby",
+    "pitch",
+    5,
+    venue_table="rugby_pitches",
+    hire="ball bib headguard mouthguard boot",
+    kinds=PITCH_KINDS,
+    choices={"ball_size": BALL_SIZES, "scrums": SCRUMS},
+    sport_choices=(SURFACES, FORMATS, PURPOSES, DIVISIONS),
+    flagged="floodlit scoreboard padded_post_pitches:padded_posts",
+    venue_sums="posts changing_rooms spectator_seats balls_available bib_sets "
+    "headguards mouthguards boot_pairs",
+    booking_sums="players:guests balls_used bibs_used headguards_used "
+    "mouthguards_used boots_used",
+    booking_by="format purpose division level ball_size scrums",
+)
+
+
+def create_pitch(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    surface: str = "grass",
+    capacity: int,
+    length_cm: int,
+    width_cm: int,
+    posts: int = 2,
+    changing_rooms: int = 0,
+    spectator_seats: int = 0,
+    floodlit: bool = False,
+    scoreboard: bool = False,
+    padded_posts: bool = False,
+    balls_available: int = 0,
+    bib_sets: int = 0,
+    headguards: int = 0,
+    mouthguards: int = 0,
+    boot_pairs: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    ball_cents: int = 0,
+    bib_cents: int = 0,
+    headguard_cents: int = 0,
+    mouthguard_cents: int = 0,
+    boot_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind, clean_surface = _VENUE.clean_choices(locals(), "kind surface")
+    _VENUE.require_dimensions(locals(), clean_kind, CAPACITY, LENGTH_CM, WIDTH_CM)
+    _VENUE.require_range(posts, 1, 2, "posts")
+    if clean_kind in {"union", "league"} and posts != 2:
+        raise ValidationError(
+            "invalid_rugby_posts",
+            f"a {clean_kind} rugby pitch carries 2 sets of posts, not {posts}",
+        )
+    _VENUE.require_ranges_from(
+        locals(), changing_rooms=(0, MAX_CHANGING_ROOMS), spectator_seats=(0, MAX_SPECTATOR_SEATS)
+    )
+    _VENUE.require_floodlit(clean_kind, floodlit)
+    _VENUE.require_flags_from(locals(), "scoreboard padded_posts")
+    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
+    return _VENUE.create_from(locals(), inventories="bib_sets headguards mouthguards boot_pairs")
+
+
+get_pitch, list_pitches, set_pitch_status = _VENUE.venues()
+
+
+def book_pitch(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    pitch_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    players: int,
+    format: str = "15s",
+    purpose: str = "match",
+    division: str = "mixed",
+    level: str = "all-levels",
+    coach: str = "",
+    referee: str = "",
+    touch_judge: str = "",
+    youngest_age: int = 0,
+    ball_size: str = "size-5",
+    halves: int = 2,
+    half_minutes: int = 40,
+    scrums: str = "contested",
+    lineouts_used: bool = True,
+    posts_used: int = 2,
+    wind_knots: int = 0,
+    balls_used: int = 1,
+    bibs_used: int = 0,
+    headguards_used: int = 0,
+    mouthguards_used: int = 0,
+    boots_used: int = 0,
+) -> dict[str, object]:
+    clean_format, clean_purpose, clean_division, clean_level, clean_ball, clean_scrums = (
+        _VENUE.clean_choices(locals(), "format purpose division level ball_size scrums")
+    )
+    clean_coach, clean_referee, clean_touch_judge = _VENUE.optional_names_from(
+        locals(), "coach referee touch_judge"
+    )
+    _VENUE.require_flag(lineouts_used, "lineouts_used")
+    _VENUE.require_officials_from(locals(), "referee touch_judge:tournament", coach=True)
+    _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
+    if clean_format == "touch" and clean_scrums != "none":
+        raise ValidationError(
+            "rugby_touch_no_scrums",
+            "touch rugby has no scrums; declare scrums none",
+        )
+    if clean_format == "touch" and lineouts_used:
+        raise ValidationError(
+            "rugby_touch_no_lineouts",
+            "touch rugby has no lineouts",
+        )
+    if clean_format == "13s" and lineouts_used:
+        raise ValidationError(
+            "rugby_league_no_lineouts",
+            "rugby league has no lineouts",
+        )
+    if clean_scrums == "contested" and clean_level == "beginner":
+        raise ValidationError(
+            "rugby_beginner_no_contested_scrums",
+            "beginners scrummage uncontested or not at all",
+        )
+    if clean_scrums == "contested" and not (clean_coach or clean_referee):
+        raise ValidationError(
+            "rugby_contested_scrums_need_official",
+            "contested scrums are supervised; name the coach or referee",
+        )
+    if lineouts_used and clean_level == "beginner":
+        raise ValidationError(
+            "rugby_beginner_no_lineouts",
+            "beginners do not contest lineouts",
+        )
+    _VENUE.require_players(
+        players, clean_format, minimum=MINIMUM_PLAYERS[clean_format], maximum=MAX_PLAYERS
+    )
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    _VENUE.require_junior_division(clean_division, youngest_age, MINIMUM_AGE)
+    _VENUE.require_youngest(youngest_age, MINIMUM_AGE, code="player_too_young")
+    if youngest_age and youngest_age < JUNIOR_BALL_AGE and clean_ball != "size-3":
+        raise ValidationError(
+            "rugby_junior_needs_size_3_ball",
+            f"the youngest player is {youngest_age}; under-{JUNIOR_BALL_AGE} "
+            "play uses a size-3 ball",
+        )
+    if (
+        youngest_age
+        and JUNIOR_BALL_AGE <= youngest_age < SENIOR_BALL_AGE
+        and clean_ball != "size-4"
+    ):
+        raise ValidationError(
+            "rugby_youth_needs_size_4_ball",
+            f"the youngest player is {youngest_age}; play under "
+            f"{SENIOR_BALL_AGE} uses a size-4 ball",
+        )
+    if youngest_age >= SENIOR_BALL_AGE and clean_ball != "size-5":
+        raise ValidationError(
+            "rugby_senior_needs_size_5_ball",
+            f"the youngest player is {youngest_age}; play from "
+            f"{SENIOR_BALL_AGE} uses a size-5 ball",
+        )
+    _VENUE.require_junior_coach(
+        youngest_age, 14, clean_coach, clean_purpose, ("match", "tournament")
+    )
+    if clean_scrums == "contested" and youngest_age and youngest_age < CONTESTED_AGE:
+        raise ValidationError(
+            "rugby_junior_no_contested_scrums",
+            f"the youngest player is {youngest_age}; contested scrums " f"start at {CONTESTED_AGE}",
+        )
+    _VENUE.require_segments(clean_purpose, halves, "halves", 2, maximum=4)
+    _VENUE.require_segment_minutes(
+        half_minutes, "half", HALF_MINUTES[clean_format], low=7, high=40, format_name=clean_format
+    )
+    if youngest_age and youngest_age < 16 and half_minutes > 30:
+        raise ValidationError(
+            "rugby_junior_half_too_long",
+            f"the youngest player is {youngest_age}; under-16 halves "
+            f"run at most 30 minutes, not {half_minutes}",
+        )
+    _VENUE.require_range(posts_used, 0, 2, "posts_used")
+    if clean_format == "touch" and posts_used:
+        raise ValidationError(
+            "invalid_rugby_posts_used",
+            "touch rugby scores without posts; declare no posts used",
+        )
+    if clean_format != "touch" and clean_purpose in {"match", "tournament"} and posts_used != 2:
+        raise ValidationError(
+            "invalid_rugby_posts_used",
+            f"a rugby {clean_purpose} uses 2 sets of posts, not {posts_used}",
+        )
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs headguards mouthguards boots")
+    _VENUE.require_window(
+        locals(), halves * half_minutes, f"{halves}x{half_minutes}-minute rugby", breaks=(15, 25)
+    )
+    with _VENUE.bookable(conn, pitch_id, customer_id, players, "players") as pitch:
+        if pitch["kind"] not in FORMAT_KINDS[clean_format]:
+            raise ValidationError(
+                "rugby_format_not_on_pitch",
+                f"pitch {pitch['code']} is a {pitch['kind']} pitch; "
+                f"{clean_format} is not played on it",
+            )
+        _VENUE.require_carried(pitch, locals(), "posts", exceed=True)
+        _VENUE.require_fittings(pitch, clean_purpose, "scoreboard padded_posts")
+        _VENUE.require_outdoor(
+            pitch,
+            locals(),
+            MAX_WIND_KNOTS,
+            "balls:balls_available bibs:bib_sets headguards:headguards mouthguards:mouthguards "
+            "boots:boot_pairs",
+        )
+        return _VENUE.book_from(locals(), pitch, players)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+rugby_report = _VENUE.report

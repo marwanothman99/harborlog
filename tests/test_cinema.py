@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.cinema import (
+from harborlog.cinema import (
     add_room,
     admit_booking,
     book_seats,
@@ -21,10 +21,10 @@ from moorwise.cinema import (
     set_room_status,
     start_screening,
 )
-from moorwise.cinema_reports import cinema_report, invoice_booking
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.cinema_reports import cinema_report, invoice_booking
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

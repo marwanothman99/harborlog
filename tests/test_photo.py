@@ -2,8 +2,8 @@ import sqlite3
 
 import pytest
 
-from moorwise import photo
-from moorwise.errors import MoorwiseError
+from harborlog import photo
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

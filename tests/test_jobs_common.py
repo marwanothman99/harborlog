@@ -10,8 +10,8 @@ from datetime import date, datetime
 
 import pytest
 
-from moorwise import job_bookings, jobs_common
-from moorwise.errors import (
+from harborlog import job_bookings, jobs_common
+from harborlog.errors import (
     ConflictError,
     EnvironmentProblem,
     NotFoundError,

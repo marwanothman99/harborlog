@@ -1,0 +1,42 @@
+"""Ringette rink bookings parser leaves."""
+
+from __future__ import annotations
+
+from harborlog import ringette
+from harborlog.cli_common import Subparsers, sport_leaves
+
+
+def add_ringette_commands(commands: Subparsers) -> None:
+    actions, add_rink, book_rink = sport_leaves(commands, "ringette", "rink", dimensions=True)
+    add_rink.choice("--kind", ringette.RINK_KINDS, default="indoor")
+    add_rink.choice("--rink-size", ringette.RINK_SIZES, default="championship")
+    add_rink.choice("--surface", ringette.SURFACES, default="artificial-ice")
+    add_rink.optional_int(
+        "--ceiling-cm --goals=2 --spectator-seats --changing-rooms --penalty-boxes"
+    )
+    add_rink.flag(
+        "--floodlit --scoreboard --shot-clock --goal-nets --boards --free-play-lines "
+        "--resurfacer"
+    )
+    add_rink.optional_int(
+        "--rings-available --stick-sets --skate-pairs --helmet-sets "
+        "--glove-sets --bib-sets --keeper-kits",
+    )
+    add_rink.optional_int(
+        "--ring-cents --stick-cents --skate-cents --helmet-cents "
+        "--glove-cents --bib-cents --keeper-kit-cents",
+    )
+    book_rink.match_choices(
+        ringette.FORMATS, ringette.DIVISIONS, format_default="six-a-side", division_default="women"
+    )
+    book_rink.optional("--coach --referee --second-referee")
+    book_rink.optional_int(
+        "--youngest-age --extra-time-minutes --wind-knots --halves=2", "--half-minutes=20"
+    )
+    book_rink.flag("--penalty-shootout --sin-bin --ice-resurfaced")
+    book_rink.optional_int("--shot-clock-seconds", default=30)
+    book_rink.flag("--free-play-lines")
+    book_rink.optional_int(
+        "--goals-used=2 --rings-used=1 --sticks-used --skates-used --helmets-used",
+        "--gloves-used --bibs-used --keeper-kits-used",
+    )

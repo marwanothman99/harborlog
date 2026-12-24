@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.laundry import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.laundry import (
     cancel_cycle,
     complete_cycle,
     complete_due_cycles,
@@ -19,8 +19,8 @@ from moorwise.laundry import (
     set_machine_status,
     start_cycle,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

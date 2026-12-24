@@ -1,0 +1,138 @@
+"""Marina pilates studio bookings.
+
+A studio is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most two hours, so one class ending
+at 09:00 and another starting at 09:00 do not clash. Studios are
+mat, reformer or mixed rooms, and the kind is held to the apparatus
+actually installed: a mat studio carries no apparatus, a reformer
+studio carries at least one reformer, and a mixed studio carries
+reformers plus chairs or barrels, so a transposed kind is refused
+rather than recorded. A booking declares its participants, focus
+and level, and the reformers, chairs and barrels it will use: an
+apparatus focus puts every participant on that apparatus, a mat
+focus uses none of it, and apparatus beyond the participants -- or
+beyond the studio's inventory -- is refused whole rather than
+trimmed. An advanced class must name its instructor.
+
+The hourly rate, deposit and per-reformer hire price are
+snapshotted at booking time; the deposit is held outside the
+invoice and settled explicitly, returned or forfeited, never
+netted against the bill. The shared venue mechanics live in
+``venue_common``; this module carries the pilates names, codes,
+the studio-shape and booking gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import validate, venue_bookings
+from harborlog.errors import ValidationError
+
+STUDIO_KINDS = ("mat", "reformer", "mixed")
+FOCUSES = ("mat", "reformer", "chair", "barrel")
+
+
+_VENUE = venue_bookings.bind_venue(
+    "pilates",
+    "studio",
+    2,
+    hire="reformer",
+    kinds=STUDIO_KINDS,
+    choices={"focus": FOCUSES},
+    venue_sums="reformers chairs barrels",
+    booking_sums="participants:guests reformers_used chairs_used barrels_used",
+    booking_by="focus level",
+)
+
+
+def create_studio(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    reformers: int = 0,
+    chairs: int = 0,
+    barrels: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    reformer_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", STUDIO_KINDS)
+    validate.require_positive(capacity, "capacity")
+    _VENUE.require_inventories_from(capacity, locals(), "reformers chairs barrels")
+    if clean_kind == "mat" and (reformers or chairs or barrels):
+        raise ValidationError(
+            "pilates_mat_studio_has_apparatus",
+            "a mat pilates studio carries no reformers, chairs or barrels",
+        )
+    if clean_kind == "reformer" and not reformers:
+        raise ValidationError(
+            "pilates_reformer_studio_needs_reformers",
+            "a reformer pilates studio carries at least one reformer",
+        )
+    if clean_kind == "mixed" and not (reformers and (chairs or barrels)):
+        raise ValidationError(
+            "pilates_mixed_studio_needs_apparatus",
+            "a mixed pilates studio carries reformers plus chairs or barrels",
+        )
+    return _VENUE.create_from(locals())
+
+
+get_studio, list_studios, set_studio_status = _VENUE.venues()
+
+
+def book_studio(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    studio_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    participants: int,
+    focus: str = "mat",
+    level: str = "all-levels",
+    instructor: str = "",
+    reformers_used: int = 0,
+    chairs_used: int = 0,
+    barrels_used: int = 0,
+) -> dict[str, object]:
+    clean_focus, clean_level = _VENUE.clean_choices(locals(), "focus level")
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
+    _VENUE.require_advanced_instructor(
+        "pilates", clean_instructor, needed=clean_level == "advanced"
+    )
+    validate.require_positive(participants, "participants")
+    _VENUE.require_used_from(participants, "participants", locals(), "reformers chairs barrels")
+    used = {
+        "reformer": reformers_used,
+        "chair": chairs_used,
+        "barrel": barrels_used,
+    }
+    if clean_focus == "mat" and any(used.values()):
+        raise ValidationError(
+            "pilates_mat_focus_uses_no_apparatus",
+            "a mat-focus pilates class uses no reformers, chairs or barrels",
+        )
+    if clean_focus != "mat" and used[clean_focus] != participants:
+        raise ValidationError(
+            f"pilates_{clean_focus}_focus_needs_each_participant",
+            f"a {clean_focus}-focus pilates class puts each of its "
+            f"{participants} participants on a {clean_focus}",
+        )
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, studio_id, customer_id, participants, "participants") as studio:
+        _VENUE.require_held_from(
+            studio, locals(), "reformers:reformers chairs:chairs barrels:barrels"
+        )
+        return _VENUE.book_from(locals(), studio, participants)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+pilates_report = _VENUE.report

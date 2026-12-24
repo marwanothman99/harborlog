@@ -1,0 +1,116 @@
+"""Marina library reading room bookings.
+
+A reading room is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most eight hours, so one party ending
+at 17:00 and another starting at 17:00 do not clash. Rooms are
+silent, group or children rooms; a meeting belongs in a group room
+only and is refused whole elsewhere rather than quietly relabelled.
+A booking states its readers, the desks and power outlets it will
+use, any collection items to have reserved, and any printing pages;
+desks cannot exceed readers or the room's desks, outlets cannot
+exceed desks used or the room's outlets, and reserved items cannot
+exceed the room's collection.
+
+The hourly rate, deposit and per-page printing price are
+snapshotted at booking time; the deposit is held outside the
+invoice and settled explicitly, returned or forfeited, never netted
+against the bill. The shared venue mechanics live in
+``venue_common``; this module carries the library names, codes, the
+room-shape and booking gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, validate, venue_bookings
+from harborlog.errors import ValidationError
+
+ROOM_KINDS = ("silent", "group", "children")
+PURPOSES = ("reading", "study", "research", "meeting")
+MAX_PRINTING_PAGES = 500
+MAX_RESERVED_ITEMS = 50
+
+
+_VENUE = venue_bookings.bind_venue(
+    "library",
+    "room",
+    8,
+    priced_lines=(("Printing", "printing_pages", "printing_cents"),),
+    kinds=ROOM_KINDS,
+    purposes=PURPOSES,
+    venue_sums="desks outlets collection_items",
+    booking_sums="readers:guests desks_used outlets_used reserved_items printing_pages",
+    booking_by="purpose",
+)
+
+
+def create_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    desks: int,
+    outlets: int,
+    collection_items: int,
+    hourly_cents: int,
+    deposit_cents: int,
+    printing_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
+    validate.require_positive(capacity, "capacity")
+    _VENUE.require_inventory(desks, capacity, "desks", low=1)
+    _VENUE.require_range(outlets, 0, desks, "outlets")
+    return _VENUE.create_from(locals(), prices="collection_items printing_cents")
+
+
+get_room, list_rooms, set_room_status = _VENUE.venues()
+
+
+def book_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    room_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    readers: int,
+    desks_used: int,
+    purpose: str = "reading",
+    outlets_used: int = 0,
+    reserved_items: int = 0,
+    printing_pages: int = 0,
+) -> dict[str, object]:
+    clean_purpose = validate.require_choice(purpose, "purpose", PURPOSES)
+    validate.require_positive(readers, "readers")
+    _VENUE.require_ranges(
+        desks_used=(desks_used, 1, readers),
+        outlets_used=(outlets_used, 0, desks_used),
+        reserved_items=(reserved_items, 0, MAX_RESERVED_ITEMS),
+        printing_pages=(printing_pages, 0, MAX_PRINTING_PAGES),
+    )
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, room_id, customer_id, readers, "readers") as room:
+        if clean_purpose == "meeting" and room["kind"] != "group":
+            raise ValidationError(
+                "library_meeting_needs_group_room",
+                f"library room {room['code']} is a {room['kind']} room, not a group room",
+            )
+        _VENUE.require_held_from(room, locals(), "desks:desks outlets:outlets")
+        if reserved_items > store.as_int(room["collection_items"]):
+            raise ValidationError(
+                "library_reserved_items_exceed_collection",
+                f"{reserved_items} reserved items from a collection of "
+                f"{room['collection_items']} in library room {room['code']}",
+            )
+        return _VENUE.book_from(locals(), room, readers)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+library_report = _VENUE.report

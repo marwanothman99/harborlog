@@ -1,0 +1,193 @@
+"""Marina escape room bookings.
+
+A room runs one party at a time for a fixed session: the booked
+half-open window ``[starts_at, ends_at)`` must last exactly the
+room's stated duration (30 to 120 minutes), so a 60-minute room
+cannot be booked for 45 or 90 minutes and then trimmed or padded.
+Rooms are mystery, horror, adventure or family games with a
+difficulty of 1 to 5, a puzzle count, a minimum party size and a
+minimum age; a booking declares its players, the youngest player's
+age and the party's experience, and a party that is too small, too
+large, too young or -- on the hardest rooms -- too inexperienced
+is refused whole rather than adjusted.
+
+Some rooms offer a live actor; requesting one where none is
+offered is refused whole. Hint packs and photo packs are priced
+per pack on the room and snapshotted at booking time alongside the
+hourly rate, deposit and actor fee; the deposit is held outside
+the invoice and settled explicitly, returned or forfeited, never
+netted against the bill. The shared venue mechanics live in
+``venue_common``; this module carries the escape names, codes, the
+party/age/experience/duration gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, validate, venue_bookings
+from harborlog.crew import parse_datetime
+from harborlog.errors import ValidationError
+
+ROOM_KINDS = ("mystery", "horror", "adventure", "family")
+EXPERIENCE_LEVELS = ("first-time", "casual", "experienced")
+MIN_DURATION_MINUTES = 30
+MAX_DURATION_MINUTES = 120
+MAX_PUZZLES = 100
+MAX_MINIMUM_AGE = 21
+MAX_HINT_PACKS = 10
+
+
+_VENUE = venue_bookings.bind_venue(
+    "escape",
+    "room",
+    2,
+    priced_lines=(
+        ("Hint packs", "hints_bought", "hint_cents"),
+        ("Photo packs", "photo_packs", "photo_cents"),
+        ("Live actor", "actor_requested", "actor_cents"),
+    ),
+    kinds=ROOM_KINDS,
+)
+
+
+def create_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    difficulty: int,
+    puzzles: int,
+    duration_minutes: int = 60,
+    min_players: int = 2,
+    minimum_age: int = 0,
+    live_actor: bool = False,
+    hourly_cents: int,
+    deposit_cents: int,
+    hint_cents: int = 0,
+    photo_cents: int = 0,
+    actor_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", ROOM_KINDS)
+    validate.require_positive(capacity, "capacity")
+    _VENUE.require_ranges_from(locals(), difficulty=(1, 5), puzzles=(1, MAX_PUZZLES))
+    _VENUE.require_range(
+        duration_minutes, MIN_DURATION_MINUTES, MAX_DURATION_MINUTES, "duration_minutes"
+    )
+    validate.require_positive(min_players, "min_players")
+    if min_players > capacity:
+        raise ValidationError(
+            "escape_min_players_exceed_capacity",
+            f"a minimum party of {min_players} for an escape room holding {capacity}",
+        )
+    _VENUE.require_range(minimum_age, 0, MAX_MINIMUM_AGE, "minimum_age")
+    _VENUE.require_flag(live_actor, "live_actor")
+    return _VENUE.create_from(locals())
+
+
+get_room, list_rooms, set_room_status = _VENUE.venues()
+
+
+def book_room(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    room_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    players: int,
+    youngest_age: int,
+    experience: str = "first-time",
+    hints_bought: int = 0,
+    photo_packs: int = 0,
+    actor_requested: bool = False,
+) -> dict[str, object]:
+    validate.require_positive(players, "players")
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    clean_experience = validate.require_choice(experience, "experience", EXPERIENCE_LEVELS)
+    _VENUE.require_range(hints_bought, 0, MAX_HINT_PACKS, "hints_bought")
+    validate.require_non_negative(photo_packs, "photo_packs")
+    if photo_packs > players:
+        raise ValidationError(
+            "escape_photo_packs_exceed_players",
+            f"{photo_packs} photo packs for {players} players",
+        )
+    _VENUE.require_flag(actor_requested, "actor_requested")
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    minutes = (
+        int(
+            (
+                parse_datetime(ends_at, "ends_at") - parse_datetime(starts_at, "starts_at")
+            ).total_seconds()
+        )
+        // 60
+    )
+    with _VENUE.bookable(conn, room_id, customer_id) as room:
+        _VENUE.require_room_for(room, players, "players")
+        if players < store.as_int(room["min_players"]):
+            raise ValidationError(
+                "escape_party_too_small",
+                f"{players} players for escape room {room['code']} "
+                f"needing at least {room['min_players']}",
+            )
+        if youngest_age < store.as_int(room["minimum_age"]):
+            raise ValidationError(
+                "escape_player_too_young",
+                f"a {youngest_age}-year-old in escape room {room['code']} "
+                f"for ages {room['minimum_age']} and up",
+            )
+        difficulty = store.as_int(room["difficulty"])
+        if difficulty >= 5 and clean_experience != "experienced":
+            raise ValidationError(
+                "escape_room_too_hard",
+                f"escape room {room['code']} is difficulty {difficulty} "
+                "and needs an experienced party",
+            )
+        if difficulty >= 4 and clean_experience == "first-time":
+            raise ValidationError(
+                "escape_room_too_hard",
+                f"escape room {room['code']} is difficulty {difficulty} "
+                "and is not for a first-time party",
+            )
+        if minutes != store.as_int(room["duration_minutes"]):
+            raise ValidationError(
+                "escape_session_length_mismatch",
+                f"escape room {room['code']} runs {room['duration_minutes']} "
+                f"minute sessions, not {minutes}",
+            )
+        if actor_requested and not store.as_int(room["live_actor"]):
+            raise ValidationError(
+                "escape_no_live_actor",
+                f"escape room {room['code']} offers no live actor",
+            )
+        return _VENUE.book_from(locals(), room, players)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+def escape_room_report(conn: sqlite3.Connection) -> dict[str, object]:
+    return _VENUE.report(
+        conn,
+        {
+            "rooms": _VENUE.venue_count(conn),
+            "rooms_by_kind": _VENUE.venues_by(conn, "kind", ROOM_KINDS),
+            "live_actor_rooms": _VENUE.venues_flagged(conn, "live_actor"),
+            "puzzles": _VENUE.venue_sum(conn, "puzzles"),
+            **_VENUE.booking_sums(conn, players="guests"),
+            "bookings_by_experience": _VENUE.bookings_by(conn, "experience", EXPERIENCE_LEVELS),
+            **_VENUE.booking_sums(
+                conn,
+                hint_packs_sold="hints_bought",
+                photo_packs_sold="photo_packs",
+                actor_sessions="actor_requested",
+            ),
+        },
+    )
+
+
+escape_report = escape_room_report

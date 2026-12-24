@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import main
+from harborlog.cli import main
 
 
 def run(db: Path, capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, object, str]:

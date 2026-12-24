@@ -14,8 +14,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import cli_common, handlers, handlers_common, handlers_depth
-from moorwise.errors import ValidationError
+from harborlog import cli_common, handlers, handlers_common, handlers_depth
+from harborlog.errors import ValidationError
 
 
 def _parser() -> tuple[argparse.ArgumentParser, argparse._SubParsersAction]:  # type: ignore[type-arg]

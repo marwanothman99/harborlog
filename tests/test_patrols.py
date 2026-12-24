@@ -3,9 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.crew import create_staff, set_staff_status
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.patrols import (
+from harborlog.crew import create_staff, set_staff_status
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.patrols import (
     abandon_patrol,
     check_checkpoint,
     complete_patrol,
@@ -18,7 +18,7 @@ from moorwise.patrols import (
     patrols_report,
     start_patrol,
 )
-from moorwise.store import connect
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

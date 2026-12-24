@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.paddleboards import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.paddleboards import (
     billed_hours,
     create_board,
     get_board,
@@ -21,8 +21,8 @@ from moorwise.paddleboards import (
     set_board_rate,
     set_board_status,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

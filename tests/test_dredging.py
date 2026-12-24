@@ -3,7 +3,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.dredging import (
+from harborlog.dredging import (
     cancel_project,
     complete_project,
     create_project,
@@ -15,8 +15,8 @@ from moorwise.dredging import (
     log_dredging,
     start_project,
 )
-from moorwise.errors import NotFoundError, StateError, ValidationError
-from moorwise.store import connect
+from harborlog.errors import NotFoundError, StateError, ValidationError
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 

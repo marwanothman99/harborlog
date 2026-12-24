@@ -7,8 +7,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import buoy_work, buoys
-from moorwise.errors import ConflictError, StateError, ValidationError
+from harborlog import buoy_work, buoys
+from harborlog.errors import ConflictError, StateError, ValidationError
 from tests.conftest import ACTOR
 
 TODAY = date(2027, 3, 1)

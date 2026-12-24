@@ -4,17 +4,17 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import create_invoice, issue_invoice, record_payment
-from moorwise.dunning import (
+from harborlog.billing import create_invoice, issue_invoice, record_payment
+from harborlog.dunning import (
     dunning_candidates,
     dunning_report,
     dunning_stage,
     list_notices,
     run_dunning,
 )
-from moorwise.errors import ValidationError
-from moorwise.registry import create_customer
-from moorwise.store import connect
+from harborlog.errors import ValidationError
+from harborlog.registry import create_customer
+from harborlog.store import connect
 
 ACTOR = "test-operator"
 TODAY = date(2027, 3, 1)

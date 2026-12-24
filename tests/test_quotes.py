@@ -4,9 +4,9 @@ from datetime import date
 
 import pytest
 
-from moorwise.bookings import book_reservation, get_reservation
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.quotes import (
+from harborlog.bookings import book_reservation, get_reservation
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.quotes import (
     accept_quote,
     convert_quote,
     create_quote,
@@ -15,9 +15,9 @@ from moorwise.quotes import (
     list_quotes,
     quotes_report,
 )
-from moorwise.registry import create_berth, create_customer, create_vessel, set_berth_status
-from moorwise.store import connect
-from moorwise.tariffs import create_rate
+from harborlog.registry import create_berth, create_customer, create_vessel, set_berth_status
+from harborlog.store import connect
+from harborlog.tariffs import create_rate
 from tests.conftest import ACTOR
 
 TODAY = date(2027, 5, 1)

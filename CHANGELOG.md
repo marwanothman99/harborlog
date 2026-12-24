@@ -340,7 +340,7 @@ changes) are omitted.
 
 - Tamper-evident audit hash chain with `audit verify`.
 - Fleet status, expiry, refuel and cancellation CLI leaves.
-- Generated man page (`moorwise man`, `docs/man/moorwise.1`).
+- Generated man page (`harborlog man`, `docs/man/harborlog.1`).
 
 ## [0.31.0] - 2026-12-22
 

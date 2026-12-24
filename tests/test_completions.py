@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from moorwise.cli import build_parser, main
-from moorwise.completions import SHELLS, generate
+from harborlog.cli import build_parser, main
+from harborlog.completions import SHELLS, generate
 
 
 def _leaves(parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()) -> set[tuple[str, ...]]:
@@ -46,9 +46,9 @@ def test_every_leaf_and_known_flags_are_present(shell: str) -> None:
 
 def test_shell_specific_headers() -> None:
     parser = build_parser()
-    assert "complete -F _moorwise moorwise" in generate(parser, "bash")
-    assert generate(parser, "zsh").startswith("#compdef moorwise")
-    assert "complete -c moorwise -f" in generate(parser, "fish")
+    assert "complete -F _harborlog harborlog" in generate(parser, "bash")
+    assert generate(parser, "zsh").startswith("#compdef harborlog")
+    assert "complete -c harborlog -f" in generate(parser, "fish")
     assert "__fish_use_subcommand' -a customer" in generate(parser, "fish")
     assert "-l customer-id -r" in generate(parser, "fish")
 
@@ -65,8 +65,8 @@ def test_command_needs_no_database(tmp_path: Path, capsys: pytest.CaptureFixture
     db = tmp_path / "missing.db"
     assert main(["--db", str(db), "completions", "bash"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("# Bash completion for moorwise")
-    assert "complete -F _moorwise moorwise" in out
+    assert out.startswith("# Bash completion for harborlog")
+    assert "complete -F _harborlog harborlog" in out
     assert not db.exists()
 
 
@@ -75,7 +75,7 @@ def test_command_json_payload(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert main(["--db", str(db), "--json", "completions", "fish"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["shell"] == "fish"
-    assert "complete -c moorwise" in payload["script"]
+    assert "complete -c harborlog" in payload["script"]
     assert not db.exists()
 
 

@@ -18,7 +18,7 @@ jobs:
         run: pip install uv==0.5.11
       - name: Verify tag matches package version
         run: |
-          version=$(uv run python -c "from moorwise import __version__; print(__version__)")
+          version=$(uv run python -c "from harborlog import __version__; print(__version__)")
           test "v$version" = "$GITHUB_REF_NAME"
       - name: Sync locked dependencies
         run: uv sync --locked
@@ -33,5 +33,5 @@ jobs:
           cat SHA256SUMS
       - name: Build and smoke-test container
         run: |
-          docker build -t moorwise:release .
-          docker run --rm moorwise:release --help
+          docker build -t harborlog:release .
+          docker run --rm harborlog:release --help

@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from moorwise import skeleton
-from moorwise.cli import main
-from moorwise.errors import MoorwiseError
+from harborlog import skeleton
+from harborlog.cli import main
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

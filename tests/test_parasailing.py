@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, NotFoundError, StateError, ValidationError
-from moorwise.parasailing import (
+from harborlog.errors import ConflictError, NotFoundError, StateError, ValidationError
+from harborlog.parasailing import (
     board_booking,
     book_seats,
     cancel_booking,
@@ -20,8 +20,8 @@ from moorwise.parasailing import (
     schedule_slot,
     set_slot_price,
 )
-from moorwise.registry import create_customer, set_customer_status
-from moorwise.store import connect
+from harborlog.registry import create_customer, set_customer_status
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 

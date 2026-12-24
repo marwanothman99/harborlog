@@ -1,0 +1,298 @@
+"""Marina handball court bookings.
+
+A court is hired exclusively for a half-open window ``[starts_at, ends_at)`` of at most four
+hours. Courts are indoor, beach or outdoor and full, beach or half size, held to the court
+actually built: a full court is longest with two goals, a beach court is the shorter sand
+rectangle, a half court carries one goal, wood is a hall floor, and only an indoor court
+records a ceiling or allows resin. A booking declares its format (7v7 at least fourteen
+players on the full court, 6v6 at least twelve, beach 4v4 at least eight on sand, goalkeeper
+practice a smaller party at one goal), purpose, level, ball size, periods, defensive system
+and the balls, bibs, shoes and goalkeeper gloves it will hire. Coaching and advanced play
+name their coach, a tournament names its referee and timekeeper and is not beginner play, a
+match needs a scoreboard and a tournament a suspension clock too, and the window must hold
+the game clock plus breaks. Nobody under six plays, juniors use the ball sized for them,
+resin only where the hall allows it, an unlit beach or outdoor court closes at 19:00, and
+equipment beyond the players or the court's inventory is refused whole. Rates and hire
+prices are snapshotted at booking; the deposit is held outside the invoice and settled
+explicitly. Shared venue mechanics live in ``venue_common``; this module carries the gates.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import store, venue_bookings
+from harborlog.errors import ValidationError
+from harborlog.venue_constants import MATCH_PURPOSES as PURPOSES
+
+COURT_KINDS, COURT_SIZES = ("indoor", "beach", "outdoor"), ("full", "beach", "half")
+SURFACES = ("wood", "synthetic", "sand", "asphalt")
+FORMATS = ("7v7", "6v6", "beach-4v4", "goalkeeper-practice")
+BALL_SIZES = ("size-0", "size-1", "size-2", "size-3")
+DEFENSES = ("6-0", "5-1", "3-2-1", "man-to-man", "none")
+MAX_PLAYERS, MAX_SPECTATOR_SEATS, MAX_BALLS, MAX_BALLS_USED = 30, 500, 24, 12
+# Full 38-42 m, beach 25-29 m, half 19-22 m: non-overlapping ranges.
+LENGTH_CM = {"full": (3800, 4200), "beach": (2500, 2900), "half": (1900, 2200)}
+CAPACITY = {"full": (14, 30), "beach": (8, 16), "half": (8, 20)}
+GOALS = {"full": 2, "beach": 2, "half": 1}
+# Indoor headroom 7-15 m; a beach or outdoor court records none.
+INDOOR_CEILING_CM = (700, 1500)
+MAX_WIND_KNOTS = 20
+MINIMUM_AGE, JUNIOR_AGE, SENIOR_BALL_AGE = 6, 12, 16
+# Unlit beach/outdoor courts close at dusk, 19:00.
+MINIMUM_PLAYERS = {"7v7": 14, "6v6": 12, "beach-4v4": 8, "goalkeeper-practice": 2}
+# 6v6 trains at one goal or plays at two; the rest are fixed.
+GOALS_USED = {"7v7": 2, "beach-4v4": 2, "goalkeeper-practice": 1}
+
+
+_VENUE = venue_bookings.bind_venue(
+    "handball",
+    "court",
+    4,
+    hire="ball bib shoe glove",
+    kinds=COURT_KINDS,
+    choices={"court_size": COURT_SIZES, "ball_size": BALL_SIZES, "defense": DEFENSES},
+    sport_choices=(SURFACES, FORMATS, PURPOSES, ()),
+    flagged="floodlit scoreboard suspension_clock resin_allowed",
+    venue_sums="goals spectator_seats balls_available bib_sets shoe_pairs glove_pairs",
+    booking_sums="players:guests balls_used bibs_used shoes_used gloves_used",
+    booking_by="format purpose level ball_size defense",
+)
+
+
+def create_court(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    court_size: str = "full",
+    surface: str = "synthetic",
+    capacity: int,
+    length_cm: int,
+    ceiling_cm: int = 0,
+    goals: int = 2,
+    spectator_seats: int = 0,
+    floodlit: bool = False,
+    scoreboard: bool = False,
+    suspension_clock: bool = False,
+    resin_allowed: bool = False,
+    balls_available: int = 0,
+    bib_sets: int = 0,
+    shoe_pairs: int = 0,
+    glove_pairs: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    ball_cents: int = 0,
+    bib_cents: int = 0,
+    shoe_cents: int = 0,
+    glove_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind, clean_size, clean_surface = _VENUE.clean_choices(
+        locals(), "kind court_size surface"
+    )
+    if (clean_kind == "beach") != (clean_size == "beach"):
+        raise ValidationError(
+            "handball_beach_size_mismatch",
+            "a beach handball court is beach size, and a beach-size " "court is a beach court",
+        )
+    if clean_surface == "wood" and clean_kind != "indoor":
+        raise ValidationError(
+            "handball_wood_floor_needs_indoor",
+            "a wood handball court is an indoor court",
+        )
+    if clean_surface == "sand" and clean_kind != "beach":
+        raise ValidationError(
+            "handball_sand_needs_beach",
+            "a sand handball court is a beach court",
+        )
+    if clean_kind == "beach" and clean_surface != "sand":
+        raise ValidationError(
+            "handball_beach_needs_sand",
+            "a beach handball court is played on sand",
+        )
+    if clean_surface == "asphalt" and clean_kind != "outdoor":
+        raise ValidationError(
+            "handball_asphalt_needs_outdoor",
+            "an asphalt handball court is an outdoor court",
+        )
+    _VENUE.require_dimensions(locals(), clean_size, CAPACITY, LENGTH_CM)
+    expected_goals = GOALS[clean_size]
+    if goals != expected_goals:
+        raise ValidationError(
+            "invalid_handball_goals",
+            f"a {clean_size} handball court carries " f"{expected_goals} goal(s), not {goals}",
+        )
+    _VENUE.require_venue_shell(locals(), INDOOR_CEILING_CM, MAX_SPECTATOR_SEATS)
+    _VENUE.require_flags_from(locals(), "scoreboard suspension_clock")
+    if suspension_clock and not scoreboard:
+        raise ValidationError(
+            "handball_suspension_clock_needs_scoreboard",
+            "a suspension clock is wired to a scoreboard",
+        )
+    _VENUE.require_flag(resin_allowed, "resin_allowed")
+    if resin_allowed and clean_kind != "indoor":
+        raise ValidationError(
+            "handball_resin_needs_indoor",
+            "resin is allowed only on an indoor handball court",
+        )
+    _VENUE.require_range(balls_available, 0, MAX_BALLS, "balls_available")
+    _VENUE.require_inventories_from(capacity, locals(), "bib_sets shoe_pairs")
+    if clean_kind == "beach" and shoe_pairs:
+        raise ValidationError(
+            "handball_beach_no_shoes",
+            "a beach handball court lends no shoes; the game is barefoot",
+        )
+    _VENUE.require_inventory(glove_pairs, capacity, "glove_pairs", noun="glove pairs")
+    return _VENUE.create_from(locals())
+
+
+get_court, list_courts, set_court_status = _VENUE.venues()
+
+
+def book_court(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    court_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    players: int,
+    format: str = "7v7",
+    purpose: str = "match",
+    level: str = "all-levels",
+    coach: str = "",
+    referee: str = "",
+    timekeeper: str = "",
+    youngest_age: int = 0,
+    ball_size: str = "size-3",
+    periods: int = 2,
+    period_minutes: int = 30,
+    goals_used: int = 2,
+    defense: str = "6-0",
+    resin_used: bool = False,
+    wind_knots: int = 0,
+    balls_used: int = 1,
+    bibs_used: int = 0,
+    shoes_used: int = 0,
+    gloves_used: int = 0,
+) -> dict[str, object]:
+    clean_format, clean_purpose, clean_level, clean_ball, clean_defense = _VENUE.clean_choices(
+        locals(), "format purpose level ball_size defense"
+    )
+    clean_coach, clean_referee, clean_timekeeper = _VENUE.optional_names_from(
+        locals(), "coach referee timekeeper"
+    )
+    _VENUE.require_flag(resin_used, "resin_used")
+    if clean_format == "goalkeeper-practice" and clean_purpose in {"match", "tournament"}:
+        raise ValidationError(
+            "handball_goalkeeper_practice_not_competitive",
+            f"goalkeeper practice is not a {clean_purpose}; declare 7v7 or 6v6",
+        )
+    _VENUE.require_coaching_coach(clean_purpose, clean_coach)
+    _VENUE.require_officials_from(
+        locals(), "referee:tournament timekeeper:tournament", distinct=False
+    )
+    _VENUE.require_tournament_level(clean_purpose, clean_level, code="tournament_not_beginner")
+    _VENUE.require_advanced_coach(clean_level, clean_coach)
+    if clean_defense == "3-2-1" and not clean_coach:
+        raise ValidationError(
+            "handball_defense_needs_coach",
+            "a 3-2-1 defense is coached; name the coach",
+        )
+    if clean_format == "goalkeeper-practice" and clean_defense != "none":
+        raise ValidationError(
+            "handball_goalkeeper_practice_no_defense",
+            "goalkeeper practice declares no defensive system",
+        )
+    if clean_format == "beach-4v4" and clean_defense not in {"man-to-man", "none"}:
+        raise ValidationError(
+            "handball_beach_defense",
+            "beach handball defends man-to-man or declares no system",
+        )
+    _VENUE.require_players(
+        players, clean_format, minimum=MINIMUM_PLAYERS[clean_format], maximum=MAX_PLAYERS
+    )
+    _VENUE.require_age(youngest_age, MINIMUM_AGE, code="player_too_young")
+    if youngest_age and youngest_age < JUNIOR_AGE:
+        if clean_ball not in {"size-0", "size-1"}:
+            raise ValidationError(
+                "handball_junior_needs_small_ball",
+                f"the youngest player is {youngest_age}; under-{JUNIOR_AGE} "
+                "play uses a size-0 or size-1 ball",
+            )
+        _VENUE.require_junior_coach(
+            youngest_age, JUNIOR_AGE, clean_coach, clean_purpose, ("match", "tournament")
+        )
+    elif youngest_age and youngest_age < SENIOR_BALL_AGE and clean_ball == "size-3":
+        raise ValidationError(
+            "handball_youth_not_size_3_ball",
+            f"the youngest player is {youngest_age}; under-{SENIOR_BALL_AGE} "
+            "play does not use the size-3 ball",
+        )
+    _VENUE.require_segment_shape(
+        clean_purpose, periods, "periods", 2, period_minutes, (10, 15, 20, 25, 30), maximum=4
+    )
+    if clean_format == "beach-4v4" and period_minutes != 10:
+        raise ValidationError(
+            "invalid_handball_period_minutes",
+            f"a beach handball period is 10 minutes, not {period_minutes}",
+        )
+    if clean_format != "beach-4v4" and period_minutes == 10:
+        raise ValidationError(
+            "invalid_handball_period_minutes",
+            "a ten-minute period is the beach game; declare beach-4v4",
+        )
+    expected_goals = GOALS_USED.get(clean_format)
+    _VENUE.require_goals_used(clean_format, goals_used, expected_goals)
+    _VENUE.require_ranges_from(locals(), wind_knots=(0, 60), balls_used=(1, MAX_BALLS_USED))
+    _VENUE.require_used_from(players, "players", locals(), "bibs shoes gloves")
+    if clean_format != "goalkeeper-practice" and gloves_used > 2:
+        raise ValidationError(
+            "invalid_handball_gloves_used",
+            f"a handball game fields two goalkeepers, not {gloves_used} glove pairs",
+        )
+    _VENUE.require_window(
+        locals(),
+        periods * period_minutes,
+        f"{periods}x{period_minutes}-minute handball",
+        breaks=(15, 25),
+    )
+    with _VENUE.bookable(conn, court_id, customer_id, players, "players") as court:
+        if clean_format == "beach-4v4" and court["kind"] != "beach":
+            raise ValidationError(
+                "handball_beach_format_needs_beach_court",
+                f"court {court['code']} is not a beach court; beach-4v4 " "is played on sand",
+            )
+        if clean_format in {"7v7", "6v6"} and court["kind"] == "beach":
+            raise ValidationError(
+                "handball_format_not_on_beach",
+                f"court {court['code']} is a beach court; {clean_format} " "is not the beach game",
+            )
+        if clean_format == "7v7" and court["court_size"] != "full":
+            raise ValidationError(
+                "handball_7v7_needs_full_court",
+                f"court {court['code']} is not a full court; 7v7 needs the full court",
+            )
+        _VENUE.require_held_from(court, locals(), "goals:goals")
+        _VENUE.require_fittings(court, clean_purpose, "scoreboard", tournament="suspension_clock")
+        if resin_used and not store.as_int(court["resin_allowed"]):
+            raise ValidationError(
+                "handball_resin_not_allowed",
+                f"court {court['code']} does not allow resin",
+            )
+        _VENUE.require_outdoor(
+            court,
+            locals(),
+            MAX_WIND_KNOTS,
+            "balls:balls_available bibs:bib_sets shoes:shoe_pairs gloves:glove_pairs",
+        )
+        return _VENUE.book_from(locals(), court, players)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+handball_report = _VENUE.report

@@ -9,8 +9,8 @@ from datetime import date
 
 import pytest
 
-from moorwise import buoys, store
-from moorwise.errors import MoorwiseError
+from harborlog import buoys, store
+from harborlog.errors import MoorwiseError
 from tests.conftest import ACTOR
 
 

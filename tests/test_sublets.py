@@ -3,11 +3,11 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.contracts import create_contract, transition_contract
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import create_berth, create_customer, create_vessel
-from moorwise.store import connect
-from moorwise.sublets import (
+from harborlog.contracts import create_contract, transition_contract
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.registry import create_berth, create_customer, create_vessel
+from harborlog.store import connect
+from harborlog.sublets import (
     activate_sublet,
     approve_sublet,
     cancel_sublet,

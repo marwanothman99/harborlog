@@ -10,7 +10,7 @@ fails here instead of at runtime.
 
 import sqlite3
 
-from moorwise import (
+from harborlog import (
     booking_tables,
     hire_spec,
     jobs_common,
@@ -20,9 +20,9 @@ from moorwise import (
     venue_tables,
     window_common,
 )
-from moorwise.transfer_tables import TABLES
-from moorwise.venue_columns import BOOKING_COLUMNS
-from moorwise.venue_extra_columns import EXTRA_COLUMNS
+from harborlog.transfer_tables import TABLES
+from harborlog.venue_columns import BOOKING_COLUMNS
+from harborlog.venue_extra_columns import EXTRA_COLUMNS
 
 
 def _schema(conn: sqlite3.Connection) -> dict[str, set[str]]:

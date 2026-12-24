@@ -1,0 +1,163 @@
+"""Marina climbing wall bookings.
+
+A wall is hired exclusively for a half-open window
+``[starts_at, ends_at)`` of at most three hours, so one session
+ending at 09:00 and another starting at 09:00 do not clash. Walls
+are boulder, top-rope, lead or mixed, and the kind is held to the
+wall actually built: a boulder wall is low and carries no auto
+belays, a roped wall is tall and carries at least one, so a
+transposed kind is refused rather than recorded. A booking
+declares its climbers, discipline and level, and the routes, auto
+belays, harnesses and shoes it will use: the discipline must be
+one the wall is built for, a roped discipline puts every climber
+in a harness, bouldering uses none, and equipment beyond the
+climbers -- or beyond the wall's inventory -- is refused whole
+rather than trimmed. A beginner lead session must name its
+instructor, and nobody under five climbs.
+
+The hourly rate, deposit and per-harness and per-shoe hire prices
+are snapshotted at booking time; the deposit is held outside the
+invoice and settled explicitly, returned or forfeited, never
+netted against the bill. The shared venue mechanics live in
+``venue_common``; this module carries the climbing names, codes,
+the wall-shape and booking gates and the report.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+
+from harborlog import validate, venue_bookings
+from harborlog.errors import ValidationError
+
+WALL_KINDS = ("boulder", "top-rope", "lead", "mixed")
+DISCIPLINES = ("boulder", "top-rope", "lead")
+MAX_ROUTES = 100
+# Bouldering walls top out where a fall onto mats stays safe;
+# roped walls start where a rope earns its keep. The ranges do
+# not overlap, so a transposed kind cannot pass as a tall boulder
+# wall or a short lead wall.
+BOULDER_HEIGHT_CM = (250, 500)
+ROPED_HEIGHT_CM = (600, 2000)
+MINIMUM_AGE = 5
+
+
+_VENUE = venue_bookings.bind_venue(
+    "climbing",
+    "wall",
+    3,
+    hire="harness shoe",
+    kinds=WALL_KINDS,
+    choices={"discipline": DISCIPLINES},
+    venue_sums="routes auto_belays harness_sets shoe_pairs",
+    booking_sums="climbers:guests routes_used auto_belays_used harnesses_used shoes_used",
+    booking_by="discipline level",
+)
+
+
+def create_wall(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    kind: str,
+    capacity: int,
+    height_cm: int,
+    routes: int,
+    auto_belays: int = 0,
+    harness_sets: int = 0,
+    shoe_pairs: int = 0,
+    hourly_cents: int,
+    deposit_cents: int,
+    harness_cents: int = 0,
+    shoe_cents: int = 0,
+) -> dict[str, object]:
+    clean_kind = validate.require_choice(kind, "kind", WALL_KINDS)
+    validate.require_positive(capacity, "capacity")
+    low, high = BOULDER_HEIGHT_CM if clean_kind == "boulder" else ROPED_HEIGHT_CM
+    _VENUE.require_ranges(
+        height_cm=(height_cm, low, high),
+        routes=(routes, 1, MAX_ROUTES),
+        auto_belays=(auto_belays, 0, routes),
+    )
+    if clean_kind == "boulder" and auto_belays:
+        raise ValidationError(
+            "climbing_boulder_wall_has_auto_belays",
+            "a boulder climbing wall carries no auto belays",
+        )
+    if clean_kind != "boulder" and not auto_belays:
+        raise ValidationError(
+            "climbing_roped_wall_needs_auto_belays",
+            f"a {clean_kind} climbing wall carries at least one auto belay",
+        )
+    return _VENUE.create_from(locals(), inventories="harness_sets shoe_pairs")
+
+
+get_wall, list_walls, set_wall_status = _VENUE.venues()
+
+
+def book_wall(
+    conn: sqlite3.Connection,
+    actor: str,
+    *,
+    wall_id: int,
+    customer_id: int,
+    starts_at: str,
+    ends_at: str,
+    climbers: int,
+    discipline: str = "boulder",
+    level: str = "all-levels",
+    instructor: str = "",
+    youngest_age: int = 0,
+    routes_used: int = 1,
+    auto_belays_used: int = 0,
+    harnesses_used: int = 0,
+    shoes_used: int = 0,
+) -> dict[str, object]:
+    clean_discipline, clean_level = _VENUE.clean_choices(locals(), "discipline level")
+    clean_instructor = _VENUE.optional_name(instructor, "instructor")
+    if clean_discipline == "lead" and clean_level == "beginner" and not clean_instructor:
+        raise ValidationError(
+            "climbing_beginner_lead_needs_instructor",
+            "a beginner lead climbing session must name its instructor",
+        )
+    validate.require_positive(climbers, "climbers")
+    _VENUE.require_range(youngest_age, 0, 120, "youngest_age")
+    if youngest_age and youngest_age < MINIMUM_AGE:
+        raise ValidationError(
+            "climbing_youngest_too_young",
+            f"the youngest climber is {youngest_age}; nobody under {MINIMUM_AGE} climbs",
+        )
+    _VENUE.require_range(routes_used, 1, MAX_ROUTES, "routes_used")
+    _VENUE.require_used_from(climbers, "climbers", locals(), "auto_belays harnesses shoes")
+    if clean_discipline == "boulder" and (auto_belays_used or harnesses_used):
+        raise ValidationError(
+            "climbing_boulder_uses_no_ropes",
+            "a bouldering session uses no auto belays or harnesses",
+        )
+    if clean_discipline != "boulder" and harnesses_used != climbers:
+        raise ValidationError(
+            "climbing_roped_needs_each_harness",
+            f"a {clean_discipline} session puts each of its {climbers} climbers in a harness",
+        )
+    _VENUE.parse_booking_window(starts_at, ends_at)
+    with _VENUE.bookable(conn, wall_id, customer_id, climbers, "climbers") as wall:
+        if wall["kind"] != "mixed" and wall["kind"] != clean_discipline:
+            raise ValidationError(
+                "climbing_discipline_not_on_wall",
+                f"a {wall['kind']} climbing wall does not offer {clean_discipline} sessions",
+            )
+        _VENUE.require_held_from(
+            wall,
+            locals(),
+            "routes:routes auto_belays:auto_belays=auto_belays harnesses:harness_sets "
+            "shoes:shoe_pairs",
+        )
+        return _VENUE.book_from(locals(), wall, climbers)
+
+
+get_booking, list_bookings, transition_booking, settle_deposit, invoice_booking = _VENUE.bookings()
+
+
+climbing_report = _VENUE.report

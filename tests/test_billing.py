@@ -3,7 +3,7 @@ from datetime import date
 
 import pytest
 
-from moorwise.billing import (
+from harborlog.billing import (
     create_invoice,
     days_overdue,
     invoice_balance_sql,
@@ -16,7 +16,7 @@ from moorwise.billing import (
     utility_charge_cents,
     void_invoice,
 )
-from moorwise.errors import ConflictError, StateError
+from harborlog.errors import ConflictError, StateError
 from tests.conftest import ACTOR
 
 

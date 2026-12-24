@@ -3,9 +3,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from moorwise.errors import ConflictError, StateError, ValidationError
-from moorwise.registry import create_customer, create_vessel
-from moorwise.services import (
+from harborlog.errors import ConflictError, StateError, ValidationError
+from harborlog.registry import create_customer, create_vessel
+from harborlog.services import (
     book_service,
     get_service,
     invoice_service,
@@ -13,7 +13,7 @@ from moorwise.services import (
     services_report,
     transition_service,
 )
-from moorwise.store import connect
+from harborlog.store import connect
 from tests.conftest import ACTOR
 
 
