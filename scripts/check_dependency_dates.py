@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify every locked package was released on or before the freeze date.
 
-Moorwise pins its whole dependency graph to releases from December 2024
+Moorwise pins its whole dependency graph to releases from December 2026
 or earlier (``[tool.uv] exclude-newer`` in ``pyproject.toml``). This
 script is the independent check of that claim: it reads ``uv.lock``,
 asks PyPI for each locked version's upload times, and fails if any
@@ -9,7 +9,7 @@ file of any locked version was first uploaded after the cutoff.
 
 Usage:
     python3 scripts/check_dependency_dates.py [--lock uv.lock]
-        [--cutoff 2024-12-31] [--markdown]
+        [--cutoff 2026-12-01] [--markdown]
 
 Exit codes follow the Moorwise contract: 0 = every locked package
 verified on or before the cutoff, 1 = a violation or a package whose
@@ -29,7 +29,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-DEFAULT_CUTOFF = date(2024, 12, 31)
+DEFAULT_CUTOFF = date(2026, 12, 1)
 PYPI_JSON = "https://pypi.org/pypi/{name}/{version}/json"
 _PACKAGE_RE = re.compile(
     r"\[\[package\]\]\s*\nname = \"(?P<name>[^\"]+)\"\s*\n"
