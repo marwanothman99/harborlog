@@ -39,7 +39,7 @@ DOC_FILES = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 # scripts/check_dependency_dates.py), not to
 # the moorwise parser. Each must still appear in the docs, so this list
 # cannot rot into a blanket exemption.
-EXTERNAL_FLAGS = {"--locked", "--rm", "--check", "--markdown"}
+EXTERNAL_FLAGS = {"--locked", "--rm", "--check", "--markdown", "--strict"}
 
 
 def _leaves(
